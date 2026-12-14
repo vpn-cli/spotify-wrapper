@@ -12,6 +12,7 @@ export interface PlayerHeaderProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onClearSearch: () => void;
+  isInert?: boolean;
 }
 
 export const PlayerHeader = React.memo(function PlayerHeader({
@@ -19,6 +20,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
   searchQuery,
   onSearchChange,
   onClearSearch,
+  isInert = false,
 }: PlayerHeaderProps) {
   const { switchToWidget } = useMusicView();
   const [isStandalone, setIsStandalone] = React.useState(false);
@@ -36,7 +38,11 @@ export const PlayerHeader = React.memo(function PlayerHeader({
     return () => query.removeEventListener("change", check);
   }, []);
   return (
-    <div className="mw-player-header relative z-(--z-chrome) flex h-[calc(3.5rem+env(safe-area-inset-top))] border-b-2 border-[var(--color-muted)] items-center px-3 sm:px-4 gap-2 sm:gap-3 justify-between shrink-0 bg-[var(--color-bg)]/95 backdrop-blur pt-[env(safe-area-inset-top)]">
+    <div
+      inert={isInert ? true : undefined}
+      aria-hidden={isInert ? true : undefined}
+      className="mw-player-header relative z-(--z-chrome) flex h-[calc(3.5rem+env(safe-area-inset-top))] border-b-2 border-[var(--color-muted)] items-center px-3 sm:px-4 gap-2 sm:gap-3 justify-between shrink-0 bg-[var(--color-bg)]/95 backdrop-blur pt-[env(safe-area-inset-top)]"
+    >
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
 
 

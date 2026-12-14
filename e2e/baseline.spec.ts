@@ -75,8 +75,9 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     const nowPlayingPanel = page.locator('.mw-now-playing-panel');
     await expect(nowPlayingPanel).toBeVisible();
+    await expect(nowPlayingPanel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
     await waitForImages(page);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(200);
 
     await expect(page).toHaveScreenshot('now-playing.png', {
       mask: [
@@ -109,6 +110,7 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     const nowPlayingPanel = page.locator('.mw-now-playing-panel');
     await expect(nowPlayingPanel).toBeVisible();
+    await expect(nowPlayingPanel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
 
     await nowPlayingPanel.getByRole('button', { name: 'Open Queue' }).click();
     await expect(page.getByText('Playback Queue')).toBeVisible();
@@ -126,6 +128,7 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     const nowPlayingPanel = page.locator('.mw-now-playing-panel');
     await expect(nowPlayingPanel).toBeVisible();
+    await expect(nowPlayingPanel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
 
     await nowPlayingPanel.getByRole('button', { name: 'Toggle Lyrics' }).click();
     await expect(page.locator('.lyrics-container')).toContainText('Karma police', {

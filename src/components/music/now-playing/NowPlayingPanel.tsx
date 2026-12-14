@@ -1,7 +1,27 @@
 "use client";
 
-import React, { memo } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  animate,
+  m,
+  useDragControls,
+  useMotionValue,
+  useMotionValueEvent,
+  useTransform,
+  type PanInfo,
+} from 'motion/react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { useIsMobile } from '@/hooks/useIsMobile';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
+import {
+  exitTween,
+  morphCrossfade,
+  reducedFade,
+  sheetFade,
+  spring,
+  stagger,
+} from '@/lib/motion/presets';
 import { ProgressBar, ProgressBarHandle } from './ProgressBar';
 import { PlaybackControls } from './PlaybackControls';
 import { VolumeButton } from './VolumeButton';
@@ -39,6 +59,18 @@ export interface NowPlayingPanelProps {
   onOpenAlbum?: (albumId: string) => void;
   isMobileOpen?: boolean;
   onMobileClose?: () => void;
+  miniCoverRef?: React.RefObject<HTMLDivElement | null>;
+  onSheetSettledOpenChange?: (settledOpen: boolean) => void;
+}
+
+type SheetPhase = 'closed' | 'opening' | 'open' | 'closing';
+
+function getTrackArtUrl(track: any): string {
+  return (
+    track?.album?.images?.[0]?.url ||
+    (typeof track?.album?.images?.[0] === 'string' ? track.album.images[0] : '') ||
+    '/soundscape_ref/finalui.png'
+  );
 }
 
 export const NowPlayingPanel = memo(function NowPlayingPanel({
@@ -67,14 +99,341 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   onOpenAlbum,
   isMobileOpen = false,
   onMobileClose,
+  miniCoverRef,
+  onSheetSettledOpenChange,
 }: NowPlayingPanelProps) {
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
   const isFree = accountTier === 'free';
-  const [likeTrigger, setLikeTrigger] = React.useState(0);
+  const [likeTrigger, setLikeTrigger] = useState(0);
 
-  const handleToggleLike = React.useCallback(async () => {
+  const isMobile = useIsMobile();
+  const prefersReducedMotion = usePrefersReducedMotion();
+
+  const [sheetPhase, setSheetPhase] = useState<SheetPhase>(isMobileOpen ? 'open' : 'closed');
+
+  const recordTargetRef = useRef<HTMLDivElement>(null);
+  const clonePortalRef = useRef<HTMLDivElement>(null);
+  const morphGenRef = useRef(0);
+  const isCloneActiveRef = useRef(false);
+  const cloneSizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
+  const activeAnimsRef = useRef<Array<{ stop: () => void }>>([]);
+  const prevMobileOpenRef = useRef(isMobileOpen);
+  const prevIsMobileRef = useRef(isMobile);
+
+  const dragControls = useDragControls();
+  const sheetY = useMotionValue(0);
+  useMotionValueEvent(sheetY, 'change', (latest) => {
+    if (latest < 0) {
+      sheetY.set(0);
+    }
+  });
+  const openProgress = useMotionValue(isMobileOpen ? 1 : 0);
+  const dragFade = useTransform(sheetY, (latestY) => {
+    const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 844;
+    return Math.max(0.15, 1 - Math.max(0, latestY) / (vh * 0.65));
+  });
+  const sheetOpacity = useTransform([openProgress, dragFade], (vals: number[]) => vals[0] * vals[1]);
+
+  const stopActiveAnims = useCallback(() => {
+    for (const ctrl of activeAnimsRef.current) {
+      ctrl.stop();
+    }
+    activeAnimsRef.current = [];
+  }, []);
+
+  const cloneX = useMotionValue(0);
+  const cloneY = useMotionValue(0);
+  const cloneScale = useMotionValue(1);
+  const cloneOpacity = useMotionValue(0);
+
+  const setMiniCoverHidden = useCallback(
+    (hidden: boolean) => {
+      if (miniCoverRef?.current) {
+        miniCoverRef.current.style.opacity = hidden ? '0' : '';
+      }
+    },
+    [miniCoverRef]
+  );
+
+  const setRecordHidden = useCallback((hidden: boolean, crossfade = false) => {
+    const el = recordTargetRef.current;
+    if (!el) return;
+    if (hidden) {
+      el.style.transition = 'none';
+      el.style.opacity = '0';
+    } else {
+      el.style.transition = crossfade ? 'opacity 100ms ease-out' : 'none';
+      el.style.opacity = '';
+    }
+  }, []);
+
+  const showCloneBox = useCallback((width: number, height: number) => {
+    const el = clonePortalRef.current;
+    if (!el) return;
+    el.style.width = `${width}px`;
+    el.style.height = `${height}px`;
+    el.style.visibility = 'visible';
+  }, []);
+
+  const hideCloneBox = useCallback(() => {
+    const el = clonePortalRef.current;
+    if (!el) return;
+    el.style.visibility = 'hidden';
+  }, []);
+
+  const cleanupMorphState = useCallback(() => {
+    stopActiveAnims();
+    isCloneActiveRef.current = false;
+    cloneOpacity.set(0);
+    hideCloneBox();
+    setRecordHidden(false, false);
+    setMiniCoverHidden(false);
+  }, [stopActiveAnims, cloneOpacity, hideCloneBox, setRecordHidden, setMiniCoverHidden]);
+
+  useEffect(() => {
+    onSheetSettledOpenChange?.(isMobile && sheetPhase === 'open');
+  }, [isMobile, sheetPhase, onSheetSettledOpenChange]);
+
+  useEffect(() => {
+    return () => {
+      morphGenRef.current += 1;
+      stopActiveAnims();
+      setMiniCoverHidden(false);
+      onSheetSettledOpenChange?.(false);
+    };
+  }, [stopActiveAnims, setMiniCoverHidden, onSheetSettledOpenChange]);
+
+  useLayoutEffect(() => {
+    const wasMobile = prevIsMobileRef.current;
+    prevIsMobileRef.current = isMobile;
+
+    if (!isMobile) {
+      morphGenRef.current += 1;
+      cleanupMorphState();
+      sheetY.set(0);
+      openProgress.set(isMobileOpen ? 1 : 0);
+      setSheetPhase(isMobileOpen ? 'open' : 'closed');
+      prevMobileOpenRef.current = isMobileOpen;
+      return;
+    }
+
+    // Crossing from desktop -> mobile while already open/closed
+    if (!wasMobile && isMobile) {
+      cleanupMorphState();
+      sheetY.set(0);
+      openProgress.set(isMobileOpen ? 1 : 0);
+      setSheetPhase(isMobileOpen ? 'open' : 'closed');
+      prevMobileOpenRef.current = isMobileOpen;
+      return;
+    }
+
+    const wasOpen = prevMobileOpenRef.current;
+    if (wasOpen === isMobileOpen) return;
+    prevMobileOpenRef.current = isMobileOpen;
+
+    const gen = ++morphGenRef.current;
+    stopActiveAnims();
+
+    if (isMobileOpen) {
+      setSheetPhase('opening');
+      const surfaceAnim = animate(
+        openProgress,
+        1,
+        prefersReducedMotion ? reducedFade : sheetFade
+      );
+      const yAnim = animate(
+        sheetY,
+        0,
+        prefersReducedMotion ? reducedFade : spring.sheet
+      );
+      activeAnimsRef.current.push(surfaceAnim, yAnim);
+
+      const miniRect = miniCoverRef?.current?.getBoundingClientRect();
+      const recordRect = recordTargetRef.current?.getBoundingClientRect();
+      const canMorph =
+        !prefersReducedMotion &&
+        Boolean(currentTrack) &&
+        Boolean(clonePortalRef.current) &&
+        Boolean(miniRect && miniRect.width > 0 && miniRect.height > 0) &&
+        Boolean(recordRect && recordRect.width > 0 && recordRect.height > 0);
+
+      if (!canMorph || !miniRect || !recordRect) {
+        isCloneActiveRef.current = false;
+        cloneOpacity.set(0);
+        hideCloneBox();
+        setRecordHidden(false, false);
+        setMiniCoverHidden(false);
+
+        const waitMs = prefersReducedMotion ? 150 : 420;
+        const t = window.setTimeout(() => {
+          if (morphGenRef.current !== gen) return;
+          setSheetPhase('open');
+        }, waitMs);
+        activeAnimsRef.current.push({ stop: () => window.clearTimeout(t) });
+        return;
+      }
+
+      const baseW = isCloneActiveRef.current && cloneSizeRef.current.width > 0
+        ? cloneSizeRef.current.width
+        : recordRect.width;
+      const baseH = isCloneActiveRef.current && cloneSizeRef.current.height > 0
+        ? cloneSizeRef.current.height
+        : recordRect.height;
+      cloneSizeRef.current = { width: baseW, height: baseH };
+
+      // Target record rect assuming sheet settles at y = 0
+      const currentSheetOffsetY = sheetY.get();
+      const settledRecordTop = recordRect.top - currentSheetOffsetY;
+      const targetX = recordRect.left + recordRect.width / 2 - baseW / 2;
+      const targetY = settledRecordTop + recordRect.height / 2 - baseH / 2;
+      const targetScale = recordRect.width / baseW;
+
+      if (!isCloneActiveRef.current) {
+        const startX = miniRect.left + miniRect.width / 2 - baseW / 2;
+        const startY = miniRect.top + miniRect.height / 2 - baseH / 2;
+        const startScale = miniRect.width / baseW;
+        cloneX.set(startX);
+        cloneY.set(startY);
+        cloneScale.set(startScale);
+        cloneOpacity.set(1);
+      } else {
+        const opAnim = animate(cloneOpacity, 1, morphCrossfade);
+        activeAnimsRef.current.push(opAnim);
+      }
+
+      isCloneActiveRef.current = true;
+      showCloneBox(baseW, baseH);
+      setMiniCoverHidden(true);
+      setRecordHidden(true, false);
+
+      const ax = animate(cloneX, targetX, spring.sheet);
+      const ay = animate(cloneY, targetY, spring.sheet);
+      const as = animate(cloneScale, targetScale, spring.sheet);
+      activeAnimsRef.current.push(ax, ay, as);
+
+      Promise.all([ax.finished, ay.finished, as.finished]).then(() => {
+        if (morphGenRef.current !== gen) return;
+        setRecordHidden(false, true);
+        const fadeOut = animate(cloneOpacity, 0, morphCrossfade);
+        activeAnimsRef.current.push(fadeOut);
+        fadeOut.finished.then(() => {
+          if (morphGenRef.current !== gen) return;
+          isCloneActiveRef.current = false;
+          hideCloneBox();
+          setMiniCoverHidden(false);
+          setSheetPhase('open');
+        });
+      });
+      return;
+    }
+
+    // Closing (Minimize or drag-dismiss)
+    setSheetPhase('closing');
+    sheetY.stop();
+
+    const surfaceClose = animate(
+      openProgress,
+      0,
+      prefersReducedMotion ? reducedFade : exitTween
+    );
+    activeAnimsRef.current.push(surfaceClose);
+
+    const miniRect = miniCoverRef?.current?.getBoundingClientRect();
+    const recordRect = recordTargetRef.current?.getBoundingClientRect();
+    const canMorph =
+      !prefersReducedMotion &&
+      Boolean(currentTrack) &&
+      Boolean(clonePortalRef.current) &&
+      Boolean(miniRect && miniRect.width > 0 && miniRect.height > 0) &&
+      Boolean(recordRect && recordRect.width > 0 && recordRect.height > 0);
+
+    if (!canMorph || !miniRect || !recordRect) {
+      isCloneActiveRef.current = false;
+      cloneOpacity.set(0);
+      hideCloneBox();
+      setRecordHidden(false, false);
+      setMiniCoverHidden(false);
+
+      surfaceClose.finished.then(() => {
+        if (morphGenRef.current !== gen) return;
+        sheetY.set(0);
+        setSheetPhase('closed');
+      });
+      return;
+    }
+
+    const baseW = isCloneActiveRef.current && cloneSizeRef.current.width > 0
+      ? cloneSizeRef.current.width
+      : recordRect.width;
+    const baseH = isCloneActiveRef.current && cloneSizeRef.current.height > 0
+      ? cloneSizeRef.current.height
+      : recordRect.height;
+    cloneSizeRef.current = { width: baseW, height: baseH };
+
+    if (!isCloneActiveRef.current) {
+      const startX = recordRect.left + recordRect.width / 2 - baseW / 2;
+      const startY = recordRect.top + recordRect.height / 2 - baseH / 2;
+      const startScale = recordRect.width / baseW;
+      cloneX.set(startX);
+      cloneY.set(startY);
+      cloneScale.set(startScale);
+      cloneOpacity.set(1);
+    } else {
+      const opAnim = animate(cloneOpacity, 1, morphCrossfade);
+      activeAnimsRef.current.push(opAnim);
+    }
+
+    const targetX = miniRect.left + miniRect.width / 2 - baseW / 2;
+    const targetY = miniRect.top + miniRect.height / 2 - baseH / 2;
+    const targetScale = miniRect.width / baseW;
+
+    isCloneActiveRef.current = true;
+    showCloneBox(baseW, baseH);
+    setRecordHidden(true, false);
+    setMiniCoverHidden(true);
+
+    const ax = animate(cloneX, targetX, spring.sheet);
+    const ay = animate(cloneY, targetY, spring.sheet);
+    const as = animate(cloneScale, targetScale, spring.sheet);
+    activeAnimsRef.current.push(ax, ay, as);
+
+    Promise.all([ax.finished, ay.finished, as.finished]).then(() => {
+      if (morphGenRef.current !== gen) return;
+      setMiniCoverHidden(false);
+      const fadeOut = animate(cloneOpacity, 0, morphCrossfade);
+      activeAnimsRef.current.push(fadeOut);
+      fadeOut.finished.then(() => {
+        if (morphGenRef.current !== gen) return;
+        isCloneActiveRef.current = false;
+        hideCloneBox();
+        setRecordHidden(false, false);
+        sheetY.set(0);
+        setSheetPhase('closed');
+      });
+    });
+  }, [
+    isMobile,
+    isMobileOpen,
+    prefersReducedMotion,
+    currentTrack,
+    miniCoverRef,
+    openProgress,
+    sheetY,
+    cloneX,
+    cloneY,
+    cloneScale,
+    cloneOpacity,
+    stopActiveAnims,
+    cleanupMorphState,
+    showCloneBox,
+    hideCloneBox,
+    setMiniCoverHidden,
+    setRecordHidden,
+  ]);
+
+  const handleToggleLike = useCallback(async () => {
     const willSave = !isSaved;
     await toggleSaveTrack();
     if (willSave) {
@@ -82,231 +441,400 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     }
   }, [isSaved, toggleSaveTrack]);
 
+  const handleDragPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isMobile || !isMobileOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button, a, input, [role="slider"], [role="menu"]')) {
+        return;
+      }
+      dragControls.start(e);
+    },
+    [isMobile, isMobileOpen, dragControls]
+  );
+
+  const handleDragEnd = useCallback(
+    (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+      if (!isMobile || !isMobileOpen) return;
+      const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 844;
+      const currentY = sheetY.get();
+      const shouldDismiss = currentY > vh * 0.25 || info.velocity.y > 500;
+
+      if (shouldDismiss) {
+        sheetY.stop();
+        requestAnimationFrame(() => sheetY.stop());
+        onMobileClose?.();
+      } else {
+        requestAnimationFrame(() => {
+          animate(sheetY, 0, prefersReducedMotion ? reducedFade : spring.sheet);
+        });
+      }
+    },
+    [isMobile, isMobileOpen, sheetY, onMobileClose, prefersReducedMotion]
+  );
+
+  const isClosedMobile = isMobile && sheetPhase === 'closed';
+  const isPanelInactive = isMobile && sheetPhase !== 'open';
+  const isInteractiveSheet = !isMobile || (isMobileOpen && sheetPhase !== 'closing');
+
+  const sectionMotion = (index: number) => {
+    if (!isMobile || prefersReducedMotion) {
+      return {
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0 },
+      };
+    }
+    if (sheetPhase === 'closed') {
+      return {
+        animate: { opacity: 0, y: 12 },
+        transition: { duration: 0 },
+      };
+    }
+    if (isMobileOpen) {
+      return {
+        animate: { opacity: 1, y: 0 },
+        transition: {
+          ...spring.sheet,
+          delay: stagger.sheetInitialDelay + index * stagger.each,
+        },
+      };
+    }
+    return {
+      animate: { opacity: 0, y: 12 },
+      transition: exitTween,
+    };
+  };
+
   return (
-    <div
-      className={`mw-now-playing-panel shrink-0 bg-[var(--color-light)] flex-col ${
-        isMobileOpen
-          ? 'fixed inset-0 z-(--z-player-sheet) flex w-full overflow-y-auto custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0'
-          : 'hidden lg:flex lg:w-[400px] xl:w-[420px] 2xl:w-[440px] border-l-2 border-[var(--color-muted)]'
-      }`}
-    >
-      <div className="flex flex-col p-3.5 sm:p-5 pb-3 relative shrink-0">
-        <div className="flex items-center justify-between mb-3 gap-1.5 sm:gap-2">
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
-            {onMobileClose && (
-              <button
-                type="button"
-                onClick={onMobileClose}
-                className="lg:hidden mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs shrink-0"
-                aria-label="Minimize Now Playing"
-                title="Minimize Now Playing"
-              >
-                <ChevronDownIcon size={18} />
-              </button>
-            )}
-            <span className="font-pixel text-[var(--color-dark)] text-meta sm:text-body font-bold truncate">Now Playing</span>
-          </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {!isFree && <VolumeButton />}
-            {currentTrack && (
-              <button
-                onClick={onToggleLyrics}
-                className={`font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
-                  showLyrics
-                    ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-[var(--color-vibrant)]'
-                    : 'text-[var(--color-dark)] hover:text-[var(--on-vibrant)] bg-white hover:bg-[var(--color-vibrant)] border-[var(--color-muted)]'
-                }`}
-                title="Toggle Lyrics"
-                aria-label="Toggle Lyrics"
-              >
-                {showLyrics ? <ChevronDownIcon size={12} /> : <span>❝</span>} Lyrics
-              </button>
-            )}
-            <button
-              onClick={() => onExpandQueue('queue')}
-              className="font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
-              title="Open Queue"
-              aria-label="Open Queue"
-            >
-              <MusicNoteIcon size={12} />
-              <span>Queue</span>
-            </button>
-          </div>
-        </div>
-
-        {currentTrack ? (
-          <div className="flex flex-col">
-            {/* Art, Vinyl & Frequencies */}
-            <div className="relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-none mx-auto aspect-square mb-3 flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
-              {/* Sound Waves behind record */}
-              <SoundWaves
-                currentTrack={currentTrack}
-                isPaused={isPaused}
-                likeTrigger={likeTrigger}
-              />
-              {/* Record */}
-              <VinylRecord
-                currentTrack={currentTrack}
-                isPaused={isPaused}
-                onAddMemory={onAddMemory}
-                likeTrigger={likeTrigger}
-              />
+    <>
+      <m.div
+        data-sheet-state={isMobile ? sheetPhase : 'desktop'}
+        inert={isClosedMobile ? true : undefined}
+        aria-hidden={isClosedMobile ? true : undefined}
+        drag={isMobile && isMobileOpen && sheetPhase !== 'closing' ? 'y' : false}
+        dragControls={dragControls}
+        dragListener={false}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.8 }}
+        dragMomentum={false}
+        dragTransition={
+          prefersReducedMotion
+            ? { bounceStiffness: 1200, bounceDamping: 90 }
+            : { bounceStiffness: 350, bounceDamping: 32 }
+        }
+        onDragEnd={handleDragEnd}
+        style={isMobile ? { y: sheetY, opacity: sheetOpacity } : undefined}
+        className={`mw-now-playing-panel shrink-0 bg-[var(--color-light)] flex-col fixed inset-0 z-(--z-player-sheet) flex w-full overflow-y-auto overscroll-contain custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:visible lg:opacity-100 lg:pointer-events-auto lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0 ${
+          !isInteractiveSheet ? 'pointer-events-none' : ''
+        } ${
+          !isMobileOpen && sheetPhase === 'closed'
+            ? 'invisible opacity-0 pointer-events-none'
+            : 'visible'
+        }`}
+      >
+        <div className="flex flex-col pt-1.5 px-3.5 pb-3 sm:p-5 relative shrink-0">
+          {/* Grab Handle + Header (Section 0) */}
+          <m.div
+            initial={false}
+            animate={sectionMotion(0).animate}
+            transition={sectionMotion(0).transition}
+            onPointerDown={handleDragPointerDown}
+            className="touch-none select-none lg:touch-auto"
+          >
+            <div className="lg:hidden flex justify-center pb-1.5" aria-hidden="true">
+              <div className="w-10 h-1 rounded-full bg-[var(--color-muted)]" />
             </div>
-
-            {/* Track Info */}
-            <div className="flex items-start justify-between mb-2">
-              <div className="flex flex-col overflow-hidden flex-1">
-                <h3
-                  className="font-pixel text-title font-bold text-[var(--color-dark)] line-clamp-2"
-                  title={currentTrack.name}
-                >
-                  {currentTrack.name}
-                </h3>
-                <p
-                  className="font-pixel text-body text-[var(--color-dark)] font-medium truncate"
-                  title={
-                    currentTrack.artists
-                      ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
-                      : 'Unknown Artist'
-                  }
-                >
-                  {currentTrack.artists
-                    ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
-                    : 'Unknown Artist'}
-                </p>
+            <div className="flex items-center justify-between mb-3 gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
+                {onMobileClose && (
+                  <button
+                    type="button"
+                    onClick={onMobileClose}
+                    className="lg:hidden mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs shrink-0"
+                    aria-label="Minimize Now Playing"
+                    title="Minimize Now Playing"
+                  >
+                    <ChevronDownIcon size={18} />
+                  </button>
+                )}
+                <span className="font-pixel text-[var(--color-dark)] text-meta sm:text-body font-bold truncate">Now Playing</span>
               </div>
-              <div className="flex gap-1.5 sm:gap-2 shrink-0 ml-2 items-center">
-                <LikeButton
-                  isSaved={isSaved}
-                  onToggle={handleToggleLike}
-                  disableSnoopyPop
-                  className="w-10 h-10 sm:w-8 sm:h-8 min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px]"
-                />
-
-
-                <TrackActionsMenu
-                  track={currentTrack}
-                  onAddToQueue={handleAddToQueue}
-                  onAddToPlaylist={onAddToPlaylist}
-                  onAddMemory={onAddMemory}
-                  onOpenArtist={onOpenArtist}
-                  onOpenAlbum={onOpenAlbum}
-                />
-              </div>
-            </div>
-
-            {/* Progress Bar */}
-            {!isFree && (
-              <ProgressBar
-                ref={progressBarRef}
-                getPositionMs={getPositionMs}
-                onSeek={onSeek}
-                onDragSeek={onDragSeek}
-              />
-            )}
-
-            {/* Controls */}
-            <PlaybackControls
-              token={token}
-              togglePlay={togglePlay}
-              prevTrack={prevTrack}
-              nextTrack={nextTrack}
-              toggleShuffle={toggleShuffle}
-              toggleRepeat={toggleRepeat}
-            />
-          </div>
-        ) : (
-          <div className="flex flex-col mb-4">
-            <div className="relative w-full max-w-[280px] sm:max-w-[320px] lg:max-w-none mx-auto aspect-square mb-4 flex items-center justify-center">
-              <div
-                className="absolute right-4 top-1/2 -translate-y-1/2 w-4/5 h-4/5 bg-[#1F2937] rounded-full border-[6px] border-[#374151] flex items-center justify-center shadow-lg"
-                style={{ right: '-10%' }}
-              >
-                <div className="w-1/3 h-1/3 bg-[var(--color-light)] rounded-full border-2 border-[#111827] flex items-center justify-center">
-                  <div className="w-3 h-3 bg-white rounded-full"></div>
-                </div>
-              </div>
-              <div className="w-4/5 h-4/5 bg-[var(--color-light)] rounded-2xl shadow-[0_8px_24px_var(--color-muted)] relative z-10 border-2 border-[var(--color-muted)] flex items-center justify-center">
-                <MusicNoteIcon size={44} className="text-[var(--color-vibrant)]" />
-              </div>
-            </div>
-            <div className="flex items-start justify-between mb-2">
-              <div className="flex flex-col flex-1">
-                <h3 className="font-pixel text-title font-bold text-[var(--color-dark)]">No track loaded</h3>
-                <p className="font-pixel text-caption text-[var(--color-dark)] font-medium">
-                  Select a playlist to begin playback
-                </p>
-              </div>
-              <div className="flex gap-2 shrink-0 ml-2">
-                <LikeButton
-                  isSaved={false}
-                  disabled
-                  disableSnoopyPop
-                  className="w-8 h-8 min-w-[32px] min-h-[32px]"
-                />
-
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {!isFree && <VolumeButton />}
+                {currentTrack && (
+                  <button
+                    onClick={onToggleLyrics}
+                    className={`font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
+                      showLyrics
+                        ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-[var(--color-vibrant)]'
+                        : 'text-[var(--color-dark)] hover:text-[var(--on-vibrant)] bg-white hover:bg-[var(--color-vibrant)] border-[var(--color-muted)]'
+                    }`}
+                    title="Toggle Lyrics"
+                    aria-label="Toggle Lyrics"
+                  >
+                    {showLyrics ? <ChevronDownIcon size={12} /> : <span>❝</span>} Lyrics
+                  </button>
+                )}
                 <button
-                  disabled
-                  className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-title text-[var(--color-dark)] pb-1 font-bold opacity-40 cursor-not-allowed"
-                  aria-label="Track options"
-                  title="No track loaded"
+                  onClick={() => onExpandQueue('queue')}
+                  className="font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
+                  title="Open Queue"
+                  aria-label="Open Queue"
                 >
-                  ...
+                  <MusicNoteIcon size={12} />
+                  <span>Queue</span>
                 </button>
               </div>
             </div>
-            {!isFree && (
-              <div className="w-full flex flex-col gap-1 mt-2">
-                <div className="w-full h-2.5 bg-[var(--color-muted)] rounded-full"></div>
-                <div className="flex justify-between w-full">
-                  <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">0:00</span>
-                  <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">0:00</span>
+          </m.div>
+
+          {currentTrack ? (
+            <div className="flex flex-col">
+              {/* Art, Vinyl & Frequencies (morph target stays stationary) */}
+              <div className="relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-none mx-auto aspect-square mb-3 flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
+                {/* Sound Waves behind record */}
+                <SoundWaves
+                  currentTrack={currentTrack}
+                  isPaused={isPaused}
+                  likeTrigger={likeTrigger}
+                  isPanelInactive={isPanelInactive}
+                />
+                {/* Record */}
+                <VinylRecord
+                  currentTrack={currentTrack}
+                  isPaused={isPaused}
+                  onAddMemory={onAddMemory}
+                  likeTrigger={likeTrigger}
+                  isPanelInactive={isPanelInactive}
+                  morphTargetRef={recordTargetRef}
+                />
+              </div>
+
+              {/* Track Info (Section 1) */}
+              <m.div
+                initial={false}
+                animate={sectionMotion(1).animate}
+                transition={sectionMotion(1).transition}
+                className="flex items-start justify-between mb-2"
+              >
+                <div className="flex flex-col overflow-hidden flex-1">
+                  <h3
+                    className="font-pixel text-title font-bold text-[var(--color-dark)] line-clamp-2"
+                    title={currentTrack.name}
+                  >
+                    {currentTrack.name}
+                  </h3>
+                  <p
+                    className="font-pixel text-body text-[var(--color-dark)] font-medium truncate"
+                    title={
+                      currentTrack.artists
+                        ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
+                        : 'Unknown Artist'
+                    }
+                  >
+                    {currentTrack.artists
+                      ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
+                      : 'Unknown Artist'}
+                  </p>
+                </div>
+                <div className="flex gap-1.5 sm:gap-2 shrink-0 ml-2 items-center">
+                  <LikeButton
+                    isSaved={isSaved}
+                    onToggle={handleToggleLike}
+                    disableSnoopyPop
+                    className="w-10 h-10 sm:w-8 sm:h-8 min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px]"
+                  />
+
+                  <TrackActionsMenu
+                    track={currentTrack}
+                    onAddToQueue={handleAddToQueue}
+                    onAddToPlaylist={onAddToPlaylist}
+                    onAddMemory={onAddMemory}
+                    onOpenArtist={onOpenArtist}
+                    onOpenAlbum={onOpenAlbum}
+                  />
+                </div>
+              </m.div>
+
+              {/* Progress Bar (Section 2) */}
+              {!isFree && (
+                <m.div
+                  initial={false}
+                  animate={sectionMotion(2).animate}
+                  transition={sectionMotion(2).transition}
+                >
+                  <ProgressBar
+                    ref={progressBarRef}
+                    getPositionMs={getPositionMs}
+                    onSeek={onSeek}
+                    onDragSeek={onDragSeek}
+                    isActive={!isPanelInactive}
+                  />
+                </m.div>
+              )}
+
+              {/* Controls (Section 3) */}
+              <m.div
+                initial={false}
+                animate={sectionMotion(3).animate}
+                transition={sectionMotion(3).transition}
+              >
+                <PlaybackControls
+                  token={token}
+                  togglePlay={togglePlay}
+                  prevTrack={prevTrack}
+                  nextTrack={nextTrack}
+                  toggleShuffle={toggleShuffle}
+                  toggleRepeat={toggleRepeat}
+                  isPanelInactive={isPanelInactive}
+                />
+              </m.div>
+            </div>
+          ) : (
+            <div className="flex flex-col mb-4">
+              <div className="relative w-full max-w-[280px] sm:max-w-[320px] lg:max-w-none mx-auto aspect-square mb-4 flex items-center justify-center">
+                <div
+                  className="absolute right-4 top-1/2 -translate-y-1/2 w-4/5 h-4/5 bg-[#1F2937] rounded-full border-[6px] border-[#374151] flex items-center justify-center shadow-lg"
+                  style={{ right: '-10%' }}
+                >
+                  <div className="w-1/3 h-1/3 bg-[var(--color-light)] rounded-full border-2 border-[#111827] flex items-center justify-center">
+                    <div className="w-3 h-3 bg-white rounded-full"></div>
+                  </div>
+                </div>
+                <div className="w-4/5 h-4/5 bg-[var(--color-light)] rounded-2xl shadow-[0_8px_24px_var(--color-muted)] relative z-10 border-2 border-[var(--color-muted)] flex items-center justify-center">
+                  <MusicNoteIcon size={44} className="text-[var(--color-vibrant)]" />
                 </div>
               </div>
-            )}
-            <div className="flex items-center justify-between mt-4 px-2">
-              <button className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-dark)]" aria-label="Shuffle disabled">
-                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                  <path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z" />
-                </svg>
-              </button>
-              <button className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-dark)]" aria-label="Previous disabled">
-                <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-                </svg>
-              </button>
-              <button
-                className="w-12 h-12 min-w-[48px] min-h-[48px] bg-[var(--color-light)] rounded-full flex items-center justify-center text-white/80"
-                aria-label="Play disabled"
+              <m.div
+                initial={false}
+                animate={sectionMotion(1).animate}
+                transition={sectionMotion(1).transition}
+                className="flex items-start justify-between mb-2"
               >
-                <svg className="w-6 h-6 fill-current ml-1" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              </button>
-              <button className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-dark)]" aria-label="Next disabled">
-                <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-                  <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-                </svg>
-              </button>
-              <button className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-dark)]" aria-label="Repeat disabled">
-                <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-                  <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+                <div className="flex flex-col flex-1">
+                  <h3 className="font-pixel text-title font-bold text-[var(--color-dark)]">No track loaded</h3>
+                  <p className="font-pixel text-caption text-[var(--color-dark)] font-medium">
+                    Select a playlist to begin playback
+                  </p>
+                </div>
+                <div className="flex gap-2 shrink-0 ml-2">
+                  <LikeButton
+                    isSaved={false}
+                    disabled
+                    disableSnoopyPop
+                    className="w-8 h-8 min-w-[32px] min-h-[32px]"
+                  />
 
-      <QueuePanel
-        onExpand={onExpandQueue}
-        playQueueItem={playQueueItem}
-        playTrack={playTrack}
-        playContextTrack={playContextTrack}
-        handleAddToQueue={handleAddToQueue}
-        token={token}
-      />
-    </div>
+                  <button
+                    disabled
+                    className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-title text-[var(--color-dark)] pb-1 font-bold opacity-40 cursor-not-allowed"
+                    aria-label="Track options"
+                    title="No track loaded"
+                  >
+                    ...
+                  </button>
+                </div>
+              </m.div>
+              {!isFree && (
+                <m.div
+                  initial={false}
+                  animate={sectionMotion(2).animate}
+                  transition={sectionMotion(2).transition}
+                  className="w-full flex flex-col gap-1 mt-2"
+                >
+                  <div className="w-full h-2.5 bg-[var(--color-muted)] rounded-full"></div>
+                  <div className="flex justify-between w-full">
+                    <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">0:00</span>
+                    <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">0:00</span>
+                  </div>
+                </m.div>
+              )}
+              <m.div
+                initial={false}
+                animate={sectionMotion(3).animate}
+                transition={sectionMotion(3).transition}
+                className="flex items-center justify-between mt-4 px-2"
+              >
+                <button className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-dark)]" aria-label="Shuffle disabled">
+                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                    <path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z" />
+                  </svg>
+                </button>
+                <button className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-dark)]" aria-label="Previous disabled">
+                  <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
+                    <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+                  </svg>
+                </button>
+                <button
+                  className="w-12 h-12 min-w-[48px] min-h-[48px] bg-[var(--color-light)] rounded-full flex items-center justify-center text-white/80"
+                  aria-label="Play disabled"
+                >
+                  <svg className="w-6 h-6 fill-current ml-1" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                </button>
+                <button className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-dark)]" aria-label="Next disabled">
+                  <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
+                    <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                  </svg>
+                </button>
+                <button className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-dark)]" aria-label="Repeat disabled">
+                  <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
+                    <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" />
+                  </svg>
+                </button>
+              </m.div>
+            </div>
+          )}
+        </div>
+
+        {/* Queue Panel (Section 4) */}
+        <m.div
+          initial={false}
+          animate={sectionMotion(4).animate}
+          transition={sectionMotion(4).transition}
+          className="flex flex-col flex-1 min-h-0"
+        >
+          <QueuePanel
+            onExpand={onExpandQueue}
+            playQueueItem={playQueueItem}
+            playTrack={playTrack}
+            playContextTrack={playContextTrack}
+            handleAddToQueue={handleAddToQueue}
+            token={token}
+          />
+        </m.div>
+      </m.div>
+
+      {isMobile &&
+        currentTrack &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <m.div
+            ref={clonePortalRef}
+            data-testid="cover-morph-clone"
+            aria-hidden="true"
+            className="fixed top-0 left-0 pointer-events-none z-[calc(var(--z-player-sheet)+1)] overflow-hidden shadow-[0_8px_24px_rgba(255,105,180,0.4)] border-2 border-white"
+            style={{
+              visibility: 'hidden',
+              borderRadius: '27%',
+              x: cloneX,
+              y: cloneY,
+              scale: cloneScale,
+              opacity: cloneOpacity,
+              transformOrigin: 'center center',
+              willChange: 'transform, opacity',
+            }}
+          >
+            <img
+              src={getTrackArtUrl(currentTrack)}
+              alt=""
+              className="w-full h-full object-cover"
+            />
+          </m.div>,
+          document.body
+        )}
+    </>
   );
 });
 

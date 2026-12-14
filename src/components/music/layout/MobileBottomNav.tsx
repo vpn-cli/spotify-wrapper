@@ -15,6 +15,7 @@ export interface MobileBottomNavProps {
   onOpenPlaylist: (id: string) => void;
   onCreatePlaylist: () => void;
   onLogout?: () => void;
+  isInert?: boolean;
 }
 
 const PRIMARY_TABS: { id: MusicNavTab; label: string }[] = [
@@ -37,6 +38,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
   onOpenPlaylist,
   onCreatePlaylist,
   onLogout = logoutSpotify,
+  isInert = false,
 }: MobileBottomNavProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const { data: playlists = [] } = usePlaylists({ enabled: true });
@@ -201,6 +203,8 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       {/* Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
+        inert={isInert ? true : undefined}
+        aria-hidden={isInert ? true : undefined}
         className="lg:hidden shrink-0 border-t-2 border-[var(--color-muted)] bg-[var(--color-bg)]/95 backdrop-blur-md px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-(--z-chrome)"
       >
         <div className="grid grid-cols-5 gap-1">

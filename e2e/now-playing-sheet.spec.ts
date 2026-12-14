@@ -1,0 +1,230 @@
+import { test, expect, type Page } from '@playwright/test';
+import { setupMockE2ERoutes } from './helpers/mockRoutes';
+
+async function loadMobileApp(page: Page) {
+  await setupMockE2ERoutes(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Karma Police').first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(850);
+}
+
+async function performTouchDrag(
+  page: Page,
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+  steps: number,
+  stepDelayMs: number,
+) {
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    await page.mouse.move(startX + (endX - startX) * t, startY + (endY - startY) * t);
+    if (stepDelayMs > 0) await page.waitForTimeout(stepDelayMs);
+  }
+  await page.mouse.up();
+}
+
+test.describe('Phase 3: Now Playing Sheet', () => {
+  test('desktop: docked panel is unchanged and always visible', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Desktop-only check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'desktop');
+    const style = await panel.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { position: cs.position, visibility: cs.visibility, opacity: cs.opacity, inert: el.hasAttribute('inert') };
+    });
+    expect(style.position).toBe('static');
+    expect(style.visibility).toBe('visible');
+    expect(style.opacity).toBe('1');
+    expect(style.inert).toBe(false);
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+  });
+
+  test('mobile: closed sheet is laid out but hidden/inert, opens with morph, and locks background', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await expect(panel).toBeAttached();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed');
+    await expect(panel).toHaveAttribute('inert', '');
+
+    const closedMetrics = await panel.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return { visibility: cs.visibility, opacity: cs.opacity, pointerEvents: cs.pointerEvents, width: r.width, height: r.height };
+    });
+    expect(closedMetrics.visibility).toBe('hidden');
+    expect(closedMetrics.opacity).toBe('0');
+    expect(closedMetrics.pointerEvents).toBe('none');
+    expect(closedMetrics.width).toBeGreaterThan(300);
+    expect(closedMetrics.height).toBeGreaterThan(600);
+
+    // Scroll content column before opening to verify scroll preservation
+    await page.locator('.mw-content-column').evaluate((el) => { el.scrollTop = 120; });
+
+    // Tap mini-player to open
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+    await expect(panel).not.toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).toHaveAttribute('inert', '');
+
+    // Clone should be hidden again once settled
+    const cloneVis = await page.locator('[data-testid="cover-morph-clone"]').evaluate((el) => getComputedStyle(el).visibility);
+    expect(cloneVis).toBe('hidden');
+
+    // Minimize back to closed
+    await panel.getByRole('button', { name: 'Minimize Now Playing' }).click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+    const savedScroll = await page.locator('.mw-content-column').evaluate((el) => el.scrollTop);
+    expect(savedScroll).toBe(120);
+  });
+
+  test('mobile: slow drag released halfway springs back; upward drag clamps at 0; fast flick dismisses', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+
+    const viewport = page.viewportSize()!;
+    const cx = viewport.width / 2;
+
+    // Attempt upward drag from header area (inside viewport) -> must stay >= 0
+    await page.mouse.move(100, 36);
+    await page.mouse.down();
+    await page.mouse.move(100, 4, { steps: 5 });
+    const boxUp = await panel.boundingBox();
+    expect(boxUp!.y).toBeGreaterThanOrEqual(-1);
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+
+    // Slow drag released ~14% down (< 25% threshold) -> must spring back
+    await performTouchDrag(page, 100, 32, 100, 150, 12, 25);
+    await page.waitForTimeout(800);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    const boxAfterSpring = await panel.boundingBox();
+    expect(Math.abs(boxAfterSpring!.y)).toBeLessThan(2);
+
+    // Fast flick down -> must dismiss
+    await performTouchDrag(page, 100, 32, 100, 320, 12, 20);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+  });
+
+  test('mobile: rapid double-tap and Minimize mid-open never leave clone or mini cover stuck', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    const openBtn = page.locator('[data-testid="mobile-mini-player"] button').first();
+
+    // Tap twice quickly
+    await openBtn.click();
+    await page.waitForTimeout(40);
+    await openBtn.click({ force: true }).catch(() => {});
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+
+    // Close, then re-open and tap Minimize mid-open (~100ms)
+    await panel.getByRole('button', { name: 'Minimize Now Playing' }).click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+
+    await openBtn.click();
+    await page.waitForTimeout(100);
+    await panel.getByRole('button', { name: 'Minimize Now Playing' }).click({ force: true });
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+
+    const cloneVis = await page.locator('[data-testid="cover-morph-clone"]').evaluate((el) => getComputedStyle(el).visibility);
+    expect(cloneVis).toBe('hidden');
+    const miniCoverOpacity = await page
+      .locator('[data-testid="mobile-mini-player"] img')
+      .first()
+      .evaluate((el) => getComputedStyle(el.parentElement!).opacity);
+    expect(miniCoverOpacity).toBe('1');
+  });
+
+  test('mobile: scrubbing ProgressBar and scrolling queue do not move the sheet', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+
+    // Scrub ProgressBar horizontally
+    const slider = panel.getByRole('slider', { name: 'Playback progress' });
+    const sliderBox = await slider.boundingBox();
+    expect(sliderBox).not.toBeNull();
+    await performTouchDrag(
+      page,
+      sliderBox!.x + 20,
+      sliderBox!.y + sliderBox!.height / 2,
+      sliderBox!.x + sliderBox!.width * 0.7,
+      sliderBox!.y + sliderBox!.height / 2 + 40,
+      6,
+      15,
+    );
+    const boxAfterScrub = await panel.boundingBox();
+    expect(Math.abs(boxAfterScrub!.y)).toBeLessThan(2);
+
+    // Drag inside QueuePanel area -> sheet must not move
+    const queueList = panel.locator('.mw-queue-panel-container .overflow-y-auto');
+    const queueBox = await queueList.boundingBox();
+    expect(queueBox).not.toBeNull();
+    await performTouchDrag(
+      page,
+      queueBox!.x + queueBox!.width / 2,
+      queueBox!.y + 20,
+      queueBox!.x + queueBox!.width / 2,
+      queueBox!.y + 220,
+      8,
+      15,
+    );
+    const boxAfterQueue = await panel.boundingBox();
+    expect(Math.abs(boxAfterQueue!.y)).toBeLessThan(2);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+  });
+
+  test('mobile: resizing across lg while sheet is open switches cleanly to desktop and back', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'pixel', 'Single mobile-to-desktop resize check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(panel).toHaveAttribute('data-sheet-state', 'desktop', { timeout: 5_000 });
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+    await expect(page.locator('.mw-content-column')).toHaveAttribute('inert', '');
+  });
+
+  test('mobile: track change while closed skips sleeve transition and shows new track on open', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed');
+
+    // Click another track on Home while Now Playing sheet is closed
+    await page.locator('.mw-content-column').getByText('No Surprises').first().click();
+    await expect(page.locator('[data-testid="mobile-mini-player"]')).toContainText('No Surprises', { timeout: 5_000 });
+    // Sleeve transition must NOT have started while closed
+    expect(await panel.locator('.vinyl-slide-into-sleeve').count()).toBe(0);
+
+    // Now open sheet -> displays updated track cleanly
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+    await expect(panel).toContainText('No Surprises');
+  });
+});

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
 "use client";
 
-import React, { memo, useEffect, useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { pickImage } from "@/lib/spotify/images";
 import { LikeButton } from "../LikeButton";
@@ -13,6 +13,9 @@ export interface MobileMiniPlayerProps {
   isSaved: boolean;
   toggleSaveTrack: () => Promise<void>;
   getPositionMs: () => number;
+  coverRef?: React.RefObject<HTMLDivElement | null>;
+  isCoverHidden?: boolean;
+  isInert?: boolean;
 }
 
 export const MobileMiniPlayer = memo(function MobileMiniPlayer({
@@ -21,29 +24,39 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
   isSaved,
   toggleSaveTrack,
   getPositionMs,
+  coverRef,
+  isCoverHidden = false,
+  isInert = false,
 }: MobileMiniPlayerProps) {
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
   const duration = useSpotifyPlayerStore((s) => s.duration);
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
   const isFree = accountTier === "free";
-  const [progressPct, setProgressPct] = useState(0);
+  const hairlineFillRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const el = hairlineFillRef.current;
+    if (!el) return;
+
     if (!currentTrack || !duration || isFree) {
-      setProgressPct(0);
+      el.style.transition = "none";
+      el.style.transform = "scaleX(0)";
       return;
     }
 
-    const sync = () => {
+    const sync = (disableTransition: boolean) => {
+      const target = hairlineFillRef.current;
+      if (!target) return;
       const pos = getPositionMs();
-      const pct = Math.max(0, Math.min(100, (pos / duration) * 100));
-      setProgressPct(pct);
+      const ratio = Math.max(0, Math.min(1, pos / duration));
+      target.style.transition = disableTransition ? "none" : "transform 300ms linear";
+      target.style.transform = `scaleX(${ratio})`;
     };
 
-    sync();
+    sync(true);
     if (isPaused) return;
-    const id = window.setInterval(sync, 1000);
+    const id = window.setInterval(() => sync(false), 1000);
     return () => window.clearInterval(id);
   }, [currentTrack, duration, isPaused, isFree, getPositionMs]);
 
@@ -63,6 +76,8 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
   return (
     <div
       data-testid="mobile-mini-player"
+      inert={isInert ? true : undefined}
+      aria-hidden={isInert ? true : undefined}
       className="lg:hidden shrink-0 px-2.5 pb-2 pt-1 bg-transparent z-(--z-chrome)"
     >
       <div className="relative overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-white/95 backdrop-blur-md shadow-[0_6px_20px_rgba(32,35,63,0.12)] flex items-center gap-2 pr-2">
@@ -73,8 +88,9 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
             aria-hidden="true"
           >
             <div
-              className="h-full bg-[var(--color-vibrant)] transition-[width] duration-300 ease-linear"
-              style={{ width: `${progressPct}%` }}
+              ref={hairlineFillRef}
+              className="h-full w-full origin-left bg-[var(--color-vibrant)]"
+              style={{ transform: "scaleX(0)" }}
             />
           </div>
         )}
@@ -90,7 +106,12 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
           }
           className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2 min-h-[58px] text-left cursor-pointer"
         >
-          <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-[var(--color-muted)] bg-[var(--color-light)] flex items-center justify-center shadow-2xs">
+          <div
+            ref={coverRef}
+            className={`w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-[var(--color-muted)] bg-[var(--color-light)] flex items-center justify-center shadow-2xs ${
+              isCoverHidden ? "opacity-0" : "opacity-100"
+            }`}
+          >
             {coverUrl && !imgError ? (
               <img
                 src={coverUrl}

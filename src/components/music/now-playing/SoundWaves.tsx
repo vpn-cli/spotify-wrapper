@@ -9,6 +9,7 @@ export interface SoundWavesProps {
   currentTrack: any;
   isPaused: boolean;
   likeTrigger?: number;
+  isPanelInactive?: boolean;
 }
 
 interface BarConfig {
@@ -38,6 +39,7 @@ export const SoundWaves = memo(function SoundWaves({
   currentTrack,
   isPaused,
   likeTrigger = 0,
+  isPanelInactive = false,
 }: SoundWavesProps) {
   const volume = usePlayerVolumeStore((s) => s.volume);
 
@@ -78,7 +80,7 @@ export const SoundWaves = memo(function SoundWaves({
 
     if (prevId && nextId && prevId !== nextId) {
       prevTrackIdRef.current = nextId;
-      if (!reducedMotion && !isDocHidden) {
+      if (!reducedMotion && !isDocHidden && !isPanelInactive) {
         setIsDipping(true);
         if (dipTimerRef.current) clearTimeout(dipTimerRef.current);
         dipTimerRef.current = setTimeout(() => {
@@ -92,13 +94,13 @@ export const SoundWaves = memo(function SoundWaves({
     return () => {
       if (dipTimerRef.current) clearTimeout(dipTimerRef.current);
     };
-  }, [currentTrack?.id, reducedMotion, isDocHidden]);
+  }, [currentTrack?.id, reducedMotion, isDocHidden, isPanelInactive]);
 
   // Like ripple trigger
   useEffect(() => {
     if (likeTrigger > 0 && likeTrigger !== prevLikeTriggerRef.current) {
       prevLikeTriggerRef.current = likeTrigger;
-      if (!reducedMotion && !isDocHidden) {
+      if (!reducedMotion && !isDocHidden && !isPanelInactive) {
         setIsRippling(true);
         if (rippleTimerRef.current) clearTimeout(rippleTimerRef.current);
         rippleTimerRef.current = setTimeout(() => {
@@ -106,10 +108,17 @@ export const SoundWaves = memo(function SoundWaves({
         }, 600);
       }
     }
-  }, [likeTrigger, reducedMotion, isDocHidden]);
+  }, [likeTrigger, reducedMotion, isDocHidden, isPanelInactive]);
 
   // Paused for 10 seconds: sticker r5c3 (56px) fades in, fades out on play
   useEffect(() => {
+    if (isPanelInactive) {
+      if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
+      setIsDipping(false);
+      setIsRippling(false);
+      setShowRestingSticker(false);
+      return;
+    }
     if (isPaused) {
       if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
       pauseTimerRef.current = setTimeout(() => {
@@ -123,7 +132,7 @@ export const SoundWaves = memo(function SoundWaves({
     return () => {
       if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
     };
-  }, [isPaused]);
+  }, [isPaused, isPanelInactive]);
 
   // Clean up timers on unmount
   useEffect(() => {
@@ -138,20 +147,23 @@ export const SoundWaves = memo(function SoundWaves({
   // - follows volume while playing (taller when louder: 0.35 to 1.0)
   // - sinks low (0.15) on pause or during track dip
   const effectiveVolumeLevel = 0.35 + (typeof volume === 'number' && !isNaN(volume) ? volume : 0.5) * 0.65;
-  const waveLevel = isPaused || isDipping ? 0.15 : effectiveVolumeLevel;
-  const isPausedAnim = isPaused || isDocHidden || reducedMotion;
+  const waveLevel = isPaused || isDipping || isPanelInactive ? 0.15 : effectiveVolumeLevel;
+  const isSuspended = isDocHidden || isPanelInactive;
+  const isPausedAnim = isPaused || isSuspended || reducedMotion;
 
   return (
     <>
       <div
-        className="soundwave-container absolute bottom-0 left-0 w-full h-1/2 flex items-end justify-between gap-1.5 px-3 pointer-events-none z-0 overflow-hidden"
+        className={`soundwave-container absolute bottom-0 left-0 w-full h-1/2 flex items-end justify-between gap-1.5 px-3 pointer-events-none z-0 overflow-hidden ${
+          isSuspended ? 'tab-hidden' : ''
+        }`}
         style={
           {
             '--wave-level': waveLevel,
             '--wave-speed': 1,
             transform: 'scaleY(var(--wave-level, 1))',
             transformOrigin: 'bottom center',
-            transition: 'transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+            transition: isPanelInactive ? 'none' : 'transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1)',
           } as React.CSSProperties
         }
       >
@@ -163,9 +175,9 @@ export const SoundWaves = memo(function SoundWaves({
                 isRippling ? 'is-rippling' : ''
               }`}
               style={{
-                animationName: isRippling ? undefined : config.keyframe,
-                animationDuration: isRippling ? undefined : `calc(${config.durationMs}ms / var(--wave-speed, 1))`,
-                animationDelay: isRippling ? undefined : `${config.delayMs}ms`,
+                animationName: isPanelInactive ? 'none' : isRippling ? undefined : config.keyframe,
+                animationDuration: isPanelInactive || isRippling ? undefined : `calc(${config.durationMs}ms / var(--wave-speed, 1))`,
+                animationDelay: isPanelInactive || isRippling ? undefined : `${config.delayMs}ms`,
                 animationTimingFunction: 'ease-in-out',
                 animationIterationCount: 'infinite',
                 animationPlayState: isPausedAnim ? 'paused' : 'running',

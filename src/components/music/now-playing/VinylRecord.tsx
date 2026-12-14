@@ -8,6 +8,9 @@ export interface VinylRecordProps {
   isPaused: boolean;
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   likeTrigger?: number;
+  isPanelInactive?: boolean;
+  morphTargetRef?: React.RefObject<HTMLDivElement | null>;
+  isRecordHidden?: boolean;
 }
 
 import {
@@ -22,7 +25,13 @@ export {
 type SleevePhase = 'idle' | 'slide-in' | 'slide-out';
 
 export const VinylRecord = memo(function VinylRecord({
-  currentTrack, isPaused, onAddMemory, likeTrigger = 0,
+  currentTrack,
+  isPaused,
+  onAddMemory,
+  likeTrigger = 0,
+  isPanelInactive = false,
+  morphTargetRef,
+  isRecordHidden = false,
 }: VinylRecordProps) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [displayTrack, setDisplayTrack] = useState(currentTrack);
@@ -47,7 +56,9 @@ export const VinylRecord = memo(function VinylRecord({
     if (typeof document === 'undefined') return;
     const handleVisibility = () => setIsDocHidden(document.hidden);
     document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
+    const isSuspended = isDocHidden || isPanelInactive;
+
+  return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
   // prefers-reduced-motion listener
@@ -57,7 +68,9 @@ export const VinylRecord = memo(function VinylRecord({
     setReducedMotion(mq.matches);
     const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
     mq.addEventListener?.('change', handler);
-    return () => mq.removeEventListener?.('change', handler);
+    const isSuspended = isDocHidden || isPanelInactive;
+
+  return () => mq.removeEventListener?.('change', handler);
   }, []);
 
   // Memory lookup using pre-loaded store data without fetching
@@ -79,7 +92,7 @@ export const VinylRecord = memo(function VinylRecord({
   };
 
   const startTransition = (target: any, isReconcile = false) => {
-    if (reducedMotion || (typeof document !== 'undefined' && document.hidden)) {
+    if (reducedMotion || isPanelInactive || (typeof document !== 'undefined' && document.hidden)) {
       snapToTrack(target);
       return;
     }
@@ -127,6 +140,11 @@ export const VinylRecord = memo(function VinylRecord({
       setIsFlipped(false);
     }
 
+    if (isPanelInactive) {
+      snapToTrack(next);
+      return;
+    }
+
     if (isMidAnimationRef.current) {
       if (next.id === targetTrackRef.current?.id || next.id === originTrackRef.current?.id) return;
       snapToTrack(next);
@@ -139,11 +157,20 @@ export const VinylRecord = memo(function VinylRecord({
     }
 
     startTransition(next, false);
-  }, [currentTrack?.id, reducedMotion]);
+  }, [currentTrack?.id, reducedMotion, isPanelInactive]);
+
+  useEffect(() => {
+    if (isPanelInactive) {
+      if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
+      setIsLikeReacting(false);
+    }
+  }, [isPanelInactive]);
 
   // Clean up timers on unmount
   useEffect(() => {
-    return () => {
+    const isSuspended = isDocHidden || isPanelInactive;
+
+  return () => {
       if (sleeveTimerRef.current) clearTimeout(sleeveTimerRef.current);
       if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
     };
@@ -153,7 +180,7 @@ export const VinylRecord = memo(function VinylRecord({
   useEffect(() => {
     if (likeTrigger > 0 && likeTrigger !== prevLikeTriggerRef.current) {
       prevLikeTriggerRef.current = likeTrigger;
-      if (!reducedMotion && !isDocHidden) {
+      if (!reducedMotion && !isDocHidden && !isPanelInactive) {
         setIsLikeReacting(true);
         if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
         likeTimerRef.current = setTimeout(() => {
@@ -161,7 +188,7 @@ export const VinylRecord = memo(function VinylRecord({
         }, LIKE_REACTION_DURATION_MS);
       }
     }
-  }, [likeTrigger, reducedMotion, isDocHidden]);
+  }, [likeTrigger, reducedMotion, isDocHidden, isPanelInactive]);
 
   const getArtUrl = (t: any) =>
     t?.album?.images?.[0]?.url ||
@@ -190,6 +217,8 @@ export const VinylRecord = memo(function VinylRecord({
       : sleevePhase === 'slide-out'
       ? 'vinyl-slide-to-center'
       : '';
+
+  const isSuspended = isDocHidden || isPanelInactive;
 
   return (
     <div
@@ -235,46 +264,53 @@ export const VinylRecord = memo(function VinylRecord({
         </div>
       </div>
 
-      {/* Record Container */}
+      {/* Transform-free morph target wrapper around circular record container */}
       <div
-        className={`relative w-4/5 h-4/5 z-10 vinyl-perspective ${recordSlideClass} ${
-          isDocHidden ? 'tab-hidden' : ''
+        ref={morphTargetRef}
+        className={`relative w-4/5 h-4/5 z-10 ${
+          isRecordHidden ? 'opacity-0' : 'opacity-100 transition-opacity duration-100'
         }`}
       >
-        {/* 3D Flipper */}
+        {/* Record Container */}
         <div
-          className={`w-full h-full relative vinyl-flipper ${
-            isFlipped ? 'vinyl-flipped' : ''
+          className={`relative w-full h-full vinyl-perspective ${recordSlideClass} ${
+            isSuspended ? 'tab-hidden' : ''
           }`}
         >
-          {/* Side A: Front Face (Real Button) */}
-          <button
-            type="button"
-            inert={isFlipped ? true : undefined}
-            aria-hidden={isFlipped ? true : undefined}
-            onClick={() => setIsFlipped(true)}
-            data-cursor="music"
-            aria-label={
-              currentMemory
-                ? 'Flip record to side B to view memory'
-                : 'Flip record to side B to add a memory'
-            }
-            title={
-              currentMemory
-                ? 'Flip record to side B to view memory'
-                : 'Flip record to side B to add a memory'
-            }
-            className="w-full h-full rounded-full cursor-pointer relative vinyl-face focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] transition-transform duration-300 hover:scale-[1.03] active:scale-95"
+          {/* 3D Flipper */}
+          <div
+            className={`w-full h-full relative vinyl-flipper ${
+              isFlipped ? 'vinyl-flipped' : ''
+            }`}
           >
-            {/* Album Cover disc */}
-            <img
-              src={albumArtUrl}
-              alt="Album Cover"
-              onError={() => markBroken(rawAlbumArtUrl)}
-              className={`w-full h-full object-cover rounded-full shadow-[0_8px_24px_rgba(255,105,180,0.5)] border-4 border-[#FFFFFF] origin-center ${
-                !isPaused && !isDocHidden && !isFlipped ? 'vinyl-spin-running' : ''
-              }`}
-            />
+            {/* Side A: Front Face (Real Button) */}
+            <button
+              type="button"
+              inert={isFlipped ? true : undefined}
+              aria-hidden={isFlipped ? true : undefined}
+              onClick={() => setIsFlipped(true)}
+              data-cursor="music"
+              aria-label={
+                currentMemory
+                  ? 'Flip record to side B to view memory'
+                  : 'Flip record to side B to add a memory'
+              }
+              title={
+                currentMemory
+                  ? 'Flip record to side B to view memory'
+                  : 'Flip record to side B to add a memory'
+              }
+              className="w-full h-full rounded-full cursor-pointer relative vinyl-face focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] transition-transform duration-300 hover:scale-[1.03] active:scale-95"
+            >
+              {/* Album Cover disc */}
+              <img
+                src={albumArtUrl}
+                alt="Album Cover"
+                onError={() => markBroken(rawAlbumArtUrl)}
+                className={`w-full h-full object-cover rounded-full shadow-[0_8px_24px_rgba(255,105,180,0.5)] border-4 border-[#FFFFFF] origin-center ${
+                  !isPaused && !isSuspended && !isFlipped ? 'vinyl-spin-running' : ''
+                }`}
+              />
 
             {/* Center Spindle Label */}
             <div
@@ -388,6 +424,7 @@ export const VinylRecord = memo(function VinylRecord({
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

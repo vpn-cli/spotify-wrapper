@@ -13,4 +13,22 @@ export const exitTween: Transition = {
   ease: [0.32, 0.72, 0, 1],
 };
 
-export const stagger = { each: 0.04, maxItems: 8 } as const;
+export const sheetFade: Transition = {
+  type: "tween",
+  duration: 0.15,
+  ease: [0.2, 0.8, 0.2, 1],
+};
+
+export const reducedFade: Transition = {
+  type: "tween",
+  duration: 0.15,
+  ease: "linear",
+};
+
+export const morphCrossfade: Transition = {
+  type: "tween",
+  duration: 0.1,
+  ease: "easeOut",
+};
+
+export const stagger = { each: 0.04, maxItems: 8, sheetInitialDelay: 0.08 } as const;

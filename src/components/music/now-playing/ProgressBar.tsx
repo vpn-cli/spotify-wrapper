@@ -38,11 +38,12 @@ export interface ProgressBarProps {
   getPositionMs: () => number;
   onSeek: (positionMs: number) => void;
   onDragSeek: (newPosMs: number) => void;
+  isActive?: boolean;
 }
 
 export const ProgressBar = memo(
   forwardRef<ProgressBarHandle, ProgressBarProps>(function ProgressBar(
-    { getPositionMs, onSeek, onDragSeek },
+    { getPositionMs, onSeek, onDragSeek, isActive = true },
     ref
   ) {
     const duration = useSpotifyPlayerStore((s) => s.duration);
@@ -222,9 +223,13 @@ export const ProgressBar = memo(
 
     // Update numeric time label, and progress bar ~4 times a second in rAF loop
     useEffect(() => {
+      if (!isActive) return;
+
       let frameId: number;
       let lastAriaUpdate = 0;
       let lastProgressUpdate = 0;
+
+      renderProgress(getPositionMs(), true);
 
       const updateClock = () => {
         if (!isPausedRef.current && !isDraggingRef.current) {
@@ -264,7 +269,7 @@ export const ProgressBar = memo(
 
       frameId = requestAnimationFrame(updateClock);
       return () => cancelAnimationFrame(frameId);
-    }, [getPositionMs, renderProgress]);
+    }, [isActive, getPositionMs, renderProgress]);
 
     return (
       <div className="w-full flex flex-col gap-1 mt-4 group/slider">
@@ -278,7 +283,7 @@ export const ProgressBar = memo(
           tabIndex={0}
           data-cursor="grab"
           data-precision="true"
-          className="w-full h-8 min-h-[32px] relative flex items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
+          className="w-full h-8 min-h-[32px] relative flex items-center cursor-pointer touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}

@@ -71,11 +71,14 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
 
   const progressBarRef = useRef<ProgressBarHandle>(null);
   const lyricsViewRef = useRef<LyricsViewHandle | null>(null);
+  const miniCoverRef = useRef<HTMLDivElement | null>(null);
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
+  const [isSheetSettledOpen, setIsSheetSettledOpen] = useState(false);
   const isMobile = useIsMobile();
-  const shouldPauseAmbient = isMobile && (isMobilePlayerOpen || showLyrics);
+  const isMobileSheetBlocking = isMobile && isSheetSettledOpen;
+  const shouldPauseAmbient = isMobile && (isSheetSettledOpen || showLyrics);
 
   useEffect(() => {
     onAmbientPausedChange?.(shouldPauseAmbient);
@@ -219,6 +222,7 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
         <PlayerHeader
           onGoHome={onGoHome} searchQuery={globalSearch}
           onSearchChange={handleSearchChange} onClearSearch={handleClearSearch}
+          isInert={isMobileSheetBlocking}
         />
 
         {/* Main Body */}
@@ -229,7 +233,13 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
           />
 
           {/* Main Content Area */}
-          <div className="mw-content-column flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]">
+          <div
+            inert={isMobileSheetBlocking ? true : undefined}
+            aria-hidden={isMobileSheetBlocking ? true : undefined}
+            className={`mw-content-column flex-1 min-w-0 ${
+              isMobileSheetBlocking ? 'overflow-hidden touch-none' : 'overflow-y-auto'
+            } p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]`}
+          >
             <div
               key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}`}
               className="mw-view-enter flex flex-col gap-6 flex-1 min-h-0"
@@ -352,6 +362,8 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
             onOpenAlbum={(id) => { setIsMobilePlayerOpen(false); openAlbum(id); }}
             isMobileOpen={isMobilePlayerOpen}
             onMobileClose={() => setIsMobilePlayerOpen(false)}
+            miniCoverRef={miniCoverRef}
+            onSheetSettledOpenChange={setIsSheetSettledOpen}
           />
 
           {/* Lyrics View Overlay */}
@@ -375,12 +387,15 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
           isSaved={isSaved}
           toggleSaveTrack={toggleSaveTrack}
           getPositionMs={getPositionMs}
+          coverRef={miniCoverRef}
+          isInert={isMobileSheetBlocking}
         />
         <MobileBottomNav
           activeTab={activeTab}
           onNavigate={navigate}
           onOpenPlaylist={openPlaylist}
           onCreatePlaylist={handleCreatePlaylist}
+          isInert={isMobileSheetBlocking}
         />
 
         <QueueModal
