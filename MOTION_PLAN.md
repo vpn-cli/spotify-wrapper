@@ -1,0 +1,260 @@
+MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
+
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v2: rewritten after the Phase 0 audit. The phases are renumbered, and your Phase 0 questions are answered below.
+
+Ground rules (apply to every phase)
+Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
+One phase at a time on branch feat/mobile-motion (create it from main at the start of Phase 1, and commit this file there). Commit at the end of each phase as motion: phase N – <summary>. Don't merge into main or push unless told to.
+Mobile first, desktop untouched. Everything targets < lg (1024px) unless a phase says otherwise. Desktop layouts and the docked NowPlayingPanel must look and behave exactly as before.
+Keep what already works. Don't change existing CSS animations (vinyl spin, flip and sleeve; SoundWaves EQ bars; lyrics word-wipe; LikeButton star, sparkles and Snoopy; .mw-card and .mw-row micro-interactions; HelloKittyCursor) unless a phase says so. New motion wraps these elements and doesn't replace them.
+New animations use only transform and opacity. Don't animate height, width, top/left, filter, box-shadow or backdrop-filter.
+Reduced motion is mandatory. Every new animation needs a prefers-reduced-motion path: a short opacity fade or no animation. Gestures still work; they just don't spring.
+Use the shared tokens: motion presets in src/lib/motion/ and the z-index scale in globals.css (both created in Phase 2). Don't put spring values, easings or z-index numbers directly in components.
+Where to test:
+Screenshots and E2E tests: Playwright against the dev server in mock mode, using the config from Phase 1.
+Performance traces: a production build in live mode (npm run build && npm run start, at http://127.0.0.1:3000). Dev-mode traces aren't representative.
+Bundle size: use the Phase 0 method: the gzipped total of the client JS chunks that the built index.html for / references. Next 16.3 no longer prints First Load JS.
+Verify, then report. Each phase ends with its Verify checks and a report in this format:
+Files changed: one line each, saying what changed and why
+Verification: trace observations, screenshots, tests run and their results, bundle size vs. MOTION_BASELINE.md
+Didn't match the plan: anything in the code that differed from this document
+Open questions: decisions you need from me
+Decisions already made
+
+Don't swap these out. If one causes a real problem, flag it in your report.
+
+Job	Choice	Notes
+Component animation engine	motion (motion/react)	Exit animations, shared-element morphs (layoutId) and drag with momentum. Load it via LazyMotion and use m.* components.
+Bottom sheets & modals	@base-ui/react, used directly: Drawer below sm, Dialog at sm and up	Don't set up shadcn. Don't add Vaul.
+Tab & detail transitions	React <ViewTransition>	Already works in the app through Next's bundled React 19.3 canary. Phase 2 bumps react and react-dom to 19.3.x so Vitest gets the same API.
+GSAP	Remove it in Phase 2	It's used once, and the inline transform it leaves behind traps every fixed overlay (see findings).
+Animated numbers	@number-flow/react	For the FrequenciesSection stats.
+Haptics	navigator.vibrate, feature-detected, Android only	Don't add a library.
+Not using	Vaul, Rive, Lenis or any smooth-scroll library, Magic UI, shadcn	Keep native momentum scrolling.
+Upgrade path (ask first)	Silk (@silk-hq/components)	Only if Base UI sheets don't feel good enough.
+Phase 0 findings (facts later phases rely on)
+Stack:
+Next 16.3.5 (Turbopack).
+react and react-dom are 19.2.8 in package.json, but the App Router runs Next's bundled React 19.3 canary, which includes ViewTransition. node_modules/react doesn't have it, so Vitest doesn't either.
+@types/react 19.3.3, Tailwind 4.3.5, npm.
+No animation, gesture or sheet libraries; no shadcn. src/components/ui/ contains only the cursor components.
+All open and navigation state is local useState:
+useMusicNavigation.ts: activeTab and the selected playlist, album and artist IDs
+SpotifyPlayerUI.tsx: isMobilePlayerOpen, showLyrics and every modal's state
+MobileBottomNav.tsx: isMoreOpen
+LyricsView.tsx: isAddLyricsOpen
+VibesSection.tsx: selectedVibeId
+NowPlayingPanel is one always-mounted component that switches between docked (lg+) and the mobile sheet with a class toggle. The mobile sheet scrolls itself (overflow-y-auto), and QueuePanel has its own inner scroll list.
+MobileMiniPlayer is always mounted (z-30), including while the sheet is open.
+Drags inside the sheet:
+ProgressBar: pointer events plus pointer capture, with no touch-action set
+Volume: an <input type="range">
+QueuePanel reorder: HTML5 drag-and-drop
+GSAP is used only in MusicWorld.tsx (the mount entrance) and mocked in MusicWorldSwitch.test.tsx. It leaves an inline transform on SpotifyPlayerUI's root, which traps every position: fixed overlay inside that element's stacking context.
+z-index is ad hoc. Almost every overlay is z-50, FreeTierNotice (z-40) collides with NowPlayingPanel (z-40), and MemoryEditorModal is z-[100]. FreeTierNotice also sits at bottom-14 without clearing the mini-player or the safe area.
+Scrolling: the root is h-[100dvh] overflow-clip, .mw-content-column is the page's scroll container, and there's no scroll lock anywhere.
+PlayerHeader: a fixed h-14 plus pt-[env(safe-area-inset-top)] shrinks its usable height on notched iPhones.
+Duplicates: the same track, album or memory can appear several times on one screen.
+Cards:
+Shared components exist (AlbumCard, ArtistCard, PlaylistCard, MediaRow, MemoryCard), but not every screen uses them.
+HomeTab uses inline mw-card buttons, and PlaylistsTab uses MediaRow with PlaylistCover.
+Mock mode works only in dev (NODE_ENV !== 'production' and SPOTIFY_LIVE !== '1'), and .env.local sets SPOTIFY_LIVE=1.
+JS baseline for /: 299.79 kB gzip (1042.59 kB raw) across 11 chunks.
+Traces: all four timed out (dev server, live mode, reload at 4× throttle).
+Answers to your Phase 0 questions
+Traces: retry them in Phase 1 against a production build (see rule 8). Dev mode and a reload under 4× throttle are the likely cause of the timeout. For traces (b)–(d), don't reload: start the trace on the already-loaded page. If (a) times out again, record it at 2× throttle and say so.
+Artwork morph target: a new transform-free wrapper around the circular record container, outside .vinyl-perspective, so the mini-player cover turns into the record. Its border radius animates from the cover's rounded corners to a full circle. Don't use the whole stage, or the SoundWaves bars would scale with it.
+Branch and Playwright: yes. Create feat/mobile-motion, and run Playwright's webServer with SPOTIFY_LIVE=0 on its own port (3100) with reuseExistingServer: false, so tests can never hit a live-mode server.
+Phase 1 — Test harness + baseline (no app code changes)
+
+Goal: "before" screenshots and real performance numbers, with zero changes to app source.
+
+Create the branch and commit this file to it.
+Install @playwright/test as a dev dependency, plus the Chromium and WebKit browsers.
+playwright.config.ts:
+webServer runs the dev server on port 3100 with SPOTIFY_LIVE=0; baseURL: http://localhost:3100; reuseExistingServer: false.
+Projects: iphone (devices['iPhone 15']), pixel (devices['Pixel 7']), iphone-reduced (iPhone 15 with reducedMotion: 'reduce') and desktop (Chromium, 1440×900).
+Put the specs in e2e/. Make sure Vitest's include pattern doesn't pick them up, and add Playwright's output folders to .gitignore.
+Mock state: check that mock mode renders a track with cover art, so Now Playing and Lyrics have content. If a deterministic state needs setup, use the existing mock tooling. Don't modify mock code without asking.
+Baseline toHaveScreenshots:
+Home
+Now Playing open (mobile)
+More drawer open
+QueueModal open
+Lyrics open (mobile)
+Memories grid
+Mix
+desktop Home with the docked panel
+
+For stable screenshots, wait for document.fonts.ready and images, and mask anything that changes on its own: progress bar, timestamps, floating notes, hero slideshow, vinyl and EQ bars.
+
+Traces: rerun Phase 0's traces (a)–(d), following answer 1 above.
+MOTION_BASELINE.md: write one with the trace results, the bundle baseline (299.79 kB gzip, re-measured on this branch) and the screenshot list. Every later phase compares against this file.
+
+Verify: git diff main --stat touches no files under src/ (only test config, e2e/, package.json, the lockfile, .gitignore and the two .md files). Vitest still passes, and Playwright passes on all four projects.
+
+Phase 2 — Foundation + layout bug fixes
+
+Goal: infrastructure in place, with GSAP's stacking trap and the z-index collisions fixed. Nothing should change visually apart from the specific bug fixes listed here.
+
+Install motion and @base-ui/react.
+Bump React: update react and react-dom to the latest 19.3.x so Vitest gets ViewTransition. If npm reports a peer conflict with Next 16.3.5, stop and report. Then run Vitest.
+src/lib/motion/presets.ts, typed with Motion's Transition type. These values are starting points; all tuning happens in this file.
+ts
+export const spring = {
+  snappy:  { type: "spring", visualDuration: 0.22, bounce: 0.12 }, // pills, toggles, small UI
+  sheet:   { type: "spring", visualDuration: 0.38, bounce: 0.06 }, // sheets, full-screen panels
+  playful: { type: "spring", visualDuration: 0.5,  bounce: 0.28 }, // stickers, likes, kawaii accents
+};
+export const exitTween = { type: "tween", duration: 0.2, ease: [0.32, 0.72, 0, 1] };
+export const stagger = { each: 0.04, maxItems: 8 };
+MotionProvider (client component), mounted in layout.tsx inside the existing providers. It should:
+Wrap the app in LazyMotion, loading the domMax features asynchronously, with strict on.
+Wrap that in MotionConfig reducedMotion="user".
+From here on, use m.* components only, never motion.*.
+Mobile breakpoint hook: add an SSR-safe hook for < lg that causes no hydration mismatch, or reuse one if it already exists.
+Remove GSAP:
+Rebuild the MusicWorld.tsx entrance with Motion: fade in, rise 20px, a spring with a slight overshoot (≈ visualDuration: 0.6, bounce: 0.2), and no animation under reduced motion.
+After the entrance finishes, SpotifyPlayerUI's root must have computed transform: none. Check this in the browser, because it's what un-traps the fixed overlays.
+Remove gsap from the dependencies and update the mock in MusicWorldSwitch.test.tsx.
+z-index scale: define CSS variables in globals.css, use them through Tailwind v4 (e.g. z-(--z-modal)), and replace the hard-coded z-index values on every overlay and bar:
+Token	Value	Used by
+--z-content	10	content column
+--z-chrome	30	PlayerHeader, MobileMiniPlayer, MobileBottomNav
+--z-banner	35	FreeTierNotice, Reconnecting/Error pills, SpotifyRestingBanner
+--z-player-sheet	40	mobile NowPlayingPanel
+--z-overlay	50	LyricsView (mobile), More drawer
+--z-modal	60	Queue, MemoryEditor, AddToPlaylist, CreatePlaylist, RemovePlaylist and AddLyrics modals
+--z-popover	70	TrackActionsMenu, VolumePopover
+--z-blocking	90	Connect Spotify / Session Expired modal
+
+The cursor stays topmost, as it is now. If a component needs a different order than this table, report it rather than inventing a new level. Include a before → after table for each component in your report.
+
+FreeTierNotice: position it so it clears the mini-player, the bottom nav and env(safe-area-inset-bottom). Explain how you calculated the offset.
+PlayerHeader: make its total height 56px + env(safe-area-inset-top), so the usable area stays 56px on notched iPhones, and confirm the content below is offset by the same amount.
+
+Verify:
+
+Playwright matches the baselines. Only a FreeTierNotice screenshot may change; report it if so.
+Vitest passes, and the root's computed transform is none.
+Report the bundle change vs. the baseline, then re-run trace (a).
+Phase 3 — Now Playing sheet (the hero interaction)
+
+Goal: below lg, tapping MobileMiniPlayer opens the full Now Playing sheet while the cover flies up and turns into the spinning record. Dragging the sheet down sends it back.
+
+Split the rendering:
+The docked panel (lg+) stays exactly as it is today and stays always mounted.
+The mobile sheet (< lg) is a separate instance rendered only while open, inside AnimatePresence.
+Share the inner content between the two; don't duplicate code. Only the sheet instance gets layoutIds.
+If the viewport crosses into lg while the sheet is open, close it.
+Report any side effects of the sheet remounting on each open (VinylRecord entrance replaying, queue scroll resetting, and so on).
+The morph:
+Give the mini-player's cover wrapper (w-11 h-11 rounded-xl) and the new transform-free record wrapper the same layoutId="np-artwork".
+Set borderRadius through style on both (from the cover's radius to 50%) so Motion corrects it during the animation.
+Add layoutRoot to the fixed sheet container, and to the mini-player if it's position: fixed.
+The mini-player stays mounted, so Motion will crossfade the two covers. That's expected, but check that the mini cover doesn't show twice or stay visible on top after the morph.
+If NowPlayingPanel re-renders often during playback, use layoutDependency tied to the open state so Motion doesn't re-measure on every render.
+Choreography:
+While the morph runs, don't transform the sheet container itself (no y slide on the parent). Motion's layout measurement doesn't account for non-layout transforms on ancestors, so the artwork would drift.
+Instead, the sheet surface fades in (about 150ms) and the artwork flies in with spring.sheet. The other sections (header, meta, ProgressBar, controls, queue) each rise 12px and fade in, starting after about 80ms with a 40ms stagger.
+Exit reverses this: the sections fade out, the artwork flies back into the mini cover and the surface fades.
+Fallback: if the artwork still drifts or jumps, replace the layoutId morph with a manual FLIP: a temporary position: fixed cover image that flies between the two measured rectangles. Tell me if you do.
+Drag to dismiss:
+Add a visible grab handle above the header. Dragging starts only from the handle and header area: use useDragControls with dragListener={false}.
+Use drag="y". The sheet can't go above its open position and resists elastically downward. Moving the container is fine during a drag, because no layout animation is running then.
+Dismiss when the sheet is dragged past about 25% of the viewport height, or released moving down faster than about 500 px/s. Otherwise spring back with spring.sheet.
+While the sheet is dragged, fade the surface and scale the artwork slightly in proportion, using motion values rather than React state.
+On a drag dismissal, the exit must start from where the sheet is, not jump back to the top first. If it jumps, make drag dismissals slide the sheet off-screen with exitTween and skip the artwork fly-back, and tell me.
+Touch handling: set touch-action: none on the handle and on ProgressBar's track (it has none today), and overscroll-behavior: contain on the sheet's scroll areas.
+Queue reorder: check whether HTML5 drag-and-drop works on touch at all. Just report; the arrow buttons are the fallback.
+The existing Minimize (ChevronDown) button must keep working, using the same exit animation.
+Background: while the sheet is open, make the main column inert (no focus, no interaction) and stop .mw-content-column from scrolling behind it.
+Reduced motion: open and close become a 150ms opacity fade with no morph. Drag-to-dismiss still works, without spring overshoot.
+Desktop (lg+): unchanged. No drag and no morph; confirm this.
+
+Verify:
+
+Trace: production build, 390×844, 4× throttle. Record open → drag-dismiss → open → Minimize button, and compare against baseline (b).
+If you see jank, suspect the backdrop-blur on MobileMiniPlayer and MobileBottomNav and the ambient layer first. Report what you find; don't change them in this phase.
+Manual checks:
+a fast flick down
+a slow drag released halfway (it should spring back)
+scrubbing the ProgressBar (the sheet must not move)
+scrolling the queue and the sheet (the sheet must not move)
+resizing across lg while the sheet is open
+Playwright: update only the Now Playing baselines.
+Recording: attach a browser recording of the interaction.
+Phase 4 — Sheets & overlays
+
+Goal: every bottom sheet and modal animates in and out, and can be swiped away on mobile.
+
+Shared ResponsiveSheet:
+Base UI Drawer below sm, Base UI Dialog at sm and up.
+Props: open, onOpenChange, title, children and optional snapPoints. Use the z tokens.
+Animation: enter and exit through data-starting-style and data-ending-style, using CSS transitions on transform and opacity only. Use easing cubic-bezier(0.32, 0.72, 0, 1): about 400ms in and about 250ms out. The backdrop fades.
+Portal check: Base UI renders into a portal on <body>, outside SpotifyPlayerUI. Check that theme classes, fonts or CSS variables applied on SpotifyPlayerUI's root still reach the portaled content (the palette variables live on :root, so those should be fine). Report anything that's lost.
+Migrate the shell only, one at a time. Keep each component's content and logic. Components that currently return null when closed become controlled through open. Order:
+More drawer (MobileBottomNav)
+QueueModal
+MemoryEditorModal
+AddToPlaylistModal, keeping its internal switch to the CreatePlaylist form inside one sheet rather than closing one sheet and opening another
+CreatePlaylistModal
+RemovePlaylistModal
+AddLyricsModal
+
+For QueueModal, try snap points at half and full height. If queue reorder conflicts with swipe-to-dismiss, mark the list with data-base-ui-swipe-ignore and tell me.
+
+On-screen keyboard: MemoryEditorModal, CreatePlaylistModal and AddLyricsModal have text inputs. On iOS the sheet must stay above the keyboard without jumping. Test it and report what you saw.
+Stacking: AddToPlaylistModal can open from TrackActionsMenu inside the Now Playing sheet. Check Base UI's docs for nested dialogs and drawers, then make sure z-index, focus, Escape and close order are all correct. Explain how you handled it.
+Background scroll: the page scrolls in .mw-content-column, not on <body>, so a document-level scroll lock doesn't cover it. Make sure the background can't scroll or rubber-band behind open sheets on iOS, and explain how.
+LyricsView below lg is already conditionally rendered. Wrap it in AnimatePresence: enter with a 24px rise and fade (spring.sheet), exit with exitTween. Don't change its desktop behavior, its scroll or the "Back to now" logic.
+TrackActionsMenu is conditionally rendered and currently pops. Give it a fast fade-and-scale in and out (≤150ms) with AnimatePresence. VolumePopover already has transitions; leave it alone.
+Accessibility: focus trap, Escape to close, focus returning to the trigger, and an accessible title on each sheet. Report whether the Android back gesture closes the sheet or navigates away. Don't change that behavior yet.
+
+Verify: trace the More drawer and QueueModal opening and closing and compare with baseline (d). Update Playwright baselines only for the sheets you changed, and run the manual keyboard, stacking and background-scroll checks above.
+
+Phase 5 — Navigation: tabs, details, indicators, lists
+Transitions: in useMusicNavigation.ts, wrap the state setters (activeTab and the selected playlist, album and artist IDs) in startTransition, so it happens in one place. Do the same for selectedVibeId in VibesSection.
+Tab switches:
+Wrap the keyed view in .mw-content-column in <ViewTransition>, with a short custom animation defined through CSS view-transition classes: fade plus a 6–8px rise, ≤220ms.
+Keep the current scroll-position behavior on tab change.
+Once this works, remove .mw-view-enter from the wrapper. Grep before deleting the CSS class.
+Persistent elements must not flash. PlayerHeader, MobileMiniPlayer, MobileBottomNav, PaletteBackground and the ambient layer must stay completely still during tab transitions. Check this with a recording. Fix it either by giving them their own view-transition names or by excluding them, whichever is cleaner, and explain your choice.
+Card-to-detail morphs:
+Playlist covers (HomeTab Continue Listening, MixSection Your Playlists, PlaylistsTab rows) → PlaylistHeader
+Artist images (MixSection Top Artists, SearchResults) → ArtistHeader
+Album art (ArtistDetail albums, SearchResults) → AlbumHeader
+Vibe cards → the vibe detail header
+
+The same item can appear several times on one screen, so give a view-transition name only to the card that was tapped (record which one in navigation state) and to the matching header. Never name every card. Going back morphs into that same card if it's still on screen; otherwise it just uses the tab fade.
+
+Indicators: the MobileBottomNav active pill and the SegmentedControl indicator glide between items using a shared layoutId and spring.snappy. Keep them out of the view transition; see item 3.
+Staggered entrances in HomeTab (Continue Listening, Recently Played), MixSection, the VibesSection grid, MemoriesSection and PlaylistsTab rows:
+Items rise and fade in using stagger.each, for the first stagger.maxItems visible items only. Later items appear without animation.
+Animate only on the tab's first mount, not when TanStack Query refetches or the list re-renders.
+MemoryCard keeps its tilt (--memory-tilt): animate a wrapper, not the card itself.
+Speed: keep every navigation transition at or under 250ms. React waits for a running view transition to finish before it starts the next one, so test rapid tab taps specifically and report whether they feel laggy.
+
+Verify:
+
+Traces: five fast tab switches in a row; card → detail → back for a playlist, an artist, an album and a vibe.
+Tests: Vitest passes (it now has ViewTransition). The full Playwright suite passes, and the iphone-reduced project shows no movement.
+Phase 6 — Polish & performance budget
+FrequenciesSection: show the stat numbers with @number-flow/react, respecting reduced motion.
+Ambient layer below lg:
+Cut the floating notes from 25 to about 8.
+Pause the notes and the orb pulse while Now Playing or LyricsView is open.
+Fix the rotation bug: set each note's random tilt with the CSS rotate property instead of transform: rotate(), so the tilt stops being overwritten by animate-float's transform.
+Blur cost: in a throttled production trace, measure the blur-[100px] orbs and the backdrop-blur on MobileMiniPlayer, MobileBottomNav, PlayerHeader and the modals. If they're a measurable cost, propose cheaper mobile options (a more opaque surface, a smaller radius, a pre-blurred image) but don't apply them yet.
+"Connect Spotify" flash: under slow CPUs, the Connect overlay flashes before /api/spotify/session resolves. Show the normal shell (skeletons are fine) until the session check finishes, and show Connect only once the user is confirmed signed out. Keep the logic change minimal, and explain it.
+Android haptics:
+Add a tiny haptic() helper that calls navigator.vibrate(8) only when the API exists.
+Fire it on: Like toggle, a sheet snapping or dismissing, and play/pause. Never fire it on scroll.
+It does nothing on iOS, and that's expected.
+Bundle: compare with MOTION_BASELINE.md, list what grew and why, and list the five largest chunks for / and what's in them. Just report; the existing ~300 kB gzip is already heavy for phones, and I'll decide later whether to tackle it.
+
+Verify: repeat all four baseline traces on a production build and give me a side-by-side table (baseline vs. now). The full Playwright suite must pass on all four projects.
+
+After Phase 6 (for me, not the agent)
+
+Test on a real iPhone in Safari and as the installed PWA, plus a mid-range Android phone. Cover the sheet drag, the cover-to-record morph, the keyboard in the modals, rapid tab switching and the card-to-detail morphs. Playwright's WebKit isn't the same as iOS Safari.
