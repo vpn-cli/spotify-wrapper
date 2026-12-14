@@ -31,4 +31,16 @@ export const morphCrossfade: Transition = {
   ease: "easeOut",
 };
 
+export const popoverIn: Transition = {
+  type: "tween",
+  duration: 0.14,
+  ease: [0.2, 0.8, 0.2, 1],
+};
+
+export const popoverOut: Transition = {
+  type: "tween",
+  duration: 0.12,
+  ease: [0.32, 0.72, 0, 1],
+};
+
 export const stagger = { each: 0.04, maxItems: 8, sheetInitialDelay: 0.08 } as const;

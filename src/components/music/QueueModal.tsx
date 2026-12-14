@@ -344,7 +344,7 @@ function QueueModalContent({
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Search tracks or artists..."
               aria-label="Search tracks or artists"
-              className="bg-white border border-[var(--color-muted)] focus:border-[var(--color-vibrant)] rounded-full px-3 py-1.5 pl-7 text-base sm:text-meta text-[var(--color-dark)] placeholder-[var(--color-dark)] opacity-80 outline-none font-pixel w-full sm:w-60 transition-all shadow-2xs"
+              className="bg-white border border-[var(--color-muted)] focus:border-[var(--color-vibrant)] rounded-full px-3 py-1.5 pl-7 text-base sm:text-meta pointer-coarse:text-base text-[var(--color-dark)] placeholder-[var(--color-dark)] opacity-80 outline-none font-pixel w-full sm:w-60 transition-all shadow-2xs"
             />
             <SearchIcon size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
             {searchFilter && (

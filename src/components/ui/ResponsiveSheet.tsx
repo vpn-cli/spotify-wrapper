@@ -59,7 +59,7 @@ export interface ResponsiveSheetProps {
   nestedOverlays?: React.ReactNode;
 }
 
-const SHEET_EASE = "ease-[cubic-bezier(0.32,0.72,0,1)]";
+const SHEET_EASE = "ease-(--ease-sheet)";
 
 const Z_CLASSES: Record<"modal" | "overlay", string> = {
   modal: "z-(--z-modal)",

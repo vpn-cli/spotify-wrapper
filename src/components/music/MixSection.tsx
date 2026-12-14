@@ -121,7 +121,7 @@ export function MixSection({
               value={mixSearch}
               onChange={(e) => setMixSearch(e.target.value)}
               placeholder="Search tracks or artists in your mix..."
-              className="w-full bg-white border border-[var(--color-muted)] rounded-xl px-3 py-1.5 min-h-[32px] font-pixel text-meta text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-vibrant)]"
+              className="w-full bg-white border border-[var(--color-muted)] rounded-xl px-3 py-1.5 min-h-[32px] font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-vibrant)]"
             />
           </div>
         )}

@@ -65,6 +65,8 @@
   --motion-slow: 240ms;
   --motion-burst: 400ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --mobile-bottom-offset: 0px;
   --row-hover: color-mix(in srgb, var(--color-dark) 7%, transparent);
 
   --z-content: 10;
