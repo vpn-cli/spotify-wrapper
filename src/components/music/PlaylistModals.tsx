@@ -6,33 +6,80 @@ import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 import { PlusIcon, MusicNoteIcon } from './icons';
 
 interface AddToPlaylistModalProps {
-  trackUri: string;
+  trackUri: string | null;
   onClose: () => void;
+  finalFocus?: React.RefObject<HTMLElement | null>;
 }
 
-export function AddToPlaylistModal({ trackUri, onClose }: AddToPlaylistModalProps) {
+export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlaylistModalProps) {
   const { data: playlists = [], isLoading } = usePlaylists();
   const { addItems } = usePlaylistMutations();
+  const { open, value: activeTrackUri, onOpenChangeComplete } = useRetainedValue(trackUri);
   const [isCreating, setIsCreating] = useState(false);
+  const [isPending, setIsPending] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const createBtnRef = useRef<HTMLButtonElement>(null);
+  const prevIsCreatingRef = useRef(false);
+
+  useEffect(() => {
+    if (!open) {
+      prevIsCreatingRef.current = false;
+      return;
+    }
+    const wasCreating = prevIsCreatingRef.current;
+    prevIsCreatingRef.current = isCreating;
+
+    if (!wasCreating && isCreating) {
+      requestAnimationFrame(() => {
+        nameInputRef.current?.focus();
+      });
+    } else if (wasCreating && !isCreating) {
+      requestAnimationFrame(() => {
+        createBtnRef.current?.focus();
+      });
+    }
+  }, [open, isCreating]);
 
   const handleSelectPlaylist = (playlistId: string) => {
-    addItems.mutate({ playlistId, uris: [trackUri] });
+    if (!activeTrackUri) return;
+    addItems.mutate({ playlistId, uris: [activeTrackUri] });
     onClose();
   };
 
-  if (isCreating) {
-    return <CreatePlaylistModal onClose={() => setIsCreating(false)} trackUriToAdd={trackUri} onComplete={onClose} />;
-  }
-
   return (
-    <div className="fixed inset-0 bg-black/60 z-(--z-modal) flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-t-3xl sm:rounded-2xl w-full max-w-sm flex flex-col shadow-xl pb-[env(safe-area-inset-bottom)] sm:pb-0">
-        <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-3xl sm:rounded-t-2xl">
-          <h2 className="font-pixel text-body font-bold text-[var(--color-dark)]">ADD TO PLAYLIST</h2>
-          <button onClick={onClose} className="text-[var(--color-dark)] hover:text-[var(--color-dark)] text-title font-bold w-10 h-10 sm:w-7 sm:h-7 min-w-[40px] min-h-[40px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center rounded-full" aria-label="Close modal">&times;</button>
-        </div>
-        <div className="p-2 max-h-60 overflow-y-auto custom-scrollbar">
+    <ResponsiveSheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      onOpenChangeComplete={(nextOpen) => {
+        onOpenChangeComplete(nextOpen);
+        if (!nextOpen) {
+          setIsCreating(false);
+          setIsPending(false);
+        }
+      }}
+      title={isCreating ? 'CREATE PLAYLIST' : 'ADD TO PLAYLIST'}
+      finalFocus={finalFocus}
+      dismissible={!isPending}
+      virtualKeyboard={isCreating}
+      popupClassName="bg-[var(--color-light)] border-2 border-[var(--color-muted)] sm:max-w-sm shadow-xl"
+      headerClassName="p-4 border-b border-[var(--color-muted)]/30 bg-white/50"
+      bodyClassName={isCreating ? 'p-4' : 'p-2 max-h-60'}
+    >
+      {isCreating ? (
+        <CreatePlaylistForm
+          trackUriToAdd={activeTrackUri ?? undefined}
+          onCancel={() => setIsCreating(false)}
+          onSuccessComplete={onClose}
+          nameInputRef={nameInputRef}
+          onPendingChange={setIsPending}
+        />
+      ) : (
+        <>
           <button
+            ref={createBtnRef}
+            type="button"
             onClick={() => setIsCreating(true)}
             className="w-full p-3 flex items-center gap-3 hover:bg-white rounded-xl transition-colors font-pixel text-[var(--color-dark)] text-body font-bold border border-transparent hover:border-[var(--color-muted)] mb-2"
           >
@@ -41,13 +88,14 @@ export function AddToPlaylistModal({ trackUri, onClose }: AddToPlaylistModalProp
             </div>
             Create New Playlist
           </button>
-          
+
           {isLoading ? (
             <div className="p-4 text-center font-pixel text-caption text-[var(--color-dark)] animate-pulse">Loading playlists...</div>
           ) : (
             playlists.map((playlist: any) => (
               <button
                 key={playlist.id}
+                type="button"
                 onClick={() => handleSelectPlaylist(playlist.id)}
                 className="w-full p-2 flex items-center gap-3 hover:bg-white rounded-xl transition-colors text-left border border-transparent hover:border-[var(--color-muted)]"
               >
@@ -64,9 +112,9 @@ export function AddToPlaylistModal({ trackUri, onClose }: AddToPlaylistModalProp
               </button>
             ))
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </ResponsiveSheet>
   );
 }
 
@@ -137,10 +185,14 @@ export function CreatePlaylistForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div>
-        <label className="block font-pixel text-caption font-bold text-[var(--color-dark)] uppercase tracking-wider mb-1">
+        <label
+          htmlFor="playlist-name"
+          className="block font-pixel text-caption font-bold text-[var(--color-dark)] uppercase tracking-wider mb-1"
+        >
           Name
         </label>
         <input
+          id="playlist-name"
           ref={nameInputRef}
           type="text"
           value={name}
@@ -151,10 +203,14 @@ export function CreatePlaylistForm({
         />
       </div>
       <div>
-        <label className="block font-pixel text-caption font-bold text-[var(--color-dark)] uppercase tracking-wider mb-1">
+        <label
+          htmlFor="playlist-description"
+          className="block font-pixel text-caption font-bold text-[var(--color-dark)] uppercase tracking-wider mb-1"
+        >
           Description
         </label>
         <textarea
+          id="playlist-description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           className="w-full bg-white border border-[var(--color-muted)] rounded-xl p-2.5 font-pixel text-body text-[var(--color-dark)] outline-none focus:ring-2 focus:ring-[var(--color-dark)]/30 resize-none h-20 transition-all"

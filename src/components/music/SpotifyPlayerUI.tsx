@@ -83,6 +83,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const lyricsViewRef = useRef<LyricsViewHandle | null>(null);
   const miniCoverRef = useRef<HTMLDivElement | null>(null);
   const prepareMobileOpenRef = useRef<(() => void) | null>(null);
+  const addToPlaylistReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
@@ -149,7 +150,14 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     setMemoryEditorEntity(entity);
     setMemoryEditorType(type);
   }, []);
-  const handleAddToPlaylist = useCallback((uri: string) => setAddingTrackUri(uri), []);
+  const handleAddToPlaylist = useCallback((uri: string) => {
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      addToPlaylistReturnFocusRef.current = document.activeElement;
+    } else {
+      addToPlaylistReturnFocusRef.current = null;
+    }
+    setAddingTrackUri(uri);
+  }, []);
 
   const { data: playlists = [], error: playlistsError } = usePlaylists({ enabled: true });
   const { data: likedData, error: likedError } = useLikedTracks(0, 50, { enabled: activeTab === 'library' || activeTab === 'home' });
@@ -428,7 +436,11 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           entity={memoryEditorEntity} entityType={memoryEditorType} memoryId={memoryEditorMemoryId}
         />
 
-        {addingTrackUri && <AddToPlaylistModal trackUri={addingTrackUri} onClose={() => setAddingTrackUri(null)} />}
+        <AddToPlaylistModal
+          trackUri={addingTrackUri}
+          onClose={() => setAddingTrackUri(null)}
+          finalFocus={addToPlaylistReturnFocusRef}
+        />
         <CreatePlaylistModal isOpen={isCreatingPlaylist} onClose={() => setIsCreatingPlaylist(false)} />
         <CreatePlaylistModal isOpen={Boolean(editingPlaylist)} onClose={() => setEditingPlaylist(null)} playlistToEdit={editingPlaylist} />
         <RemovePlaylistModal

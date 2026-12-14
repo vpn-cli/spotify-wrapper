@@ -237,6 +237,7 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
               type="button"
               role="menuitem"
               onClick={() => {
+                buttonRef.current?.focus();
                 item.action();
                 setIsOpen(false);
               }}
