@@ -65,7 +65,7 @@ export class MockSpotifyPlayer {
       album: {
         name: 'OK Computer',
         uri: 'spotify:album:album_mock_1',
-        images: [{ url: 'https://i.scdn.co/image/ab67616d0000b273mockokcomputer' }],
+        images: [{ url: '/soundscape_ref/finalui.png' }],
       },
     };
 

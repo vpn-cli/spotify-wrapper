@@ -1,7 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
 import { db, memories } from '@/db';
 import { eq, and, desc } from 'drizzle-orm';
 import { getAuthenticatedSpotifyUserId } from '@/lib/server/spotifyAuthUser';
+import { isSpotifyMockMode } from '@/mocks/spotify/config';
+import memoriesFixture from '@/mocks/spotify/fixtures/memories.json';
+
+interface MockMemoryRecord {
+  id: string;
+  spotifyUri: string;
+  entityType: string;
+  note: string;
+  category: string | null;
+  dateLabel: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+let mockMemoriesStore: MockMemoryRecord[] = memoriesFixture.map((m) => ({ ...m }));
+
+export function resetMockMemoriesForTesting(): void {
+  mockMemoriesStore = memoriesFixture.map((m) => ({ ...m }));
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VALID_TYPES = ['track', 'artist', 'playlist'] as const;
@@ -38,6 +58,10 @@ async function parseJsonBody(req: NextRequest): Promise<{ ok: true; data: any } 
 
 // GET /api/memories — List memories for authenticated user
 export async function GET() {
+  if (isSpotifyMockMode()) {
+    return NextResponse.json(mockMemoriesStore);
+  }
+
   const auth = await getAuthenticatedSpotifyUserId();
   if (!auth.ok) {
     if (auth.reason === 'unauthenticated') {
@@ -69,15 +93,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
   }
 
-  const auth = await getAuthenticatedSpotifyUserId();
-  if (!auth.ok) {
-    if (auth.reason === 'unauthenticated') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const isMock = isSpotifyMockMode();
+  let userId = 'mock-user';
+  if (!isMock) {
+    const auth = await getAuthenticatedSpotifyUserId();
+    if (!auth.ok) {
+      if (auth.reason === 'unauthenticated') {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      if (auth.reason === 'rate_limited') {
+        return NextResponse.json({ error: auth.error, retryAfter: auth.retryAfter }, { status: 429 });
+      }
+      return NextResponse.json({ error: 'Upstream Spotify service unavailable' }, { status: 503 });
     }
-    if (auth.reason === 'rate_limited') {
-      return NextResponse.json({ error: auth.error, retryAfter: auth.retryAfter }, { status: 429 });
-    }
-    return NextResponse.json({ error: 'Upstream Spotify service unavailable' }, { status: 503 });
+    userId = auth.userId;
   }
 
   const bodyResult = await parseJsonBody(req);
@@ -104,11 +133,38 @@ export async function POST(req: NextRequest) {
   const cleanDateLabel = typeof dateLabel === 'string' && dateLabel.trim() ? dateLabel.trim().slice(0, 50) : null;
   const now = new Date();
 
+  if (isMock) {
+    const nowIso = now.toISOString();
+    const existingIdx = mockMemoriesStore.findIndex((m) => m.spotifyUri === spotifyUri);
+    if (existingIdx >= 0) {
+      mockMemoriesStore[existingIdx] = {
+        ...mockMemoriesStore[existingIdx],
+        note: trimmedNote,
+        category: cleanCategory,
+        dateLabel: cleanDateLabel,
+        updatedAt: nowIso,
+      };
+      return NextResponse.json(mockMemoriesStore[existingIdx], { status: 200 });
+    }
+    const created: MockMemoryRecord = {
+      id: crypto.randomUUID(),
+      spotifyUri,
+      entityType,
+      note: trimmedNote,
+      category: cleanCategory,
+      dateLabel: cleanDateLabel,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    mockMemoriesStore.unshift(created);
+    return NextResponse.json(created, { status: 200 });
+  }
+
   try {
     const [saved] = await db
       .insert(memories)
       .values({
-        spotifyUserId: auth.userId,
+        spotifyUserId: userId,
         spotifyUri,
         entityType,
         note: trimmedNote,
@@ -140,15 +196,20 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
   }
 
-  const auth = await getAuthenticatedSpotifyUserId();
-  if (!auth.ok) {
-    if (auth.reason === 'unauthenticated') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const isMock = isSpotifyMockMode();
+  let userId = 'mock-user';
+  if (!isMock) {
+    const auth = await getAuthenticatedSpotifyUserId();
+    if (!auth.ok) {
+      if (auth.reason === 'unauthenticated') {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      if (auth.reason === 'rate_limited') {
+        return NextResponse.json({ error: auth.error, retryAfter: auth.retryAfter }, { status: 429 });
+      }
+      return NextResponse.json({ error: 'Upstream Spotify service unavailable' }, { status: 503 });
     }
-    if (auth.reason === 'rate_limited') {
-      return NextResponse.json({ error: auth.error, retryAfter: auth.retryAfter }, { status: 429 });
-    }
-    return NextResponse.json({ error: 'Upstream Spotify service unavailable' }, { status: 503 });
+    userId = auth.userId;
   }
 
   const bodyResult = await parseJsonBody(req);
@@ -179,11 +240,26 @@ export async function PATCH(req: NextRequest) {
     updates.dateLabel = typeof dateLabel === 'string' && dateLabel.trim() ? dateLabel.trim().slice(0, 50) : null;
   }
 
+  if (isMock) {
+    const idx = mockMemoriesStore.findIndex((m) => m.id === id);
+    if (idx < 0) {
+      return NextResponse.json({ error: 'Memory not found or unauthorized' }, { status: 404 });
+    }
+    mockMemoriesStore[idx] = {
+      ...mockMemoriesStore[idx],
+      ...(updates.note !== undefined ? { note: updates.note } : {}),
+      ...(updates.category !== undefined ? { category: updates.category } : {}),
+      ...(updates.dateLabel !== undefined ? { dateLabel: updates.dateLabel } : {}),
+      updatedAt: updates.updatedAt.toISOString(),
+    };
+    return NextResponse.json(mockMemoriesStore[idx], { status: 200 });
+  }
+
   try {
     const [updated] = await db
       .update(memories)
       .set(updates)
-      .where(and(eq(memories.id, id), eq(memories.spotifyUserId, auth.userId)))
+      .where(and(eq(memories.id, id), eq(memories.spotifyUserId, userId)))
       .returning();
 
     if (!updated) {
@@ -203,15 +279,20 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
   }
 
-  const auth = await getAuthenticatedSpotifyUserId();
-  if (!auth.ok) {
-    if (auth.reason === 'unauthenticated') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const isMock = isSpotifyMockMode();
+  let userId = 'mock-user';
+  if (!isMock) {
+    const auth = await getAuthenticatedSpotifyUserId();
+    if (!auth.ok) {
+      if (auth.reason === 'unauthenticated') {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      if (auth.reason === 'rate_limited') {
+        return NextResponse.json({ error: auth.error, retryAfter: auth.retryAfter }, { status: 429 });
+      }
+      return NextResponse.json({ error: 'Upstream Spotify service unavailable' }, { status: 503 });
     }
-    if (auth.reason === 'rate_limited') {
-      return NextResponse.json({ error: auth.error, retryAfter: auth.retryAfter }, { status: 429 });
-    }
-    return NextResponse.json({ error: 'Upstream Spotify service unavailable' }, { status: 503 });
+    userId = auth.userId;
   }
 
   const searchParams = req.nextUrl.searchParams;
@@ -228,10 +309,19 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid ID. Must be a valid UUID.' }, { status: 400 });
   }
 
+  if (isMock) {
+    const idx = mockMemoriesStore.findIndex((m) => m.id === id);
+    if (idx < 0) {
+      return NextResponse.json({ error: 'Memory not found or unauthorized' }, { status: 404 });
+    }
+    const [deleted] = mockMemoriesStore.splice(idx, 1);
+    return NextResponse.json({ success: true, id: deleted.id }, { status: 200 });
+  }
+
   try {
     const [deleted] = await db
       .delete(memories)
-      .where(and(eq(memories.id, id), eq(memories.spotifyUserId, auth.userId)))
+      .where(and(eq(memories.id, id), eq(memories.spotifyUserId, userId)))
       .returning();
 
     if (!deleted) {

@@ -568,7 +568,10 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
       const res = await GET(req, { params: Promise.resolve({ path: ['me', 'playlists'] }) });
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json).toEqual({ items: [], total: 0, limit: 50, offset: 0 });
+      expect(json.items).toHaveLength(3);
+      expect(json.items[0].name).toBe('My Favorites');
+      expect(json.items[0].images[0].url).toBe('/soundscape_ref/finalui.png');
+      expect(json.total).toBe(3);
     });
 
     it('returns allowlisted mock fixture for /me/player/recently-played', async () => {
@@ -576,7 +579,9 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
       const res = await GET(req, { params: Promise.resolve({ path: ['me', 'player', 'recently-played'] }) });
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json).toEqual({ items: [], total: 0, limit: 50, cursors: null });
+      expect(json.items).toHaveLength(6);
+      expect(json.items[0].track.id).toBe('track_mock_1');
+      expect(json.total).toBe(6);
     });
 
     it('returns allowlisted mock fixture for /me/tracks', async () => {
@@ -584,7 +589,35 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
       const res = await GET(req, { params: Promise.resolve({ path: ['me', 'tracks'] }) });
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json).toEqual({ items: [], total: 0, limit: 50, offset: 0 });
+      expect(json.items).toHaveLength(5);
+      expect(json.items[0].track.id).toBe('track_mock_1');
+      expect(json.total).toBe(5);
+    });
+
+    it('live mode (SPOTIFY_LIVE=1) bypasses populated mock fixtures and calls upstream fetch', async () => {
+      process.env.SPOTIFY_LIVE = '1';
+      vi.mocked(cookies).mockResolvedValue({
+        get: vi.fn().mockReturnValue({ value: 'live-access-token' }),
+      } as any);
+
+      const upstreamPlaylists = { items: [{ id: 'live_pl_1', name: 'Live Playlist' }], total: 1 };
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        clone: () => ({ text: async () => JSON.stringify(upstreamPlaylists) }),
+        text: async () => JSON.stringify(upstreamPlaylists),
+      } as any);
+
+      const req = new Request('http://localhost:3000/api/spotify/proxy/me/playlists');
+      const res = await GET(req, { params: Promise.resolve({ path: ['me', 'playlists'] }) });
+      expect(res.status).toBe(200);
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://api.spotify.com/v1/me/playlists',
+        expect.objectContaining({ method: 'GET' }),
+      );
+      const json = await res.json();
+      expect(json).toEqual(upstreamPlaylists);
     });
 
     it('returns boolean array matching uris length for /me/library/contains', async () => {

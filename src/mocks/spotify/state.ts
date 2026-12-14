@@ -164,7 +164,7 @@ class SpotifyMockState {
       public: true,
       uri: `spotify:playlist:${newId}`,
       owner: { id: this.user.id, display_name: this.user.display_name },
-      images: [{ url: 'https://i.scdn.co/image/ab67616d0000b273mockcreated', height: 300, width: 300 }],
+      images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
       tracks: { href: `https://api.spotify.com/v1/playlists/${newId}/tracks`, total: 0 },
     };
     this.playlists.unshift(newPlaylist);
@@ -271,7 +271,7 @@ class SpotifyMockState {
           id: 'artist_mock_1',
           name: 'Radiohead',
           uri: 'spotify:artist:artist_mock_1',
-          images: [{ url: 'https://i.scdn.co/image/ab67616d0000b273mockradiohead', height: 300, width: 300 }],
+          images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
         },
       ];
       result.artists = paginate(matched, offset, safeLimit, 'https://api.spotify.com/v1/search');
@@ -393,7 +393,7 @@ class SpotifyMockState {
       uri: `spotify:album:${id}`,
       artists: firstTrack?.artists || [{ id: 'artist_mock_1', name: 'Radiohead', uri: 'spotify:artist:artist_mock_1' }],
       images: firstTrack?.album?.images || [
-        { url: 'https://i.scdn.co/image/ab67616d0000b273mockalbum', height: 640, width: 640 },
+        { url: '/soundscape_ref/finalui.png', height: 640, width: 640 },
       ],
       tracks: paginate(this.tracks.slice(0, 10), 0, 50, `https://api.spotify.com/v1/albums/${id}/tracks`),
     };
@@ -409,7 +409,7 @@ class SpotifyMockState {
       name: 'Radiohead',
       uri: `spotify:artist:${id}`,
       genres: ['alternative rock', 'art rock'],
-      images: [{ url: 'https://i.scdn.co/image/ab67616d0000b273mockartist', height: 640, width: 640 }],
+      images: [{ url: '/soundscape_ref/finalui.png', height: 640, width: 640 }],
     };
   }
 

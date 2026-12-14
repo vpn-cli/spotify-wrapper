@@ -1,0 +1,15 @@
+[
+  {
+    "id": "artist_mock_1",
+    "name": "Radiohead",
+    "uri": "spotify:artist:artist_mock_1",
+    "genres": ["alternative rock", "art rock"],
+    "images": [
+      {
+        "url": "/soundscape_ref/finalui.png",
+        "height": 300,
+        "width": 300
+      }
+    ]
+  }
+]

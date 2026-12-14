@@ -270,65 +270,95 @@ describe('Spotify Mock Mode & MSW Integration', () => {
       {
         name: 'me/top/tracks',
         path: ['me', 'top', 'tracks'],
-        expected: { items: [], total: 0, limit: 20, offset: 0 },
+        assertBody: (json: any) => {
+          expect(json.items).toHaveLength(8);
+          expect(json.total).toBe(8);
+          expect(json.items[0].album.images[0].url).toBe('/soundscape_ref/finalui.png');
+        },
       },
       {
         name: 'me/top/artists',
         path: ['me', 'top', 'artists'],
-        expected: { items: [], total: 0, limit: 20, offset: 0 },
+        assertBody: (json: any) => {
+          expect(json.items).toHaveLength(1);
+          expect(json.items[0].id).toBe('artist_mock_1');
+          expect(json.items[0].images[0].url).toBe('/soundscape_ref/finalui.png');
+        },
       },
       {
         name: 'me/player/queue',
         path: ['me', 'player', 'queue'],
-        expected: { currently_playing: null, queue: [] },
+        assertBody: (json: any) => {
+          expect(json.currently_playing?.id).toBe('track_mock_1');
+          expect(json.queue).toHaveLength(4);
+        },
       },
       {
         name: 'me/player/devices',
         path: ['me', 'player', 'devices'],
-        expected: { devices: [] },
+        assertBody: (json: any) => {
+          expect(json).toEqual({ devices: [] });
+        },
       },
       {
         name: 'search',
         path: ['search'],
-        expected: { tracks: { items: [], total: 0, limit: 20, offset: 0 } },
+        assertBody: (json: any) => {
+          expect(json).toEqual({ tracks: { items: [], total: 0, limit: 20, offset: 0 } });
+        },
       },
       {
         name: 'albums/*/tracks',
         path: ['albums', 'test_album', 'tracks'],
-        expected: { items: [], total: 0, limit: 50, offset: 0 },
+        assertBody: (json: any) => {
+          expect(json).toEqual({ items: [], total: 0, limit: 50, offset: 0 });
+        },
       },
       {
         name: 'albums/*',
         path: ['albums', 'test_album'],
-        expected: {
-          id: null,
-          name: '',
-          tracks: { items: [], total: 0, limit: 50, offset: 0 },
+        assertBody: (json: any) => {
+          expect(json).toEqual({
+            id: null,
+            name: '',
+            tracks: { items: [], total: 0, limit: 50, offset: 0 },
+          });
         },
       },
       {
         name: 'artists/*/albums',
         path: ['artists', 'test_artist', 'albums'],
-        expected: { items: [], total: 0, limit: 10, offset: 0 },
+        assertBody: (json: any) => {
+          expect(json).toEqual({ items: [], total: 0, limit: 10, offset: 0 });
+        },
       },
       {
         name: 'artists/*',
         path: ['artists', 'test_artist'],
-        expected: { id: null, name: '', images: [] },
+        assertBody: (json: any) => {
+          expect(json.id).toBe('artist_mock_1');
+          expect(json.name).toBe('Radiohead');
+        },
       },
       {
         name: 'playlists/*/items',
         path: ['playlists', 'test_playlist', 'items'],
-        expected: { items: [], total: 0, limit: 100, offset: 0 },
+        assertBody: (json: any) => {
+          expect(json.items).toHaveLength(3);
+          expect(json.total).toBe(3);
+        },
       },
       {
         name: 'playlists/*',
         path: ['playlists', 'test_playlist'],
-        expected: { id: null, name: '', tracks: { items: [], total: 0 } },
+        assertBody: (json: any) => {
+          expect(json.id).toBe('playlist_mock_1');
+          expect(json.tracks.items).toHaveLength(3);
+        },
       },
     ])(
       'mock GET proxy /api/spotify/proxy/$name returns 200 with fixture',
-      async ({ path, expected }) => {
+      async ({ path, assertBody }) => {
         const pathStr = path.join('/');
         const req = new Request(
           `http://localhost:3000/api/spotify/proxy/${pathStr}`,
@@ -336,7 +366,7 @@ describe('Spotify Mock Mode & MSW Integration', () => {
         const res = await GET(req, { params: Promise.resolve({ path }) });
         expect(res.status).toBe(200);
         const json = await res.json();
-        expect(json).toEqual(expected);
+        assertBody(json);
       },
     );
 

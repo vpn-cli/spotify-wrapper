@@ -133,14 +133,21 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
   // Clear stale persisted mock tracks when running in live Spotify mode,
   // and auto-load last played track from Spotify if player cache is empty.
   useEffect(() => {
-    if (!isSpotifyMockMode() && currentTrack?.id?.startsWith?.('track_mock_')) {
+    const mockMode = isSpotifyMockMode();
+    if (!mockMode && currentTrack?.id?.startsWith?.('track_mock_')) {
       setCurrentTrack(null);
       return;
     }
-    if (!currentTrack && recentTracks.length > 0 && recentTracks[0]?.track) {
-      const lastPlayed = recentTracks[0].track;
-      setCurrentTrack(lastPlayed);
-      if (lastPlayed.duration_ms) setDuration(lastPlayed.duration_ms);
+    if (!currentTrack && recentTracks.length > 0) {
+      const candidate = recentTracks.find(
+        (item: any) =>
+          item?.track &&
+          (mockMode || !item.track.id?.startsWith?.('track_mock_')),
+      )?.track;
+      if (candidate) {
+        setCurrentTrack(candidate);
+        if (candidate.duration_ms) setDuration(candidate.duration_ms);
+      }
     }
   }, [currentTrack, recentTracks, setCurrentTrack, setDuration]);
 

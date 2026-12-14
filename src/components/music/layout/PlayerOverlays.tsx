@@ -31,7 +31,11 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
   onResetSession = logoutSpotify,
   onGoHome,
 }: PlayerOverlaysProps) {
-  const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
+  const [isLocalhost, setIsLocalhost] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsLocalhost(window.location.hostname === 'localhost');
+  }, []);
 
   const handleGoHome = React.useCallback(() => {
     try {

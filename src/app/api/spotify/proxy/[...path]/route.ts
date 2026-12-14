@@ -16,6 +16,9 @@ import {
 } from '@/lib/server/spotifyInFlight';
 import { isSpotifyMockMode, MOCK_USER_ID, getMockSpotifyProduct } from '@/mocks/spotify/config';
 import tracksFixture from '@/mocks/spotify/fixtures/tracks.json';
+import playlistsFixture from '@/mocks/spotify/fixtures/playlists.json';
+import playerFixture from '@/mocks/spotify/fixtures/player.json';
+import artistsFixture from '@/mocks/spotify/fixtures/artists.json';
 
 export interface EndpointCacheRule {
   exact?: string;
@@ -348,14 +351,23 @@ async function handleReq(
 
       if (pathString === 'me/playlists') {
         console.info('[Spotify Proxy] Mock served:', pathString);
-        return NextResponse.json({ items: [], total: 0, limit: 50, offset: 0 });
+        return NextResponse.json({
+          items: playlistsFixture,
+          total: playlistsFixture.length,
+          limit: 50,
+          offset: 0,
+        });
       }
 
       if (pathString === 'me/player/recently-played') {
         console.info('[Spotify Proxy] Mock served:', pathString);
         return NextResponse.json({
-          items: [],
-          total: 0,
+          items: tracksFixture.slice(0, 6).map((t, i) => ({
+            track: t,
+            played_at: new Date(1700000000000 - i * 180000).toISOString(),
+            context: null,
+          })),
+          total: 6,
           limit: 50,
           cursors: null,
         });
@@ -363,7 +375,15 @@ async function handleReq(
 
       if (pathString === 'me/tracks') {
         console.info('[Spotify Proxy] Mock served:', pathString);
-        return NextResponse.json({ items: [], total: 0, limit: 50, offset: 0 });
+        return NextResponse.json({
+          items: tracksFixture.slice(0, 5).map((t, i) => ({
+            added_at: new Date(1700000000000 + i * 3600000).toISOString(),
+            track: t,
+          })),
+          total: 5,
+          limit: 50,
+          offset: 0,
+        });
       }
 
       if (pathString === 'me/library/contains') {
@@ -377,14 +397,32 @@ async function handleReq(
         return NextResponse.json(new Array(count).fill(false));
       }
 
-      if (pathString === 'me/top/tracks' || pathString === 'me/top/artists') {
+      if (pathString === 'me/top/tracks') {
         console.info('[Spotify Proxy] Mock served:', pathString);
-        return NextResponse.json({ items: [], total: 0, limit: 20, offset: 0 });
+        return NextResponse.json({
+          items: tracksFixture.slice(0, 8),
+          total: 8,
+          limit: 20,
+          offset: 0,
+        });
+      }
+
+      if (pathString === 'me/top/artists') {
+        console.info('[Spotify Proxy] Mock served:', pathString);
+        return NextResponse.json({
+          items: artistsFixture,
+          total: artistsFixture.length,
+          limit: 20,
+          offset: 0,
+        });
       }
 
       if (pathString === 'me/player/queue') {
         console.info('[Spotify Proxy] Mock served:', pathString);
-        return NextResponse.json({ currently_playing: null, queue: [] });
+        return NextResponse.json({
+          currently_playing: playerFixture.item,
+          queue: tracksFixture.slice(1, 5),
+        });
       }
 
       if (pathString === 'me/player/devices') {
@@ -420,7 +458,12 @@ async function handleReq(
 
       if (pathString.startsWith('artists/')) {
         console.info('[Spotify Proxy] Mock served:', pathString);
-        return NextResponse.json({ id: null, name: '', images: [] });
+        const artistId = pathString.slice('artists/'.length);
+        const artist =
+          (artistsFixture as Array<{ id: string }>).find(
+            (a) => a.id === artistId,
+          ) || artistsFixture[0];
+        return NextResponse.json(artist);
       }
 
       if (
@@ -429,8 +472,11 @@ async function handleReq(
       ) {
         console.info('[Spotify Proxy] Mock served:', pathString);
         return NextResponse.json({
-          items: [],
-          total: 0,
+          items: tracksFixture.slice(0, 3).map((t, i) => ({
+            added_at: `2025-10-0${i + 1}T00:00:00.000Z`,
+            track: t,
+          })),
+          total: 3,
           limit: 100,
           offset: 0,
         });
@@ -438,10 +484,20 @@ async function handleReq(
 
       if (pathString.startsWith('playlists/')) {
         console.info('[Spotify Proxy] Mock served:', pathString);
+        const playlistId = pathString.slice('playlists/'.length);
+        const pl =
+          (playlistsFixture as Array<{ id: string }>).find(
+            (p) => p.id === playlistId,
+          ) || playlistsFixture[0];
         return NextResponse.json({
-          id: null,
-          name: '',
-          tracks: { items: [], total: 0 },
+          ...pl,
+          tracks: {
+            items: tracksFixture.slice(0, 3).map((t, i) => ({
+              added_at: `2025-10-0${i + 1}T00:00:00.000Z`,
+              track: t,
+            })),
+            total: 3,
+          },
         });
       }
 

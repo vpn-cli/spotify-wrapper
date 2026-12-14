@@ -19,7 +19,7 @@
       "uri": "spotify:album:album_mock_1",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockokcomputer",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -46,7 +46,7 @@
       "uri": "spotify:album:album_mock_1",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockokcomputer",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -73,7 +73,7 @@
       "uri": "spotify:album:album_mock_1",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockokcomputer",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -100,7 +100,7 @@
       "uri": "spotify:album:album_mock_2",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockthebends",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -127,7 +127,7 @@
       "uri": "spotify:album:album_mock_2",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockthebends",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -154,7 +154,7 @@
       "uri": "spotify:album:album_mock_2",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockthebends",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -181,7 +181,7 @@
       "uri": "spotify:album:album_mock_3",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockinrainbows",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -208,7 +208,7 @@
       "uri": "spotify:album:album_mock_3",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockinrainbows",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -235,7 +235,7 @@
       "uri": "spotify:album:album_mock_3",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockinrainbows",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }
@@ -262,7 +262,7 @@
       "uri": "spotify:album:album_mock_4",
       "images": [
         {
-          "url": "https://i.scdn.co/image/ab67616d0000b273mockkida",
+          "url": "/soundscape_ref/finalui.png",
           "height": 640,
           "width": 640
         }

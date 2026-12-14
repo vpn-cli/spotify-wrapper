@@ -21,14 +21,13 @@ async function waitForImages(page: Page) {
 async function stabilizeVisuals(page: Page) {
   // Hide z-0 ambient floating notes / pulsing orbs (which would otherwise
   // cause Playwright's screen-space mask boxes to cover foreground UI),
-  // hide Next.js's dev overlay portal badge, and hide the rAF-driven scooter
-  // handle whose bounding box otherwise shifts by 1px between screenshot frames.
+  // and hide the rAF-driven scooter handle whose bounding box otherwise
+  // shifts by 1px between screenshot frames.
   await page.addStyleTag({
     content: `
       .animate-float,
       [data-testid="music-world"] .animate-pulse,
-      .progress-thumb,
-      nextjs-portal {
+      .progress-thumb {
         visibility: hidden !important;
       }
     `,
