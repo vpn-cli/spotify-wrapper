@@ -140,7 +140,7 @@ export function CreatePlaylistForm({
   const [description, setDescription] = useState(playlistToEdit?.description || '');
   const [isPublic, setIsPublic] = useState(playlistToEdit?.public ?? true);
 
-  const isPending = create.isPending || update.isPending || addItems.isPending;
+  const isPending = Boolean(create?.isPending || update?.isPending || addItems?.isPending);
 
   useEffect(() => {
     onPendingChange?.(isPending);
@@ -324,7 +324,7 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
     });
   };
 
-  const isPending = removePlaylist.isPending;
+  const isPending = Boolean(removePlaylist?.isPending);
 
   return (
     <ResponsiveSheet
@@ -343,7 +343,7 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
       <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed">
         &quot;{activePlaylist?.name}&quot; will be removed<br />from your Spotify playlists.
       </p>
-      {removePlaylist.isError && (
+      {removePlaylist?.isError && (
         <p className="font-pixel text-caption font-bold text-[var(--color-dark)]">
           Failed to remove. {((removePlaylist.error as any)?.status === 403) ? 'Not authorized.' : ''}
         </p>
