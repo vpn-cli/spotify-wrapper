@@ -35,7 +35,7 @@ export default function RootLayout({
                 <ServiceWorkerRegister />
                 <HelloKittyCursor />
                 {children}
-                <div className="hidden lg:flex fixed bottom-3 right-3 z-50 items-center gap-2 pointer-events-none select-none">
+                <div className="hidden lg:flex fixed bottom-3 right-3 z-(--z-overlay) items-center gap-2 pointer-events-none select-none">
                   <SpotifyModeBadge />
                 </div>
               </MotionProvider>

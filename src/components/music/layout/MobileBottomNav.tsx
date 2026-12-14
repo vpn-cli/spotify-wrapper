@@ -57,7 +57,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       {/* Explore & Library Drawer Sheet */}
       {isMoreOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex items-end bg-black/45 backdrop-blur-xs"
+          className="lg:hidden fixed inset-0 z-(--z-overlay) flex items-end bg-black/45 backdrop-blur-xs"
           onClick={() => setIsMoreOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -201,7 +201,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       {/* Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden shrink-0 border-t-2 border-[var(--color-muted)] bg-[var(--color-bg)]/95 backdrop-blur-md px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-30"
+        className="lg:hidden shrink-0 border-t-2 border-[var(--color-muted)] bg-[var(--color-bg)]/95 backdrop-blur-md px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-(--z-chrome)"
       >
         <div className="grid grid-cols-5 gap-1">
           {PRIMARY_TABS.map((item) => {

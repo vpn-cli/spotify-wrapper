@@ -71,7 +71,7 @@ export function MemoryEditorModal({ isOpen, onClose, entity, entityType, memoryI
   const imageSrc = entity?.album?.images?.[0]?.url || entity?.images?.[0]?.url;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[var(--color-light)]/80 backdrop-blur-sm p-0 sm:p-4">
+    <div className="fixed inset-0 z-(--z-modal) flex items-end sm:items-center justify-center bg-[var(--color-light)]/80 backdrop-blur-sm p-0 sm:p-4">
       <div className="bg-white rounded-t-3xl sm:rounded-3xl border-4 border-[var(--color-muted)] shadow-[0_10px_40px_rgba(255,105,180,0.4)] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6 flex flex-col gap-4 w-full sm:max-w-sm max-h-[90dvh] overflow-y-auto">
         <div className="flex justify-between items-center border-b-2 border-[var(--color-light)] pb-2">
           <h3 className="font-pixel text-body font-bold text-[var(--color-dark)]">{displayTitle}</h3>

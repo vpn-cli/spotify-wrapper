@@ -191,7 +191,7 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
     <div className="w-full h-[100dvh] flex flex-col text-[var(--color-dark)] font-sans relative overflow-hidden">
       <PaletteBackground currentTrack={currentTrack} effectiveQueue={effectiveQueue} queueIndex={queueIndex} />
 
-      <div className="relative z-10 flex flex-col h-full w-full flex-1 min-h-0">
+      <div className="relative z-(--z-content) flex flex-col h-full w-full flex-1 min-h-0">
         <PlayerOverlays
           isReconnecting={isReconnecting} recoveryError={recoveryError}
           onDismissRecoveryError={handleDismissRecoveryError} isSessionExpired={isSessionExpired} token={token}

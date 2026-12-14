@@ -53,7 +53,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
 
       {/* Inline Reconnecting Notice / Recovery Error Banner */}
       {(isReconnecting || recoveryError) && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 flex items-center justify-center pointer-events-none transition-all duration-300">
+        <div className="absolute top-[calc(4rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-(--z-banner) flex items-center justify-center pointer-events-none transition-all duration-300">
           {isReconnecting && (
             <div className="pointer-events-auto bg-[#1DB954] text-white px-4 py-2 rounded-full font-pixel text-caption flex items-center gap-2 shadow-[0_4px_12px_rgba(29,185,84,0.4)] border border-white/20 animate-pulse">
               <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -77,7 +77,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
       )}
 
       {isSessionExpired && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
+        <div className="absolute inset-0 z-(--z-blocking) flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
           {onGoHome && (
             <div className="absolute top-4 left-4 z-10">
               <button
@@ -120,7 +120,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
       )}
 
       {!token && !isSessionExpired && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
+        <div className="absolute inset-0 z-(--z-blocking) flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
           {onGoHome && (
             <div className="absolute top-4 left-4 z-10">
               <button

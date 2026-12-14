@@ -229,7 +229,7 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
           role="menu"
           aria-label="Track options"
           onKeyDown={handleMenuKeyDown}
-          className="absolute right-0 top-full mt-1.5 z-50 min-w-[180px] w-max max-w-[240px] bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1"
+          className="absolute right-0 top-full mt-1.5 z-(--z-popover) min-w-[180px] w-max max-w-[240px] bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1"
         >
           {items.map((item) => (
             <button

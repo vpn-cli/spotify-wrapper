@@ -86,7 +86,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     <div
       className={`mw-now-playing-panel shrink-0 bg-[var(--color-light)] flex-col ${
         isMobileOpen
-          ? 'fixed inset-0 z-40 flex w-full overflow-y-auto custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0'
+          ? 'fixed inset-0 z-(--z-player-sheet) flex w-full overflow-y-auto custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0'
           : 'hidden lg:flex lg:w-[400px] xl:w-[420px] 2xl:w-[440px] border-l-2 border-[var(--color-muted)]'
       }`}
     >

@@ -113,7 +113,7 @@ export function AddLyricsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
       <div className="w-full max-w-lg bg-[var(--color-bg)] border-4 border-[var(--color-dark)] rounded-2xl shadow-[6px_6px_0_var(--color-dark)] p-6 flex flex-col gap-4 text-[var(--color-dark)]">
         <div className="flex items-center justify-between border-b-2 border-[var(--color-muted)] pb-3">
           <div>

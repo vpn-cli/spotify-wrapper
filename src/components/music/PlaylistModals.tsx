@@ -23,7 +23,7 @@ export function AddToPlaylistModal({ trackUri, onClose }: AddToPlaylistModalProp
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div className="fixed inset-0 bg-black/60 z-(--z-modal) flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-t-3xl sm:rounded-2xl w-full max-w-sm flex flex-col shadow-xl pb-[env(safe-area-inset-bottom)] sm:pb-0">
         <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-3xl sm:rounded-t-2xl">
           <h2 className="font-pixel text-body font-bold text-[var(--color-dark)]">ADD TO PLAYLIST</h2>
@@ -114,7 +114,7 @@ export function CreatePlaylistModal({ onClose, trackUriToAdd, onComplete, playli
   const isPending = create.isPending || update.isPending || addItems.isPending;
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div className="fixed inset-0 bg-black/60 z-(--z-modal) flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-t-3xl sm:rounded-2xl w-full max-w-sm flex flex-col shadow-xl pb-[env(safe-area-inset-bottom)] sm:pb-0">
         <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-3xl sm:rounded-t-2xl">
           <h2 className="font-pixel text-body font-bold text-[var(--color-dark)]">{playlistToEdit ? 'EDIT PLAYLIST' : 'CREATE PLAYLIST'}</h2>
@@ -190,7 +190,7 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
   const isPending = removePlaylist.isPending;
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div className="fixed inset-0 bg-black/60 z-(--z-modal) flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-t-3xl sm:rounded-2xl w-full max-w-sm flex flex-col shadow-xl pb-[env(safe-area-inset-bottom)] sm:pb-0">
         <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-3xl sm:rounded-t-2xl">
           <h2 className="font-pixel text-body font-bold text-[var(--color-dark)]">REMOVE PLAYLIST?</h2>

@@ -245,7 +245,7 @@ export const LyricsView = React.memo(
     }, []);
 
     return (
-      <div className="fixed lg:absolute top-0 bottom-0 z-50 lg:z-40 bg-[var(--color-bg)] flex flex-col pointer-events-auto transition-all duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]">
+      <div className="fixed lg:absolute top-0 bottom-0 z-(--z-overlay) lg:z-(--z-player-sheet) bg-[var(--color-bg)] flex flex-col pointer-events-auto transition-all duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 sm:p-4 shrink-0 border-b-2 border-[var(--color-muted)] bg-[var(--color-light)]/50">
           <span className="font-pixel text-body font-bold text-[var(--color-dark)] flex items-center gap-2">
@@ -360,7 +360,7 @@ export const LyricsView = React.memo(
 
         {/* Back to now pill */}
         <div
-          className={`absolute bottom-8 left-1/2 -translate-x-1/2 transition-all duration-300 z-50 ${
+          className={`absolute bottom-8 left-1/2 -translate-x-1/2 transition-all duration-300 z-(--z-overlay) ${
             isManualBrowsing && isSynced
               ? 'opacity-100 translate-y-0'
               : 'opacity-0 translate-y-4 pointer-events-none'

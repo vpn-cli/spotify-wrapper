@@ -135,7 +135,7 @@ export function SyncOffsetControl({
       </div>
 
       {isSecretModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="w-full max-w-sm bg-[var(--color-bg)] border-4 border-[var(--color-dark)] rounded-2xl shadow-[6px_6px_0_var(--color-dark)] p-5 flex flex-col gap-3 text-[var(--color-dark)]">
             <div className="flex items-center justify-between border-b-2 border-[var(--color-muted)] pb-2">
               <h3 className="font-pixel text-body font-bold text-[var(--color-dark)] flex items-center gap-1.5">

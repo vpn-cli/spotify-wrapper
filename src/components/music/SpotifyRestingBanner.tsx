@@ -43,7 +43,7 @@ export function SpotifyRestingBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="mw-resting-banner w-full bg-[var(--color-bg)]/95 border-2 border-[var(--color-muted)] rounded-2xl p-4 flex items-center gap-3.5 shadow-sm text-[var(--color-dark)] select-none shrink-0 transition-opacity duration-300"
+      className="mw-resting-banner relative z-(--z-banner) w-full bg-[var(--color-bg)]/95 border-2 border-[var(--color-muted)] rounded-2xl p-4 flex items-center gap-3.5 shadow-sm text-[var(--color-dark)] select-none shrink-0 transition-opacity duration-300"
       style={{ order: -9999 }}
     >
       <MomentSticker moment="notFound" size={40} className="shrink-0" />

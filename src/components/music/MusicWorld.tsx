@@ -96,7 +96,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
         initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={shouldReduceMotion ? { duration: 0 } : spring.entrance}
-        className="relative z-10 w-full h-full overflow-hidden"
+        className="relative z-(--z-content) w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
           onGoHome={

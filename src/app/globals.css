@@ -66,6 +66,15 @@
   --motion-burst: 400ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --row-hover: color-mix(in srgb, var(--color-dark) 7%, transparent);
+
+  --z-content: 10;
+  --z-chrome: 30;
+  --z-banner: 35;
+  --z-player-sheet: 40;
+  --z-overlay: 50;
+  --z-modal: 60;
+  --z-popover: 70;
+  --z-blocking: 90;
 }
 
 @media (min-width: 1280px) {
