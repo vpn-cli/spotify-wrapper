@@ -4,6 +4,7 @@
 import React, { memo, useEffect, useRef, useState } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { pickImage } from "@/lib/spotify/images";
+import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
 import { LikeButton } from "../LikeButton";
 import { MusicNoteIcon, PlayIcon, PauseIcon } from "../icons";
 
@@ -33,7 +34,10 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
   const duration = useSpotifyPlayerStore((s) => s.duration);
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
   const isFree = accountTier === "free";
+  const containerRef = useRef<HTMLDivElement>(null);
   const hairlineFillRef = useRef<HTMLDivElement>(null);
+
+  useReportMobileBottomBarHeight("miniPlayer", containerRef, true);
 
   useEffect(() => {
     const el = hairlineFillRef.current;
@@ -75,6 +79,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
 
   return (
     <div
+      ref={containerRef}
       data-testid="mobile-mini-player"
       inert={isInert ? true : undefined}
       aria-hidden={isInert ? true : undefined}

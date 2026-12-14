@@ -388,7 +388,7 @@ export const LyricsView = React.memo(
 
         {/* Back to now pill */}
         <div
-          className={`absolute bottom-8 left-1/2 -translate-x-1/2 transition-all duration-300 z-(--z-overlay) ${
+          className={`absolute bottom-[max(2rem,calc(1rem+env(safe-area-inset-bottom)))] lg:bottom-8 left-1/2 -translate-x-1/2 transition-all duration-300 z-(--z-overlay) ${
             isManualBrowsing && isSynced
               ? 'opacity-100 translate-y-0'
               : 'opacity-0 translate-y-4 pointer-events-none'

@@ -132,4 +132,55 @@ describe("Mobile Navigation & Mini Player", () => {
     fireEvent.click(minimizeBtn);
     expect(onMobileClose).toHaveBeenCalledTimes(1);
   });
+
+  it("updates --mobile-bottom-offset from MobileBottomNav and MobileMiniPlayer heights", () => {
+    const proto = HTMLElement.prototype;
+    const origGetBoundingClientRect = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function () {
+      if (this.getAttribute("aria-label") === "Mobile Navigation") {
+        return { height: 62 } as DOMRect;
+      }
+      if (this.getAttribute("data-testid") === "mobile-mini-player") {
+        return { height: 74 } as DOMRect;
+      }
+      return origGetBoundingClientRect.call(this);
+    };
+
+    try {
+      const { rerender } = render(
+        <QueryClientProvider client={queryClient}>
+          <MobileMiniPlayer
+            onOpen={vi.fn()}
+            togglePlay={vi.fn().mockResolvedValue(undefined)}
+            isSaved={false}
+            toggleSaveTrack={vi.fn().mockResolvedValue(undefined)}
+            getPositionMs={() => 0}
+          />
+          <MobileBottomNav
+            activeTab="home"
+            onNavigate={vi.fn()}
+            onOpenPlaylist={vi.fn()}
+            onCreatePlaylist={vi.fn()}
+          />
+        </QueryClientProvider>
+      );
+
+      expect(document.documentElement.style.getPropertyValue("--mobile-bottom-offset")).toBe("136px");
+
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <MobileBottomNav
+            activeTab="home"
+            onNavigate={vi.fn()}
+            onOpenPlaylist={vi.fn()}
+            onCreatePlaylist={vi.fn()}
+          />
+        </QueryClientProvider>
+      );
+
+      expect(document.documentElement.style.getPropertyValue("--mobile-bottom-offset")).toBe("62px");
+    } finally {
+      proto.getBoundingClientRect = origGetBoundingClientRect;
+    }
+  });
 });

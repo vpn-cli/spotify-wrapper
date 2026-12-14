@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
-import { CloseIcon } from '../icons';
 
 export interface SyncOffsetControlProps {
   trackId: string | null;

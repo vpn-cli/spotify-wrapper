@@ -9,6 +9,7 @@ import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon, ChevronRightIcon } from "../icons";
 import { MusicNavTab } from "./PlayerSidebar";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
 
 export interface MobileBottomNavProps {
   activeTab: string;
@@ -42,9 +43,12 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
   isInert = false,
 }: MobileBottomNavProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const suppressReturnFocusRef = useRef(false);
   const { data: playlists = [] } = usePlaylists({ enabled: true });
+
+  useReportMobileBottomBarHeight("bottomNav", navRef, true);
 
   const isMoreActive = ["vibes", "library", "frequencies", "recent"].includes(activeTab);
 
@@ -187,6 +191,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
 
       {/* Bottom Tab Bar */}
       <nav
+        ref={navRef}
         aria-label="Mobile Navigation"
         inert={isInert ? true : undefined}
         aria-hidden={isInert ? true : undefined}
