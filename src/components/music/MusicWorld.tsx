@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import { sfx } from "@/lib/audio";
 import { spring } from "@/lib/motion/presets";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import SpotifyPlayerUI from "./SpotifyPlayerUI";
 import { useMusicView } from "./hooks/useMusicView";
 import { WidgetPlayer } from "./widget/WidgetPlayer";
@@ -13,7 +14,7 @@ import { useMusicWorldMemories } from "./hooks/useMusicWorldMemories";
 export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   useMusicWorldMemories();
   const { isWidgetView } = useMusicView();
-  const shouldReduceMotion = useReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const isMobile = useIsMobile();
   const [isAmbientPaused, setIsAmbientPaused] = useState(false);
 
@@ -102,9 +103,9 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
 
       {/* Main Content Flow */}
       <m.main
-        initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={shouldReduceMotion ? { duration: 0 } : spring.entrance}
+        transition={prefersReducedMotion ? { duration: 0 } : spring.entrance}
         className="relative z-(--z-content) w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
