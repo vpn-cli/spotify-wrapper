@@ -3,6 +3,7 @@
 import React, { useState, useMemo, memo } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
+import { useIsTouchDevice } from '@/hooks/useIsTouchDevice';
 import { formatTime } from '../playback/playbackHelpers';
 import { ChevronRightIcon, MusicNoteIcon, CloseIcon, PlusIcon } from '../icons';
 import { StickerIcon } from '../StickerIcon';
@@ -67,6 +68,7 @@ export const QueuePanel = memo(function QueuePanel({
   const reorderQueue = useSpotifyPlayerStore((s) => s.reorderQueue);
   const removeFromQueue = useSpotifyPlayerStore((s) => s.removeFromQueue);
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
+  const isTouchDevice = useIsTouchDevice();
 
   const { data: playerQueueData } = usePlayerQueue({ enabled: false });
   const { data: recentTracks = [] } = useRecentlyPlayed({
@@ -185,8 +187,8 @@ export const QueuePanel = memo(function QueuePanel({
               return (
                 <div
                   key={`${item.track?.id || item.track?.uri || 'queue'}-${storeIndex}`}
-                  draggable={effectiveQueue.length > 0}
-                  data-cursor="grab"
+                  draggable={!isTouchDevice && effectiveQueue.length > 0}
+                  data-cursor={!isTouchDevice ? 'grab' : undefined}
                   onDragStart={(e) => {
                     if (effectiveQueue.length === 0) return;
                     ensureQueueInitialized();

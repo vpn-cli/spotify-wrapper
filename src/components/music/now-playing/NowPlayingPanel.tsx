@@ -60,6 +60,7 @@ export interface NowPlayingPanelProps {
   isMobileOpen?: boolean;
   onMobileClose?: () => void;
   miniCoverRef?: React.RefObject<HTMLDivElement | null>;
+  prepareOpenRef?: React.MutableRefObject<(() => void) | null>;
   onSheetSettledOpenChange?: (settledOpen: boolean) => void;
 }
 
@@ -100,6 +101,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   isMobileOpen = false,
   onMobileClose,
   miniCoverRef,
+  prepareOpenRef,
   onSheetSettledOpenChange,
 }: NowPlayingPanelProps) {
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
@@ -112,9 +114,16 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const [sheetPhase, setSheetPhase] = useState<SheetPhase>(isMobileOpen ? 'open' : 'closed');
+  const sheetPhaseRef = useRef<SheetPhase>(sheetPhase);
+  sheetPhaseRef.current = sheetPhase;
 
+  const panelRef = useRef<HTMLDivElement>(null);
   const recordTargetRef = useRef<HTMLDivElement>(null);
   const clonePortalRef = useRef<HTMLDivElement>(null);
+  const preMeasuredRectsRef = useRef<{
+    miniRect: DOMRect | null;
+    recordRect: DOMRect | null;
+  } | null>(null);
   const morphGenRef = useRef(0);
   const isCloneActiveRef = useRef(false);
   const cloneSizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -193,6 +202,19 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   }, [stopActiveAnims, cloneOpacity, hideCloneBox, setRecordHidden, setMiniCoverHidden]);
 
   useEffect(() => {
+    if (!prepareOpenRef) return;
+    prepareOpenRef.current = () => {
+      preMeasuredRectsRef.current = {
+        miniRect: miniCoverRef?.current?.getBoundingClientRect() ?? null,
+        recordRect: recordTargetRef.current?.getBoundingClientRect() ?? null,
+      };
+    };
+    return () => {
+      prepareOpenRef.current = null;
+    };
+  }, [prepareOpenRef, miniCoverRef]);
+
+  useEffect(() => {
     onSheetSettledOpenChange?.(isMobile && sheetPhase === 'open');
   }, [isMobile, sheetPhase, onSheetSettledOpenChange]);
 
@@ -237,7 +259,9 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     stopActiveAnims();
 
     if (isMobileOpen) {
-      setSheetPhase('opening');
+      if (sheetPhaseRef.current === 'closing') {
+        setSheetPhase('opening');
+      }
       const surfaceAnim = animate(
         openProgress,
         1,
@@ -250,8 +274,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       );
       activeAnimsRef.current.push(surfaceAnim, yAnim);
 
-      const miniRect = miniCoverRef?.current?.getBoundingClientRect();
-      const recordRect = recordTargetRef.current?.getBoundingClientRect();
+      const cachedRects = preMeasuredRectsRef.current;
+      preMeasuredRectsRef.current = null;
+      const miniRect = cachedRects?.miniRect ?? miniCoverRef?.current?.getBoundingClientRect();
+      const recordRect = cachedRects?.recordRect ?? recordTargetRef.current?.getBoundingClientRect();
       const canMorph =
         !prefersReducedMotion &&
         Boolean(currentTrack) &&
@@ -359,6 +385,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       surfaceClose.finished.then(() => {
         if (morphGenRef.current !== gen) return;
         sheetY.set(0);
+        if (panelRef.current) panelRef.current.scrollTop = 0;
         setSheetPhase('closed');
       });
       return;
@@ -410,6 +437,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         hideCloneBox();
         setRecordHidden(false, false);
         sheetY.set(0);
+        if (panelRef.current) panelRef.current.scrollTop = 0;
         setSheetPhase('closed');
       });
     });
@@ -473,9 +501,11 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     [isMobile, isMobileOpen, sheetY, onMobileClose, prefersReducedMotion]
   );
 
-  const isClosedMobile = isMobile && sheetPhase === 'closed';
-  const isPanelInactive = isMobile && sheetPhase !== 'open';
-  const isInteractiveSheet = !isMobile || (isMobileOpen && sheetPhase !== 'closing');
+  const displayPhase: SheetPhase =
+    isMobileOpen && sheetPhase === 'closed' ? 'opening' : sheetPhase;
+  const isClosedMobile = isMobile && displayPhase === 'closed';
+  const isPanelInactive = isMobile && displayPhase !== 'open';
+  const isInteractiveSheet = !isMobile || (isMobileOpen && displayPhase !== 'closing');
 
   const sectionMotion = (index: number) => {
     if (!isMobile || prefersReducedMotion) {
@@ -484,7 +514,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         transition: { duration: 0 },
       };
     }
-    if (sheetPhase === 'closed') {
+    if (displayPhase === 'closed') {
       return {
         animate: { opacity: 0, y: 12 },
         transition: { duration: 0 },
@@ -508,10 +538,11 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   return (
     <>
       <m.div
-        data-sheet-state={isMobile ? sheetPhase : 'desktop'}
+        ref={panelRef}
+        data-sheet-state={isMobile ? displayPhase : 'desktop'}
         inert={isClosedMobile ? true : undefined}
         aria-hidden={isClosedMobile ? true : undefined}
-        drag={isMobile && isMobileOpen && sheetPhase !== 'closing' ? 'y' : false}
+        drag={isMobile && isMobileOpen && displayPhase !== 'closing' ? 'y' : false}
         dragControls={dragControls}
         dragListener={false}
         dragConstraints={{ top: 0, bottom: 0 }}
@@ -527,7 +558,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         className={`mw-now-playing-panel shrink-0 bg-[var(--color-light)] flex-col fixed inset-0 z-(--z-player-sheet) flex w-full overflow-y-auto overscroll-contain custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:visible lg:opacity-100 lg:pointer-events-auto lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0 ${
           !isInteractiveSheet ? 'pointer-events-none' : ''
         } ${
-          !isMobileOpen && sheetPhase === 'closed'
+          !isMobileOpen && displayPhase === 'closed'
             ? 'invisible opacity-0 pointer-events-none'
             : 'visible'
         }`}

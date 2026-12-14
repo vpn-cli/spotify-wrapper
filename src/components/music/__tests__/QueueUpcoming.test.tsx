@@ -310,6 +310,38 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(screen.getByText('QUEUE IS EMPTY')).toBeTruthy();
       expect(screen.getByText('Queue (0)')).toBeTruthy();
     });
+
+    it('disables HTML5 draggable on touch devices', () => {
+      const origMatchMedia = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('hover: none') || query.includes('pointer: coarse'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+
+      try {
+        render(
+          <QueuePanel
+            onExpand={vi.fn()}
+            playQueueItem={vi.fn()}
+            playTrack={vi.fn()}
+            playContextTrack={vi.fn()}
+            handleAddToQueue={vi.fn()}
+            token="test-token"
+          />
+        );
+
+        const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
+        expect(song3Row.getAttribute('draggable')).toBe('false');
+      } finally {
+        window.matchMedia = origMatchMedia;
+      }
+    });
   });
 
   describe('Move up and live queue guarantees', () => {

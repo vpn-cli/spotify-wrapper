@@ -72,6 +72,7 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
   const progressBarRef = useRef<ProgressBarHandle>(null);
   const lyricsViewRef = useRef<LyricsViewHandle | null>(null);
   const miniCoverRef = useRef<HTMLDivElement | null>(null);
+  const prepareMobileOpenRef = useRef<(() => void) | null>(null);
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
@@ -89,6 +90,10 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
       onAmbientPausedChange?.(false);
     };
   }, [onAmbientPausedChange]);
+  const handleOpenMobilePlayer = useCallback(() => {
+    prepareMobileOpenRef.current?.();
+    setIsMobilePlayerOpen(true);
+  }, []);
   const handleCloseLyrics = useCallback(() => setShowLyrics(false), []);
   const handleToggleLyrics = useCallback(() => setShowLyrics((prev) => !prev), []);
 
@@ -363,6 +368,7 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
             isMobileOpen={isMobilePlayerOpen}
             onMobileClose={() => setIsMobilePlayerOpen(false)}
             miniCoverRef={miniCoverRef}
+            prepareOpenRef={prepareMobileOpenRef}
             onSheetSettledOpenChange={setIsSheetSettledOpen}
           />
 
@@ -382,7 +388,7 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
 
         {/* Mobile Mini Player & Bottom Navigation */}
         <MobileMiniPlayer
-          onOpen={() => setIsMobilePlayerOpen(true)}
+          onOpen={handleOpenMobilePlayer}
           togglePlay={togglePlay}
           isSaved={isSaved}
           toggleSaveTrack={toggleSaveTrack}
