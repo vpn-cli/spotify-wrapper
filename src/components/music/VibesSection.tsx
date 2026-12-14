@@ -1,0 +1,391 @@
+import React, { useState, useMemo } from 'react';
+import { useTopTracks, useTopArtists } from '@/hooks/useSpotify';
+import { TrackList } from './TrackList';
+import { MediaRow } from './MediaRow';
+import { SectionHeader } from './SectionHeader';
+import { SegmentedControl } from './SegmentedControl';
+import { pickImage } from '@/lib/spotify/images';
+import { ChevronLeftIcon, PlayIcon } from './icons';
+import { PlaylistCover } from './PlaylistCover';
+
+interface VibesSectionProps {
+  onPlayTrack: (uri: string, contextUri?: string, trackObj?: any) => void;
+  onPlayTracks: (uris: string[], tracks?: any[]) => void;
+  onAddToQueue: (track: any, contextUri?: string) => void;
+  onAddToPlaylist: (uri: string) => void;
+  onClickArtist: (id: string) => void;
+  onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
+  rateLimitTimer: number | null;
+}
+
+type TimeRange = 'short_term' | 'medium_term' | 'long_term';
+
+interface VibeCategory {
+  id: string;
+  label: string;
+  count: number;
+  artists: any[];
+  tracks: any[];
+}
+
+export function VibesSection({
+  onPlayTrack, onPlayTracks, onAddToQueue, onAddToPlaylist, onClickArtist, onAddMemory, rateLimitTimer,
+}: VibesSectionProps) {
+  const [timeRange, setTimeRange] = useState<TimeRange>('medium_term');
+  const [selectedVibeId, setSelectedVibeId] = useState<string | null>(null);
+
+  // Use limit 50 to get a good dataset for deriving vibes
+  const { data: topTracks, isLoading: isTopTracksLoading, isError: isTopTracksError, error: topTracksError } = useTopTracks(timeRange, { enabled: true, limit: 50 });
+  const { data: topArtists, isLoading: isTopArtistsLoading, isError: isTopArtistsError, error: topArtistsError } = useTopArtists(timeRange, { enabled: true, limit: 50 });
+
+  const vibeCategories = useMemo(() => {
+    if (!topArtists || !topTracks) return [];
+    
+    const genreMap = new Map<string, { count: number, artists: any[], tracks: any[] }>();
+    let hasAnyGenres = false;
+    
+    topArtists.forEach((artist: any) => {
+      if (artist.genres && Array.isArray(artist.genres) && artist.genres.length > 0) {
+        hasAnyGenres = true;
+        artist.genres.forEach((g: string) => {
+          const id = g;
+          if (!genreMap.has(id)) {
+            genreMap.set(id, { count: 0, artists: [], tracks: [] });
+          }
+          const entry = genreMap.get(id)!;
+          entry.count += 1;
+          entry.artists.push(artist);
+        });
+      }
+    });
+
+    if (hasAnyGenres) {
+      topTracks.forEach((track: any) => {
+        if (track.artists && Array.isArray(track.artists)) {
+          track.artists.forEach((trackArtist: any) => {
+            const fullArtist = topArtists.find((a: any) => a.id === trackArtist.id);
+            if (fullArtist && fullArtist.genres) {
+              fullArtist.genres.forEach((g: string) => {
+                const entry = genreMap.get(g);
+                if (entry) {
+                  if (!entry.tracks.find(t => t.id === track.id)) {
+                    entry.tracks.push(track);
+                  }
+                }
+              });
+            }
+          });
+        }
+      });
+      
+      const sorted = Array.from(genreMap.entries())
+        .map(([id, data]) => ({ 
+          id, 
+          label: id.toUpperCase(), 
+          count: data.count, 
+          artists: data.artists, 
+          tracks: data.tracks 
+        }))
+        .sort((a, b) => b.count !== a.count ? b.count - a.count : b.tracks.length - a.tracks.length);
+        
+      return sorted.slice(0, 10);
+    }
+
+    // FALLBACK: If Spotify did not provide genres, generate Vibes from track data (Decades & Popularity)
+    const fallbackMap = new Map<string, { count: number, artists: any[], tracks: any[] }>();
+    
+    const getDecade = (dateStr?: string) => {
+      if (!dateStr || dateStr.length < 4) return null;
+      const year = parseInt(dateStr.substring(0, 4));
+      if (isNaN(year)) return null;
+      const decade = Math.floor(year / 10) * 10;
+      return `${decade}s`;
+    };
+
+    topTracks.forEach((track: any) => {
+      const labels: string[] = [];
+      
+      // Decade Vibe
+      const decade = getDecade(track.album?.release_date);
+      if (decade) {
+        labels.push(`${decade} MUSIC`);
+      }
+
+      // Popularity Vibe
+      if (typeof track.popularity === 'number') {
+        if (track.popularity >= 80) labels.push('MAINSTREAM HITS');
+        else if (track.popularity < 40) labels.push('HIDDEN GEMS');
+      }
+
+      labels.forEach(label => {
+        if (!fallbackMap.has(label)) {
+          fallbackMap.set(label, { count: 0, artists: [], tracks: [] });
+        }
+        const entry = fallbackMap.get(label)!;
+        entry.count += 1;
+        if (!entry.tracks.find(t => t.id === track.id)) {
+          entry.tracks.push(track);
+        }
+        if (track.artists) {
+          track.artists.forEach((a: any) => {
+            const fullArtist = topArtists.find((ta: any) => ta.id === a.id) || a;
+            if (!entry.artists.find(ea => ea.id === a.id)) {
+              entry.artists.push(fullArtist);
+            }
+          });
+        }
+      });
+    });
+
+    const fallbackSorted = Array.from(fallbackMap.entries())
+      .map(([id, data]) => ({
+        id,
+        label: id,
+        count: data.count,
+        artists: data.artists,
+        tracks: data.tracks
+      }))
+      .sort((a, b) => b.tracks.length - a.tracks.length);
+
+    return fallbackSorted.slice(0, 10);
+  }, [topArtists, topTracks]);
+
+  const selectedVibe = useMemo(() => {
+    return vibeCategories.find(v => v.id === selectedVibeId) || null;
+  }, [vibeCategories, selectedVibeId]);
+
+  const renderError = (error: any, label: string) => {
+    if (error?.status === 429) {
+      return (
+        <div className="flex items-center justify-center h-16 text-[var(--color-dark)] font-pixel text-caption font-medium text-center px-4 mb-4 border border-[var(--color-dark)]/30 rounded-xl bg-[var(--color-dark)]/5">
+          {label} RATE LIMITED.<br/>WAIT {rateLimitTimer || (error?.retryAfter ?? 60)} SECONDS.
+        </div>
+      );
+    }
+    return (
+      <div className="flex items-center justify-center h-16 text-[var(--color-dark)] font-pixel text-caption font-medium text-center px-4 mb-4 border border-[var(--color-dark)]/30 rounded-xl bg-[var(--color-dark)]/5">
+        Failed to load {label}
+      </div>
+    );
+  };
+
+  const renderLoading = (label: string) => (
+    <div className="flex items-center justify-center h-16 text-[var(--color-dark)] font-pixel text-caption font-medium mb-4 animate-pulse">
+      Loading {label}...
+    </div>
+  );
+
+  if (selectedVibe) {
+    const selectedVibeCoverUrls = selectedVibe.tracks
+      .map((t: any) => t.album?.images?.[0]?.url || t.album?.images?.[0])
+      .filter(Boolean);
+
+    return (
+      <div className="flex flex-col h-full min-h-0 pb-6">
+        <div className="flex items-center justify-between mb-4 shrink-0">
+          <button 
+            type="button"
+            onClick={() => setSelectedVibeId(null)}
+            className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
+          >
+            <ChevronLeftIcon size={14} /> Back to Vibes
+          </button>
+        </div>
+        
+        <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row items-center sm:items-start gap-6 shadow-sm">
+          <div className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]">
+            <PlaylistCover images={selectedVibeCoverUrls} size={160} />
+          </div>
+
+          <div className="flex-1 min-w-0 flex flex-col justify-center text-left w-full">
+            <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
+              VIBE
+            </span>
+            <h2
+              className="font-pixel text-heading sm:text-display font-extrabold text-[var(--color-dark)] truncate mb-1.5"
+              title={selectedVibe.label}
+            >
+              {selectedVibe.label}
+            </h2>
+            <div className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80 flex items-center justify-start gap-1.5 flex-wrap">
+              <span>{selectedVibe.artists.length} {selectedVibe.artists.length === 1 ? 'Top Artist' : 'Top Artists'}</span>
+              <span>•</span>
+              <span>{selectedVibe.tracks.length} {selectedVibe.tracks.length === 1 ? 'Top Track' : 'Top Tracks'}</span>
+            </div>
+            <div className="flex items-center justify-start gap-3 mt-4 flex-wrap">
+              <button 
+                type="button"
+                onClick={() => selectedVibe.tracks.length > 0 && onPlayTracks(selectedVibe.tracks.map(t => t.uri), selectedVibe.tracks)}
+                disabled={selectedVibe.tracks.length === 0}
+                className="mw-btn-primary"
+              >
+                <PlayIcon size={14} />
+                <span>Play Vibe</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar pr-2 flex flex-col gap-6">
+          {selectedVibe.artists.length > 0 && (
+            <section>
+              <h3 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-3 px-1">Vibe Artists</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {selectedVibe.artists.map((artist) => (
+                  <MediaRow 
+                    key={artist.id} 
+                    title={artist.name}
+                    subtitle="Artist"
+                    imageUrl={pickImage(artist.images, 48)}
+                    imageShape="circle"
+                    imageSize={48}
+                    onClick={() => onClickArtist(artist.id)} 
+                    actions={
+                      onAddMemory ? (
+                        <button
+                          type="button"
+                          onClick={() => onAddMemory(artist, 'artist')}
+                          className="mw-btn p-2 text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
+                          title="Add Memory"
+                          aria-label={`Add memory for artist ${artist.name}`}
+                        >
+                          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                            <path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z" />
+                          </svg>
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {selectedVibe.tracks.length > 0 && (
+            <section>
+              <h3 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-3 px-1">Vibe Tracks</h3>
+              <TrackList 
+                tracks={selectedVibe.tracks} 
+                onPlayTrack={(uri, contextUri, trackObj) => {
+                  const track = trackObj || selectedVibe.tracks.find((t: any) => t.uri === uri);
+                  onPlayTrack(uri, contextUri, track);
+                }} 
+                onAddToQueue={(trackOrUri) => {
+                  const track = typeof trackOrUri === 'object' ? trackOrUri : selectedVibe.tracks.find((t: any) => t.uri === trackOrUri);
+                  onAddToQueue(track || trackOrUri);
+                }} 
+                onAddToPlaylist={onAddToPlaylist} 
+                onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
+              />
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6 pb-6">
+      <section className="flex flex-col">
+        <SectionHeader
+          title="Your top vibes"
+          sticker="r2c3"
+          subtitle="Based on your top artists' genres in the selected time range."
+          actions={
+            <SegmentedControl
+              value={timeRange}
+              onChange={(val) => setTimeRange(val as TimeRange)}
+              ariaLabel="Vibes time range"
+            />
+          }
+        />
+
+        {isTopArtistsError ? renderError(topArtistsError, 'DATA') :
+         isTopTracksError ? renderError(topTracksError, 'DATA') :
+         (isTopArtistsLoading || isTopTracksLoading) ? renderLoading('vibes') :
+         vibeCategories.length > 0 ? (
+           <div
+             className="grid gap-4"
+             style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}
+           >
+             {vibeCategories.map((vibe) => {
+               const artistCount = vibe.artists.length;
+               const trackCount = vibe.tracks.length;
+               const artistText = `${artistCount} ${artistCount === 1 ? 'artist' : 'artists'}`;
+               const trackText = `${trackCount} ${trackCount === 1 ? 'track' : 'tracks'}`;
+               const countLabel = `${artistText} · ${trackText}`;
+
+               const coverUrls = vibe.tracks
+                 .map((t: any) => t.album?.images?.[0]?.url || t.album?.images?.[0])
+                 .filter(Boolean);
+
+               return (
+                 <div
+                   key={vibe.id}
+                   onClick={() => setSelectedVibeId(vibe.id)}
+                   data-cursor="music"
+                   className="mw-card p-3 flex flex-col items-start text-left cursor-pointer select-none group rounded-[1rem] overflow-hidden"
+                   style={{ backgroundColor: 'color-mix(in srgb, var(--color-vibrant) 8%, #ffffff)' }}
+                   role="button"
+                   tabIndex={0}
+                   onKeyDown={(e) => {
+                     if (e.key === 'Enter' || e.key === ' ') {
+                       e.preventDefault();
+                       setSelectedVibeId(vibe.id);
+                     }
+                   }}
+                   aria-label={`Open vibe ${vibe.label}`}
+                 >
+                   {/* Collage filling full width at 1/1 aspect ratio with 0.75rem radius */}
+                   <div className="relative w-full aspect-square rounded-xl overflow-hidden shrink-0">
+                     {coverUrls.length >= 4 ? (
+                       <div className="w-full h-full grid grid-cols-2 grid-rows-2">
+                         {coverUrls.slice(0, 4).map((src: any, idx: number) => (
+                           <img key={idx} src={typeof src === 'string' ? src : src.url} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                         ))}
+                       </div>
+                     ) : coverUrls.length > 0 ? (
+                       <img src={typeof coverUrls[0] === 'string' ? coverUrls[0] : coverUrls[0].url} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                     ) : (
+                       <div className="w-full h-full bg-[var(--color-muted)]/20 flex items-center justify-center text-[var(--color-dark)] font-bold text-caption">♪</div>
+                     )}
+
+                     {vibe.tracks.length > 0 && (
+                       <button
+                         type="button"
+                         onClick={(e) => {
+                           e.stopPropagation();
+                           onPlayTracks(vibe.tracks.map((t: any) => t.uri), vibe.tracks);
+                         }}
+                         className="mw-card-play absolute bottom-2 right-2"
+                         aria-label={`Play ${vibe.label} vibe`}
+                       >
+                         <PlayIcon size={18} className="text-white ml-0.5" />
+                       </button>
+                     )}
+                   </div>
+
+                   {/* Name & counts with 12px padding; name clamps to 2 lines */}
+                   <div className="pt-3 w-full flex flex-col">
+                     <span
+                       className="font-pixel text-body font-bold text-[var(--color-dark)] mb-1 mw-card-title line-clamp-2 w-full"
+                       style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                     >
+                       {vibe.label}
+                     </span>
+                     <span className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80">
+                       {countLabel}
+                     </span>
+                   </div>
+                 </div>
+               );
+             })}
+           </div>
+         ) : (
+           <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">No vibes found. Listen to more music!</div>
+         )
+        }
+      </section>
+    </div>
+  );
+}

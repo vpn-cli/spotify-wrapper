@@ -1,0 +1,166 @@
+"use client";
+
+import React from "react";
+import { WarningIcon, CloseIcon, ChevronLeftIcon, MusicNoteIcon } from "../icons";
+import { redirectToSpotifyAuth, logoutSpotify } from "@/lib/spotifyAuth";
+import { HEADER_TITLE } from "../textConfig";
+import { SpotifyRestingBanner } from "../SpotifyRestingBanner";
+import { FreeTierNotice } from "../FreeTierNotice";
+
+export interface PlayerOverlaysProps {
+  isReconnecting: boolean;
+  recoveryError: string | null;
+  onDismissRecoveryError: () => void;
+  isSessionExpired: boolean;
+  token: string | null;
+  onReLogin?: () => void;
+  onConnect?: () => void;
+  onResetSession?: () => void;
+  onGoHome?: () => void;
+}
+
+export const PlayerOverlays = React.memo(function PlayerOverlays({
+  isReconnecting,
+  recoveryError,
+  onDismissRecoveryError,
+  isSessionExpired,
+  token,
+  onReLogin = redirectToSpotifyAuth,
+  onConnect = redirectToSpotifyAuth,
+  onResetSession = logoutSpotify,
+  onGoHome,
+}: PlayerOverlaysProps) {
+  const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
+
+  const handleGoHome = React.useCallback(() => {
+    onGoHome?.();
+  }, [onGoHome]);
+
+  return (
+    <>
+      <SpotifyRestingBanner />
+      <FreeTierNotice />
+
+      {/* Inline Reconnecting Notice / Recovery Error Banner */}
+      {(isReconnecting || recoveryError) && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 flex items-center justify-center pointer-events-none transition-all duration-300">
+          {isReconnecting && (
+            <div className="pointer-events-auto bg-[#1DB954] text-white px-4 py-2 rounded-full font-pixel text-caption flex items-center gap-2 shadow-[0_4px_12px_rgba(29,185,84,0.4)] border border-white/20 animate-pulse">
+              <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span>Reconnecting to Spotify...</span>
+            </div>
+          )}
+          {recoveryError && !isReconnecting && (
+            <div className="pointer-events-auto bg-[#E11D48] text-white px-4 py-2 rounded-full font-pixel text-caption flex items-center gap-2 shadow-[0_4px_12px_rgba(225,29,72,0.4)] border border-white/20">
+              <WarningIcon size={14} className="shrink-0 text-white" />
+              <span>{recoveryError}</span>
+              <button
+                onClick={onDismissRecoveryError}
+                className="kitty-interactive-btn ml-2 hover:opacity-75 font-bold w-6 h-6 min-w-[24px] min-h-[24px] flex items-center justify-center text-white rounded-full"
+                aria-label="Dismiss error notice"
+              >
+                <CloseIcon size={12} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {isSessionExpired && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
+          {onGoHome && (
+            <div className="absolute top-4 left-4 z-10">
+              <button
+                onClick={handleGoHome}
+                className="kitty-pill-bounce group px-3.5 py-1.5 bg-white/90 hover:bg-white border-2 border-[var(--color-muted)] rounded-full flex items-center gap-1.5 shadow-sm hover:shadow transition-all cursor-pointer"
+                aria-label="Back"
+                title="Back"
+              >
+                <ChevronLeftIcon size={12} className="text-[var(--color-dark)] group-hover:-translate-x-0.5 transition-transform" />
+                <span className="font-pixel text-caption text-[var(--color-dark)] font-bold uppercase tracking-wider group-hover:text-[var(--color-vibrant)] transition-colors">
+                  Back
+                </span>
+              </button>
+            </div>
+          )}
+
+          <div className="bg-white/95 rounded-3xl border-2 border-[var(--color-muted)] shadow-[0_18px_45px_var(--color-muted)] shadow-opacity-20 p-8 flex flex-col items-center gap-4 max-w-sm text-center w-full">
+            <div className="text-display animate-bounce">🔑</div>
+            <h3 className="font-pixel text-title font-bold text-[var(--color-dark)] leading-snug">SESSION EXPIRED</h3>
+            <p className="font-pixel text-caption text-[var(--color-dark)] leading-relaxed">
+              Your music is still playing! But the controls need a fresh login to keep working.
+            </p>
+            <button
+              onClick={onReLogin}
+              className="w-full mt-2 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-title font-bold py-3 px-6 rounded-full shadow-[0_8px_22px_var(--color-vibrant)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            >
+              RE-LOGIN TO SPOTIFY
+            </button>
+            {onGoHome && (
+              <button
+                onClick={handleGoHome}
+                className="kitty-pill-bounce w-full bg-white hover:bg-[var(--color-light)] text-[var(--color-dark)] border-2 border-[var(--color-muted)] font-pixel text-caption font-bold py-2.5 px-4 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--color-vibrant)]"
+              >
+                <ChevronLeftIcon size={12} className="text-[var(--color-dark)]" />
+                <span>Back</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!token && !isSessionExpired && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
+          {onGoHome && (
+            <div className="absolute top-4 left-4 z-10">
+              <button
+                onClick={handleGoHome}
+                className="kitty-pill-bounce group px-3.5 py-1.5 bg-white/90 hover:bg-white border-2 border-[var(--color-muted)] rounded-full flex items-center gap-1.5 shadow-sm hover:shadow transition-all cursor-pointer"
+                aria-label="Back"
+                title="Back"
+              >
+                <ChevronLeftIcon size={12} className="text-[var(--color-dark)] group-hover:-translate-x-0.5 transition-transform" />
+                <span className="font-pixel text-caption text-[var(--color-dark)] font-bold uppercase tracking-wider group-hover:text-[var(--color-vibrant)] transition-colors">
+                  Back
+                </span>
+              </button>
+            </div>
+          )}
+
+          <div className="bg-white/95 rounded-3xl border-2 border-[var(--color-muted)] shadow-[0_18px_45px_var(--color-muted)] shadow-opacity-20 p-8 flex flex-col items-center gap-4 max-w-sm text-center w-full">
+            <div className="w-16 h-16 rounded-2xl bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center">
+              <MusicNoteIcon size={32} className="text-[var(--color-vibrant)]" />
+            </div>
+            <h3 className="font-pixel text-heading font-bold text-[var(--color-dark)] leading-snug">{HEADER_TITLE}</h3>
+            <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed font-medium">
+              Connect Spotify to load your playlists, queue, and playback controls.
+            </p>
+            <button
+              onClick={onConnect}
+              className="w-full mt-2 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-title font-bold py-3 px-6 rounded-full shadow-[0_8px_22px_var(--color-vibrant)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            >
+              Connect Spotify
+            </button>
+            {onGoHome && (
+              <button
+                onClick={handleGoHome}
+                className="kitty-pill-bounce w-full bg-white/80 hover:bg-white text-[var(--color-dark)] border-2 border-[var(--color-muted)] font-pixel text-caption font-bold py-2.5 px-4 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--color-vibrant)]"
+              >
+                <ChevronLeftIcon size={12} className="text-[var(--color-dark)]" />
+                <span>Back</span>
+              </button>
+            )}
+            {isLocalhost && (
+              <button
+                onClick={onResetSession}
+                className="font-pixel text-caption text-[var(--color-dark)] hover:text-[var(--color-dark)] font-medium cursor-pointer"
+              >
+                Reset local session
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+});

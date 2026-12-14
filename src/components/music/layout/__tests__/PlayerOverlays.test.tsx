@@ -1,0 +1,61 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { PlayerOverlays } from '../PlayerOverlays';
+
+describe('PlayerOverlays', () => {
+  it('renders SESSION EXPIRED when session is expired', () => {
+    render(
+      <PlayerOverlays
+        isReconnecting={false}
+        recoveryError={null}
+        onDismissRecoveryError={vi.fn()}
+        isSessionExpired={true}
+        token="test-token"
+      />
+    );
+
+    expect(screen.getByText('SESSION EXPIRED')).toBeDefined();
+    expect(screen.getByText(/Your music is still playing! But the controls need a fresh login/i)).toBeDefined();
+  });
+
+  it('renders Connect Spotify when unauthenticated and not expired', () => {
+    render(
+      <PlayerOverlays
+        isReconnecting={false}
+        recoveryError={null}
+        onDismissRecoveryError={vi.fn()}
+        isSessionExpired={false}
+        token={null}
+      />
+    );
+
+    expect(screen.getByText('Connect Spotify')).toBeDefined();
+  });
+
+  it('renders reconnecting and recovery error banners', () => {
+    const { rerender } = render(
+      <PlayerOverlays
+        isReconnecting={true}
+        recoveryError={null}
+        onDismissRecoveryError={vi.fn()}
+        isSessionExpired={false}
+        token="test-token"
+      />
+    );
+
+    expect(screen.getByText(/Reconnecting to Spotify.../i)).toBeDefined();
+
+    rerender(
+      <PlayerOverlays
+        isReconnecting={false}
+        recoveryError="Device connection failed"
+        onDismissRecoveryError={vi.fn()}
+        isSessionExpired={false}
+        token="test-token"
+      />
+    );
+
+    expect(screen.getByText('Device connection failed')).toBeDefined();
+  });
+});
