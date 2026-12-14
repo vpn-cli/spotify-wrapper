@@ -65,7 +65,7 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
 
   return (
     <div
-      className="w-[var(--sidebar-width)] border-r-2 border-[var(--color-muted)] flex flex-col shrink-0 bg-white/90 hidden md:flex"
+      className="w-[var(--sidebar-width)] border-r-2 border-[var(--color-muted)] flex-col shrink-0 bg-white/90 hidden lg:flex"
       style={{ backgroundColor: 'color-mix(in srgb, var(--color-bg) 8%, white)' }}
     >
       <div className="border-2 border-[var(--color-muted)] bg-[var(--color-light)] flex items-center gap-3 justify-start pl-3 pr-2 py-2.5 m-4 rounded-2xl shrink-0">

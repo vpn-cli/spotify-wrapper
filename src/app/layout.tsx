@@ -16,6 +16,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -32,7 +33,7 @@ export default function RootLayout({
               <ServiceWorkerRegister />
               <HelloKittyCursor />
               {children}
-              <div className="fixed bottom-3 right-3 z-50 flex items-center gap-2 pointer-events-none select-none">
+              <div className="fixed bottom-24 lg:bottom-3 right-3 z-50 flex items-center gap-2 pointer-events-none select-none">
                 <SpotifyModeBadge />
               </div>
             </CursorProvider>

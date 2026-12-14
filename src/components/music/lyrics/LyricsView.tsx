@@ -245,13 +245,13 @@ export const LyricsView = React.memo(
     }, []);
 
     return (
-      <div className="absolute top-0 bottom-0 z-40 bg-[var(--color-bg)] flex flex-col pointer-events-auto transition-all duration-300 max-lg:left-auto max-lg:right-0 max-lg:w-[380px] max-lg:max-w-full lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]">
+      <div className="fixed lg:absolute top-0 bottom-0 z-50 lg:z-40 bg-[var(--color-bg)] flex flex-col pointer-events-auto transition-all duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 shrink-0 border-b-2 border-[var(--color-muted)] bg-[var(--color-light)]/50">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 sm:p-4 shrink-0 border-b-2 border-[var(--color-muted)] bg-[var(--color-light)]/50">
           <span className="font-pixel text-body font-bold text-[var(--color-dark)] flex items-center gap-2">
             <span className="text-[var(--color-vibrant)] text-title">❝</span> Lyrics
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {editMode && isSynced && (
               <SyncOffsetControl
                 trackId={trackId}
@@ -271,7 +271,7 @@ export const LyricsView = React.memo(
                   window.localStorage.setItem('arh_edit_mode', next ? 'true' : 'false');
                 }
               }}
-              className={`kitty-pill-bounce font-pixel text-meta min-h-[30px] px-3 py-1 rounded-full border transition-all ${
+              className={`kitty-pill-bounce font-pixel text-meta min-h-[36px] sm:min-h-[30px] px-3 py-1 rounded-full border transition-all ${
                 editMode
                   ? 'bg-[var(--color-light)] text-[var(--color-dark)] border-[var(--color-dark)] font-bold shadow-xs'
                   : 'bg-white hover:bg-[var(--color-light)] text-[var(--color-text-muted)] border-[var(--color-muted)]'
@@ -283,7 +283,7 @@ export const LyricsView = React.memo(
             <button
               data-cursor="music"
               onClick={onClose}
-              className="kitty-interactive-btn w-8 h-8 flex items-center justify-center rounded-full bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)] border border-[var(--color-muted)] transition-colors shadow-xs"
+              className="kitty-interactive-btn w-10 h-10 sm:w-8 sm:h-8 min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center rounded-full bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)] border border-[var(--color-muted)] transition-colors shadow-xs"
               aria-label="Close Lyrics"
             >
               <CloseIcon size={14} />

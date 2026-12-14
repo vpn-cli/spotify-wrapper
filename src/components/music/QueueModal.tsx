@@ -173,25 +173,25 @@ export function QueueModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
       onClick={onClose}
     >
       <div
-        className="bg-[var(--color-bg)] border-[3px] border-[var(--color-muted)] rounded-3xl w-full max-w-4xl max-h-[82vh] flex flex-col shadow-[0_24px_64px_rgba(255,79,154,0.35)] overflow-hidden transition-colors duration-500"
+        className="bg-[var(--color-bg)] border-[3px] border-[var(--color-muted)] rounded-t-3xl sm:rounded-3xl w-full max-w-4xl max-h-[88dvh] sm:max-h-[82vh] flex flex-col shadow-[0_24px_64px_rgba(255,79,154,0.35)] overflow-hidden transition-colors duration-500 pb-[env(safe-area-inset-bottom)] sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-3 border-b-2 border-[var(--color-muted)] flex items-center justify-between bg-white/70 backdrop-blur-md shrink-0">
-          <div className="flex items-center gap-3">
-            <StickerIcon name="queueModal" size={48} className="object-contain shrink-0" />
-            <div>
-              <h2 className="font-pixel text-title text-[var(--color-dark)] font-bold tracking-wide flex items-center gap-2">
-                Playback Queue & History Tuner
+        <div className="px-4 sm:px-6 py-3 border-b-2 border-[var(--color-muted)] flex items-center justify-between gap-2 bg-white/70 backdrop-blur-md shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <StickerIcon name="queueModal" size={40} className="object-contain shrink-0 hidden sm:block" />
+            <div className="min-w-0">
+              <h2 className="font-pixel text-body sm:text-title text-[var(--color-dark)] font-bold tracking-wide flex flex-wrap items-center gap-2">
+                <span>Playback Queue</span>
                 <span className="text-caption bg-[var(--color-vibrant)] text-[var(--on-vibrant)] px-2.5 py-0.5 rounded-full font-normal transition-colors duration-500">
                   {activeTab === 'queue' ? `${upcomingQueue.length} Tracks` : `${recentTracks.length} Recent`}
                 </span>
               </h2>
-              <p className="font-pixel text-caption text-[var(--color-dark)]">
+              <p className="font-pixel text-caption text-[var(--color-dark)] hidden sm:block">
                 Tune your queue order, drag to arrange, or replay songs from recent sessions
               </p>
             </div>
@@ -199,15 +199,16 @@ export function QueueModal({
 
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-[var(--color-light)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)] text-[var(--color-dark)] transition-all flex items-center justify-center font-bold active:scale-95 shadow-xs border border-[var(--color-muted)]"
+            className="w-10 h-10 sm:w-9 sm:h-9 min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] rounded-full bg-[var(--color-light)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)] text-[var(--color-dark)] transition-all flex items-center justify-center font-bold active:scale-95 shadow-xs border border-[var(--color-muted)] shrink-0"
             title="Close"
+            aria-label="Close queue modal"
           >
             <CloseIcon size={16} />
           </button>
         </div>
 
         {/* Toolbar & Tabs */}
-        <div className="px-6 py-2.5 border-b border-[var(--color-muted)] bg-[var(--color-light)]/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-2.5 border-b border-[var(--color-muted)] bg-[var(--color-light)]/80 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
           {/* Segmented Switcher */}
           <div className="flex items-center bg-[var(--color-light)] p-1 rounded-full border border-[var(--color-light)]">
             <button
@@ -233,14 +234,14 @@ export function QueueModal({
           </div>
 
           {/* Search Filter & Quick Actions */}
-          <div className="flex items-center gap-2.5">
-            <div className="relative flex items-center">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto flex-wrap">
+            <div className="relative flex items-center flex-1 sm:flex-initial min-w-[180px]">
               <input
                 type="text"
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
                 placeholder="Search tracks or artists..."
-                className="bg-white border border-[var(--color-muted)] focus:border-[var(--color-vibrant)] rounded-full px-3 py-1.5 pl-7 text-meta text-[var(--color-dark)] placeholder-[var(--color-dark)] opacity-80 outline-none font-pixel w-60 transition-all shadow-2xs"
+                className="bg-white border border-[var(--color-muted)] focus:border-[var(--color-vibrant)] rounded-full px-3 py-1.5 pl-7 text-meta text-[var(--color-dark)] placeholder-[var(--color-dark)] opacity-80 outline-none font-pixel w-full sm:w-60 transition-all shadow-2xs"
               />
               <SearchIcon size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
               {searchFilter && (

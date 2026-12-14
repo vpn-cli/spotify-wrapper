@@ -37,6 +37,8 @@ export interface NowPlayingPanelProps {
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   onOpenArtist?: (artistId: string) => void;
   onOpenAlbum?: (albumId: string) => void;
+  isMobileOpen?: boolean;
+  onMobileClose?: () => void;
 }
 
 export const NowPlayingPanel = memo(function NowPlayingPanel({
@@ -63,6 +65,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   onAddMemory,
   onOpenArtist,
   onOpenAlbum,
+  isMobileOpen = false,
+  onMobileClose,
 }: NowPlayingPanelProps) {
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
@@ -79,10 +83,27 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   }, [isSaved, toggleSaveTrack]);
 
   return (
-    <div className="mw-now-playing-panel w-[380px] lg:w-[400px] xl:w-[420px] 2xl:w-[440px] border-l-2 border-[var(--color-muted)] flex flex-col shrink-0 bg-[var(--color-light)]">
-      <div className="flex flex-col p-5 pb-3 relative shrink-0">
+    <div
+      className={`mw-now-playing-panel shrink-0 bg-[var(--color-light)] flex-col ${
+        isMobileOpen
+          ? 'fixed inset-0 z-40 flex w-full overflow-y-auto custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0'
+          : 'hidden lg:flex lg:w-[400px] xl:w-[420px] 2xl:w-[440px] border-l-2 border-[var(--color-muted)]'
+      }`}
+    >
+      <div className="flex flex-col p-4 sm:p-5 pb-3 relative shrink-0">
         <div className="flex items-center justify-between mb-3 gap-2">
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
+            {onMobileClose && (
+              <button
+                type="button"
+                onClick={onMobileClose}
+                className="lg:hidden mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs"
+                aria-label="Minimize Now Playing"
+                title="Minimize Now Playing"
+              >
+                <ChevronDownIcon size={18} />
+              </button>
+            )}
             <span className="font-pixel text-[var(--color-dark)] text-body font-bold">Now Playing</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -90,7 +111,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             {currentTrack && (
               <button
                 onClick={onToggleLyrics}
-                className={`font-pixel text-meta min-h-[32px] min-w-[32px] px-3.5 py-1 rounded-full flex items-center justify-center gap-1 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
+                className={`font-pixel text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-3.5 py-1 rounded-full flex items-center justify-center gap-1 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
                   showLyrics
                     ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-[var(--color-vibrant)]'
                     : 'text-[var(--color-dark)] hover:text-[var(--on-vibrant)] bg-white hover:bg-[var(--color-vibrant)] border-[var(--color-muted)]'
@@ -103,7 +124,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             )}
             <button
               onClick={() => onExpandQueue('queue')}
-              className="font-pixel text-meta min-h-[32px] min-w-[32px] px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
+              className="font-pixel text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
               title="Open Queue"
               aria-label="Open Queue"
             >
@@ -116,7 +137,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         {currentTrack ? (
           <div className="flex flex-col">
             {/* Art, Vinyl & Frequencies */}
-            <div className="relative w-full aspect-square mb-3 flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
+            <div className="relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-none mx-auto aspect-square mb-3 flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
               {/* Sound Waves behind record */}
               <SoundWaves
                 currentTrack={currentTrack}
@@ -196,7 +217,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           </div>
         ) : (
           <div className="flex flex-col mb-4">
-            <div className="relative w-full aspect-square mb-4 flex items-center justify-center">
+            <div className="relative w-full max-w-[280px] sm:max-w-[320px] lg:max-w-none mx-auto aspect-square mb-4 flex items-center justify-center">
               <div
                 className="absolute right-4 top-1/2 -translate-y-1/2 w-4/5 h-4/5 bg-[#1F2937] rounded-full border-[6px] border-[#374151] flex items-center justify-center shadow-lg"
                 style={{ right: '-10%' }}

@@ -27,9 +27,10 @@ import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { LyricsView, LyricsViewHandle, doesLyricsOverlayCoverContent } from "./lyrics/LyricsView";
 import { prefetchLyrics } from "./lyrics/useLyrics";
 import { usePlaybackActions } from "./playback/usePlaybackActions";
-import { NowPlayingPanel, ProgressBarHandle } from "./now-playing";
+import { NowPlayingPanel, MobileMiniPlayer, ProgressBarHandle } from "./now-playing";
 import { PlayerHeader } from "./layout/PlayerHeader";
 import { PlayerSidebar } from "./layout/PlayerSidebar";
+import { MobileBottomNav } from "./layout/MobileBottomNav";
 import { PlayerOverlays } from "./layout/PlayerOverlays";
 import { HomeTab } from "./home/HomeTab";
 import { PlaylistsTab } from "./tabs/PlaylistsTab";
@@ -65,11 +66,13 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
   const lyricsViewRef = useRef<LyricsViewHandle | null>(null);
 
   const [showLyrics, setShowLyrics] = useState(false);
+  const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
   const handleCloseLyrics = useCallback(() => setShowLyrics(false), []);
   const handleToggleLyrics = useCallback(() => setShowLyrics((prev) => !prev), []);
 
   const handleNavigation = useCallback(() => {
     if (doesLyricsOverlayCoverContent()) setShowLyrics(false);
+    setIsMobilePlayerOpen(false);
   }, []);
 
   const {
@@ -195,7 +198,7 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
           />
 
           {/* Main Content Area */}
-          <div className="mw-content-column flex-1 overflow-y-auto p-6 custom-scrollbar flex flex-col gap-6 relative bg-[var(--color-light)]">
+          <div className="mw-content-column flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]">
             <div
               key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}`}
               className="mw-view-enter flex flex-col gap-6 flex-1 min-h-0"
@@ -305,7 +308,7 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
             </div>
           </div>
 
-          {/* Right Sidebar */}
+          {/* Right Sidebar (Desktop) & Full-Screen Sheet (Mobile) */}
           <NowPlayingPanel
             progressBarRef={progressBarRef} showLyrics={showLyrics} onToggleLyrics={handleToggleLyrics}
             isSaved={isSaved} toggleSaveTrack={toggleSaveTrack} getPositionMs={getPositionMs}
@@ -314,7 +317,10 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
             toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
             playTrack={playTrack} playContextTrack={playContextTrack} handleAddToQueue={handleAddToQueue}
             onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
-            onOpenArtist={openArtist} onOpenAlbum={openAlbum}
+            onOpenArtist={(id) => { setIsMobilePlayerOpen(false); openArtist(id); }}
+            onOpenAlbum={(id) => { setIsMobilePlayerOpen(false); openAlbum(id); }}
+            isMobileOpen={isMobilePlayerOpen}
+            onMobileClose={() => setIsMobilePlayerOpen(false)}
           />
 
           {/* Lyrics View Overlay */}
@@ -330,6 +336,21 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
             />
           )}
         </div>
+
+        {/* Mobile Mini Player & Bottom Navigation */}
+        <MobileMiniPlayer
+          onOpen={() => setIsMobilePlayerOpen(true)}
+          togglePlay={togglePlay}
+          isSaved={isSaved}
+          toggleSaveTrack={toggleSaveTrack}
+          getPositionMs={getPositionMs}
+        />
+        <MobileBottomNav
+          activeTab={activeTab}
+          onNavigate={navigate}
+          onOpenPlaylist={openPlaylist}
+          onCreatePlaylist={handleCreatePlaylist}
+        />
 
         <QueueModal
           isOpen={isQueueModalOpen} onClose={() => setIsQueueModalOpen(false)} initialTab={queueModalTab}

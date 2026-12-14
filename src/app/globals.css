@@ -419,6 +419,7 @@ html.custom-cursor-active * {
 
   @media (hover: none) { .mw-row-action { opacity: 1; } }
   @media (hover: hover) { .mw-row:hover .mw-row-action { opacity: 1; } }
+  @media (max-width: 1023.98px) { .mw-row-action { opacity: 1; } }
   .mw-row:focus-within .mw-row-action { opacity: 1; }
   .mw-row-action:focus-visible { opacity: 1; }
 
@@ -559,20 +560,4 @@ html.custom-cursor-active * {
   }
 }
 
-@media (max-width: 519.98px) {
-  .mw-player-header,
-  .mw-content-column,
-  .mw-queue-panel-container {
-    display: none !important;
-  }
-
-  .mw-now-playing-panel {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100vw !important;
-    border-left: none !important;
-    flex: 1 1 100% !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-  }
-}
+/* Responsive mobile & compact layout handled by MobileBottomNav + MobileMiniPlayer + NowPlayingPanel sheet */

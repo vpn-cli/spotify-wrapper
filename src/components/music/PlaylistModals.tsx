@@ -23,11 +23,11 @@ export function AddToPlaylistModal({ trackUri, onClose }: AddToPlaylistModalProp
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-2xl w-full max-w-sm flex flex-col shadow-xl">
-        <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-2xl">
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-t-3xl sm:rounded-2xl w-full max-w-sm flex flex-col shadow-xl pb-[env(safe-area-inset-bottom)] sm:pb-0">
+        <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-3xl sm:rounded-t-2xl">
           <h2 className="font-pixel text-body font-bold text-[var(--color-dark)]">ADD TO PLAYLIST</h2>
-          <button onClick={onClose} className="text-[var(--color-dark)] hover:text-[var(--color-dark)] text-title font-bold w-6 h-6 min-w-[24px] min-h-[24px] flex items-center justify-center rounded" aria-label="Close modal">&times;</button>
+          <button onClick={onClose} className="text-[var(--color-dark)] hover:text-[var(--color-dark)] text-title font-bold w-10 h-10 sm:w-7 sm:h-7 min-w-[40px] min-h-[40px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center rounded-full" aria-label="Close modal">&times;</button>
         </div>
         <div className="p-2 max-h-60 overflow-y-auto custom-scrollbar">
           <button
@@ -114,11 +114,11 @@ export function CreatePlaylistModal({ onClose, trackUriToAdd, onComplete, playli
   const isPending = create.isPending || update.isPending || addItems.isPending;
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-2xl w-full max-w-sm flex flex-col shadow-xl">
-        <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-2xl">
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-t-3xl sm:rounded-2xl w-full max-w-sm flex flex-col shadow-xl pb-[env(safe-area-inset-bottom)] sm:pb-0">
+        <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-3xl sm:rounded-t-2xl">
           <h2 className="font-pixel text-body font-bold text-[var(--color-dark)]">{playlistToEdit ? 'EDIT PLAYLIST' : 'CREATE PLAYLIST'}</h2>
-          <button onClick={onClose} className="text-[var(--color-dark)] hover:text-[var(--color-dark)] text-title font-bold w-6 h-6 min-w-[24px] min-h-[24px] flex items-center justify-center rounded" disabled={isPending} aria-label="Close modal">&times;</button>
+          <button onClick={onClose} className="text-[var(--color-dark)] hover:text-[var(--color-dark)] text-title font-bold w-10 h-10 sm:w-7 sm:h-7 min-w-[40px] min-h-[40px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center rounded-full" disabled={isPending} aria-label="Close modal">&times;</button>
         </div>
         <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-4">
           <div>
@@ -190,11 +190,11 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
   const isPending = removePlaylist.isPending;
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-2xl w-full max-w-sm flex flex-col shadow-xl">
-        <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-2xl">
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-t-3xl sm:rounded-2xl w-full max-w-sm flex flex-col shadow-xl pb-[env(safe-area-inset-bottom)] sm:pb-0">
+        <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-3xl sm:rounded-t-2xl">
           <h2 className="font-pixel text-body font-bold text-[var(--color-dark)]">REMOVE PLAYLIST?</h2>
-          <button onClick={onClose} className="text-[var(--color-dark)] hover:text-[var(--color-dark)] text-title font-bold w-6 h-6 min-w-[24px] min-h-[24px] flex items-center justify-center rounded" disabled={isPending} aria-label="Close modal">&times;</button>
+          <button onClick={onClose} className="text-[var(--color-dark)] hover:text-[var(--color-dark)] text-title font-bold w-10 h-10 sm:w-7 sm:h-7 min-w-[40px] min-h-[40px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center rounded-full" disabled={isPending} aria-label="Close modal">&times;</button>
         </div>
         <div className="p-6 flex flex-col items-center text-center gap-4">
           <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed">

@@ -1,4 +1,5 @@
 export * from './NowPlayingPanel';
+export * from './MobileMiniPlayer';
 export * from './ProgressBar';
 export * from './PlaybackControls';
 export * from './QueuePanel';

@@ -27,7 +27,7 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
   togglePlay,
 }: CurrentlyPlayingHeroProps) {
   return (
-    <section className="relative h-[220px] sm:h-[260px] overflow-hidden rounded-[24px] border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-sm">
+    <section className="relative min-h-[196px] sm:h-[260px] overflow-hidden rounded-[24px] border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-sm">
       <img
         src={heroArt}
         alt=""
@@ -37,15 +37,15 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
         decoding="async"
       />
       <div className="absolute inset-0 bg-gradient-to-r from-[var(--color-light)]/95 via-[var(--color-light)]/85 to-[var(--color-light)]/40" />
-      <div className="relative z-10 flex h-full items-center px-6 sm:px-8 py-6 sm:py-8">
-        <div className="max-w-lg">
+      <div className="relative z-10 flex h-full items-center px-5 sm:px-8 py-5 sm:py-8">
+        <div className="max-w-lg min-w-0">
           <p className="font-pixel text-caption sm:text-body font-bold tracking-widest text-[var(--color-dark)] uppercase">
             {currentTrack ? "CURRENTLY PLAYING" : "GOOD EVENING"}
           </p>
-          <h2 className="mt-2 font-pixel text-display font-extrabold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF]">
+          <h2 className="mt-1.5 sm:mt-2 font-pixel text-heading sm:text-display font-extrabold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
             {currentTrack ? currentTrack.name : "Let's listen together"}
           </h2>
-          <p className="mt-2 sm:mt-3 font-pixel text-body sm:text-title font-medium text-[var(--color-dark)] opacity-90 truncate">
+          <p className="mt-1.5 sm:mt-3 font-pixel text-body sm:text-title font-medium text-[var(--color-dark)] opacity-90 truncate">
             {currentTrack
               ? currentTrack.artists?.map((a: any) => a.name).join(", ")
               : "What are we listening to today?"}
@@ -67,7 +67,7 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
                 }
               }
             }}
-            className="mt-4 sm:mt-6 inline-flex items-center gap-2 rounded-full bg-[var(--color-vibrant)] px-5 sm:px-6 py-2 sm:py-2.5 font-pixel text-body font-bold text-[var(--on-vibrant)] shadow-md mw-btn group cursor-pointer"
+            className="mt-4 sm:mt-6 inline-flex items-center gap-2 rounded-full bg-[var(--color-vibrant)] px-5 sm:px-6 py-2.5 min-h-[42px] font-pixel text-body font-bold text-[var(--on-vibrant)] shadow-md mw-btn group cursor-pointer"
           >
             <span>
               {currentTrack ? (
