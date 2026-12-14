@@ -144,6 +144,7 @@ export function useKittyCursorPhysics({
 
   // 2. Clean up timers and puzzle-solve event listener
   useEffect(() => {
+    if (!isFinePointer) return;
     const handlePuzzleSolved = (e: Event) => {
       setIsPuzzleSolved(true);
       if (puzzleSolvedTimer.current) clearTimeout(puzzleSolvedTimer.current);
@@ -187,11 +188,11 @@ export function useKittyCursorPhysics({
       if (puzzleSolvedTimer.current) clearTimeout(puzzleSolvedTimer.current);
       if (shrugTimer.current) clearTimeout(shrugTimer.current);
     };
-  }, [prefersReducedMotion]);
+  }, [isFinePointer, prefersReducedMotion]);
 
   // 3. Blinking Timer: Uses refs to prevent re-triggering cleanup and locking on blink
   useEffect(() => {
-    if (prefersReducedMotion || CURSOR_RENDER_MODE === "native") return;
+    if (!isFinePointer || prefersReducedMotion || CURSOR_RENDER_MODE === "native") return;
 
     let blinkTimeout: ReturnType<typeof setTimeout>;
     let closeTimeout: ReturnType<typeof setTimeout>;
@@ -221,15 +222,16 @@ export function useKittyCursorPhysics({
       clearTimeout(blinkTimeout);
       clearTimeout(closeTimeout);
     };
-  }, [prefersReducedMotion]);
+  }, [isFinePointer, prefersReducedMotion]);
 
   // 4. Core Pointer Listeners and RAF Spring Loop
   useEffect(() => {
+    if (!isFinePointer) {
+      document.documentElement.classList.remove("custom-cursor-active");
+      document.documentElement.removeAttribute("data-kitty");
+      return;
+    }
     if (CURSOR_RENDER_MODE === "dom") {
-      if (!isFinePointer) {
-        document.documentElement.classList.remove("custom-cursor-active");
-        return;
-      }
       document.documentElement.classList.add("custom-cursor-active");
     } else {
       document.documentElement.classList.remove("custom-cursor-active");

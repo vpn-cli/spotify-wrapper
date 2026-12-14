@@ -18,16 +18,16 @@ const CursorContext = createContext<CursorContextType | null>(null);
 export function CursorProvider({ children }: { children: React.ReactNode }) {
   const [cursorMode, setCursorMode] = useState<CursorMode>("default");
   const [programmaticMode, setProgrammaticMode] = useState<CursorMode | null>(null);
-  const [isFinePointer, setIsFinePointer] = useState<boolean>(true);
+  const [isFinePointer, setIsFinePointer] = useState<boolean>(false);
   const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
 
     // Custom cursor activates ONLY when pointer: fine and hover: hover are both supported
     const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
     const updatePointer = () => {
-      setIsFinePointer(mq.matches);
+      setIsFinePointer((prev) => (prev === mq.matches ? prev : mq.matches));
     };
     updatePointer();
 

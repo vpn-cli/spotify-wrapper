@@ -198,6 +198,11 @@ html.custom-cursor-active * {
   animation: float-gentle 3s ease-in-out infinite;
 }
 
+.mw-ambient-paused .animate-float,
+.mw-ambient-paused .animate-pulse {
+  animation-play-state: paused !important;
+}
+
 /* Interactive Controls & Micro-Interactions */
 .kitty-interactive-btn,
 .kitty-pill-bounce {

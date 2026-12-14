@@ -16,14 +16,19 @@ import { CursorExpressions } from "./CursorExpressions";
 import { useKittyCursorPhysics } from "./useKittyCursorPhysics";
 
 export default function HelloKittyCursor() {
-  const { cursorMode: contextMode, programmaticMode } = useCursor();
+  const { cursorMode: contextMode, programmaticMode, isFinePointer } = useCursor();
+  const activeMode: CursorMode = programmaticMode || contextMode;
 
+  if (!isFinePointer || activeMode === "hidden") return null;
+
+  return <HelloKittyCursorInner activeMode={activeMode} />;
+}
+
+function HelloKittyCursorInner({ activeMode }: { activeMode: CursorMode }) {
   const isTransitioning = false;
   const isMusicWorld = true;
   const isScrapbookWorld = false;
   const isMusicPlaying = useSpotifyPlayerStore((s) => !s.isPaused && !!s.currentTrack);
-
-  const activeMode: CursorMode = programmaticMode || contextMode;
 
   const [isWarping, setIsWarping] = useState(false);
   const [isLanding, setIsLanding] = useState(false);
@@ -41,7 +46,6 @@ export default function HelloKittyCursor() {
     isWaking,
     activeExpression,
     activeCoreFrame,
-    isFinePointer,
     prefersReducedMotion,
   } = useKittyCursorPhysics({
     activeMode,
@@ -75,8 +79,6 @@ export default function HelloKittyCursor() {
       if (warpTimeoutRef.current) clearTimeout(warpTimeoutRef.current);
     };
   }, []);
-
-  if (!isFinePointer || activeMode === "hidden") return null;
 
   const isHover = activeMode === "hover";
   const isText = activeMode === "text";

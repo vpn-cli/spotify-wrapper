@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { m, useReducedMotion } from "motion/react";
 import { sfx } from "@/lib/audio";
 import { spring } from "@/lib/motion/presets";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import SpotifyPlayerUI from "./SpotifyPlayerUI";
 import { useMusicView } from "./hooks/useMusicView";
 import { WidgetPlayer } from "./widget/WidgetPlayer";
@@ -13,6 +14,8 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   useMusicWorldMemories();
   const { isWidgetView } = useMusicView();
   const shouldReduceMotion = useReducedMotion();
+  const isMobile = useIsMobile();
+  const [isAmbientPaused, setIsAmbientPaused] = useState(false);
 
   interface FloatingNote {
     id: number;
@@ -48,6 +51,8 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
     return <WidgetPlayer />;
   }
 
+  const visibleNotes = isMobile ? notes.slice(0, 8) : notes;
+
   return (
     <div
       data-testid="music-world"
@@ -55,7 +60,11 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
     >
       
       {/* Background Ambience */}
-      <div className="absolute inset-0 pointer-events-none z-0">
+      <div
+        className={`absolute inset-0 pointer-events-none z-0 ${
+          isAmbientPaused ? "mw-ambient-paused" : ""
+        }`}
+      >
         {/* Soft glowing orbs */}
         <div className="absolute top-[20%] left-[20%] w-[400px] h-[400px] bg-[var(--color-muted)]/30 rounded-full blur-[100px] animate-pulse" style={{animationDuration: '8s'}} />
         <div className="absolute bottom-[20%] right-[20%] w-[350px] h-[350px] bg-[var(--color-light)]/50 rounded-full blur-[100px] animate-pulse" style={{animationDuration: '12s', animationDelay: '2s'}} />
@@ -70,7 +79,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
         />
 
         {/* Floating musical notes */}
-        {notes.map((note) => (
+        {visibleNotes.map((note) => (
           <div 
             key={note.id}
             className="absolute animate-float font-pixel opacity-40 drop-shadow-md select-none pointer-events-none"
@@ -81,7 +90,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
               animationDuration: note.duration,
               color: note.color,
               fontSize: note.size,
-              transform: `rotate(${note.rotation})`
+              rotate: note.rotation,
             }}
           >
             {note.symbol}
@@ -99,6 +108,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
         className="relative z-(--z-content) w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
+          onAmbientPausedChange={setIsAmbientPaused}
           onGoHome={
             onGoHome
               ? () => {

@@ -42,8 +42,14 @@ import { useRecoveryStatus } from "./hooks/useRecoveryStatus";
 import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
 import { usePlayerStateSync } from "./hooks/usePlayerStateSync";
 import { useMusicNavigation, TabType } from "./hooks/useMusicNavigation";
+import { useIsMobile } from "@/hooks/useIsMobile";
 
-export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void }) {
+export interface SpotifyPlayerUIProps {
+  onGoHome?: () => void;
+  onAmbientPausedChange?: (paused: boolean) => void;
+}
+
+export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
   const { data: sessionData, isError: sessionError } = useSpotifySession();
   const token = sessionData?.accessToken || null;
 
@@ -68,6 +74,18 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const shouldPauseAmbient = isMobile && (isMobilePlayerOpen || showLyrics);
+
+  useEffect(() => {
+    onAmbientPausedChange?.(shouldPauseAmbient);
+  }, [shouldPauseAmbient, onAmbientPausedChange]);
+
+  useEffect(() => {
+    return () => {
+      onAmbientPausedChange?.(false);
+    };
+  }, [onAmbientPausedChange]);
   const handleCloseLyrics = useCallback(() => setShowLyrics(false), []);
   const handleToggleLyrics = useCallback(() => setShowLyrics((prev) => !prev), []);
 
