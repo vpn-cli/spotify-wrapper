@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Caveat:wght@600;700&family=DotGothic16&family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800&family=Pixelify+Sans:wght@500;700&family=Press+Start+2P&family=Quicksand:wght@500;600;700&family=Sniglet:wght@400;800&family=VT323&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -9,6 +9,15 @@
   --color-pink: #FF8FB3;
   --color-pink-hover: #FF7FA6;
   --color-pink-soft: #FFD0DC;
+  --color-yellow: #FFD98A;
+  --color-yellow-warm: #FFF3D8;
+  --color-blue: #DDEBF7;
+  --color-blue-soft: #E8F4FC;
+  --color-lavender: #C8B8F1;
+  --color-lavender-soft: #DFD5F5;
+  --color-mint: #B9D7C0;
+  --color-mint-soft: #CBE6D2;
+
   --color-dark: #20233F;
   --color-border: #20233F;
   --color-dark-muted: #4B4E6A;
@@ -16,8 +25,15 @@
   --on-vibrant: #FFFFFF;
 
   --font-pixel: 'Fredoka', 'Quicksand', system-ui, sans-serif;
+  --font-cute: 'Baloo 2', 'Fredoka', cursive, sans-serif;
+  --font-baloo: 'Baloo 2', cursive, sans-serif;
+  --font-sniglet: 'Sniglet', cursive, sans-serif;
   --font-quicksand: 'Quicksand', system-ui, sans-serif;
   --font-nunito: 'Nunito', system-ui, sans-serif;
+  --font-dot: 'DotGothic16', monospace;
+  --font-retro: 'Press Start 2P', monospace;
+  --font-terminal: 'JetBrains Mono', 'DotGothic16', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-handwriting: 'Caveat', cursive;
 
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.125rem;
@@ -61,6 +77,116 @@
 html {
   overflow-x: clip;
   background-color: #FFFFFF;
+}
+
+.font-pixel {
+  font-family: 'Fredoka', 'Quicksand', system-ui, sans-serif;
+  font-weight: 600;
+  font-optical-sizing: auto;
+  letter-spacing: 0.015em;
+}
+.font-dot { font-family: 'DotGothic16', monospace; letter-spacing: 0.04em; }
+.font-baloo { font-family: 'Baloo 2', cursive, sans-serif; }
+.font-sniglet { font-family: 'Sniglet', cursive, sans-serif; }
+.font-quicksand { font-family: 'Quicksand', system-ui, sans-serif; }
+.font-nunito { font-family: 'Nunito', system-ui, sans-serif; }
+.font-terminal { font-family: var(--font-terminal, 'JetBrains Mono', monospace); }
+.font-letter-handwritten { font-family: var(--font-handwriting, 'Caveat', cursive); }
+
+html.custom-cursor-active,
+html.custom-cursor-active * {
+  cursor: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-kitty="default"],
+  html[data-kitty="default"] * {
+    cursor: url('/hampter/cursor/kitty_default_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_default_32.png') 1x,
+      url('/hampter/cursor/kitty_default_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty="blink"],
+  html[data-kitty="blink"] * {
+    cursor: url('/hampter/cursor/kitty_blink_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_blink_32.png') 1x,
+      url('/hampter/cursor/kitty_blink_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty="squeeze"],
+  html[data-kitty="squeeze"] * {
+    cursor: url('/hampter/cursor/kitty_squeeze_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_squeeze_32.png') 1x,
+      url('/hampter/cursor/kitty_squeeze_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty="happy"],
+  html[data-kitty="happy"] * {
+    cursor: url('/hampter/cursor/kitty_happy_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_happy_32.png') 1x,
+      url('/hampter/cursor/kitty_happy_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty="sleepy"],
+  html[data-kitty="sleepy"] * {
+    cursor: url('/hampter/cursor/kitty_sleepy_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_sleepy_32.png') 1x,
+      url('/hampter/cursor/kitty_sleepy_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty="dizzy"],
+  html[data-kitty="dizzy"] * {
+    cursor: url('/hampter/cursor/kitty_dizzy_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_dizzy_32.png') 1x,
+      url('/hampter/cursor/kitty_dizzy_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty="locked"],
+  html[data-kitty="locked"] * {
+    cursor: url('/hampter/cursor/kitty_locked_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_locked_32.png') 1x,
+      url('/hampter/cursor/kitty_locked_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty="hover"],
+  html[data-kitty="hover"] * {
+    cursor: url('/hampter/cursor/kitty_hover_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_hover_32.png') 1x,
+      url('/hampter/cursor/kitty_hover_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty="music"],
+  html[data-kitty="music"] * {
+    cursor: url('/hampter/cursor/kitty_music_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_music_32.png') 1x,
+      url('/hampter/cursor/kitty_music_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty] input:not([type='button']):not([type='submit']):not([type='reset']):not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='color']):not([disabled]):not(:disabled):not([aria-disabled='true']):not([data-disabled='true']),
+  html[data-kitty] textarea:not([disabled]):not(:disabled):not([aria-disabled='true']):not([data-disabled='true']),
+  html[data-kitty] [contenteditable='true']:not([aria-disabled='true']),
+  html[data-kitty] [role='textbox']:not([aria-disabled='true']),
+  html[data-kitty] [data-cursor='text']:not([aria-disabled='true']) {
+    cursor: text !important;
+  }
+}
+
+@keyframes float-gentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-float {
+  animation: float-gentle 3s ease-in-out infinite;
 }
 
 /* Interactive Controls & Micro-Interactions */
@@ -240,6 +366,29 @@ html {
   .mw-btn-primary:disabled,
   .mw-btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
 
+  .mw-memory-card {
+    background-color: var(--color-surface);
+    --memory-tilt: -1.2deg;
+    transform: rotate(var(--memory-tilt));
+    transition: transform var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0, 0, 0.2, 1));
+  }
+  @media (hover: hover) {
+    .mw-memory-card:hover { transform: translateY(-2px) rotate(0deg); }
+  }
+  .mw-memory-card:focus-within { transform: translateY(-2px) rotate(0deg); }
+  .mw-memory-card:active { transform: scale(0.98) rotate(0deg); }
+
+  @keyframes mw-sticker-gentle-bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+  .mw-sticker-bob { animation: mw-sticker-gentle-bob 2s ease-in-out infinite; }
+  .mw-memory-card .mw-sticker-bob { animation: none; }
+  @media (hover: hover) {
+    .mw-memory-card:hover .mw-sticker-bob { animation: mw-sticker-gentle-bob 600ms ease-in-out 1; }
+  }
+  .mw-memory-card:focus-within .mw-sticker-bob { animation: mw-sticker-gentle-bob 600ms ease-in-out 1; }
+
   .mw-card-title {
     transition: color var(--motion-base) var(--ease-out);
   }
@@ -332,9 +481,42 @@ html {
     70% { transform: scale(0.92); }
     100% { transform: scale(1); }
   }
+  @keyframes mw-sparkle-1 {
+    0% { transform: translate(0, 0) scale(0); opacity: 1; }
+    60% { transform: translate(-14px, -12px) scale(1.1); opacity: 0.9; }
+    100% { transform: translate(-18px, -16px) scale(0); opacity: 0; }
+  }
+  @keyframes mw-sparkle-2 {
+    0% { transform: translate(0, 0) scale(0); opacity: 1; }
+    60% { transform: translate(14px, -12px) scale(1.1); opacity: 0.9; }
+    100% { transform: translate(18px, -16px) scale(0); opacity: 0; }
+  }
+  @keyframes mw-sparkle-3 {
+    0% { transform: translate(0, 0) scale(0); opacity: 1; }
+    60% { transform: translate(-12px, 14px) scale(1); opacity: 0.9; }
+    100% { transform: translate(-16px, 18px) scale(0); opacity: 0; }
+  }
+  @keyframes mw-sparkle-4 {
+    0% { transform: translate(0, 0) scale(0); opacity: 1; }
+    60% { transform: translate(12px, 14px) scale(1); opacity: 0.9; }
+    100% { transform: translate(16px, 18px) scale(0); opacity: 0; }
+  }
+  @keyframes mw-snoopy-pop {
+    0% { opacity: 0; transform: translate(-50%, 8px) scale(0.6); }
+    25% { opacity: 1; transform: translate(-50%, -4px) scale(1.08); }
+    45% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    75% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -8px) scale(0.9); }
+  }
   .mw-like-star-spring {
     animation: mw-star-spring var(--motion-burst) var(--ease-out);
   }
+  .mw-like-sparkle-1 { animation: mw-sparkle-1 var(--motion-burst) var(--ease-out) forwards; }
+  .mw-like-sparkle-2 { animation: mw-sparkle-2 var(--motion-burst) var(--ease-out) forwards; }
+  .mw-like-sparkle-3 { animation: mw-sparkle-3 var(--motion-burst) var(--ease-out) forwards; }
+  .mw-like-sparkle-4 { animation: mw-sparkle-4 var(--motion-burst) var(--ease-out) forwards; }
+  .mw-like-snoopy { animation: mw-snoopy-pop 850ms var(--ease-out) forwards; }
+  .mw-like-un-saving { transition: opacity var(--motion-fast) var(--ease-out); }
 
   @keyframes soundwave-ripple {
     0% { transform: scaleY(0.3); }
@@ -347,6 +529,7 @@ html {
   @media (prefers-reduced-motion: reduce) {
     .mw-card, .mw-card:hover, .mw-card:focus-within, .mw-card:active,
     .mw-card-play, .mw-card:hover .mw-card-play, .mw-card:focus-within .mw-card-play,
+    .mw-memory-card, .mw-memory-card:hover, .mw-memory-card:focus-within, .mw-memory-card:active,
     .mw-btn, .mw-btn:hover, .mw-btn:active, .mw-btn:focus-visible,
     .mw-btn-primary, .mw-btn-primary:hover, .mw-btn-primary:active, .mw-btn-primary:focus-visible,
     .mw-btn-secondary, .mw-btn-secondary:hover, .mw-btn-secondary:active, .mw-btn-secondary:focus-visible,
@@ -359,8 +542,19 @@ html {
       animation: none !important;
       transform: scaleY(0.6) !important;
     }
+    .mw-sticker-bob, .mw-memory-card .mw-sticker-bob,
+    .mw-memory-card:hover .mw-sticker-bob, .mw-memory-card:focus-within .mw-sticker-bob {
+      animation: none !important;
+    }
+    .mw-nav-icon, .mw-nav-item:hover .mw-nav-icon, .mw-nav-item:focus-visible .mw-nav-icon {
+      transform: scale(var(--icon-scale, 1)) !important;
+    }
     .mw-view-enter {
       animation-name: mw-view-enter-reduced !important;
+    }
+    .mw-like-star-spring { animation: none !important; }
+    .mw-like-sparkle-1, .mw-like-sparkle-2, .mw-like-sparkle-3, .mw-like-sparkle-4, .mw-like-snoopy {
+      display: none !important;
     }
   }
 }
