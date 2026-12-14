@@ -4,6 +4,7 @@ import React from "react";
 import { ChevronLeftIcon, SearchIcon, CloseIcon, MusicNoteIcon } from "../icons";
 import { InstallAppButton } from "./InstallAppButton";
 import { useMusicView } from "../hooks/useMusicView";
+import { StickerIcon } from "../StickerIcon";
 import { HEADER_TITLE } from "../textConfig";
 
 export interface PlayerHeaderProps {
@@ -53,7 +54,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           </button>
         )}
 
-        <MusicNoteIcon size={22} className="text-[var(--color-vibrant)] hidden sm:block ml-2 shrink-0" />
+        <StickerIcon name="header" size={32} className="w-8 h-8 object-contain hidden sm:block ml-2 shrink-0" />
         <span className="font-pixel text-body font-bold text-[var(--color-dark)] hidden xl:inline-block">{HEADER_TITLE}</span>
       </div>
       <div className="flex-1 max-w-md mx-4 relative">
@@ -90,7 +91,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
         )}
         <InstallAppButton />
         <div className="hidden lg:flex px-3 py-1 bg-white/50 border border-[var(--color-muted)] rounded-full items-center gap-1.5 mr-2">
-          <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wider uppercase">{HEADER_TITLE}</span>
+          <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wider uppercase">Music World</span>
           <MusicNoteIcon size={12} className="text-[var(--color-vibrant)]" />
         </div>
 

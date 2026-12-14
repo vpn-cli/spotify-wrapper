@@ -15,7 +15,7 @@ interface MixSectionProps {
   onAddToPlaylist: (uri: string) => void;
   onClickArtist: (id: string) => void;
   onClickPlaylist: (id: string) => void;
-  onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
+  onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   rateLimitTimer: number | null;
 }
 
@@ -143,7 +143,7 @@ export function MixSection({
                    onAddToQueue(uri, trackObj);
                  }} 
                  onAddToPlaylist={onAddToPlaylist} 
-                 onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
+                 onAddMemory={(track) => onAddMemory(track, 'track')}
                />
              </div>
              {filteredMix.length > 8 && (
@@ -181,7 +181,7 @@ export function MixSection({
              onPlayTrack={(uri) => onPlayTrack(uri, undefined, recentData[0].track)} 
              onAddToQueue={(uri) => onAddToQueue(uri, recentData[0].track)} 
              onAddToPlaylist={onAddToPlaylist} 
-             onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
+             onAddMemory={(track) => onAddMemory(track, 'track')}
            />
          ) : (
            <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">Nothing recently played yet.</div>
@@ -228,7 +228,7 @@ export function MixSection({
                onAddToQueue(uri, trackObj);
              }} 
              onAddToPlaylist={onAddToPlaylist} 
-             onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
+             onAddMemory={(track) => onAddMemory(track, 'track')}
            />
          ) : (
            <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">No top tracks found.</div>
@@ -248,7 +248,7 @@ export function MixSection({
                  key={artist.id} 
                  artist={artist} 
                  onClick={onClickArtist} 
-                 onAddMemory={onAddMemory ? (artist) => onAddMemory(artist, 'artist') : undefined}
+                 onAddMemory={(artist) => onAddMemory(artist, 'artist')}
                  variant="compact"
                />
              ))}
@@ -271,7 +271,7 @@ export function MixSection({
                  key={playlist.id} 
                  playlist={playlist} 
                  onClick={() => onClickPlaylist(playlist.id)} 
-                 onAddMemory={onAddMemory ? (playlist) => onAddMemory(playlist, 'playlist') : undefined}
+                 onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')}
                  variant="compact"
                />
              ))}

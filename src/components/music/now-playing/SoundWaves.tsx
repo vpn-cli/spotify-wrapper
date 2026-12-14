@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, memo } from 'react';
 import { usePlayerVolumeStore } from '@/providers/volumeStore';
+import { StickerIcon } from '../StickerIcon';
 import './now-playing.css';
 
 export interface SoundWavesProps {
@@ -173,6 +174,20 @@ export const SoundWaves = memo(function SoundWaves({
             />
           );
         })}
+      </div>
+
+      {/* Paused for 10s sticker resting on settled wave */}
+      <div
+        data-testid="resting-wave-sticker"
+        className={`absolute bottom-1 left-1/2 -translate-x-1/2 z-10 pointer-events-none ${
+          reducedMotion ? '' : 'transition-opacity duration-500 ease-out'
+        } ${showRestingSticker ? 'opacity-100' : 'opacity-0'}`}
+      >
+        <StickerIcon
+          name="restingWave"
+          size={56}
+          className="max-w-none w-14 h-14 object-contain drop-shadow-sm select-none"
+        />
       </div>
     </>
   );

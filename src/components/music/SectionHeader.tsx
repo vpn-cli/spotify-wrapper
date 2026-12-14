@@ -1,11 +1,13 @@
 "use client";
 
 import React from 'react';
+import { StickerIcon } from './StickerIcon';
+import { StickerSlot } from './stickerConfig';
 
 export interface SectionHeaderProps {
   title: string;
   subtitle?: React.ReactNode;
-  sticker?: React.ReactNode;
+  sticker?: StickerSlot | React.ReactNode;
   stickerSize?: number;
   actions?: React.ReactNode;
   className?: string;
@@ -16,14 +18,24 @@ export const SectionHeader = React.memo(function SectionHeader({
   title,
   subtitle,
   sticker,
+  stickerSize = 40,
   actions,
   className = '',
   headingTag: HeadingTag = 'h2',
 }: SectionHeaderProps) {
   const renderedSticker = React.useMemo(() => {
-    if (!sticker || typeof sticker === 'string') return null;
+    if (!sticker) return null;
+    if (typeof sticker === 'string') {
+      return (
+        <StickerIcon
+          name={sticker as StickerSlot}
+          size={stickerSize}
+          className="inline-block object-contain shrink-0"
+        />
+      );
+    }
     return sticker;
-  }, [sticker]);
+  }, [sticker, stickerSize]);
 
   return (
     <header className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 shrink-0 ${className}`}>

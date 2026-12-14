@@ -5,6 +5,8 @@ import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
 import { formatTime } from '../playback/playbackHelpers';
 import { ChevronRightIcon, MusicNoteIcon, CloseIcon, PlusIcon } from '../icons';
+import { StickerIcon } from '../StickerIcon';
+import { MomentSticker } from '../MomentSticker';
 
 export interface QueuePanelProps {
   onExpand: (tab: 'queue' | 'recent') => void;
@@ -127,6 +129,7 @@ export const QueuePanel = memo(function QueuePanel({
             <span>🕒</span> Recent
           </button>
         </div>
+        <StickerIcon name="queueTab" size={28} className="mx-2 object-contain select-none shrink-0" />
       </div>
 
       {/* Header with Title and Clear / Expand */}
@@ -158,7 +161,12 @@ export const QueuePanel = memo(function QueuePanel({
         {rightPanelTab === 'queue' ? (
           upcomingQueue.length === 0 ? (
             <div className="flex flex-col items-center justify-center text-center px-2 py-4">
-              <div className="text-title mb-1">🎵</div>
+              <MomentSticker
+                moment="queueEmpty"
+                size={64}
+                className="mb-1"
+                fallback={<div className="text-title mb-1">🌸</div>}
+              />
               <div className="text-[var(--color-dark)] font-pixel text-meta font-bold">QUEUE IS EMPTY</div>
               <p className="text-[var(--color-dark)] font-pixel text-caption mt-0.5 font-medium">
                 Play or add tracks to build your list

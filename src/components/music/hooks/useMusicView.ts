@@ -53,6 +53,7 @@ export function useMusicView() {
   const switchToWidget = useCallback(() => {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
+    url.searchParams.set("world", "music");
     url.searchParams.set("view", "widget");
     window.history.replaceState(window.history.state, document.title, url.toString());
     notifyViewChanged();
@@ -69,6 +70,7 @@ export function useMusicView() {
   const expandToFull = useCallback(() => {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
+    url.searchParams.set("world", "music");
     url.searchParams.delete("view");
     window.history.replaceState(window.history.state, document.title, url.toString());
     notifyViewChanged();

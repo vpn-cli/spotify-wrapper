@@ -23,23 +23,28 @@ describe('SectionHeader', () => {
     expect(screen.getByRole('button', { name: 'Play Vibe' })).toBeDefined();
   });
 
-  it('renders custom sticker element when sticker ReactNode is provided', () => {
-    render(
-      <SectionHeader title="Top tracks" sticker={<span data-testid="custom-icon">♪</span>} />
+  it('renders decorative sticker when sticker prop is provided', () => {
+    const { container } = render(
+      <SectionHeader title="Top tracks" sticker="r2c1" />
     );
-    expect(screen.getByTestId('custom-icon')).toBeDefined();
+    const img = container.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toBe('/stickers/snoopy-v1/r2c1.png');
+    expect(img?.getAttribute('alt')).toBe('');
+    expect(img?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('aligns subtitle with title left edge alongside sticker', () => {
-    render(
+    const { container } = render(
       <SectionHeader
-        title="Daily Mix"
-        sticker={<span>♪</span>}
+        title="Daily Birthday Mix"
+        sticker="r4c4"
         subtitle="Dynamic blend of your recent listens"
       />
     );
-    const heading = screen.getByRole('heading', { name: /Daily Mix/i });
+    const heading = screen.getByRole('heading', { name: /Daily Birthday Mix/i });
     const subtitle = screen.getByText('Dynamic blend of your recent listens');
+    // Both heading and subtitle share the same parent container (flex-col)
     expect(heading.parentElement).toBe(subtitle.parentElement);
   });
 });

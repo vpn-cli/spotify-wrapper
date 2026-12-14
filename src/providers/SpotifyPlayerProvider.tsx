@@ -237,7 +237,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       }
 
       const spotifyPlayer = new window.Spotify.Player({
-        name: "Spotify Studio",
+        name: "punkrose.fm",
         getOAuthToken: async (cb: (token: string) => void) => {
           try {
             const freshToken = await getFreshToken();

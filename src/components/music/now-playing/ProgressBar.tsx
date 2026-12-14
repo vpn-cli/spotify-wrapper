@@ -11,7 +11,17 @@ import React, {
 } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { formatTime } from '../playback/playbackHelpers';
+import { StickerIcon } from '../StickerIcon';
+import { SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
 import './now-playing.css';
+
+/**
+ * Distance from lowest non-transparent pixel in r5c2.png (129x160) to the bottom of the image:
+ * Measured via alpha channel inspection: lowest non-transparent pixel is at row y=159 (out of 160 rows).
+ * Distance to bottom edge = 0px (0% of image height).
+ * (With alpha > 13 anti-aliasing cutoff: y=158, 1px / 0.625%).
+ */
+const SCOOTER_WHEEL_BOTTOM_OFFSET_PCT = 0;
 
 export interface ProgressBarApplyStateParams {
   positionMs?: number;
@@ -284,10 +294,31 @@ export const ProgressBar = memo(
             ref={progressBarThumbRef}
             className="progress-thumb absolute left-0 top-0 bottom-0 w-full pointer-events-none"
           >
-            <div
-              className={`absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 origin-center z-10 w-3.5 h-3.5 rounded-full bg-[var(--color-dark)] border-2 border-white shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out ${
-                isDragging ? 'scale-125' : ''
-              }`}
+            <StickerIcon
+              name="progressThumb"
+              size={36}
+              className={
+                SNOOPY_STICKERS_ENABLED
+                  ? `progress-handle-scooter absolute right-0 bottom-2 translate-x-1/2 origin-bottom z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
+                      isDragging ? 'scale-125' : ''
+                    }`
+                  : `absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 origin-center z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
+                      isDragging ? 'scale-125' : ''
+                    }`
+              }
+              style={
+                SNOOPY_STICKERS_ENABLED
+                  ? {
+                      transformOrigin:
+                        SCOOTER_WHEEL_BOTTOM_OFFSET_PCT === 0
+                          ? 'center bottom'
+                          : `center calc(100% - ${SCOOTER_WHEEL_BOTTOM_OFFSET_PCT}%)`,
+                      bottom: `calc(8px - ${(36 * SCOOTER_WHEEL_BOTTOM_OFFSET_PCT) / 100}px)`,
+                    }
+                  : {
+                      transformOrigin: 'center center',
+                    }
+              }
             />
           </div>
         </div>

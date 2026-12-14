@@ -13,7 +13,8 @@ export type TabType =
   | 'artist'
   | 'queue'
   | 'frequencies'
-  | 'vibes';
+  | 'vibes'
+  | 'memories';
 
 export interface UseMusicNavigationOptions {
   onNavigate?: () => void;

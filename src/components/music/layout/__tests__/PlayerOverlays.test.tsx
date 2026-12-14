@@ -2,6 +2,12 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { PlayerOverlays } from '../PlayerOverlays';
+import { useSpotifyLockStore } from '@/store/spotifyLockStore';
+import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+
+vi.mock('@/lib/audio', () => ({
+  sfx: { select: vi.fn() },
+}));
 
 describe('PlayerOverlays', () => {
   it('renders SESSION EXPIRED when session is expired', () => {
@@ -57,5 +63,23 @@ describe('PlayerOverlays', () => {
     );
 
     expect(screen.getByText('Device connection failed')).toBeDefined();
+  });
+
+  it('renders SpotifyRestingBanner and FreeTierNotice when locked and free tier', () => {
+    useSpotifyLockStore.setState({ isLocked: true, unlockAt: Date.now() + 60000 });
+    useSpotifyPlayerStore.setState({ accountTier: 'free' });
+
+    render(
+      <PlayerOverlays
+        isReconnecting={false}
+        recoveryError={null}
+        onDismissRecoveryError={vi.fn()}
+        isSessionExpired={false}
+        token="test-token"
+      />
+    );
+
+    expect(screen.getByText(/Spotify is resting/i)).toBeDefined();
+    expect(screen.getByTestId('free-tier-notice')).toBeDefined();
   });
 });

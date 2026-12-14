@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
-import { WarningIcon, CloseIcon, ChevronLeftIcon, MusicNoteIcon } from "../icons";
+import { WarningIcon, CloseIcon, ChevronLeftIcon } from "../icons";
 import { redirectToSpotifyAuth, logoutSpotify } from "@/lib/spotifyAuth";
 import { HEADER_TITLE } from "../textConfig";
 import { SpotifyRestingBanner } from "../SpotifyRestingBanner";
 import { FreeTierNotice } from "../FreeTierNotice";
+import { sfx } from "@/lib/audio";
 
 export interface PlayerOverlaysProps {
   isReconnecting: boolean;
@@ -33,6 +34,11 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
   const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
 
   const handleGoHome = React.useCallback(() => {
+    try {
+      sfx.select();
+    } catch {
+      // ignore audio errors if any
+    }
     onGoHome?.();
   }, [onGoHome]);
 
@@ -73,12 +79,12 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
               <button
                 onClick={handleGoHome}
                 className="kitty-pill-bounce group px-3.5 py-1.5 bg-white/90 hover:bg-white border-2 border-[var(--color-muted)] rounded-full flex items-center gap-1.5 shadow-sm hover:shadow transition-all cursor-pointer"
-                aria-label="Back"
-                title="Back"
+                aria-label="Return to World Selection"
+                title="Return to World Selection"
               >
                 <ChevronLeftIcon size={12} className="text-[var(--color-dark)] group-hover:-translate-x-0.5 transition-transform" />
                 <span className="font-pixel text-caption text-[var(--color-dark)] font-bold uppercase tracking-wider group-hover:text-[var(--color-vibrant)] transition-colors">
-                  Back
+                  World Select
                 </span>
               </button>
             </div>
@@ -102,7 +108,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
                 className="kitty-pill-bounce w-full bg-white hover:bg-[var(--color-light)] text-[var(--color-dark)] border-2 border-[var(--color-muted)] font-pixel text-caption font-bold py-2.5 px-4 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--color-vibrant)]"
               >
                 <ChevronLeftIcon size={12} className="text-[var(--color-dark)]" />
-                <span>Back</span>
+                <span>Back to World Select</span>
               </button>
             )}
           </div>
@@ -116,24 +122,22 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
               <button
                 onClick={handleGoHome}
                 className="kitty-pill-bounce group px-3.5 py-1.5 bg-white/90 hover:bg-white border-2 border-[var(--color-muted)] rounded-full flex items-center gap-1.5 shadow-sm hover:shadow transition-all cursor-pointer"
-                aria-label="Back"
-                title="Back"
+                aria-label="Return to World Selection"
+                title="Return to World Selection"
               >
                 <ChevronLeftIcon size={12} className="text-[var(--color-dark)] group-hover:-translate-x-0.5 transition-transform" />
                 <span className="font-pixel text-caption text-[var(--color-dark)] font-bold uppercase tracking-wider group-hover:text-[var(--color-vibrant)] transition-colors">
-                  Back
+                  World Select
                 </span>
               </button>
             </div>
           )}
 
           <div className="bg-white/95 rounded-3xl border-2 border-[var(--color-muted)] shadow-[0_18px_45px_var(--color-muted)] shadow-opacity-20 p-8 flex flex-col items-center gap-4 max-w-sm text-center w-full">
-            <div className="w-16 h-16 rounded-2xl bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center">
-              <MusicNoteIcon size={32} className="text-[var(--color-vibrant)]" />
-            </div>
+            <img src="/hampter/hello_kitty_pin.png" alt="" className="w-16 h-16 object-contain" />
             <h3 className="font-pixel text-heading font-bold text-[var(--color-dark)] leading-snug">{HEADER_TITLE}</h3>
             <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed font-medium">
-              Connect Spotify to load your playlists, queue, and playback controls.
+              Connect Spotify to load your playlists, queue, and soundscape controls.
             </p>
             <button
               onClick={onConnect}
@@ -147,7 +151,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
                 className="kitty-pill-bounce w-full bg-white/80 hover:bg-white text-[var(--color-dark)] border-2 border-[var(--color-muted)] font-pixel text-caption font-bold py-2.5 px-4 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--color-vibrant)]"
               >
                 <ChevronLeftIcon size={12} className="text-[var(--color-dark)]" />
-                <span>Back</span>
+                <span>Back to World Select</span>
               </button>
             )}
             {isLocalhost && (

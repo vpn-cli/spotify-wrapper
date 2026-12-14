@@ -6,6 +6,7 @@ import { logoutSpotify } from "@/lib/spotifyAuth";
 import { usePlaylists } from "@/hooks/useSpotify";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
+import { StickerIcon } from "../StickerIcon";
 import { SIDEBAR_CARD_TITLE, SIDEBAR_CARD_SUBTITLE } from "../textConfig";
 import {
   HomeIcon,
@@ -13,16 +14,20 @@ import {
   MixIcon,
   VibesIcon,
   LibraryIcon,
+  MemoriesIcon,
   FrequenciesIcon,
-  MusicNoteIcon,
   PlusIcon,
 } from "../icons";
 
-export type MusicNavTab = 'home' | 'playlists' | 'mix' | 'vibes' | 'library' | 'frequencies';
+export type MusicNavTab = 'home' | 'playlists' | 'mix' | 'vibes' | 'library' | 'memories' | 'frequencies';
 
 export type NavIconStyle = 'stickers' | 'svg';
 
-export const NAV_ICON_STYLE: NavIconStyle = 'svg';
+/**
+ * Config flag to switch between sticker images and SVG icons.
+ * Set to "stickers" or "svg".
+ */
+export const NAV_ICON_STYLE: NavIconStyle = 'stickers';
 
 export interface PlayerSidebarProps {
   activeTab: string;
@@ -44,6 +49,7 @@ const NAV_ITEMS: {
   { id: 'mix', icon: MixIcon, label: 'Mix' },
   { id: 'vibes', icon: VibesIcon, label: 'Vibes' },
   { id: 'library', icon: LibraryIcon, label: 'Library' },
+  { id: 'memories', icon: MemoriesIcon, label: 'Memories' },
   { id: 'frequencies', icon: FrequenciesIcon, label: 'Frequencies' },
 ];
 
@@ -63,9 +69,7 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
       style={{ backgroundColor: 'color-mix(in srgb, var(--color-bg) 8%, white)' }}
     >
       <div className="border-2 border-[var(--color-muted)] bg-[var(--color-light)] flex items-center gap-3 justify-start pl-3 pr-2 py-2.5 m-4 rounded-2xl shrink-0">
-        <div className="w-12 h-12 rounded-xl bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shrink-0 shadow-xs">
-          <MusicNoteIcon size={24} />
-        </div>
+        <StickerIcon name="kawaiiCard" size={60} className="w-[60px] h-[60px] object-contain shrink-0" />
         <div>
           <div className="font-pixel text-body font-bold text-[var(--color-dark)] whitespace-nowrap">{SIDEBAR_CARD_TITLE}</div>
           <div className="font-pixel text-caption text-[var(--on-vibrant)] bg-[var(--color-vibrant)] font-bold px-2.5 py-0.5 rounded-full inline-block whitespace-nowrap">{SIDEBAR_CARD_SUBTITLE}</div>

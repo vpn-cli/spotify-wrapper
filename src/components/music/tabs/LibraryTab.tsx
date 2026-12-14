@@ -12,7 +12,7 @@ export interface LibraryTabProps {
   playTracks: (uris: string[], tracks?: any[]) => void;
   onAddToQueue: (track: any) => void;
   onAddToPlaylist: (uri: string) => void;
-  onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
+  onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   rateLimitTimer?: number | null;
 }
 
@@ -71,7 +71,7 @@ export const LibraryTab = React.memo(function LibraryTab({
             onPlayTrack={playTrack}
             onAddToQueue={onAddToQueue}
             onAddToPlaylist={onAddToPlaylist}
-            onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
+            onAddMemory={(track) => onAddMemory(track, 'track')}
             emptyMessage="NO LIKED SONGS"
           />
         );

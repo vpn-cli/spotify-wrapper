@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { hasRangeTimestamps, attachEstimatedWordTimings } from '@/lib/lyrics';
 import { LyricsData, setCachedLyrics } from './useLyrics';
+import { MomentSticker } from '../MomentSticker';
 
 export function LyricsLoadingView() {
   return (
@@ -187,7 +188,11 @@ export function LyricsNotFoundView({
         {artistName || 'Unknown Artist'}
       </p>
       <div className="flex flex-col items-center gap-2 mb-5">
-        <div className="text-heading text-[var(--color-dark)]">♪</div>
+        <MomentSticker
+          moment="lyricsMissing"
+          size={64}
+          fallback={<div className="text-heading text-[var(--color-dark)]">ʕ•́ᴥ•̀ʔっ</div>}
+        />
         <span className="font-pixel text-caption text-[var(--color-text-muted)] font-bold">
           No lyrics found for this track
         </span>
@@ -245,7 +250,11 @@ export function LyricsErrorView({
         {artistName || 'Unknown Artist'}
       </p>
       <div className="flex flex-col items-center gap-2 mb-5">
-        <div className="text-heading text-[var(--color-dark)]">zzZ</div>
+        <MomentSticker
+          moment="lyricsNap"
+          size={64}
+          fallback={<div className="text-heading text-[var(--color-dark)]">(ᴗ˳ᴗ) zzZ</div>}
+        />
         <span className="font-pixel text-body text-[var(--color-dark)] font-bold">
           Lyrics are taking a nap
         </span>

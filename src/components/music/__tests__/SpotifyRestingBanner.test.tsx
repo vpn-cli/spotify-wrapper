@@ -43,8 +43,9 @@ describe('SpotifyRestingBanner (Part 6)', () => {
 
     expect(screen.getByText(`Spotify is resting. Back at ${expectedTime}.`)).toBeTruthy();
 
-    const iconSvg = container.querySelector('svg');
-    expect(iconSvg).not.toBeNull();
+    // Verify notFound sticker image is rendered (stickerConfig.moments.notFound is 'r5c1')
+    const stickerImg = container.querySelector('img[src*="r5c1"]');
+    expect(stickerImg).not.toBeNull();
   });
 
   it('disappears automatically when the lock expires', () => {

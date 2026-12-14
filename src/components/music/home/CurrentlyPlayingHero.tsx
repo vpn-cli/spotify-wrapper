@@ -28,16 +28,14 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
 }: CurrentlyPlayingHeroProps) {
   return (
     <section className="relative h-[220px] sm:h-[260px] overflow-hidden rounded-[24px] border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-sm">
-      {heroArt && (
-        <img
-          src={heroArt}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover opacity-75"
-          style={{ objectPosition: "65% 50%" }}
-          fetchPriority="high"
-          decoding="async"
-        />
-      )}
+      <img
+        src={heroArt}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover opacity-75"
+        style={{ objectPosition: "65% 50%" }}
+        fetchPriority="high"
+        decoding="async"
+      />
       <div className="absolute inset-0 bg-gradient-to-r from-[var(--color-light)]/95 via-[var(--color-light)]/85 to-[var(--color-light)]/40" />
       <div className="relative z-10 flex h-full items-center px-6 sm:px-8 py-6 sm:py-8">
         <div className="max-w-lg">

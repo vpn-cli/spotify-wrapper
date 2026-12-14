@@ -6,7 +6,8 @@ import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { usePlaylists, useBirthdayMix, useRecentlyPlayed } from "@/hooks/useSpotify";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
 import { PlayIcon, ChevronRightIcon, MusicNoteIcon } from "../icons";
-import { CurrentlyPlayingHero } from "./CurrentlyPlayingHero";
+import { HeroSlideshow } from "./HeroSlideshow";
+import { StickerIcon } from "../StickerIcon";
 import { SectionHeader } from "../SectionHeader";
 
 export interface HomeTabProps {
@@ -52,7 +53,7 @@ export const HomeTab = React.memo(function HomeTab({
   }, []);
 
 
-  const heroArt = currentTrack?.album?.images?.[0]?.url || playlists[0]?.images?.[0]?.url || "";
+  const heroArt = currentTrack?.album?.images?.[0]?.url || playlists[0]?.images?.[0]?.url || "/soundscape_ref/finalui.png";
 
   const recentHomeTracks = useMemo(() => {
     const seen = new Set<string>();
@@ -75,7 +76,7 @@ export const HomeTab = React.memo(function HomeTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <CurrentlyPlayingHero
+      <HeroSlideshow
         currentTrack={currentTrack}
         isPaused={isPaused}
         heroArt={heroArt}

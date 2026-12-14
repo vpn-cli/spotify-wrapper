@@ -1,10 +1,10 @@
 /**
- * Configuration for Music Player branding and text.
+ * Configuration for Music World branding and text.
  */
 export const MUSIC_TEXT_CONFIG = {
-  headerTitle: "Spotify Studio",
-  sidebarCardTitle: "SPOTIFY",
-  sidebarCardSubtitle: "Web Player",
+  headerTitle: "punkrose.fm",
+  sidebarCardTitle: "A LITTLE PIECE",
+  sidebarCardSubtitle: "of heaven",
 } as const;
 
 export const HEADER_TITLE = MUSIC_TEXT_CONFIG.headerTitle;

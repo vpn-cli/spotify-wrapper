@@ -14,7 +14,7 @@ interface VibesSectionProps {
   onAddToQueue: (track: any, contextUri?: string) => void;
   onAddToPlaylist: (uri: string) => void;
   onClickArtist: (id: string) => void;
-  onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
+  onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   rateLimitTimer: number | null;
 }
 
@@ -275,7 +275,7 @@ export function VibesSection({
                   onAddToQueue(track || trackOrUri);
                 }} 
                 onAddToPlaylist={onAddToPlaylist} 
-                onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
+                onAddMemory={(track) => onAddMemory(track, 'track')}
               />
             </section>
           )}

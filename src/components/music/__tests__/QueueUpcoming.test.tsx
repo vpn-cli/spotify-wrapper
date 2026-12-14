@@ -12,6 +12,10 @@ vi.mock('@/hooks/useSpotify', () => ({
   usePlayerQueue: () => ({ data: mockLiveQueueData, isLoading: false }),
 }));
 
+vi.mock('../StickerIcon', () => ({
+  StickerIcon: () => <span data-testid="sticker-icon" />,
+}));
+
 const sampleTracks = [
   { id: 't0', uri: 'spotify:track:0', name: 'Song 0', artists: [{ name: 'Artist 0' }], duration_ms: 180000 },
   { id: 't1', uri: 'spotify:track:1', name: 'Song 1', artists: [{ name: 'Artist 1' }], duration_ms: 200000 },

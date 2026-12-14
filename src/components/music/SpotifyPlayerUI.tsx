@@ -19,6 +19,8 @@ import { MixSection } from "./MixSection";
 import { FrequenciesSection } from "./FrequenciesSection";
 import { VibesSection } from "./VibesSection";
 import { AddToPlaylistModal, CreatePlaylistModal, RemovePlaylistModal } from "./PlaylistModals";
+import { MemoriesSection } from "./MemoriesSection";
+import { MemoryEditorModal } from "./MemoryEditorModal";
 import { QueueModal } from "./QueueModal";
 import { usePlaylistMutations } from "@/hooks/usePlaylistMutations";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
@@ -87,6 +89,9 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
   const [editingPlaylist, setEditingPlaylist] = useState<any>(null);
   const [removingPlaylist, setRemovingPlaylist] = useState<any>(null);
   const [addingTrackUri, setAddingTrackUri] = useState<string | null>(null);
+  const [memoryEditorEntity, setMemoryEditorEntity] = useState<any>(null);
+  const [memoryEditorType, setMemoryEditorType] = useState<'track' | 'artist' | 'playlist' | null>(null);
+  const [memoryEditorMemoryId, setMemoryEditorMemoryId] = useState<string | null>(null);
   const [isQueueModalOpen, setIsQueueModalOpen] = useState(false);
   const [queueModalTab, setQueueModalTab] = useState<'queue' | 'recent'>('queue');
   const [selectedDevice] = useState<string>("");
@@ -99,6 +104,10 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
   }, []);
 
   const handleCreatePlaylist = useCallback(() => setIsCreatingPlaylist(true), []);
+  const handleAddMemory = useCallback((entity: any, type: 'track' | 'artist' | 'playlist') => {
+    setMemoryEditorEntity(entity);
+    setMemoryEditorType(type);
+  }, []);
   const handleAddToPlaylist = useCallback((uri: string) => setAddingTrackUri(uri), []);
 
   const { data: playlists = [], error: playlistsError } = usePlaylists({ enabled: true });
@@ -208,6 +217,7 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
                   onPlayTrack={(uri, contextUri, track, tracksList) => contextUri ? playContextTrack(contextUri, uri, tracksList) : playTrack(uri, undefined, track)}
                   onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
                   onRemoveFromPlaylist={async (uri) => { if (selectedPlaylistId) await removeItems.mutateAsync({ playlistId: selectedPlaylistId, uri }); }}
+                  onAddMemory={handleAddMemory}
                   onReorder={async (start, end) => { if (selectedPlaylistId) await reorderItems.mutateAsync({ playlistId: selectedPlaylistId, range_start: start, insert_before: end > start ? end + 1 : end }); }}
                   onShufflePlay={async (uri, tracks) => { if (!isShuffle) await toggleShuffle(); playPlaylist(uri, tracks); }}
                 />
@@ -221,14 +231,14 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
             {activeTab === 'recent' && (
               <RecentTab
                 playTrack={playTrack} onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
-                rateLimitTimer={rateLimitTimer}
+                onAddMemory={handleAddMemory} rateLimitTimer={rateLimitTimer}
               />
             )}
 
             {activeTab === 'library' && (
               <LibraryTab
                 playTrack={playTrack} playTracks={playTracks} onAddToQueue={handleAddToQueue}
-                onAddToPlaylist={handleAddToPlaylist} rateLimitTimer={rateLimitTimer}
+                onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory} rateLimitTimer={rateLimitTimer}
               />
             )}
 
@@ -236,14 +246,14 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
               <MixSection
                 onPlayTrack={playTrack} onPlayTracks={playTracks} onAddToQueue={handleAddToQueue}
                 onAddToPlaylist={handleAddToPlaylist} onClickArtist={openArtist} onClickPlaylist={openPlaylist}
-                rateLimitTimer={rateLimitTimer}
+                onAddMemory={handleAddMemory} rateLimitTimer={rateLimitTimer}
               />
             )}
 
             {activeTab === 'frequencies' && (
               <FrequenciesSection
                 onPlayTrack={playTrack} onPlayTracks={playTracks} onAddToQueue={handleAddToQueue}
-                onAddToPlaylist={handleAddToPlaylist} onClickArtist={openArtist}
+                onAddToPlaylist={handleAddToPlaylist} onClickArtist={openArtist} onAddMemory={handleAddMemory}
                 rateLimitTimer={rateLimitTimer}
               />
             )}
@@ -252,7 +262,16 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
               <VibesSection
                 onPlayTrack={playTrack} onPlayTracks={playTracks} onAddToQueue={handleAddToQueue}
                 onAddToPlaylist={handleAddToPlaylist} onClickArtist={openArtist}
+                onAddMemory={(entity, type) => { setMemoryEditorEntity(entity); setMemoryEditorType(type); setMemoryEditorMemoryId(null); }}
                 rateLimitTimer={rateLimitTimer}
+              />
+            )}
+
+            {activeTab === 'memories' && (
+              <MemoriesSection
+                onPlayTrack={playTrack} onPlayPlaylist={playPlaylist} onAddToQueue={handleAddToQueue}
+                onAddToPlaylist={handleAddToPlaylist} onClickArtist={openArtist} onClickPlaylist={openPlaylist}
+                onEditMemory={(entity, type, memoryId) => { setMemoryEditorEntity(entity); setMemoryEditorType(type); setMemoryEditorMemoryId(memoryId || null); }}
               />
             )}
 
@@ -261,7 +280,7 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
                 <SearchResults
                   query={debouncedSearch} onPlayTrack={playTrack} onAddToQueue={handleAddToQueue}
                   onAddToPlaylist={handleAddToPlaylist} onClickPlaylist={openPlaylist} onClickAlbum={openAlbum}
-                  onClickArtist={openArtist}
+                  onClickArtist={openArtist} onAddMemory={handleAddMemory}
                 />
               </div>
             )}
@@ -270,7 +289,7 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
               <AlbumDetail
                 albumId={selectedAlbumId} onBack={handleBackFromAlbum}
                 onPlayAlbum={playPlaylist} onPlayTrack={(uri, contextUri, track, tracksList) => contextUri ? playContextTrack(contextUri, uri, tracksList) : playTrack(uri, undefined, track)}
-                onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
+                onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
                 onShufflePlay={async (uri) => { if (!isShuffle) await toggleShuffle(); playPlaylist(uri); }}
               />
             )}
@@ -280,6 +299,7 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
                 artistId={selectedArtistId} onBack={handleBackFromArtist}
                 onClickAlbum={openAlbum} onPlayTrack={(uri, contextUri, track) => contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track)}
                 onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
+                onAddMemory={(entity, type) => { setMemoryEditorEntity(entity); setMemoryEditorType(type); setMemoryEditorMemoryId(null); }}
               />
             )}
             </div>
@@ -293,7 +313,7 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
             prevTrack={prevTrack} nextTrack={nextTrack} toggleShuffle={toggleShuffle}
             toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
             playTrack={playTrack} playContextTrack={playContextTrack} handleAddToQueue={handleAddToQueue}
-            onAddToPlaylist={handleAddToPlaylist}
+            onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
             onOpenArtist={openArtist} onOpenAlbum={openAlbum}
           />
 
@@ -316,6 +336,12 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
           onPlayTrack={(uri, contextUri, track) => contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track)}
           onAddToPlaylist={handleAddToPlaylist}
           playQueueItem={playQueueItem}
+        />
+
+        <MemoryEditorModal
+          isOpen={!!memoryEditorEntity || !!memoryEditorMemoryId}
+          onClose={() => { setMemoryEditorEntity(null); setMemoryEditorType(null); setMemoryEditorMemoryId(null); }}
+          entity={memoryEditorEntity} entityType={memoryEditorType} memoryId={memoryEditorMemoryId}
         />
 
         {addingTrackUri && <AddToPlaylistModal trackUri={addingTrackUri} onClose={() => setAddingTrackUri(null)} />}

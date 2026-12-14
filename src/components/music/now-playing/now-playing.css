@@ -68,15 +68,15 @@
 .volume-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 28px;
+  height: 28px;
   border-radius: 9999px;
-  background: var(--color-vibrant);
-  border: 2px solid #ffffff;
-  margin-top: -5.5px;
+  background: url('/hampter/hello_kitty_pin.png') center / contain no-repeat;
+  border: none;
+  margin-top: -12.5px;
   cursor: pointer;
   transition: transform 150ms ease;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  box-shadow: none;
 }
 
 .volume-slider:hover:not(:disabled)::-webkit-slider-thumb {
@@ -84,13 +84,13 @@
 }
 
 .volume-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 28px;
+  height: 28px;
   border-radius: 9999px;
-  background: var(--color-vibrant);
-  border: 2px solid #ffffff;
+  background: url('/hampter/hello_kitty_pin.png') center / contain no-repeat;
+  border: none;
   cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  box-shadow: none;
 }
 
 /* Volume Popover */

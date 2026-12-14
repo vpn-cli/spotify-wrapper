@@ -5,6 +5,7 @@ import { TrackRow } from './TrackRow';
 import { ArtistCard } from './ArtistCard';
 import { AlbumCard } from './AlbumCard';
 import { PlaylistCard } from './PlaylistCard';
+import { MomentSticker } from './MomentSticker';
 
 interface SearchResultsProps {
   query: string;
@@ -15,7 +16,7 @@ interface SearchResultsProps {
   onClickPlaylist: (id: string) => void;
   onClickAlbum: (id: string) => void;
   onClickArtist?: (id: string) => void;
-  onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
+  onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
 }
 
 export const SearchResults = React.memo(function SearchResults({ query, onPlayTrack, onPlayPlaylist, onAddToQueue, onAddToPlaylist, onClickPlaylist, onClickAlbum, onClickArtist, onAddMemory }: SearchResultsProps) {
@@ -39,9 +40,9 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center text-center mt-8 gap-2">
-        <div className="w-8 h-8 border-2 border-[var(--color-vibrant)] border-t-transparent rounded-full animate-spin" />
+        <MomentSticker moment="loading" size={64} />
         <div className="text-[var(--color-dark)] font-pixel text-body font-medium animate-pulse">
-          Searching Spotify...
+          Searching music world...
         </div>
       </div>
     );
@@ -50,7 +51,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center text-center mt-8 gap-2">
-        <div className="text-heading">⚠️</div>
+        <MomentSticker moment="error" size={64} />
         <div className="text-[var(--color-dark)] font-pixel text-body font-medium">
           Error searching. Please try again!
         </div>
@@ -80,7 +81,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
   if (!hasResults) {
     return (
       <div className="flex flex-col items-center justify-center text-center mt-8 gap-2">
-        <div className="text-heading">🔍</div>
+        <MomentSticker moment="searchEmpty" size={64} />
         <div className="text-[var(--color-dark)] font-pixel text-body font-medium">
           No matches found for &quot;{query}&quot;
         </div>
@@ -104,7 +105,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
         <div className="flex flex-col gap-1">
           <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Tracks</h4>
           {tracks.map((t, idx) => (
-            <TrackRow key={`${t.id}-${idx}`} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined} variant="compact" />
+            <TrackRow key={`${t.id}-${idx}`} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddMemory={(track) => onAddMemory(track, 'track')} variant="compact" />
           ))}
         </div>
       )}
@@ -113,7 +114,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
         <div className="flex flex-col gap-1">
           <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Artists</h4>
           {artists.map((a, idx) => (
-            <ArtistCard key={`${a.id}-${idx}`} artist={a} onClick={handleArtistClick} onAddMemory={onAddMemory ? (artist) => onAddMemory(artist, 'artist') : undefined} variant="compact" />
+            <ArtistCard key={`${a.id}-${idx}`} artist={a} onClick={handleArtistClick} onAddMemory={(artist) => onAddMemory(artist, 'artist')} variant="compact" />
           ))}
         </div>
       )}
@@ -131,7 +132,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
         <div className="flex flex-col gap-1">
           <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Playlists</h4>
           {matchingPlaylists.map((p: any, idx: number) => (
-            <PlaylistCard key={`${p.id}-${idx}`} playlist={p} onClick={() => onClickPlaylist(p.id)} onAddMemory={onAddMemory ? (playlist) => onAddMemory(playlist, 'playlist') : undefined} variant="compact" />
+            <PlaylistCard key={`${p.id}-${idx}`} playlist={p} onClick={() => onClickPlaylist(p.id)} onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')} variant="compact" />
           ))}
         </div>
       )}

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSpotifyLockStore } from '@/store/spotifyLockStore';
-import { WarningIcon } from './icons';
+import { MomentSticker } from './MomentSticker';
 
 export function SpotifyRestingBanner() {
   const { isLocked, unlockAt } = useSpotifyLockStore();
@@ -46,7 +46,7 @@ export function SpotifyRestingBanner() {
       className="mw-resting-banner w-full bg-[var(--color-bg)]/95 border-2 border-[var(--color-muted)] rounded-2xl p-4 flex items-center gap-3.5 shadow-sm text-[var(--color-dark)] select-none shrink-0 transition-opacity duration-300"
       style={{ order: -9999 }}
     >
-      <WarningIcon size={20} className="shrink-0 text-[var(--color-vibrant)]" />
+      <MomentSticker moment="notFound" size={40} className="shrink-0" />
       <span className="font-pixel text-body font-bold text-[var(--color-dark)]">
         Spotify is resting. Back at {timeStr}.
       </span>

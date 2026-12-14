@@ -10,7 +10,7 @@ interface FrequenciesSectionProps {
   onAddToQueue: (uri: string) => void;
   onAddToPlaylist: (uri: string) => void;
   onClickArtist: (id: string) => void;
-  onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
+  onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   rateLimitTimer: number | null;
 }
 
@@ -265,7 +265,7 @@ export function FrequenciesSection({
              onPlayTrack={onPlayTrack} 
              onAddToQueue={onAddToQueue} 
              onAddToPlaylist={onAddToPlaylist} 
-             onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
+             onAddMemory={(track) => onAddMemory(track, 'track')}
            />
          ) : (
            <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">No top tracks found.</div>

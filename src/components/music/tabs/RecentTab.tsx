@@ -8,7 +8,7 @@ export interface RecentTabProps {
   playTrack: (uri: string, contextUri?: string, track?: any) => void;
   onAddToQueue: (track: any) => void;
   onAddToPlaylist: (uri: string) => void;
-  onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
+  onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   rateLimitTimer?: number | null;
 }
 
@@ -45,7 +45,7 @@ export const RecentTab = React.memo(function RecentTab({
             onPlayTrack={playTrack}
             onAddToQueue={onAddToQueue}
             onAddToPlaylist={onAddToPlaylist}
-            onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
+            onAddMemory={(track) => onAddMemory(track, 'track')}
             emptyMessage="NO RECENTLY PLAYED TRACKS"
           />
         );

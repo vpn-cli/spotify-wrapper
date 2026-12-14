@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, act } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SoundWaves } from '../SoundWaves';
 import { usePlayerVolumeStore } from '@/providers/volumeStore';
@@ -37,6 +37,31 @@ describe('SoundWaves', () => {
     rerender(<SoundWaves currentTrack={{ id: 't1' }} isPaused={true} />);
     const pausedLevel = parseFloat(waveContainer.style.getPropertyValue('--wave-level'));
     expect(pausedLevel).toBe(0.15);
+  });
+
+  it('displays resting sticker r5c3 after being paused for 10 seconds and hides when playing', () => {
+    const { rerender } = render(
+      <SoundWaves currentTrack={{ id: 't1' }} isPaused={true} />
+    );
+
+    const stickerContainer = screen.getByTestId('resting-wave-sticker');
+    expect(stickerContainer.className).toContain('opacity-0');
+
+    // Advance 5 seconds (not yet)
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(stickerContainer.className).toContain('opacity-0');
+
+    // Advance remaining 5 seconds (10 seconds total)
+    act(() => {
+      vi.advanceTimersByTime(5050);
+    });
+    expect(stickerContainer.className).toContain('opacity-100');
+
+    // Resume playing -> fades out immediately
+    rerender(<SoundWaves currentTrack={{ id: 't1' }} isPaused={false} />);
+    expect(stickerContainer.className).toContain('opacity-0');
   });
 
   it('triggers ripple on bars when likeTrigger fires', () => {
