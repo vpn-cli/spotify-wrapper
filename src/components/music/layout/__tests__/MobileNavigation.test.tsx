@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MobileBottomNav } from "../MobileBottomNav";
@@ -40,7 +40,7 @@ describe("Mobile Navigation & Mini Player", () => {
     });
   });
 
-  it("renders primary mobile tabs and opens More drawer for Vibes, Library, Frequencies, and playlists", () => {
+  it("renders primary mobile tabs and opens More drawer for Vibes, Library, Frequencies, and playlists", async () => {
     const onNavigate = vi.fn();
     const onOpenPlaylist = vi.fn();
     const onCreatePlaylist = vi.fn();
@@ -59,10 +59,19 @@ describe("Mobile Navigation & Mini Player", () => {
     fireEvent.click(screen.getByRole("button", { name: /Playlists/i }));
     expect(onNavigate).toHaveBeenCalledWith("playlists");
 
-    fireEvent.click(screen.getByRole("button", { name: /More/i }));
-    expect(screen.getByRole("dialog", { name: /More navigation and playlists/i })).toBeDefined();
+    const moreBtn = screen.getByRole("button", { name: /More/i });
+    moreBtn.focus();
+    fireEvent.click(moreBtn);
+    expect(screen.getByRole("dialog", { name: /Explore & Library/i })).toBeDefined();
     expect(screen.getByText("Roadtrip Jams")).toBeDefined();
 
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /Explore & Library/i })).toBeNull();
+      expect(document.activeElement).toBe(moreBtn);
+    });
+
+    fireEvent.click(moreBtn);
     fireEvent.click(screen.getByRole("button", { name: /Vibes/i }));
     expect(onNavigate).toHaveBeenCalledWith("vibes");
   });

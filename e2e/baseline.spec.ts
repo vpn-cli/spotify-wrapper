@@ -94,11 +94,11 @@ test.describe('Phase 1 Baseline Screenshots', () => {
       .first();
 
     await page.getByRole('button', { name: 'More' }).click();
-    const moreDialog = page.getByRole('dialog', { name: 'More navigation and playlists' });
+    const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
     await expect(moreDialog).toBeVisible();
     await expect(moreDialog.getByText('My Favorites')).toBeVisible({ timeout: 10_000 });
     await waitForImages(page);
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(450);
 
     await expect(page).toHaveScreenshot('more-drawer.png', {
       mask: [miniPlayerProgress],

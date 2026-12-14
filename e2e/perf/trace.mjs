@@ -687,7 +687,7 @@ async function runSingleScenario(browser, baseUrl, scenarioId) {
     if (scenarioId === 'd') {
       return await runWithTracing(page, cdp, async () => {
         await page.getByRole('button', { name: 'More' }).click();
-        const moreDialog = page.getByRole('dialog', { name: 'More navigation and playlists' });
+        const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
         await moreDialog.waitFor({ state: 'visible', timeout: 10_000 });
         await page.waitForTimeout(100);
         await moreDialog.getByRole('button', { name: 'Close menu' }).click();

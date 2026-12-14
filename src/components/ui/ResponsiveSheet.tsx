@@ -178,7 +178,7 @@ export function ResponsiveSheet({
             className={`group/drawer-popup relative w-full flex flex-col outline-none overflow-hidden rounded-t-3xl ${
               hasSnapPoints
                 ? "max-h-[calc(100dvh-1rem)] min-h-0 overflow-visible [padding-bottom:max(0px,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))] [transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))_scale(calc(1-0.04*var(--nested-drawers,0)))] data-[starting-style]:[padding-bottom:0px] data-[ending-style]:[padding-bottom:0px]"
-                : "max-h-[90dvh] [transform:translateY(var(--drawer-swipe-movement-y,0px))_scale(calc(1-0.04*var(--nested-drawers,0)))]"
+                : "max-h-[90dvh] pb-[env(safe-area-inset-bottom)] [transform:translateY(var(--drawer-swipe-movement-y,0px))_scale(calc(1-0.04*var(--nested-drawers,0)))]"
             } origin-[50%_100%] transition-[transform,opacity] duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[swiping]:select-none data-[nested-drawer-swiping]:duration-0 data-[nested-drawer-open]:opacity-90 data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full motion-reduce:transition-opacity motion-reduce:duration-[150ms] motion-reduce:ease-linear motion-reduce:data-[starting-style]:translate-y-0 motion-reduce:data-[ending-style]:translate-y-0 motion-reduce:data-[starting-style]:opacity-0 motion-reduce:data-[ending-style]:opacity-0 ${popupClassName}`}
           >
             {/* Header / Drag Handle */}
@@ -218,15 +218,13 @@ export function ResponsiveSheet({
             {toolbar && <div className="shrink-0">{toolbar}</div>}
 
             <Drawer.Content
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar touch-auto ${
-                !footer ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : ""
-              } ${bodyClassName}`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar touch-auto ${bodyClassName}`}
             >
               {children}
             </Drawer.Content>
 
             {footer && (
-              <div className="shrink-0 pb-[env(safe-area-inset-bottom)]">
+              <div className={hasSnapPoints ? "shrink-0 pb-[env(safe-area-inset-bottom)]" : "shrink-0"}>
                 {footer}
               </div>
             )}
@@ -319,7 +317,11 @@ export function ResponsiveSheet({
               {children}
             </div>
 
-            {footer && <div className="shrink-0">{footer}</div>}
+            {footer && (
+              <div className={hasSnapPoints ? "shrink-0 pb-[env(safe-area-inset-bottom)]" : "shrink-0"}>
+                {footer}
+              </div>
+            )}
           </Dialog.Popup>
         </Dialog.Viewport>
       </Dialog.Portal>
