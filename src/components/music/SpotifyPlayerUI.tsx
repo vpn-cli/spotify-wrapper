@@ -426,7 +426,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
         <QueueModal
           isOpen={isQueueModalOpen} onClose={() => setIsQueueModalOpen(false)} initialTab={queueModalTab}
           onPlayTrack={(uri, contextUri, track) => contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track)}
-          onAddToPlaylist={handleAddToPlaylist}
+          canAddToPlaylist
           playQueueItem={playQueueItem}
         />
 

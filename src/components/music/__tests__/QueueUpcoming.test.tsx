@@ -108,24 +108,79 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
     });
 
     it('a drag within the upcoming rows maps to the right store indexes (e.g. 3 to 4)', () => {
-      const reorderSpy = vi.spyOn(useSpotifyPlayerStore.getState(), 'reorderQueue');
+      const origMatchMedia = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('min-width: 640px'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
 
-      render(
+      try {
+        const reorderSpy = vi.spyOn(useSpotifyPlayerStore.getState(), 'reorderQueue');
+
+        render(
+          <QueueModal
+            isOpen={true}
+            onClose={vi.fn()}
+            onPlayTrack={vi.fn()}
+          />
+        );
+
+        const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
+        const song4Row = screen.getByText('Song 4').closest('.mw-row')!;
+        expect(song3Row.getAttribute('draggable')).toBe('true');
+
+        fireEvent.dragStart(song3Row, { dataTransfer: { effectAllowed: 'move' } });
+        fireEvent.dragOver(song4Row);
+        fireEvent.drop(song4Row);
+
+        expect(reorderSpy).toHaveBeenCalledWith(3, 4);
+      } finally {
+        window.matchMedia = origMatchMedia;
+      }
+    });
+
+    it('disables HTML5 draggable below sm and syncs initialTab on reopen', () => {
+      const onClose = vi.fn();
+      const { rerender } = render(
         <QueueModal
           isOpen={true}
-          onClose={vi.fn()}
+          onClose={onClose}
+          initialTab="queue"
           onPlayTrack={vi.fn()}
         />
       );
 
       const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-      const song4Row = screen.getByText('Song 4').closest('.mw-row')!;
+      expect(song3Row.getAttribute('draggable')).toBe('false');
 
-      fireEvent.dragStart(song3Row, { dataTransfer: { effectAllowed: 'move' } });
-      fireEvent.dragOver(song4Row);
-      fireEvent.drop(song4Row);
+      // Switch to recent, close, and reopen with initialTab='queue'
+      fireEvent.click(screen.getByRole('button', { name: /Recently Played/i }));
+      expect(screen.getByText(/Recent Sessions \(/i)).toBeTruthy();
 
-      expect(reorderSpy).toHaveBeenCalledWith(3, 4);
+      rerender(
+        <QueueModal
+          isOpen={false}
+          onClose={onClose}
+          initialTab="queue"
+          onPlayTrack={vi.fn()}
+        />
+      );
+      rerender(
+        <QueueModal
+          isOpen={true}
+          onClose={onClose}
+          initialTab="queue"
+          onPlayTrack={vi.fn()}
+        />
+      );
+
+      expect(screen.getByText(/Up Next \(2 tracks\)/i)).toBeTruthy();
     });
 
     it('shuffle queue shuffles only upcoming tracks, keeping current track at index 2', () => {

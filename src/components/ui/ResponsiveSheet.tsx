@@ -53,6 +53,8 @@ export interface ResponsiveSheetProps {
   renderHeader?: (parts: ResponsiveSheetHeaderProps) => React.ReactNode;
   /** Optional toolbar rendered below the header and above the scrollable body. */
   toolbar?: React.ReactNode;
+  /** Whether ResponsiveSheet's body container handles scrolling. Set false when children provide their own inner scroll container. */
+  scrollableBody?: boolean;
   /** Optional nested overlays (e.g. child ResponsiveSheet) rendered inside the root for Base UI nesting. */
   nestedOverlays?: React.ReactNode;
 }
@@ -95,6 +97,7 @@ export function ResponsiveSheet({
   bodyClassName = "p-4",
   renderHeader,
   toolbar,
+  scrollableBody = true,
   nestedOverlays,
 }: ResponsiveSheetProps) {
   const isDrawer = useIsBelowBreakpoint(breakpoint);
@@ -182,7 +185,7 @@ export function ResponsiveSheet({
             } origin-[50%_100%] transition-[transform,opacity] duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[swiping]:select-none data-[nested-drawer-swiping]:duration-0 data-[nested-drawer-open]:opacity-90 data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full motion-reduce:transition-opacity motion-reduce:duration-[150ms] motion-reduce:ease-linear motion-reduce:data-[starting-style]:translate-y-0 motion-reduce:data-[ending-style]:translate-y-0 motion-reduce:data-[starting-style]:opacity-0 motion-reduce:data-[ending-style]:opacity-0 ${popupClassName}`}
           >
             {/* Header / Drag Handle */}
-            <div className={`shrink-0 touch-none select-none ${headerClassName}`}>
+            <div className={`shrink-0 touch-none select-none ${hasSnapPoints ? "rounded-t-[calc(1.5rem-3px)] overflow-hidden" : ""} ${headerClassName}`}>
               {showHandle && (
                 <div className="flex justify-center pb-2" aria-hidden="true">
                   <div className="w-10 h-1 rounded-full bg-[var(--color-muted)]" />
@@ -218,7 +221,11 @@ export function ResponsiveSheet({
             {toolbar && <div className="shrink-0">{toolbar}</div>}
 
             <Drawer.Content
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar touch-auto ${bodyClassName}`}
+              className={`flex-1 min-h-0 ${
+                scrollableBody
+                  ? "overflow-y-auto overscroll-contain custom-scrollbar touch-auto"
+                  : "flex flex-col overflow-hidden"
+              } ${bodyClassName}`}
             >
               {children}
             </Drawer.Content>
@@ -313,7 +320,13 @@ export function ResponsiveSheet({
 
             {toolbar && <div className="shrink-0">{toolbar}</div>}
 
-            <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar ${bodyClassName}`}>
+            <div
+              className={`flex-1 min-h-0 ${
+                scrollableBody
+                  ? "overflow-y-auto overscroll-contain custom-scrollbar"
+                  : "flex flex-col overflow-hidden"
+              } ${bodyClassName}`}
+            >
               {children}
             </div>
 

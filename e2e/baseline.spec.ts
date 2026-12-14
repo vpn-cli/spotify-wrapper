@@ -116,7 +116,7 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await expect(page.getByText('Playback Queue')).toBeVisible();
     await expect(page.getByText('4 Tracks', { exact: true })).toBeVisible({ timeout: 10_000 });
     await waitForImages(page);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(450);
 
     await expect(page).toHaveScreenshot('queue-modal.png', {
       mask: [],
