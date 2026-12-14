@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { m, useReducedMotion } from "motion/react";
 import { sfx } from "@/lib/audio";
-import gsap from "gsap";
+import { spring } from "@/lib/motion/presets";
 import SpotifyPlayerUI from "./SpotifyPlayerUI";
 import { useMusicView } from "./hooks/useMusicView";
 import { WidgetPlayer } from "./widget/WidgetPlayer";
@@ -11,8 +12,7 @@ import { useMusicWorldMemories } from "./hooks/useMusicWorldMemories";
 export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   useMusicWorldMemories();
   const { isWidgetView } = useMusicView();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const hasAnimatedRef = useRef(false);
+  const shouldReduceMotion = useReducedMotion();
 
   interface FloatingNote {
     id: number;
@@ -26,27 +26,6 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
     symbol: string;
   }
   const [notes, setNotes] = useState<FloatingNote[]>([]);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-
-    if (!hasAnimatedRef.current) {
-      hasAnimatedRef.current = true;
-      const prefersReducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      if (prefersReducedMotion) {
-        gsap.set(containerRef.current.children, { opacity: 1, y: 0 });
-      } else {
-        gsap.fromTo(
-          containerRef.current.children,
-          { opacity: 0, y: 20 },
-          { opacity: 1, y: 0, duration: 0.8, stagger: 0.1, ease: "back.out(1.2)" }
-        );
-      }
-    }
-  }, []);
 
   useEffect(() => {
     // Generate random notes
@@ -113,8 +92,10 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
 
 
       {/* Main Content Flow */}
-      <main
-        ref={containerRef}
+      <m.main
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={shouldReduceMotion ? { duration: 0 } : spring.entrance}
         className="relative z-10 w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
@@ -127,7 +108,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
               : undefined
           }
         />
-      </main>
+      </m.main>
     </div>
   );
 }

@@ -8,10 +8,21 @@ vi.mock("@/lib/audio", () => ({
   sfx: { select: vi.fn() },
 }));
 
-vi.mock("gsap", () => ({
-  default: {
-    fromTo: vi.fn(),
+vi.mock("motion/react", () => ({
+  m: {
+    main: ({
+      children,
+      initial: _initial,
+      animate: _animate,
+      transition: _transition,
+      ...props
+    }: React.HTMLAttributes<HTMLElement> & {
+      initial?: unknown;
+      animate?: unknown;
+      transition?: unknown;
+    }) => <main {...props}>{children}</main>,
   },
+  useReducedMotion: () => false,
 }));
 
 vi.mock("../SpotifyPlayerUI", () => ({
