@@ -431,12 +431,15 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
         {addingTrackUri && <AddToPlaylistModal trackUri={addingTrackUri} onClose={() => setAddingTrackUri(null)} />}
         {isCreatingPlaylist && <CreatePlaylistModal onClose={() => setIsCreatingPlaylist(false)} />}
         {editingPlaylist && <CreatePlaylistModal onClose={() => setEditingPlaylist(null)} playlistToEdit={editingPlaylist} />}
-        {removingPlaylist && (
-          <RemovePlaylistModal
-            playlist={removingPlaylist} onClose={() => setRemovingPlaylist(null)}
-            onComplete={() => { if (selectedPlaylistId === removingPlaylist.id) setSelectedPlaylistId(null); }}
-          />
-        )}
+        <RemovePlaylistModal
+          playlist={removingPlaylist}
+          onClose={() => setRemovingPlaylist(null)}
+          onComplete={() => {
+            if (removingPlaylist && selectedPlaylistId === removingPlaylist.id) {
+              setSelectedPlaylistId(null);
+            }
+          }}
+        />
       </div>
     </div>
   );

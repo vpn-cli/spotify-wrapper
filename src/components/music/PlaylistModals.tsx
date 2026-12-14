@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { usePlaylists } from '@/hooks/useSpotify';
 import { usePlaylistMutations } from '@/hooks/usePlaylistMutations';
+import { useRetainedValue } from '@/hooks/useRetainedValue';
+import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 import { PlusIcon, MusicNoteIcon } from './icons';
 
 interface AddToPlaylistModalProps {
@@ -176,45 +178,62 @@ interface RemovePlaylistModalProps {
 
 export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePlaylistModalProps) {
   const { removePlaylist } = usePlaylistMutations();
+  const { open, value: activePlaylist, onOpenChangeComplete } = useRetainedValue(playlist);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const handleRemove = () => {
-    if (!playlist?.id) return;
-    removePlaylist.mutate(playlist.id, {
+    if (!activePlaylist?.id) return;
+    removePlaylist.mutate(activePlaylist.id, {
       onSuccess: () => {
         onClose();
         if (onComplete) onComplete();
-      }
+      },
     });
   };
 
   const isPending = removePlaylist.isPending;
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-(--z-modal) flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-t-3xl sm:rounded-2xl w-full max-w-sm flex flex-col shadow-xl pb-[env(safe-area-inset-bottom)] sm:pb-0">
-        <div className="p-4 border-b border-[var(--color-muted)]/30 flex justify-between items-center bg-white/50 rounded-t-3xl sm:rounded-t-2xl">
-          <h2 className="font-pixel text-body font-bold text-[var(--color-dark)]">REMOVE PLAYLIST?</h2>
-          <button onClick={onClose} className="text-[var(--color-dark)] hover:text-[var(--color-dark)] text-title font-bold w-10 h-10 sm:w-7 sm:h-7 min-w-[40px] min-h-[40px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center rounded-full" disabled={isPending} aria-label="Close modal">&times;</button>
-        </div>
-        <div className="p-6 flex flex-col items-center text-center gap-4">
-          <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed">
-            &quot;{playlist?.name}&quot; will be removed<br />from your Spotify playlists.
-          </p>
-          {removePlaylist.isError && (
-            <p className="font-pixel text-caption font-bold text-[var(--color-dark)]">
-              Failed to remove. {((removePlaylist.error as any)?.status === 403) ? 'Not authorized.' : ''}
-            </p>
-          )}
-          <div className="flex gap-2 w-full mt-2">
-            <button type="button" onClick={onClose} className="flex-1 bg-white border border-[var(--color-muted)] text-[var(--color-dark)] hover:text-[var(--color-dark)] rounded-xl py-2.5 font-pixel text-meta font-bold hover:bg-[var(--color-light)] transition-colors" disabled={isPending}>
-              Cancel
-            </button>
-            <button type="button" onClick={handleRemove} className="flex-1 bg-[var(--color-dark)] hover:bg-red-800 text-white rounded-xl py-2.5 font-pixel text-meta font-bold transition-colors disabled:opacity-50 shadow-xs" disabled={isPending}>
-              {isPending ? 'Removing...' : 'Remove'}
-            </button>
-          </div>
-        </div>
+    <ResponsiveSheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      onOpenChangeComplete={onOpenChangeComplete}
+      title="REMOVE PLAYLIST?"
+      initialFocus={cancelRef}
+      dismissible={!isPending}
+      popupClassName="bg-[var(--color-light)] border-2 border-[var(--color-muted)] sm:max-w-sm shadow-xl"
+      headerClassName="p-4 border-b border-[var(--color-muted)]/30 bg-white/50"
+      bodyClassName="p-6 flex flex-col items-center text-center gap-4"
+    >
+      <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed">
+        &quot;{activePlaylist?.name}&quot; will be removed<br />from your Spotify playlists.
+      </p>
+      {removePlaylist.isError && (
+        <p className="font-pixel text-caption font-bold text-[var(--color-dark)]">
+          Failed to remove. {((removePlaylist.error as any)?.status === 403) ? 'Not authorized.' : ''}
+        </p>
+      )}
+      <div className="flex gap-2 w-full mt-2">
+        <button
+          ref={cancelRef}
+          type="button"
+          onClick={onClose}
+          className="flex-1 bg-white border border-[var(--color-muted)] text-[var(--color-dark)] hover:text-[var(--color-dark)] rounded-xl py-2.5 font-pixel text-meta font-bold hover:bg-[var(--color-light)] transition-colors"
+          disabled={isPending}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleRemove}
+          className="flex-1 bg-[var(--color-dark)] hover:bg-red-800 text-white rounded-xl py-2.5 font-pixel text-meta font-bold transition-colors disabled:opacity-50 shadow-xs"
+          disabled={isPending}
+        >
+          {isPending ? 'Removing...' : 'Remove'}
+        </button>
       </div>
-    </div>
+    </ResponsiveSheet>
   );
 }
