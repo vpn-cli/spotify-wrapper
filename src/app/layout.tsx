@@ -4,6 +4,7 @@ import { SpotifyPlayerProvider } from "@/providers/SpotifyPlayerProvider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { SpotifyModeBadge } from "@/components/SpotifyModeBadge";
 import { CursorProvider } from "@/context/CursorContext";
+import { MotionProvider } from "@/providers/MotionProvider";
 import HelloKittyCursor from "@/components/ui/HelloKittyCursor";
 import "./globals.css";
 
@@ -30,12 +31,14 @@ export default function RootLayout({
         <QueryProvider>
           <SpotifyPlayerProvider>
             <CursorProvider>
-              <ServiceWorkerRegister />
-              <HelloKittyCursor />
-              {children}
-              <div className="hidden lg:flex fixed bottom-3 right-3 z-50 items-center gap-2 pointer-events-none select-none">
-                <SpotifyModeBadge />
-              </div>
+              <MotionProvider>
+                <ServiceWorkerRegister />
+                <HelloKittyCursor />
+                {children}
+                <div className="hidden lg:flex fixed bottom-3 right-3 z-50 items-center gap-2 pointer-events-none select-none">
+                  <SpotifyModeBadge />
+                </div>
+              </MotionProvider>
             </CursorProvider>
           </SpotifyPlayerProvider>
         </QueryProvider>
