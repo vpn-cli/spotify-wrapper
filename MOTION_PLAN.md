@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v3: adds the Phase 1 findings and answers, two new ground rules (10 and 11), and Phase 1b, which runs before Phase 2.
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v4: adds the Phase 1b findings. Three phases change because of them: Phase 2 (tasks 10–12 added), Phase 3 (rewritten: the sheet stays mounted and the morph uses a flying copy of the cover) and Phase 5 (tab-caching experiment added). Phase 6 changes to match.
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -90,6 +90,23 @@ Animations added on top of these long tasks will stutter right at their start. P
 Answers to your Phase 1 questions
 src/mocks/: yes, fill in dev mock mode in Phase 1b, for the mock branches only. Your own browser checks from Phase 3 on need populated lists and a real cover <img> in the mini-player, because the morph depends on it.
 Separate build folder: yes. The Playwright dev server uses its own .next-e2e folder (Phase 1b, task 3), so tests and my dev server can run at the same time.
+Phase 1b findings & what they change
+React rendering is cheap.
+Opening Now Playing re-renders only about 5 small components (a few ms in dev); the heavy sibling components are memoized and skip re-rendering.
+During playback, only MobileMiniPlayer re-renders, from its 1-second progress interval.
+The un-memoized inline callbacks in SpotifyPlayerUI aren't worth fixing.
+The cost is browser rendering, not React:
+Opening Now Playing still has a ~200 ms long task (trace b, median), mostly style and layout from switching the panel out of display: none.
+Each tab switch pays to mount new content: 200–850 elements restyled, plus the TrackList, TrackRow and MediaRow renders.
+Background animations cost main-thread time every frame. About 32–60 elements are restyled per frame (floating notes, orbs, SoundWaves, vinyl, ProgressBar), even when nothing else is happening.
+CursorProvider and HelloKittyCursor update on pointer events during these interactions. It's not yet known whether that also happens on touch devices.
+The React #185 loop can't be triggered by real Spotify data, so the guard is enough.
+
+What changes:
+
+Phase 3 no longer mounts the sheet on open. Mounting would add React's mount cost on top of an already ~200 ms long task, which delays the start of the animation. Instead, the sheet stays mounted and laid out but invisible, and the cover morph uses a temporary flying copy of the cover (a FLIP clone) instead of layoutId.
+Phase 5 tries <Activity> before adding view transitions, so revisiting a tab doesn't re-mount it. A view transition can only start after React has rendered the new tab, so render time becomes the delay between tap and animation.
+Phase 2 takes over the ambient-layer diet from Phase 6. It also reports which continuous animations aren't compositor-only and stops cursor work on touch devices, so every later phase has more frame budget.
 Phase 1 — Test harness + baseline (no app code changes)
 
 Goal: "before" screenshots and real performance numbers, with zero changes to app source.
@@ -202,56 +219,74 @@ The cursor stays topmost, as it is now. If a component needs a different order t
 
 FreeTierNotice: position it so it clears the mini-player, the bottom nav and env(safe-area-inset-bottom). Explain how you calculated the offset.
 PlayerHeader: make its total height 56px + env(safe-area-inset-top), so the usable area stays 56px on notched iPhones, and confirm the content below is offset by the same amount.
+Ambient layer diet (moved from Phase 6), below lg:
+Cut the floating notes from 25 to about 8.
+Pause the notes and the orb pulse while Now Playing or LyricsView is open.
+Fix the rotation bug: set each note's random tilt with the CSS rotate property instead of transform: rotate(), so animate-float's transform stops overwriting it.
+Non-composited animations (report only, don't fix). Use DevTools' non-composited animation diagnostics, or Lighthouse's "Avoid non-composited animations" audit. List which continuously running animations cause per-frame main-thread work, and why (the animated property, CSS variables in keyframes, filters, and so on). Check:
+floating notes
+orbs
+SoundWaves bars
+vinyl spin
+MobileMiniPlayer's progress hairline
+ProgressBar
+Cursor work on touch devices. In mobile emulation with touch, check whether CursorProvider or HelloKittyCursor run any state updates or event listeners. If they do, skip that work unless (hover: hover) and (pointer: fine) matches. Desktop cursor behavior must not change.
 
 Verify:
 
 Playwright matches the baselines. Only a FreeTierNotice screenshot may change; report it if so.
 Vitest passes, and the root's computed transform is none.
-Report the bundle change vs. the baseline, then re-run trace (a).
+Report the bundle change vs. the baseline.
+Re-run trace (a), plus a 10-second idle trace on mobile Home (3-run median each). Report per-frame RecalcStyle before and after task 10.
 Phase 3 — Now Playing sheet (the hero interaction)
 
-Goal: below lg, tapping MobileMiniPlayer opens the full Now Playing sheet while the cover flies up and turns into the spinning record. Dragging the sheet down sends it back.
+Goal: below lg, tapping MobileMiniPlayer opens the full Now Playing sheet while the cover flies up and turns into the spinning record. Dragging the sheet down sends it back. The animation must start within a frame or two of the tap.
 
-Split the rendering:
-The docked panel (lg+) stays exactly as it is today and stays always mounted.
-The mobile sheet (< lg) is a separate instance rendered only while open, inside AnimatePresence.
-Share the inner content between the two; don't duplicate code. Only the sheet instance gets layoutIds.
-If the viewport crosses into lg while the sheet is open, close it.
-Report any side effects of the sheet remounting on each open (VinylRecord entrance replaying, queue scroll resetting, and so on).
-The morph:
-Give the mini-player's cover wrapper (w-11 h-11 rounded-xl) and the new transform-free record wrapper the same layoutId="np-artwork".
-Set borderRadius through style on both (from the cover's radius to 50%) so Motion corrects it during the animation.
-Add layoutRoot to the fixed sheet container, and to the mini-player if it's position: fixed.
-The mini-player stays mounted, so Motion will crossfade the two covers. That's expected, but check that the mini cover doesn't show twice or stay visible on top after the morph.
-If NowPlayingPanel re-renders often during playback, use layoutDependency tied to the open state so Motion doesn't re-measure on every render.
-Choreography:
-While the morph runs, don't transform the sheet container itself (no y slide on the parent). Motion's layout measurement doesn't account for non-layout transforms on ancestors, so the artwork would drift.
-Instead, the sheet surface fades in (about 150ms) and the artwork flies in with spring.sheet. The other sections (header, meta, ProgressBar, controls, queue) each rise 12px and fade in, starting after about 80ms with a 40ms stagger.
-Exit reverses this: the sections fade out, the artwork flies back into the mini cover and the surface fades.
-Fallback: if the artwork still drifts or jumps, replace the layoutId morph with a manual FLIP: a temporary position: fixed cover image that flies between the two measured rectangles. Tell me if you do.
+Approach (changed in v4 after the Phase 1b profile). Opening currently costs a ~200 ms long task, mostly style and layout from switching the panel out of display: none, and mounting the sheet on open would make that worse. So keep the single, always-mounted NowPlayingPanel, and change its closed mobile state from "not displayed" to "laid out but invisible". Opening then needs almost no main-thread work, and the cover morph uses a temporary flying copy of the cover (a FLIP clone) instead of layoutId.
+
+Closed state below lg:
+The sheet keeps its open layout (fixed inset-0), but is visibility: hidden, opacity: 0, pointer-events: none and inert.
+Pause everything inside it while it's closed: vinyl spin, SoundWaves bars, the ProgressBar rAF loop and any other loop or timer. Reuse existing pause mechanisms (such as the .tab-hidden hook) where possible.
+If a track changes while the sheet is closed, skip or pause VinylRecord's sleeve transition.
+The docked desktop layout (lg+) is unchanged.
+Record a 10-second idle trace with the sheet closed, before and after this change, and report the difference.
+Open and close choreography:
+The sheet container itself doesn't slide. Its surface fades in (about 150ms).
+The sections (header, meta, ProgressBar, controls, queue) each rise 12px and fade in, starting after about 80ms with a 40ms stagger.
+Closing reverses this with exitTween.
+Nothing unmounts, so drive this from isMobilePlayerOpen with m.* components; AnimatePresence isn't needed here.
+Cover-to-record morph (FLIP clone):
+Add a transform-free wrapper around the circular record container, outside .vinyl-perspective. This is the morph target.
+On open, measure the mini-player cover's rectangle and the record wrapper's rectangle. The sheet is already laid out, so the target rectangle is final.
+Render a temporary position: fixed copy of the cover image at the mini-player's rectangle, in a portal just above --z-player-sheet. Hide the mini cover and the real record, then animate the copy to the record's rectangle with spring.sheet, using transforms only (x, y, scale).
+Don't animate border-radius: it repaints every frame. As the copy lands, crossfade it into the real round record with opacity, then remove the copy.
+Closing (Minimize button or drag dismissal) runs the same morph in reverse, measured from wherever the record actually is at that moment, including any drag offset.
+Interruptions: a tap mid-animation must reverse smoothly, not jump. Rapid open/close must never leave the copy on screen or the mini cover hidden.
 Drag to dismiss:
 Add a visible grab handle above the header. Dragging starts only from the handle and header area: use useDragControls with dragListener={false}.
-Use drag="y". The sheet can't go above its open position and resists elastically downward. Moving the container is fine during a drag, because no layout animation is running then.
+Use drag="y". The sheet can't go above its open position and resists elastically downward.
 Dismiss when the sheet is dragged past about 25% of the viewport height, or released moving down faster than about 500 px/s. Otherwise spring back with spring.sheet.
-While the sheet is dragged, fade the surface and scale the artwork slightly in proportion, using motion values rather than React state.
-On a drag dismissal, the exit must start from where the sheet is, not jump back to the top first. If it jumps, make drag dismissals slide the sheet off-screen with exitTween and skip the artwork fly-back, and tell me.
-Touch handling: set touch-action: none on the handle and on ProgressBar's track (it has none today), and overscroll-behavior: contain on the sheet's scroll areas.
+While the sheet is dragged, fade the surface in proportion, using motion values rather than React state.
+On dismissal, run the reverse morph from the dragged position.
+Touch handling: set touch-action: none on the handle and on ProgressBar's track, and overscroll-behavior: contain on the sheet's scroll areas.
 Queue reorder: check whether HTML5 drag-and-drop works on touch at all. Just report; the arrow buttons are the fallback.
-The existing Minimize (ChevronDown) button must keep working, using the same exit animation.
-Background: while the sheet is open, make the main column inert (no focus, no interaction) and stop .mw-content-column from scrolling behind it.
-Reduced motion: open and close become a 150ms opacity fade with no morph. Drag-to-dismiss still works, without spring overshoot.
-Desktop (lg+): unchanged. No drag and no morph; confirm this.
+The existing Minimize (ChevronDown) button keeps working, using the reverse morph.
+Background: while the sheet is open, make the main column inert and stop .mw-content-column from scrolling behind it.
+Reduced motion: open and close become a 150ms opacity fade. No flying copy, no stagger. Drag-to-dismiss still works, without spring overshoot.
+Desktop (lg+): unchanged. Confirm this.
 
 Verify:
 
-Trace: production build, 390×844, 4× throttle. Record open → drag-dismiss → open → Minimize button, and compare against baseline (b).
-If you see jank, suspect the backdrop-blur on MobileMiniPlayer and MobileBottomNav and the ambient layer first. Report what you find; don't change them in this phase.
+Trace (b), 3-run median vs. baseline: the longest task at the tap should be well below the 199.7 ms baseline. Also report the time from the tap to the first animated frame.
+Idle trace: 10 seconds with the sheet closed, before vs. after (from task 1).
+If you see jank, suspect the backdrop-blur on MobileMiniPlayer and MobileBottomNav first. Report what you find; don't change it in this phase.
 Manual checks:
 a fast flick down
 a slow drag released halfway (it should spring back)
-scrubbing the ProgressBar (the sheet must not move)
-scrolling the queue and the sheet (the sheet must not move)
+tapping the mini-player twice quickly, and pressing Minimize mid-open
+scrubbing the ProgressBar and scrolling the queue (the sheet must not move)
 resizing across lg while the sheet is open
+a track change while the sheet is closed, then opening it
 Playwright: update only the Now Playing baselines.
 Recording: attach a browser recording of the interaction.
 Phase 4 — Sheets & overlays
@@ -284,8 +319,14 @@ Accessibility: focus trap, Escape to close, focus returning to the trigger, and 
 Verify: trace the More drawer and QueueModal opening and closing and compare with baseline (d). Update Playwright baselines only for the sheets you changed, and run the manual keyboard, stacking and background-scroll checks above.
 
 Phase 5 — Navigation: tabs, details, indicators, lists
-Transitions: in useMusicNavigation.ts, wrap the state setters (activeTab and the selected playlist, album and artist IDs) in startTransition, so it happens in one place. Do the same for selectedVibeId in VibesSection.
+Transitions: in useMusicNavigation.ts, wrap the state setters (activeTab and the selected playlist, album and artist IDs) in startTransition, so it happens in one place. Do the same for selectedVibeId in VibesSection. 1a. Tab-caching experiment (measure before adding view transitions). Keep each mobile tab that has been visited mounted inside React <Activity>, with mode="hidden" while it isn't active, so switching back to it doesn't re-mount it.
+Hidden Activity content uses display: none, so showing it still costs style and layout, but it skips React's mount work.
+Effects in hidden content are cleaned up and re-run when it's shown again. Check that TanStack Query and any timers behave correctly.
+.mw-content-column is one scroll container shared by every tab. Report what happens to the scroll position.
+Measure trace (c) (3-run median) with and without it, and report script time per switch, the longest task and memory.
+Keep it only if it clearly helps; otherwise remove it and report the numbers.
 Tab switches:
+A view transition starts only after React has rendered the new tab, so render time is the delay between tap and animation. Do item 1a first.
 Wrap the keyed view in .mw-content-column in <ViewTransition>, with a short custom animation defined through CSS view-transition classes: fade plus a 6–8px rise, ≤220ms.
 Keep the current scroll-position behavior on tab change.
 Once this works, remove .mw-view-enter from the wrapper. Grep before deleting the CSS class.
@@ -311,10 +352,9 @@ Traces: five fast tab switches in a row; card → detail → back for a playlist
 Tests: Vitest passes (it now has ViewTransition). The full Playwright suite passes, and the iphone-reduced project shows no movement.
 Phase 6 — Polish & performance budget
 FrequenciesSection: show the stat numbers with @number-flow/react, respecting reduced motion.
-Ambient layer below lg:
-Cut the floating notes from 25 to about 8.
-Pause the notes and the orb pulse while Now Playing or LyricsView is open.
-Fix the rotation bug: set each note's random tilt with the CSS rotate property instead of transform: rotate(), so the tilt stops being overwritten by animate-float's transform.
+Main-thread animation fixes:
+Apply only the fixes for non-composited animations that I approve from the Phase 2 report (task 11).
+Drive MobileMiniPlayer's 3px progress hairline by writing its transform directly to the DOM, the way ProgressBar already does, so the mini-player stops re-rendering every second.
 Blur cost: in a throttled production trace, measure the blur-[100px] orbs and the backdrop-blur on MobileMiniPlayer, MobileBottomNav, PlayerHeader and the modals. If they're a measurable cost, propose cheaper mobile options (a more opaque surface, a smaller radius, a pre-blurred image) but don't apply them yet.
 "Connect Spotify" flash: under slow CPUs, the Connect overlay flashes before /api/spotify/session resolves. Show the normal shell (skeletons are fine) until the session check finishes, and show Connect only once the user is confirmed signed out. Keep the logic change minimal, and explain it.
 Android haptics:
