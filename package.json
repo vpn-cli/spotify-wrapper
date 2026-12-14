@@ -12,14 +12,19 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.0",
     "@tanstack/react-query": "^5.104.1",
     "@upstash/redis": "^1.39.0",
-    "arh": "file:../arh",
+    "dotenv": "^18.0.6",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.3",
+    "gsap": "^3.15.0",
     "next": "16.3.5",
     "node-vibrant": "^4.0.4",
     "p-queue": "^9.3.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "tsx": "^4.23.15",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
