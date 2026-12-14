@@ -8,6 +8,8 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     pool: 'forks',
+    include: ['src/**/*.{test,spec}.{ts,tsx,js,jsx}'],
+    exclude: ['node_modules/**', 'e2e/**'],
     testTimeout: 15000,
     setupFiles: ['./vitest.setup.ts'],
     alias: {
