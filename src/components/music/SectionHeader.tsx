@@ -38,11 +38,11 @@ export const SectionHeader = React.memo(function SectionHeader({
   }, [sticker, stickerSize]);
 
   return (
-    <header className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 shrink-0 ${className}`}>
-      <div className="flex items-start gap-2 min-w-0">
+    <header className={`flex ${subtitle ? 'flex-col sm:flex-row sm:items-center' : 'flex-row items-center'} justify-between gap-2 sm:gap-3 mb-4 shrink-0 ${className}`}>
+      <div className="flex items-center gap-2 min-w-0">
         {renderedSticker}
         <div className="flex flex-col min-w-0">
-          <HeadingTag className="font-pixel text-heading font-bold text-[var(--color-dark)] tracking-wide truncate">
+          <HeadingTag className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] tracking-wide truncate">
             {title}
           </HeadingTag>
           {subtitle && (

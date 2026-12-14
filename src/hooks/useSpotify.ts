@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { proxyFetch, getSpotifySession } from '@/lib/spotifyClient';
 import { useSpotifyPlayerStore, type AccountTier } from '@/store/spotifyStore';
+import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import { fetchLikedTracks } from './useLikedTracks';
 
 const FREE_SPOTIFY_PRODUCTS = new Set(['free', 'open']);
@@ -168,6 +169,7 @@ export function usePlayerQueue(options?: { enabled?: boolean }) {
 export function useTrackSavedStatus(trackId?: string) {
   const { isSuccess, data: sessionData } = useSpotifySession();
   const isAuthenticated = isSuccess && !!sessionData?.accessToken;
+  const isMockTrack = Boolean(trackId && trackId.startsWith('track_mock_'));
 
   return useQuery({
     queryKey: ['spotify', 'saved', trackId],
@@ -176,7 +178,7 @@ export function useTrackSavedStatus(trackId?: string) {
       const data = await proxyFetch(`/me/library/contains?uris=spotify:track:${trackId}`, { isPolling: true });
       return data && data.length > 0 ? data[0] : false;
     },
-    enabled: isAuthenticated && !!trackId,
+    enabled: isAuthenticated && !!trackId && !(isMockTrack && !isSpotifyMockMode()),
     staleTime: 5 * 60 * 1000,
   });
 }

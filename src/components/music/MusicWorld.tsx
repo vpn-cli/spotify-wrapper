@@ -72,7 +72,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   return (
     <div
       data-testid="music-world"
-      className="relative w-full min-h-screen bg-[var(--color-light)] text-[var(--color-dark)] overflow-hidden selection:bg-[var(--color-muted)]/40"
+      className="relative w-full h-[100dvh] max-h-[100dvh] bg-[var(--color-light)] text-[var(--color-dark)] overflow-clip selection:bg-[var(--color-muted)]/40"
     >
       
       {/* Background Ambience */}
@@ -115,7 +115,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
       {/* Main Content Flow */}
       <main
         ref={containerRef}
-        className="relative z-10 w-full h-[100dvh] overflow-hidden"
+        className="relative z-10 w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
           onGoHome={

@@ -27,8 +27,8 @@ const PRIMARY_TABS: { id: MusicNavTab; label: string }[] = [
 const MORE_TABS: { id: MusicNavTab | "recent"; label: string; subtitle: string; icon: string }[] = [
   { id: "vibes", label: "Vibes", subtitle: "Genres & moods", icon: "/icons/nav/vibes.png" },
   { id: "library", label: "Library", subtitle: "Liked songs", icon: "/icons/nav/library.png" },
-  { id: "frequencies", label: "Frequencies", subtitle: "Listening stats", icon: "/icons/nav/frequencies.png" },
-  { id: "recent", label: "Recently Played", subtitle: "Session history", icon: "/icons/nav/home.png" },
+  { id: "frequencies", label: "Frequencies", subtitle: "Top stats", icon: "/icons/nav/frequencies.png" },
+  { id: "recent", label: "Recent Plays", subtitle: "History", icon: "/icons/nav/home.png" },
 ];
 
 export const MobileBottomNav = React.memo(function MobileBottomNav({
@@ -98,7 +98,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                         onNavigate(item.id);
                         setIsMoreOpen(false);
                       }}
-                      className={`mw-card flex items-center gap-3 p-3 rounded-2xl text-left min-h-[60px] transition-colors ${
+                      className={`mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] transition-colors ${
                         isActive
                           ? "bg-[var(--color-light)] border-[var(--color-vibrant)]"
                           : "bg-white/90"
@@ -107,15 +107,15 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                       <img
                         src={item.icon}
                         alt=""
-                        width={36}
-                        height={36}
-                        className="w-9 h-9 object-contain shrink-0"
+                        width={32}
+                        height={32}
+                        className="w-8 h-8 object-contain shrink-0"
                       />
-                      <div className="min-w-0">
-                        <div className="font-pixel text-body font-bold text-[var(--color-dark)] truncate">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-pixel text-meta font-bold text-[var(--color-dark)] leading-tight">
                           {item.label}
                         </div>
-                        <div className="font-pixel text-caption text-[var(--color-text-muted)] truncate">
+                        <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
                           {item.subtitle}
                         </div>
                       </div>
@@ -161,7 +161,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                       <MediaRow
                         key={`${p.id || "playlist"}-${idx}`}
                         title={p.name}
-                        subtitle={`${songCount} songs`}
+                        subtitle={`${songCount} ${songCount === 1 ? "song" : "songs"}`}
                         imageSlot={<PlaylistCover images={p.images} size={40} />}
                         imageSize={40}
                         imageShape="rounded"

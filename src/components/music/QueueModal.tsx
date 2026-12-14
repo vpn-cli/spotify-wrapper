@@ -40,6 +40,7 @@ export function QueueModal({
   const [searchFilter, setSearchFilter] = useState('');
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const isDraggingRef = React.useRef(false);
 
   const {
@@ -237,10 +238,13 @@ export function QueueModal({
           <div className="flex items-center gap-2.5 w-full sm:w-auto flex-wrap">
             <div className="relative flex items-center flex-1 sm:flex-initial min-w-[180px]">
               <input
+                id="queue-search"
+                name="queue-search"
                 type="text"
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
                 placeholder="Search tracks or artists..."
+                aria-label="Search tracks or artists"
                 className="bg-white border border-[var(--color-muted)] focus:border-[var(--color-vibrant)] rounded-full px-3 py-1.5 pl-7 text-meta text-[var(--color-dark)] placeholder-[var(--color-dark)] opacity-80 outline-none font-pixel w-full sm:w-60 transition-all shadow-2xs"
               />
               <SearchIcon size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
@@ -284,10 +288,11 @@ export function QueueModal({
               {currentTrack && (
                 <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-2xl p-3 flex items-center justify-between shadow-sm mb-3 transition-colors duration-500">
                   <div className="flex items-center gap-3.5 min-w-0">
-                    {currentTrack.album?.images?.[0]?.url ? (
+                    {currentTrack.album?.images?.[0]?.url && !brokenImages[currentTrack.album.images[0].url] ? (
                       <img
                         src={currentTrack.album.images[0].url}
-                        alt={currentTrack.name}
+                        alt=""
+                        onError={() => setBrokenImages((prev) => ({ ...prev, [currentTrack.album.images[0].url]: true }))}
                         className="w-13 h-13 rounded-xl object-cover border-2 border-white shadow-sm shrink-0"
                       />
                     ) : (
@@ -409,7 +414,7 @@ export function QueueModal({
                           if (isDraggingRef.current) return;
                           handlePlayQueueItem(storeIndex);
                         }}
-                        className={`group relative flex items-center gap-3 px-3.5 py-2.5 rounded-2xl mw-row cursor-pointer ${
+                        className={`group relative flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3.5 py-2.5 rounded-2xl mw-row cursor-pointer ${
                           isCurrentlyActive
                             ? 'bg-[var(--color-light)] border-[var(--color-vibrant)] shadow-xs'
                             : 'bg-white border-[var(--color-muted)] hover:bg-[var(--color-bg)] hover:shadow-2xs'
@@ -423,7 +428,7 @@ export function QueueModal({
                       >
                         {/* Drag Handle & Reorder Controls */}
                         <div
-                          className="flex items-center gap-1 shrink-0 text-[var(--color-text-muted)]"
+                          className="hidden sm:flex items-center gap-1 shrink-0 text-[var(--color-text-muted)]"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <span
@@ -440,14 +445,15 @@ export function QueueModal({
                         </div>
 
                         {/* Album Artwork */}
-                        {item.track?.album?.images?.[0]?.url ? (
+                        {item.track?.album?.images?.[0]?.url && !brokenImages[item.track.album.images[0].url] ? (
                           <img
                             src={item.track.album.images[0].url}
                             alt=""
-                            className="w-11 h-11 rounded-xl object-cover shrink-0 shadow-2xs border border-[var(--color-muted)]"
+                            onError={() => setBrokenImages((prev) => ({ ...prev, [item.track.album.images[0].url]: true }))}
+                            className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover shrink-0 shadow-2xs border border-[var(--color-muted)]"
                           />
                         ) : (
-                          <div className="w-11 h-11 rounded-xl bg-[var(--color-muted)] shrink-0 flex items-center justify-center text-[var(--color-vibrant)] text-body transition-colors duration-500">
+                          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[var(--color-muted)] shrink-0 flex items-center justify-center text-[var(--color-vibrant)] text-body transition-colors duration-500">
                             <MusicNoteIcon size={18} />
                           </div>
                         )}
@@ -459,13 +465,16 @@ export function QueueModal({
                           >
                             {item.track?.name || 'Unknown Track'}
                           </span>
-                          <span className="font-pixel text-caption text-[var(--color-dark)] truncate mt-0.5">
-                            {item.track?.artists?.map((a: any) => a.name).join(', ') || 'Unknown Artist'}
+                          <span className="flex items-center gap-1 min-w-0 font-pixel text-caption text-[var(--color-dark)] mt-0.5">
+                            <span className="truncate">{item.track?.artists?.map((a: any) => a.name).join(', ') || 'Unknown Artist'}</span>
+                            {item.track?.duration_ms ? (
+                              <span className="sm:hidden shrink-0 text-[var(--color-text-muted)]">· {formatTime(item.track.duration_ms)}</span>
+                            ) : null}
                           </span>
                         </div>
 
-                        {/* Duration */}
-                        <span className="font-pixel text-caption text-[var(--color-text-muted)] font-bold shrink-0">
+                        {/* Duration (desktop) */}
+                        <span className="hidden sm:block font-pixel text-caption text-[var(--color-text-muted)] font-bold shrink-0">
                           {item.track?.duration_ms ? formatTime(item.track.duration_ms) : ''}
                         </span>
 
@@ -502,7 +511,7 @@ export function QueueModal({
 
                         {/* Actions */}
                         <div
-                          className="flex items-center gap-1.5 shrink-0"
+                          className="flex items-center gap-1 sm:gap-1.5 shrink-0"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
@@ -512,6 +521,7 @@ export function QueueModal({
                             }}
                             className="mw-btn w-8 h-8 rounded-full bg-[var(--color-light)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)] text-[var(--color-dark)] flex items-center justify-center text-meta shadow-2xs"
                             title="Play this track"
+                            aria-label={`Play ${item.track?.name || 'track'}`}
                           >
                             <PlayIcon size={13} />
                           </button>
@@ -521,8 +531,9 @@ export function QueueModal({
                                 e.stopPropagation();
                                 onAddToPlaylist(item.track.uri);
                               }}
-                              className="mw-btn w-8 h-8 rounded-full bg-[var(--color-light)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)] text-[var(--color-dark)] flex items-center justify-center text-body font-bold shadow-2xs"
+                              className="hidden sm:flex mw-btn w-8 h-8 rounded-full bg-[var(--color-light)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)] text-[var(--color-dark)] items-center justify-center text-body font-bold shadow-2xs"
                               title="Add to Playlist"
+                              aria-label={`Add ${item.track?.name || 'track'} to playlist`}
                             >
                               <PlusIcon size={14} />
                             </button>
@@ -535,6 +546,7 @@ export function QueueModal({
                             }}
                             className="mw-btn w-8 h-8 rounded-full hover:bg-rose-100 text-[var(--color-dark)] hover:text-rose-600 flex items-center justify-center text-meta"
                             title="Remove from Queue"
+                            aria-label={`Remove ${item.track?.name || 'track'} from queue`}
                           >
                             <CloseIcon size={13} />
                           </button>

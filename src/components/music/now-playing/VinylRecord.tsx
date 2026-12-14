@@ -168,12 +168,21 @@ export const VinylRecord = memo(function VinylRecord({
     (typeof t?.album?.images?.[0] === 'string' ? t.album.images[0] : '') ||
     '/soundscape_ref/finalui.png';
 
-  const albumArtUrl = getArtUrl(displayTrack);
+  const rawAlbumArtUrl = getArtUrl(displayTrack);
   const sleeveCoverTrack =
     sleevePhase === 'slide-in'
       ? originTrackRef.current
       : latestTrackRef.current || targetTrackRef.current || displayTrack;
-  const sleeveArtUrl = getArtUrl(sleeveCoverTrack);
+  const rawSleeveArtUrl = getArtUrl(sleeveCoverTrack);
+
+  const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
+  const albumArtUrl = brokenUrls[rawAlbumArtUrl] ? '/soundscape_ref/finalui.png' : rawAlbumArtUrl;
+  const sleeveArtUrl = brokenUrls[rawSleeveArtUrl] ? '/soundscape_ref/finalui.png' : rawSleeveArtUrl;
+  const markBroken = (url: string) => {
+    if (url && url !== '/soundscape_ref/finalui.png') {
+      setBrokenUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+    }
+  };
 
   const recordSlideClass =
     sleevePhase === 'slide-in'
@@ -218,6 +227,7 @@ export const VinylRecord = memo(function VinylRecord({
           <img
             src={sleeveArtUrl}
             alt="Sleeve Cover"
+            onError={() => markBroken(rawSleeveArtUrl)}
             className="w-full h-full object-cover"
           />
           {/* Darker slot line on the edge where the record enters */}
@@ -260,6 +270,7 @@ export const VinylRecord = memo(function VinylRecord({
             <img
               src={albumArtUrl}
               alt="Album Cover"
+              onError={() => markBroken(rawAlbumArtUrl)}
               className={`w-full h-full object-cover rounded-full shadow-[0_8px_24px_rgba(255,105,180,0.5)] border-4 border-[#FFFFFF] origin-center ${
                 !isPaused && !isDocHidden && !isFlipped ? 'vinyl-spin-running' : ''
               }`}

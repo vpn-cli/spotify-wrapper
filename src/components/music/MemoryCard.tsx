@@ -194,18 +194,18 @@ export function MemoryCard({
           )}
         </div>
 
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <button
             type="button"
             onClick={() => onEditMemory(entity || null, memory.entityType, memory.id)}
-            className="kitty-interactive-btn text-meta font-bold text-[var(--color-dark)] font-pixel min-h-[24px] px-2 py-0.5 rounded hover:bg-[var(--color-light)] transition-colors inline-flex items-center justify-center cursor-pointer"
+            className="kitty-interactive-btn text-meta font-bold text-[var(--color-dark)] font-pixel min-h-[34px] sm:min-h-[28px] px-2.5 py-1 rounded-lg hover:bg-[var(--color-light)] transition-colors inline-flex items-center justify-center cursor-pointer"
           >
             EDIT
           </button>
           <button
             type="button"
             onClick={() => onDeleteMemory(memory.id)}
-            className="kitty-interactive-btn text-meta font-bold text-[var(--color-dark)] font-pixel min-h-[24px] px-2 py-0.5 rounded hover:bg-[var(--color-light)] transition-colors inline-flex items-center justify-center cursor-pointer"
+            className="kitty-interactive-btn text-meta font-bold text-[var(--color-dark)] font-pixel min-h-[34px] sm:min-h-[28px] px-2.5 py-1 rounded-lg hover:bg-[var(--color-light)] transition-colors inline-flex items-center justify-center cursor-pointer"
           >
             DELETE
           </button>

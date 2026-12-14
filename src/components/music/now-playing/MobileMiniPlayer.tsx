@@ -47,9 +47,15 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
     return () => window.clearInterval(id);
   }, [currentTrack, duration, isPaused, isFree, getPositionMs]);
 
+  const [imgError, setImgError] = useState(false);
+
   const coverUrl = currentTrack
     ? pickImage(currentTrack.album?.images, 64)
     : null;
+
+  useEffect(() => {
+    setImgError(false);
+  }, [coverUrl]);
   const artistNames = currentTrack?.artists
     ? currentTrack.artists.map((a: { name: string }) => a.name).join(", ")
     : "Tap to open player";
@@ -85,12 +91,13 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
           className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2 min-h-[58px] text-left cursor-pointer"
         >
           <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-[var(--color-muted)] bg-[var(--color-light)] flex items-center justify-center shadow-2xs">
-            {coverUrl ? (
+            {coverUrl && !imgError ? (
               <img
                 src={coverUrl}
                 alt=""
                 width={44}
                 height={44}
+                onError={() => setImgError(true)}
                 className="w-full h-full object-cover"
               />
             ) : (

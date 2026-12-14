@@ -90,28 +90,28 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           : 'hidden lg:flex lg:w-[400px] xl:w-[420px] 2xl:w-[440px] border-l-2 border-[var(--color-muted)]'
       }`}
     >
-      <div className="flex flex-col p-4 sm:p-5 pb-3 relative shrink-0">
-        <div className="flex items-center justify-between mb-3 gap-2">
-          <div className="flex items-center gap-2 shrink-0 min-w-0">
+      <div className="flex flex-col p-3.5 sm:p-5 pb-3 relative shrink-0">
+        <div className="flex items-center justify-between mb-3 gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
             {onMobileClose && (
               <button
                 type="button"
                 onClick={onMobileClose}
-                className="lg:hidden mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs"
+                className="lg:hidden mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs shrink-0"
                 aria-label="Minimize Now Playing"
                 title="Minimize Now Playing"
               >
                 <ChevronDownIcon size={18} />
               </button>
             )}
-            <span className="font-pixel text-[var(--color-dark)] text-body font-bold">Now Playing</span>
+            <span className="font-pixel text-[var(--color-dark)] text-meta sm:text-body font-bold truncate">Now Playing</span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!isFree && <VolumeButton />}
             {currentTrack && (
               <button
                 onClick={onToggleLyrics}
-                className={`font-pixel text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-3.5 py-1 rounded-full flex items-center justify-center gap-1 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
+                className={`font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
                   showLyrics
                     ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-[var(--color-vibrant)]'
                     : 'text-[var(--color-dark)] hover:text-[var(--on-vibrant)] bg-white hover:bg-[var(--color-vibrant)] border-[var(--color-muted)]'
@@ -124,7 +124,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             )}
             <button
               onClick={() => onExpandQueue('queue')}
-              className="font-pixel text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
+              className="font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
               title="Open Queue"
               aria-label="Open Queue"
             >
@@ -175,12 +175,12 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     : 'Unknown Artist'}
                 </p>
               </div>
-              <div className="flex gap-2 shrink-0 ml-2">
+              <div className="flex gap-1.5 sm:gap-2 shrink-0 ml-2 items-center">
                 <LikeButton
                   isSaved={isSaved}
                   onToggle={handleToggleLike}
                   disableSnoopyPop
-                  className="w-8 h-8 min-w-[32px] min-h-[32px]"
+                  className="w-10 h-10 sm:w-8 sm:h-8 min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px]"
                 />
 
 

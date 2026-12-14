@@ -31,11 +31,11 @@ export const PlaybackControls = memo(function PlaybackControls({
 
   return (
     <div className="flex items-center justify-between w-full mt-3 px-3 py-1.5 rounded-full bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/40 shadow-xs">
-      {/* Shuffle Button: 32px */}
+      {/* Shuffle Button: 40px */}
       <button
         onClick={toggleShuffle}
         data-cursor="music"
-        className={`kitty-music-control relative w-8 h-8 min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
+        className={`kitty-music-control relative w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
           isShuffle
             ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs'
             : 'bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5'
@@ -132,11 +132,11 @@ export const PlaybackControls = memo(function PlaybackControls({
         </svg>
       </button>
 
-      {/* Repeat Button: 32px */}
+      {/* Repeat Button: 40px */}
       <button
         onClick={toggleRepeat}
         data-cursor="music"
-        className={`kitty-music-control relative w-8 h-8 min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
+        className={`kitty-music-control relative w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
           repeatMode !== 'off'
             ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs'
             : 'bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5'

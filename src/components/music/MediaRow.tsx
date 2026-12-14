@@ -67,7 +67,7 @@ export const MediaRow = React.memo(function MediaRow({
     <>
       {/* Optional Rank Number */}
       {rank !== undefined && (
-        <span className="font-pixel text-caption font-bold text-[var(--color-dark)] w-7 text-center shrink-0 text-[var(--color-text-muted)]">
+        <span className="hidden sm:inline-block font-pixel text-caption font-bold text-[var(--color-dark)] w-7 text-center shrink-0 text-[var(--color-text-muted)]">
           {rank}
         </span>
       )}
@@ -76,7 +76,7 @@ export const MediaRow = React.memo(function MediaRow({
       {imageSlot ? (
         <div
           style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-          className={`${shapeClass} overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30 flex items-center justify-center`}
+          className={`${shapeClass} overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30 flex items-center justify-center max-sm:!w-10 max-sm:!h-10`}
           aria-hidden="true"
         >
           {imageSlot}
@@ -84,7 +84,7 @@ export const MediaRow = React.memo(function MediaRow({
       ) : showFallback ? (
         <div
           style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-          className={`${shapeClass} bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/30 text-[var(--color-dark)] font-bold flex items-center justify-center shadow-2xs shrink-0 text-body`}
+          className={`${shapeClass} bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/30 text-[var(--color-dark)] font-bold flex items-center justify-center shadow-2xs shrink-0 text-body max-sm:!w-10 max-sm:!h-10`}
           aria-hidden="true"
         >
           {fallbackIcon ?? (isCircle ? <PersonIcon size={Math.round(imageSize * 0.45)} /> : <MusicNoteIcon size={Math.round(imageSize * 0.45)} />)}
@@ -99,7 +99,7 @@ export const MediaRow = React.memo(function MediaRow({
           decoding="async"
           onError={() => setImgError(true)}
           style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-          className={`${shapeClass} shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30`}
+          className={`${shapeClass} shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30 max-sm:!w-10 max-sm:!h-10`}
         />
       )}
 
@@ -128,7 +128,7 @@ export const MediaRow = React.memo(function MediaRow({
   return (
     <div
       data-cursor="music"
-      className={`group relative w-full flex items-center gap-3 p-2 rounded-xl mw-row text-left shrink-0 select-none ${
+      className={`group relative w-full flex items-center gap-2 sm:gap-3 px-2 sm:p-2 py-2 rounded-xl mw-row text-left shrink-0 select-none ${
         isActive ? 'bg-[var(--color-light)] border-[var(--color-vibrant)]' : ''
       } ${className}`}
     >
@@ -137,13 +137,13 @@ export const MediaRow = React.memo(function MediaRow({
         <button
           type="button"
           onClick={onClick}
-          className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
+          className="mw-row-main flex-1 flex items-center gap-2.5 sm:gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
           aria-label={`Play ${title}${typeof subtitle === 'string' ? ` by ${subtitle}` : ''}`}
         >
           {content}
         </button>
       ) : (
-        <div className="flex-1 flex items-center gap-3 text-left min-w-0">
+        <div className="flex-1 flex items-center gap-2.5 sm:gap-3 text-left min-w-0">
           {content}
         </div>
       )}
@@ -151,7 +151,7 @@ export const MediaRow = React.memo(function MediaRow({
       {/* Trailing Action Buttons */}
       {actions && (
         <div
-          className={`relative z-10 flex items-center gap-1 shrink-0 ${
+          className={`relative z-10 flex items-center gap-0.5 sm:gap-1 shrink-0 ${
             actionsVisibility === 'hover' ? 'mw-row-action' : ''
           }`}
         >
@@ -161,7 +161,7 @@ export const MediaRow = React.memo(function MediaRow({
 
       {/* Duration (flush right in consistent column) */}
       {formattedDuration && (
-        <span className="relative z-10 font-pixel text-caption font-bold text-[var(--color-text-muted)] shrink-0 w-14 text-right tabular-nums pointer-events-none">
+        <span className="hidden sm:block relative z-10 font-pixel text-caption font-bold text-[var(--color-text-muted)] shrink-0 w-14 text-right tabular-nums pointer-events-none">
           {formattedDuration}
         </span>
       )}

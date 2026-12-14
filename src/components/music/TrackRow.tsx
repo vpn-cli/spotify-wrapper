@@ -40,7 +40,7 @@ export const TrackRow = React.memo(function TrackRow({
         <button
           type="button"
           onClick={() => onAddToPlaylist(track.uri)}
-          className="mw-btn p-2.5 sm:p-2 min-w-[38px] min-h-[38px] flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
+          className="mw-btn p-1.5 sm:p-2 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
           title="Add to Playlist"
           aria-label={`Add ${track.name} to playlist`}
         >
@@ -54,7 +54,7 @@ export const TrackRow = React.memo(function TrackRow({
         <button
           type="button"
           onClick={() => onRemoveFromPlaylist(track.uri)}
-          className="mw-btn p-2.5 sm:p-2 min-w-[38px] min-h-[38px] flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
+          className="mw-btn p-1.5 sm:p-2 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
           title="Remove from Playlist"
           aria-label={`Remove ${track.name} from playlist`}
         >
@@ -68,7 +68,7 @@ export const TrackRow = React.memo(function TrackRow({
         <button
           type="button"
           onClick={() => onAddToQueue(track)}
-          className="mw-btn p-2.5 sm:p-2 min-w-[38px] min-h-[38px] flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
+          className="mw-btn p-1.5 sm:p-2 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
           title="Add to Queue"
           aria-label={`Add ${track.name} to queue`}
         >
@@ -82,7 +82,7 @@ export const TrackRow = React.memo(function TrackRow({
         <button
           type="button"
           onClick={() => onAddMemory(track)}
-          className="mw-btn p-2.5 sm:p-2 min-w-[38px] min-h-[38px] flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
+          className="mw-btn p-1.5 sm:p-2 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
           title="Add Memory"
           aria-label={`Add memory for ${track.name}`}
         >

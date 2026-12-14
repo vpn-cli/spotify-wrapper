@@ -59,18 +59,20 @@ export const PlayerHeader = React.memo(function PlayerHeader({
       </div>
       <div className="flex-1 min-w-0 max-w-md sm:mx-2 relative">
         <input
+          id="global-search"
+          name="global-search"
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search songs, artists..."
           aria-label="Search songs, artists, playlists"
-          className="w-full bg-white/95 border-2 border-[var(--color-muted)] rounded-full pl-9 pr-9 py-1.5 sm:py-2 font-pixel text-meta sm:text-body text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75 focus:outline-none focus:border-[var(--color-vibrant)] focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]/20 transition-colors"
+          className="w-full bg-white/95 border-2 border-[var(--color-muted)] rounded-full pl-9 pr-10 py-2 font-pixel text-meta sm:text-body text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75 focus:outline-none focus:border-[var(--color-vibrant)] focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]/20 transition-colors"
         />
         <SearchIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
         {searchQuery && (
           <button
             onClick={onClearSearch}
-            className="mw-btn kitty-interactive-btn absolute right-1.5 top-1/2 -translate-y-1/2 text-[var(--color-dark)] hover:text-[var(--color-dark)] w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full"
+            className="mw-btn kitty-interactive-btn absolute right-1 top-1/2 -translate-y-1/2 text-[var(--color-dark)] hover:text-[var(--color-dark)] w-9 h-9 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full"
             aria-label="Clear search"
             title="Clear search"
           >
