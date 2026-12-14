@@ -318,4 +318,35 @@ describe('SpotifyPlayerProvider', () => {
     expect(useSpotifyPlayerStore.getState().error).toBe('Premium required for web playback.');
     expect(mockPlayerInstance.disconnect).toHaveBeenCalled();
   });
+
+  it('treats "no list was loaded" playback_error as a non-fatal warning without console.error or store error', () => {
+    mockSessionToken = 'test_token_123';
+    useSpotifyPlayerStore.setState({ error: null });
+
+    let playbackErrorFn: Function | null = null;
+    mockPlayerInstance.addListener.mockImplementation((event: string, cb: Function) => {
+      if (event === 'playback_error') {
+        playbackErrorFn = cb;
+      }
+    });
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    render(
+      <SpotifyPlayerProvider>
+        <div>Player</div>
+      </SpotifyPlayerProvider>
+    );
+
+    expect(playbackErrorFn).toBeDefined();
+
+    act(() => {
+      playbackErrorFn!({ message: 'Cannot perform operation; no list was loaded.' });
+    });
+
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalled();
+    expect(useSpotifyPlayerStore.getState().error).toBeNull();
+  });
 });

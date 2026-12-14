@@ -24,6 +24,7 @@ import { MemoryEditorModal } from "./MemoryEditorModal";
 import { QueueModal } from "./QueueModal";
 import { usePlaylistMutations } from "@/hooks/usePlaylistMutations";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
+import { isSpotifyMockMode } from "@/mocks/spotify/config";
 import { LyricsView, LyricsViewHandle, doesLyricsOverlayCoverContent } from "./lyrics/LyricsView";
 import { prefetchLyrics } from "./lyrics/useLyrics";
 import { usePlaybackActions } from "./playback/usePlaybackActions";
@@ -129,8 +130,13 @@ export default function SpotifyPlayerUI({ onGoHome }: { onGoHome?: () => void })
     return [];
   }, [queue, playerQueueData]);
 
-  // Auto-load last played track from Spotify if player cache is empty
+  // Clear stale persisted mock tracks when running in live Spotify mode,
+  // and auto-load last played track from Spotify if player cache is empty.
   useEffect(() => {
+    if (!isSpotifyMockMode() && currentTrack?.id?.startsWith?.('track_mock_')) {
+      setCurrentTrack(null);
+      return;
+    }
     if (!currentTrack && recentTracks.length > 0 && recentTracks[0]?.track) {
       const lastPlayed = recentTracks[0].track;
       setCurrentTrack(lastPlayed);

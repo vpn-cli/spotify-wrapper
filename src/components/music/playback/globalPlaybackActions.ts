@@ -147,6 +147,17 @@ export async function playQueueItemGlobal(index: number): Promise<void> {
   );
 }
 
+async function hasSdkLoadedTrack(activePlayer: any): Promise<boolean> {
+  if (!activePlayer) return false;
+  if (typeof activePlayer.getCurrentState !== "function") return true;
+  try {
+    const state = await activePlayer.getCurrentState();
+    return Boolean(state?.track_window?.current_track);
+  } catch {
+    return false;
+  }
+}
+
 export async function togglePlayGlobal(): Promise<void> {
   sfx.select();
   const store = useSpotifyPlayerStore.getState();
@@ -163,9 +174,11 @@ export async function togglePlayGlobal(): Promise<void> {
   }
 
   try {
-    const state = await activePlayer.getCurrentState();
-    if ((!state || !state.track_window?.current_track) && currentTrack?.uri) {
-      await playTrackGlobal(currentTrack.uri, undefined, currentTrack);
+    const state = await activePlayer.getCurrentState?.();
+    if (!state || !state.track_window?.current_track) {
+      if (currentTrack?.uri) {
+        await playTrackGlobal(currentTrack.uri, undefined, currentTrack);
+      }
     } else {
       await activePlayer.togglePlay();
     }
@@ -173,8 +186,6 @@ export async function togglePlayGlobal(): Promise<void> {
     console.warn("[togglePlayGlobal] State exception:", e);
     if (currentTrack?.uri) {
       await playTrackGlobal(currentTrack.uri, undefined, currentTrack);
-    } else {
-      activePlayer.togglePlay();
     }
   }
 }
@@ -192,7 +203,11 @@ export function nextTrackGlobal(): void {
       console.warn("[nextTrackGlobal] playQueueItem error:", err);
     });
   } else {
-    activePlayer.nextTrack().catch?.(() => {});
+    void hasSdkLoadedTrack(activePlayer).then((loaded) => {
+      if (loaded) {
+        activePlayer.nextTrack?.().catch?.(() => {});
+      }
+    });
   }
 }
 
@@ -209,14 +224,22 @@ export function prevTrackGlobal(): void {
       console.warn("[prevTrackGlobal] playQueueItem error:", err);
     });
   } else {
-    activePlayer.previousTrack().catch?.(() => {});
+    void hasSdkLoadedTrack(activePlayer).then((loaded) => {
+      if (loaded) {
+        activePlayer.previousTrack?.().catch?.(() => {});
+      }
+    });
   }
 }
 
 export function seekGlobal(positionMs: number): void {
   const player = useSpotifyPlayerStore.getState().player;
   if (player && typeof player.seek === "function") {
-    player.seek(positionMs).catch?.(() => {});
+    void hasSdkLoadedTrack(player).then((loaded) => {
+      if (loaded) {
+        player.seek(positionMs).catch?.(() => {});
+      }
+    });
   }
   seekSharedClock(positionMs);
 }

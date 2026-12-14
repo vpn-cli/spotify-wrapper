@@ -79,8 +79,20 @@ export function usePlayerStateSync({
 
   const handleSeek = useCallback(
     (targetMs: number) => {
-      if (playerRef.current) {
-        playerRef.current.seek(targetMs);
+      const activePlayer = playerRef.current;
+      if (activePlayer && typeof activePlayer.seek === "function") {
+        if (typeof activePlayer.getCurrentState === "function") {
+          void activePlayer
+            .getCurrentState()
+            .then((state: any) => {
+              if (state?.track_window?.current_track) {
+                return activePlayer.seek(targetMs);
+              }
+            })
+            .catch(() => {});
+        } else {
+          activePlayer.seek(targetMs);
+        }
       }
       seekSharedClock(targetMs);
       progressBarRef.current?.showPosition(targetMs);

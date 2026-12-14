@@ -356,6 +356,10 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
 
       ["initialization_error", "authentication_error", "playback_error"].forEach((evt) => {
         spotifyPlayer.addListener(evt, ({ message }: { message: string }) => {
+          if (evt === "playback_error" && /no list was loaded/i.test(message)) {
+            console.warn(`[Spotify SDK ${evt}] ${message}`);
+            return;
+          }
           console.error(`[Spotify SDK ${evt}] ${message}`);
           useSpotifyPlayerStore.getState().setError(message);
         });
