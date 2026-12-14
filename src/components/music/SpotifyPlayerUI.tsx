@@ -429,8 +429,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
         />
 
         {addingTrackUri && <AddToPlaylistModal trackUri={addingTrackUri} onClose={() => setAddingTrackUri(null)} />}
-        {isCreatingPlaylist && <CreatePlaylistModal onClose={() => setIsCreatingPlaylist(false)} />}
-        {editingPlaylist && <CreatePlaylistModal onClose={() => setEditingPlaylist(null)} playlistToEdit={editingPlaylist} />}
+        <CreatePlaylistModal isOpen={isCreatingPlaylist} onClose={() => setIsCreatingPlaylist(false)} />
+        <CreatePlaylistModal isOpen={Boolean(editingPlaylist)} onClose={() => setEditingPlaylist(null)} playlistToEdit={editingPlaylist} />
         <RemovePlaylistModal
           playlist={removingPlaylist}
           onClose={() => setRemovingPlaylist(null)}
