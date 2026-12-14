@@ -2,6 +2,7 @@ import React, { createRef } from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LyricsView, LyricsViewHandle } from '../LyricsView';
+import { OverlayStackProvider } from '@/context/OverlayStackContext';
 import { prefetchLyrics, getCachedLyrics, setCachedLyrics } from '../useLyrics';
 import { findActiveLyricIndex, syncActiveLineWordDelays } from '../useLyricsScroll';
 import { attachEstimatedWordTimings } from '@/lib/lyrics';
@@ -318,6 +319,41 @@ describe('Lyrics Modules & Extraction', () => {
         scrollContainer.dispatchEvent(wheelEvent);
       });
       expect(wheelEvent.defaultPrevented).toBe(true);
+    });
+
+    it('Escape closes AddLyricsModal without closing LyricsView behind it, then closes LyricsView', async () => {
+      const trackId = 'escape-stack-track';
+      setCachedLyrics(trackId, {
+        synced: null,
+        plain: null,
+        instrumental: true,
+      });
+
+      const onClose = vi.fn();
+      window.localStorage.setItem('arh_edit_mode', 'true');
+
+      render(
+        <OverlayStackProvider>
+          <LyricsView
+            trackId={trackId}
+            trackDisplay={mockTrackDisplay}
+            isPaused={false}
+            getPositionMs={() => 0}
+            onSeek={vi.fn()}
+            onClose={onClose}
+          />
+        </OverlayStackProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /add lyrics/i }));
+      expect(screen.getByRole('dialog')).toBeDefined();
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 });

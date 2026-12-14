@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 import { CloseIcon } from '../icons';
 
 export interface SyncOffsetControlProps {
@@ -23,6 +24,7 @@ export function SyncOffsetControl({
   const [secretError, setSecretError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
+  const secretInputRef = useRef<HTMLInputElement>(null);
 
   const handleDecrease = () => {
     const next = Math.max(-5000, offsetMs - 100);
@@ -134,71 +136,72 @@ export function SyncOffsetControl({
         </button>
       </div>
 
-      {isSecretModalOpen && (
-        <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-sm bg-[var(--color-bg)] border-4 border-[var(--color-dark)] rounded-2xl shadow-[6px_6px_0_var(--color-dark)] p-5 flex flex-col gap-3 text-[var(--color-dark)]">
-            <div className="flex items-center justify-between border-b-2 border-[var(--color-muted)] pb-2">
-              <h3 className="font-pixel text-body font-bold text-[var(--color-dark)] flex items-center gap-1.5">
-                <span>🔒</span> ADMIN SECRET
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSecretModalOpen(false);
-                  setSecretError(null);
-                }}
-                className="w-6 h-6 flex items-center justify-center rounded-full bg-white border border-[var(--color-muted)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)]"
-                aria-label="Close modal"
-              >
-                <CloseIcon size={12} />
-              </button>
-            </div>
+      <ResponsiveSheet
+        open={isSecretModalOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setIsSecretModalOpen(false);
+            setSecretError(null);
+          }
+        }}
+        title={
+          <span className="flex items-center gap-1.5">
+            <span>🔒</span> ADMIN SECRET
+          </span>
+        }
+        initialFocusNonTouch={secretInputRef}
+        dismissible={!isSaving}
+        virtualKeyboard
+        backdropClassName="bg-black/60 backdrop-blur-xs"
+        popupClassName="bg-[var(--color-bg)] border-4 border-[var(--color-dark)] sm:rounded-2xl sm:max-w-sm shadow-[6px_6px_0_var(--color-dark)] text-[var(--color-dark)]"
+        headerClassName="px-5 pt-3 sm:pt-4 pb-2 border-b-2 border-[var(--color-muted)]"
+        titleClassName="font-pixel text-body font-bold text-[var(--color-dark)]"
+        bodyClassName="p-5 flex flex-col gap-3"
+      >
+        <p className="font-pixel text-meta text-[var(--color-text-muted)]">
+          Enter admin secret to save offset ({offsetMs > 0 ? `+${offsetMs}ms` : `${offsetMs}ms`}).
+        </p>
 
-            <p className="font-pixel text-meta text-[var(--color-text-muted)]">
-              Enter admin secret to save offset ({offsetMs > 0 ? `+${offsetMs}ms` : `${offsetMs}ms`}).
-            </p>
+        <input
+          ref={secretInputRef}
+          type="password"
+          placeholder="Enter admin secret..."
+          value={secretInput}
+          onChange={(e) => setSecretInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && secretInput) saveOffsetWithSecret(secretInput);
+          }}
+          className="w-full font-pixel text-meta max-sm:text-base pointer-coarse:text-base p-2.5 border-2 border-[var(--color-dark)] rounded-xl outline-none focus:bg-[var(--color-light)]"
+        />
 
-            <input
-              type="password"
-              placeholder="Enter admin secret..."
-              value={secretInput}
-              onChange={(e) => setSecretInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && secretInput) saveOffsetWithSecret(secretInput);
-              }}
-              className="w-full font-pixel text-meta p-2.5 border-2 border-[var(--color-dark)] rounded-xl outline-none focus:bg-[var(--color-light)]"
-              autoFocus
-            />
-
-            {secretError && (
-              <div className="font-pixel text-meta text-red-600 bg-red-50 border border-red-200 p-2 rounded-lg">
-                {secretError}
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSecretModalOpen(false);
-                  setSecretError(null);
-                }}
-                className="font-pixel text-meta min-h-[32px] px-3 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-white text-[var(--color-dark)] hover:bg-gray-50 active:scale-95 inline-flex items-center justify-center"
-              >
-                CANCEL
-              </button>
-              <button
-                type="button"
-                onClick={() => saveOffsetWithSecret(secretInput)}
-                disabled={isSaving || !secretInput}
-                className="font-pixel text-meta min-h-[32px] px-4 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 inline-flex items-center justify-center"
-              >
-                {isSaving ? 'SAVING...' : '✓ SAVE'}
-              </button>
-            </div>
+        {secretError && (
+          <div className="font-pixel text-meta text-red-600 bg-red-50 border border-red-200 p-2 rounded-lg">
+            {secretError}
           </div>
+        )}
+
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setIsSecretModalOpen(false);
+              setSecretError(null);
+            }}
+            disabled={isSaving}
+            className="font-pixel text-meta min-h-[32px] px-3 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-white text-[var(--color-dark)] hover:bg-gray-50 active:scale-95 inline-flex items-center justify-center disabled:opacity-50"
+          >
+            CANCEL
+          </button>
+          <button
+            type="button"
+            onClick={() => saveOffsetWithSecret(secretInput)}
+            disabled={isSaving || !secretInput}
+            className="font-pixel text-meta min-h-[32px] px-4 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 inline-flex items-center justify-center"
+          >
+            {isSaving ? 'SAVING...' : '✓ SAVE'}
+          </button>
         </div>
-      )}
+      </ResponsiveSheet>
     </>
   );
 }

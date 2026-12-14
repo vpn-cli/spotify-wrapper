@@ -7,6 +7,7 @@ import { LyricLines } from './LyricLines';
 import { LyricsLoadingView, LyricsInstrumentalView, LyricsPlainView, LyricsNotFoundView, LyricsErrorView } from './LyricsStates';
 import { AddLyricsModal } from './AddLyricsModal';
 import { SyncOffsetControl } from './SyncOffsetControl';
+import { useOverlayLayer } from '@/context/OverlayStackContext';
 import { CloseIcon, ChevronDownIcon } from '../icons';
 
 export interface LyricsTrackDisplay {
@@ -75,6 +76,7 @@ export const LyricsView = React.memo(
     const [sessionSecret, setSessionSecret] = useState<string>('');
     const [isAddLyricsOpen, setIsAddLyricsOpen] = useState<boolean>(false);
     const [initialLyricsInput, setInitialLyricsInput] = useState<string>('');
+    const { isTopLayer } = useOverlayLayer('lyrics', true);
 
     const [isReducedMotion, setIsReducedMotion] = useState<boolean>(() => {
       if (typeof window !== 'undefined') {
@@ -219,17 +221,14 @@ export const LyricsView = React.memo(
     // Escape key handler
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          if (isAddLyricsOpen) {
-            setIsAddLyricsOpen(false);
-          } else {
-            onClose();
-          }
+        if (e.key === 'Escape' && isTopLayer()) {
+          e.preventDefault();
+          onClose();
         }
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [onClose, isAddLyricsOpen]);
+    }, [onClose, isTopLayer]);
 
     const handleLineClick = useCallback(
       (timeMs: number) => {
