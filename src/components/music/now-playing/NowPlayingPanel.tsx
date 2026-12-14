@@ -14,6 +14,7 @@ import {
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
+import { useOverlayLayer } from '@/context/OverlayStackContext';
 import {
   exitTween,
   morphCrossfade,
@@ -116,6 +117,22 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   const [sheetPhase, setSheetPhase] = useState<SheetPhase>(isMobileOpen ? 'open' : 'closed');
   const sheetPhaseRef = useRef<SheetPhase>(sheetPhase);
   sheetPhaseRef.current = sheetPhase;
+
+  const { isTopLayer } = useOverlayLayer('now-playing', isMobile && isMobileOpen, {
+    lockBackground: isMobile && sheetPhase === 'open',
+  });
+
+  useEffect(() => {
+    if (!isMobile || !isMobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopLayer()) {
+        e.preventDefault();
+        onMobileClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobile, isMobileOpen, isTopLayer, onMobileClose]);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const recordTargetRef = useRef<HTMLDivElement>(null);

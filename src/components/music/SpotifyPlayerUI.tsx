@@ -43,13 +43,23 @@ import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
 import { usePlayerStateSync } from "./hooks/usePlayerStateSync";
 import { useMusicNavigation, TabType } from "./hooks/useMusicNavigation";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { OverlayStackProvider, useOverlayStack } from "@/context/OverlayStackContext";
 
 export interface SpotifyPlayerUIProps {
   onGoHome?: () => void;
   onAmbientPausedChange?: (paused: boolean) => void;
 }
 
-export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
+export default function SpotifyPlayerUI(props: SpotifyPlayerUIProps) {
+  return (
+    <OverlayStackProvider>
+      <SpotifyPlayerUIInner {...props} />
+    </OverlayStackProvider>
+  );
+}
+
+function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
+  const { isBackgroundLocked } = useOverlayStack();
   const { data: sessionData, isError: sessionError } = useSpotifySession();
   const token = sessionData?.accessToken || null;
 
@@ -79,6 +89,7 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
   const [isSheetSettledOpen, setIsSheetSettledOpen] = useState(false);
   const isMobile = useIsMobile();
   const isMobileSheetBlocking = isMobile && isSheetSettledOpen;
+  const isContentLocked = isMobileSheetBlocking || isBackgroundLocked;
   const shouldPauseAmbient = isMobile && (isSheetSettledOpen || showLyrics);
 
   useEffect(() => {
@@ -239,10 +250,10 @@ export default function SpotifyPlayerUI({ onGoHome, onAmbientPausedChange }: Spo
 
           {/* Main Content Area */}
           <div
-            inert={isMobileSheetBlocking ? true : undefined}
-            aria-hidden={isMobileSheetBlocking ? true : undefined}
+            inert={isContentLocked ? true : undefined}
+            aria-hidden={isContentLocked ? true : undefined}
             className={`mw-content-column flex-1 min-w-0 ${
-              isMobileSheetBlocking ? 'overflow-hidden touch-none' : 'overflow-y-auto'
+              isContentLocked ? 'overflow-hidden touch-none' : 'overflow-y-auto'
             } p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]`}
           >
             <div
