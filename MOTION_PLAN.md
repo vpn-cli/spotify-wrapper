@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v2: rewritten after the Phase 0 audit. The phases are renumbered, and your Phase 0 questions are answered below.
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v3: adds the Phase 1 findings and answers, two new ground rules (10 and 11), and Phase 1b, which runs before Phase 2.
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -11,14 +11,16 @@ New animations use only transform and opacity. Don't animate height, width, top/
 Reduced motion is mandatory. Every new animation needs a prefers-reduced-motion path: a short opacity fade or no animation. Gestures still work; they just don't spring.
 Use the shared tokens: motion presets in src/lib/motion/ and the z-index scale in globals.css (both created in Phase 2). Don't put spring values, easings or z-index numbers directly in components.
 Where to test:
-Screenshots and E2E tests: Playwright against the dev server in mock mode, using the config from Phase 1.
-Performance traces: a production build in live mode (npm run build && npm run start, at http://127.0.0.1:3000). Dev-mode traces aren't representative.
+Screenshots and E2E tests: Playwright against the dev server in mock mode on port 3100, using the config from Phase 1. From Phase 1b on, it builds into its own .next-e2e folder.
+Performance traces: a production build (npm run build && npm run start, at http://127.0.0.1:3000), run with the committed trace harness from Phase 1b. Run each trace 3 times and report the median. Dev-mode traces aren't representative.
 Bundle size: use the Phase 0 method: the gzipped total of the client JS chunks that the built index.html for / references. Next 16.3 no longer prints First Load JS.
 Verify, then report. Each phase ends with its Verify checks and a report in this format:
 Files changed: one line each, saying what changed and why
 Verification: trace observations, screenshots, tests run and their results, bundle size vs. MOTION_BASELINE.md
 Didn't match the plan: anything in the code that differed from this document
 Open questions: decisions you need from me
+Don't stop processes you didn't start, such as my dev server on port 3000. If a port or a lock file is in use, ask me.
+Diagnose-only items stay diagnose-only. When a task says "report" or "diagnose", don't fix anything in that phase.
 Decisions already made
 
 Don't swap these out. If one causes a real problem, flag it in your report.
@@ -65,6 +67,29 @@ Answers to your Phase 0 questions
 Traces: retry them in Phase 1 against a production build (see rule 8). Dev mode and a reload under 4× throttle are the likely cause of the timeout. For traces (b)–(d), don't reload: start the trace on the already-loaded page. If (a) times out again, record it at 2× throttle and say so.
 Artwork morph target: a new transform-free wrapper around the circular record container, outside .vinyl-perspective, so the mini-player cover turns into the record. Its border radius animates from the cover's rounded corners to a full circle. Don't use the whole stage, or the SoundWaves bars would scale with it.
 Branch and Playwright: yes. Create feat/mobile-motion, and run Playwright's webServer with SPOTIFY_LIVE=0 on its own port (3100) with reuseExistingServer: false, so tests can never hit a live-mode server.
+Phase 1 findings
+Dev mock mode is incomplete:
+The mock cover URL returns 404, so MobileMiniPlayer shows its icon fallback instead of an <img>.
+The proxy route returns [] for playlists, recently played, saved tracks, top tracks, top artists and the queue.
+/api/memories returns 401.
+
+e2e/helpers/mockRoutes.ts fills these gaps for Playwright only.
+
+public/sw.js intercepts fetches once it activates, so Playwright blocks service workers.
+PlayerOverlays.tsx:158 (isLocalhost) causes a hydration mismatch on localhost.
+Infinite render loop: SpotifyPlayerUI.tsx loops forever (React #185) when recentTracks contains track_mock_* IDs in live mode.
+Dev lock: Next 16's dev lock stops two next dev servers sharing .next from running at once.
+Baseline, single runs at 4× throttle:
+Opening Now Playing contained a 262.7 ms long task, with Layout at 144.8 ms and RecalcStyle at 163.7 ms.
+Five tab switches took 1,965 ms of main-thread time (about 390 ms each).
+Opening and closing the More drawer and QueueModal cost 584 ms of RecalcStyle.
+Trace (a) ran without auth, so it measured the signed-out Connect screen, not Home.
+
+Animations added on top of these long tasks will stutter right at their start. Phase 1b finds out where the time goes before any motion work begins.
+
+Answers to your Phase 1 questions
+src/mocks/: yes, fill in dev mock mode in Phase 1b, for the mock branches only. Your own browser checks from Phase 3 on need populated lists and a real cover <img> in the mini-player, because the morph depends on it.
+Separate build folder: yes. The Playwright dev server uses its own .next-e2e folder (Phase 1b, task 3), so tests and my dev server can run at the same time.
 Phase 1 — Test harness + baseline (no app code changes)
 
 Goal: "before" screenshots and real performance numbers, with zero changes to app source.
@@ -93,6 +118,51 @@ MOTION_BASELINE.md: write one with the trace results, the bundle baseline (299.7
 
 Verify: git diff main --stat touches no files under src/ (only test config, e2e/, package.json, the lockfile, .gitignore and the two .md files). Vitest still passes, and Playwright passes on all four projects.
 
+Phase 1b — Harness fixes & diagnosis (before any motion work)
+
+Goal: make the baseline trustworthy, and find out what's actually slow before adding animation on top of it. Do tasks 1–3 before touching anything under src/.
+
+Commit the trace harness. If traces (a)–(d) came from an uncommitted script or one-off MCP calls, turn them into a committed script (e.g. under e2e/perf/) that runs all four with one command.
+Use the same auth and proxy fulfillment for all four, including (a), so (a) measures the signed-in Home.
+Use real-looking track IDs that don't trigger the loop described in task 6.
+Re-baseline. Run each trace 3 times on the current production build and record the median in MOTION_BASELINE.md:
+main-thread time
+long-task count and longest task
+Layout, RecalcStyle and Paint
+LCP, for trace (a) only
+
+Keep the Phase 1 single-run numbers in a short "superseded" note.
+
+Separate build folder for E2E. Have next.config.ts read distDir from an environment variable (default .next), and have Playwright's webServer use .next-e2e. Add .next-e2e to .gitignore, and check whether the include in tsconfig.json needs updating.
+Fill dev mock mode (src/mocks/ and the mock-only code branches, nothing else):
+Point the mock cover URLs at local images in public/, so MobileMiniPlayer renders a real <img>.
+Make the proxy route's mock branch return fixture data for playlists, recently played, saved tracks, top tracks, top artists and the queue, and make /api/memories work in mock mode. Reuse src/mocks/spotify/fixtures/ (the same data mockRoutes.ts uses).
+Live-mode code paths must not change. Add or update Vitest tests that prove it.
+Remove whatever in mockRoutes.ts is now redundant, but keep anything tests need for determinism.
+Screenshots must not change.
+Hydration mismatch: fix PlayerOverlays.tsx:158 so the server and the client render the same thing (read isLocalhost after mount). Then remove its workaround from stabilizeVisuals.
+Infinite render loop (React #185): diagnose the setCurrentTrack loop in SpotifyPlayerUI.tsx and report the root cause.
+Check what real data can trigger it: an unavailable, region-locked or removed track, a local file, a podcast episode, or a recentTracks list saved from an earlier session.
+If real data can trigger it: first add a Vitest test that reproduces the loop, then fix it minimally.
+If only mock IDs in live mode can trigger it: add a guard and say so.
+Render profile (diagnose only, don't fix). In dev mock mode, use React's Performance Tracks in a Chrome trace or the React DevTools Profiler. Record each of these:
+opening Now Playing
+one tab switch
+opening the More drawer
+one second of normal playback
+
+For each one, report:
+
+which components re-rendered, and the top 10 by render time
+whether the whole SpotifyPlayerUI tree re-renders because the open states live there
+
+Also report what's behind the RecalcStyle cost in traces (c) and (d): roughly how many elements are affected, and whether :root CSS variable changes, backdrop-filter, or broad selectors are involved.
+
+Verify:
+
+Playwright screenshots are unchanged, and Vitest passes.
+MOTION_BASELINE.md has the 3-run medians.
+npm run dev on port 3000 and npx playwright test can run at the same time.
 Phase 2 — Foundation + layout bug fixes
 
 Goal: infrastructure in place, with GSAP's stacking trap and the z-index collisions fixed. Nothing should change visually apart from the specific bug fixes listed here.
