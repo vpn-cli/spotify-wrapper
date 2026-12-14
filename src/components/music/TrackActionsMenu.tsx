@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
+import { popoverIn, popoverOut, reducedFade } from '@/lib/motion/presets';
 import { openInSpotify } from './playback/playbackHelpers';
 
 export interface TrackActionsMenuProps {
@@ -26,6 +29,7 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
   buttonClassName = '',
 }: TrackActionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const prefersReducedMotion = usePrefersReducedMotion();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
@@ -79,6 +83,7 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         setIsOpen(false);
       }
     };
@@ -223,31 +228,43 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
         ...
       </button>
 
-      {isOpen && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label="Track options"
-          onKeyDown={handleMenuKeyDown}
-          className="absolute right-0 top-full mt-1.5 z-(--z-popover) min-w-[180px] w-max max-w-[240px] bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1"
-        >
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                buttonRef.current?.focus();
-                item.action();
-                setIsOpen(false);
-              }}
-              className="mw-btn w-full text-left font-pixel text-caption font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-white px-3 py-1.5 min-h-[32px] rounded-lg transition-colors flex items-center justify-between"
-            >
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <AnimatePresence>
+        {isOpen && (
+          <m.div
+            key="track-actions-menu"
+            ref={menuRef}
+            role="menu"
+            aria-label="Track options"
+            onKeyDown={handleMenuKeyDown}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0, transition: reducedFade }
+                : { opacity: 0, scale: 0.94, transition: popoverOut }
+            }
+            transition={prefersReducedMotion ? reducedFade : popoverIn}
+            style={{ transformOrigin: 'top right' }}
+            className="absolute right-0 top-full mt-1.5 z-(--z-popover) min-w-[180px] w-max max-w-[240px] bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1"
+          >
+            {items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  buttonRef.current?.focus();
+                  item.action();
+                  setIsOpen(false);
+                }}
+                className="mw-btn w-full text-left font-pixel text-caption font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-white px-3 py-1.5 min-h-[32px] rounded-lg transition-colors flex items-center justify-between"
+              >
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 });

@@ -134,7 +134,7 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await expect(page.locator('.lyrics-container')).toContainText('Karma police', {
       timeout: 10_000,
     });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(450);
 
     await expect(page).toHaveScreenshot('lyrics.png', {
       mask: [page.locator('.lyric-line-active')],

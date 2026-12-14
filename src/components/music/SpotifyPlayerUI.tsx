@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { AnimatePresence } from "motion/react";
 import {
   useSpotifySession,
   usePlaylists,
@@ -392,17 +393,20 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           />
 
           {/* Lyrics View Overlay */}
-          {showLyrics && (
-            <LyricsView
-              ref={lyricsViewRef}
-              trackId={currentTrack?.id || null}
-              trackDisplay={lyricsTrackDisplay}
-              isPaused={isPaused}
-              getPositionMs={getPositionMs}
-              onSeek={handleSeek}
-              onClose={handleCloseLyrics}
-            />
-          )}
+          <AnimatePresence>
+            {showLyrics && (
+              <LyricsView
+                key="lyrics-view"
+                ref={lyricsViewRef}
+                trackId={currentTrack?.id || null}
+                trackDisplay={lyricsTrackDisplay}
+                isPaused={isPaused}
+                getPositionMs={getPositionMs}
+                onSeek={handleSeek}
+                onClose={handleCloseLyrics}
+              />
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Mobile Mini Player & Bottom Navigation */}

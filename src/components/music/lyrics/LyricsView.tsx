@@ -1,6 +1,9 @@
 import React, { useState, useRef, useCallback, useLayoutEffect, useEffect, useImperativeHandle, forwardRef } from 'react';
+import { m, useIsPresent } from 'motion/react';
 import './lyrics.css';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { useIsMobile } from '@/hooks/useIsMobile';
+import { exitTween, reducedFade, spring } from '@/lib/motion/presets';
 import { useLyrics } from './useLyrics';
 import { useLyricsScroll, findActiveLyricIndex, syncActiveLineWordDelays } from './useLyricsScroll';
 import { LyricLines } from './LyricLines';
@@ -76,7 +79,9 @@ export const LyricsView = React.memo(
     const [sessionSecret, setSessionSecret] = useState<string>('');
     const [isAddLyricsOpen, setIsAddLyricsOpen] = useState<boolean>(false);
     const [initialLyricsInput, setInitialLyricsInput] = useState<string>('');
-    const { isTopLayer } = useOverlayLayer('lyrics', true);
+    const isMobile = useIsMobile();
+    const isPresent = useIsPresent();
+    const { isTopLayer } = useOverlayLayer('lyrics', isPresent, { lockBackground: true });
 
     const [isReducedMotion, setIsReducedMotion] = useState<boolean>(() => {
       if (typeof window !== 'undefined') {
@@ -244,7 +249,31 @@ export const LyricsView = React.memo(
     }, []);
 
     return (
-      <div className="fixed lg:absolute top-0 bottom-0 z-(--z-overlay) lg:z-(--z-player-sheet) bg-[var(--color-bg)] flex flex-col pointer-events-auto transition-all duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]">
+      <m.div
+        initial={
+          !isMobile
+            ? false
+            : isReducedMotion
+            ? { opacity: 0 }
+            : { opacity: 0, y: 24 }
+        }
+        animate={{ opacity: 1, y: 0 }}
+        exit={
+          !isMobile
+            ? { opacity: 1, transition: { duration: 0 } }
+            : isReducedMotion
+            ? { opacity: 0, transition: reducedFade }
+            : { opacity: 0, y: 24, transition: exitTween }
+        }
+        transition={
+          !isMobile
+            ? { duration: 0 }
+            : isReducedMotion
+            ? reducedFade
+            : spring.sheet
+        }
+        className="fixed lg:absolute top-0 bottom-0 z-(--z-overlay) lg:z-(--z-player-sheet) bg-[var(--color-bg)] flex flex-col pointer-events-auto lg:transition-all lg:duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]"
+      >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 sm:p-4 shrink-0 border-b-2 border-[var(--color-muted)] bg-[var(--color-light)]/50">
           <span className="font-pixel text-body font-bold text-[var(--color-dark)] flex items-center gap-2">
@@ -387,7 +416,7 @@ export const LyricsView = React.memo(
           onSessionSecretChange={setSessionSecret}
           onSaveSuccess={(newData) => setLyricsData(newData)}
         />
-      </div>
+      </m.div>
     );
   })
 );
