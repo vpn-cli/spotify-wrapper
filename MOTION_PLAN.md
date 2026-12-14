@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v5: adds the Phase 2 findings and an answer to your question. Phase 3 gains tasks 0 (a first-paint check) and 8 (the hairline fix, moved from Phase 6), and starts the sheet's animations only after the morph lands. Phase 4 gains task 9 (a bottom-offset variable).
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v7: adds the Phase 3 results and answers, ground rule 12, the side-audit and Phase 4 prep findings, and rewrites Phase 4 (new task 0 for Phase 3 follow-ups, then shared sheet pieces first, then one sheet at a time). Phases 5 and 6 changed in v6: a back stack, session fix and service-worker hardening.
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -21,6 +21,7 @@ Didn't match the plan: anything in the code that differed from this document
 Open questions: decisions you need from me
 Don't stop processes you didn't start, such as my dev server on port 3000. If a port or a lock file is in use, ask me.
 Diagnose-only items stay diagnose-only. When a task says "report" or "diagnose", don't fix anything in that phase.
+Leave the suite green. At the end of every phase, the full Playwright suite passes. When a phase changes something visually on purpose, update the affected baselines in that same phase and list them in the report.
 Decisions already made
 
 Don't swap these out. If one causes a real problem, flag it in your report.
@@ -115,6 +116,51 @@ The cursor was running a 60fps rAF loop and pointer listeners on touch devices. 
 Only one animation is truly non-composited: MobileMiniPlayer's progress hairline, which transitions width and causes Layout and Paint every second on every screen. Its fix moves to Phase 3 (task 8).
 Everything else animates transform or opacity, but Chrome still restyles those elements every frame. SoundWaves is the biggest (14 bars), and it only runs while Now Playing is open, so Phase 3 starts it after the open morph lands.
 Answer to your question about the notes' drop-shadow and the orbs: no changes for now. They're composited, and their per-frame cost is small since the diet. However, CPU throttling doesn't model a weak phone GPU, and large blur layers are mainly a GPU cost, so that decision waits for Phase 6 task 3 and real-device testing.
+Side-audit findings (run in parallel during Phase 3)
+Service worker: sw.js stores nothing in Cache Storage, so new code reaches users on their next reload. However:
+it routes every request through itself, including Spotify API calls, images and POSTs, for no benefit
+its registration can silently never run
+installed PWAs pick up new code only when they're relaunched
+
+→ Phase 6, task 6.
+
+Session check:
+The Connect overlay flashes because the session query's pending state is ignored.
+Visitors with no session at all end up on "Session expired" instead of Connect.
+
+→ Phase 6, task 4.
+
+Navigation:
+"Back" is hard-coded: albums and artists return to Search, and playlists to PlaylistsTab.
+Views never reset or restore their scroll position.
+Nothing touches browser history, so the Android back gesture very likely leaves the app.
+MobileBottomNav and SegmentedControl have no indicator element.
+HeroSlideshow would freeze if it's hidden mid-crossfade under <Activity>.
+
+→ Phase 5, rewritten.
+
+Phase 4 prep findings
+Base UI 1.9.0 fits, with four caveats the plan now handles:
+It only nests sheets that are React descendants of each other. QueueModal and AddToPlaylistModal are siblings today, so one Escape would close both, and both would draw a backdrop.
+Its scroll lock covers only <html> and <body>, but this app scrolls inside .mw-content-column.
+Drawer focuses the popup by default, while Dialog focuses the first field when opened with a mouse or keyboard.
+Drawer registers an Android CloseWatcher, so the back gesture closes it on Chromium. Dialog doesn't.
+Exit animations would be cut off: several sheets unmount, or clear their data, the moment they close.
+Stale state between opens: QueueModal keeps its tab and search filter, and CreatePlaylistModal sets its fields only when it first mounts.
+iOS zoom: two sheets have text fields under 16px, so iOS Safari zooms in when they're focused.
+Missing dismissal: MemoryEditor, AddToPlaylist and CreatePlaylist can't be closed with Escape or a backdrop tap today, and QueueModal has no Escape either.
+Breakpoints: the More drawer exists below lg, while the other sheets switch to dialogs at sm.
+Phase 3 findings & answers
+Results (4× throttle, 3-run medians):
+Idle with the sheet closed (Home, music playing): main-thread time dropped 80% (2,394 → 486 ms per 10 s), Layout from 182 runs to 1, and Paint by 83%.
+Opening Now Playing: the longest task dropped from 199.7 to 118.4 ms, and Layout from 135.5 to 2.7 ms. Tap to first animated frame is 123 ms (about 31 ms unthrottled), with no long tasks during the morph itself.
+First paint: FCP went from 550 to 560 ms, which is noise, and LCP improved from 1,148 to 1,037 ms.
+Bundle: 320.92 kB gzip, 21 kB more than the baseline because of Motion's features. Phase 6 itemizes it.
+Remaining tap cost: about 120 ms at 4×, all inside the click handler. Making the sheet visible forces a style recalc, and then measuring the rectangles forces another. → Phase 4, task 0.
+Queue reorder on touch: HTML5 drag-and-drop doesn't work on touch, so the inline QueuePanel can't reorder on phones. Reordering lives in QueueModal's arrow buttons.
+Answers:
+First paint: keep the entrance as it is. FCP's +10 ms is within run-to-run noise, and LCP improved.
+QueueModal baselines: update them in Phase 4, task 0. The diff is Phase 3's grab handle showing behind the backdrop, which is an intended change. From now on, ground rule 12 applies.
 Phase 1 — Test harness + baseline (no app code changes)
 
 Goal: "before" screenshots and real performance numbers, with zero changes to app source.
@@ -303,79 +349,167 @@ Playwright: update only the Now Playing baselines.
 Recording: attach a browser recording of the interaction.
 Phase 4 — Sheets & overlays
 
-Goal: every bottom sheet and modal animates in and out, and can be swiped away on mobile.
+Goal: every bottom sheet and modal animates in and out, can be swiped away on mobile, and never lets the page behind it scroll. Read "Phase 4 prep findings" first.
 
-Shared ResponsiveSheet:
-Base UI Drawer below sm, Base UI Dialog at sm and up.
-Props: open, onOpenChange, title, children and optional snapPoints. Use the z tokens.
+Do task 0 first. Then build the shared pieces (tasks 1–3), then migrate one sheet at a time (task 4), committing after each sheet.
+
+Phase 3 follow-ups:
+QueueModal baselines: update queue-modal for iphone and iphone-reduced, after confirming that the only diff is Now Playing's grab handle showing behind the backdrop.
+Cheaper tap: in the open handler, measure both rectangles before making the sheet visible. The sheet is already laid out, so the measurements are valid. Alternatively, cache the rectangles and refresh them on resize with a ResizeObserver. Either way, the tap shouldn't force a second style and layout pass. Report tap-to-first-frame and the longest task (trace b, 3-run median) before and after.
+Inline QueuePanel: turn off HTML5 draggable on touch devices. It can't work there, and reordering lives in QueueModal.
+ResponsiveSheet:
+Which component: a Base UI Drawer below a breakpoint and a Base UI Dialog above it.
+Put the Drawer inside Drawer.Viewport; without it, swipe handling and touch scroll-locking are off.
+The breakpoint is a prop: sm by default, and lg for the More drawer, because it belongs to the mobile nav, which exists up to lg.
+Props: open, onOpenChange, onOpenChangeComplete, title, children, and optional snapPoints, initialFocus, finalFocus and dismissible (false while a save or delete is in flight). Use the z tokens.
 Animation: enter and exit through data-starting-style and data-ending-style, using CSS transitions on transform and opacity only. Use easing cubic-bezier(0.32, 0.72, 0, 1): about 400ms in and about 250ms out. The backdrop fades.
-Portal check: Base UI renders into a portal on <body>, outside SpotifyPlayerUI. Check that theme classes, fonts or CSS variables applied on SpotifyPlayerUI's root still reach the portaled content (the palette variables live on :root, so those should be fine). Report anything that's lost.
-Migrate the shell only, one at a time. Keep each component's content and logic. Components that currently return null when closed become controlled through open. Order:
-More drawer (MobileBottomNav)
-QueueModal
-MemoryEditorModal
-AddToPlaylistModal, keeping its internal switch to the CreatePlaylist form inside one sheet rather than closing one sheet and opening another
-CreatePlaylistModal
-RemovePlaylistModal
-AddLyricsModal
-
-For QueueModal, try snap points at half and full height. If queue reorder conflicts with swipe-to-dismiss, mark the list with data-base-ui-swipe-ignore and tell me.
-
-On-screen keyboard: MemoryEditorModal, CreatePlaylistModal and AddLyricsModal have text inputs. On iOS the sheet must stay above the keyboard without jumping. Test it and report what you saw.
-Stacking: AddToPlaylistModal can open from TrackActionsMenu inside the Now Playing sheet. Check Base UI's docs for nested dialogs and drawers, then make sure z-index, focus, Escape and close order are all correct. Explain how you handled it.
-Background scroll: the page scrolls in .mw-content-column, not on <body>, so a document-level scroll lock doesn't cover it. Make sure the background can't scroll or rubber-band behind open sheets on iOS, and explain how.
-LyricsView below lg is already conditionally rendered. Wrap it in AnimatePresence: enter with a 24px rise and fade (spring.sheet), exit with exitTween. Don't change its desktop behavior, its scroll or the "Back to now" logic.
-TrackActionsMenu is conditionally rendered and currently pops. Give it a fast fade-and-scale in and out (≤150ms) with AnimatePresence. VolumePopover already has transitions; leave it alone.
-Accessibility: focus trap, Escape to close, focus returning to the trigger, and an accessible title on each sheet. Report whether the Android back gesture closes the sheet or navigates away. Don't change that behavior yet.
+Touch: give the backdrop touch-action: none, and inner scroll areas overscroll-behavior: contain.
+Text fields: sheets with text fields wrap their content in Drawer.VirtualKeyboardProvider, with a scrollable body.
+Fresh state on every open: keep stateful content (form fields, tabs, search filters) inside the popup, so it resets naturally each time the sheet opens. Base UI unmounts popup content after the close animation unless keepMounted is set; confirm this in 1.9.0.
+Keep content through the exit animation. Today several sheets are mounted conditionally ({addingTrackUri && …}, {removingPlaylist && …}, {editingPlaylist && …}), and MemoryEditorModal returns null as soon as its entity is cleared. Both cut the exit animation off.
+Mount each sheet unconditionally, with open={Boolean(x)}.
+Add a small shared hook that keeps the last non-null value (track URI, playlist, entity, memory) until onOpenChangeComplete reports that closing has finished.
+Overlay stack + background lock. Base UI only nests sheets that are React descendants of each other, and NowPlayingPanel and LyricsView aren't Base UI components at all. Add a small overlay-stack context that records the order of open layers: the Now Playing sheet (from Phase 3), LyricsView and every ResponsiveSheet.
+Escape: window-level Escape handlers (including LyricsView's) act only when their layer is on top, so Escape closes exactly one layer.
+Background lock: while any layer is open, .mw-content-column is inert and can't scroll. Base UI's scroll lock only covers <html> and <body>, which don't scroll in this app. Reuse Phase 3's background lock rather than adding a second one.
+Phase 5's back-gesture task builds on this stack.
+Migrate each sheet's shell, simplest first. Keep each one's content and logic.
+RemovePlaylistModal proves out the pattern:
+initial focus on Cancel
+no dismissal while the delete is pending
+the playlist name stays visible during the exit animation (task 2)
+More drawer:
+Use a Drawer up to lg.
+Make the More button the trigger, so focus returns to it on close.
+Remove the manual window Escape listener.
+"New Playlist" closes More and opens CreatePlaylist. Check that the hand-off looks right, and report.
+CreatePlaylistModal (both new and edit):
+Keep the form state inside the popup (task 1), so it shows the right playlist each time it opens.
+Focus Name when opened with a mouse or keyboard. On touch, keep focus on the popup so the keyboard doesn't jump open mid-animation.
+No dismissal while saving.
+Extract the form body as a shared CreatePlaylistForm for the next step.
+AddToPlaylistModal:
+Its switch to the create form happens inside the same sheet, using CreatePlaylistForm. The title switches between ADD TO PLAYLIST and CREATE PLAYLIST.
+Focus moves to Name when switching to the form, and back to "Create New Playlist" on cancel.
+When it's opened from TrackActionsMenu, pass finalFocus as a ref to the menu's button, because the clicked menu item unmounts.
+QueueModal:
+Snap points at half and full height. Pad the popup's bottom the way Base UI's snap-point example does, so the footer stays visible at the half point.
+Opening: sync the tab to initialTab on every open (task 1 handles this if the tab state lives in the popup). Don't auto-focus #queue-search on touch.
+Reorder: below sm, turn off HTML5 draggable on the rows, since the up/down buttons are the mobile way to reorder. If anything in the list still fights swipe-to-dismiss, add data-base-ui-swipe-ignore.
+Nesting: when AddToPlaylist is opened from the queue, render it inside QueueModal's tree so Base UI nests it properly: one Escape, one backdrop, and nested styling on the parent.
+MemoryEditorModal:
+Add backdrop-tap and Escape dismissal; it has neither today.
+Handle the keyboard as in task 1, and focus the note when opened with a mouse or keyboard.
+AddLyricsModal:
+Below sm it becomes a bottom sheet with a scrollable body and keyboard handling.
+Escape closes only this sheet, not LyricsView behind it (task 3).
+SyncOffsetControl's modal (inside LyricsView): migrate it too if that's trivial; otherwise report.
+iOS zoom on focus. iOS Safari zooms the page when a text field with text smaller than 16px gets focus. MemoryEditorModal (14px) and AddLyricsModal (13px) are affected. Check every text field in the app, including the header search and the queue search, and make each one at least 16px on touch devices. Report the list.
+LyricsView below lg: wrap it in AnimatePresence: enter with a 24px rise and fade (spring.sheet), exit with exitTween. Register it in the overlay stack. Don't change its desktop behavior, its scroll or the "Back to now" logic.
+TrackActionsMenu: give it a fast fade-and-scale in and out (≤150ms) with AnimatePresence. VolumePopover already has transitions; leave it alone.
+Accessibility & the back gesture:
+Every sheet gets a focus trap, Escape to close, focus returning to its trigger, and an accessible title.
+Base UI drawers register an Android CloseWatcher on Chromium, so the back gesture may already close them. Report what the back gesture does for each layer: drawers, dialogs, Now Playing and Lyrics.
+Don't add any history handling yet; that's Phase 5.
 Bottom offset variable: replace FreeTierNotice's hard-coded 140px with one CSS variable for the height of the mobile bottom bars (MobileBottomNav, plus MobileMiniPlayer whenever it's shown). The components keep it up to date themselves, for example with a ResizeObserver. Use the variable for every other UI element anchored to the bottom of the screen too. If the mini-player can be hidden (for example, with no track loaded), the offset follows it.
 
-Verify: trace the More drawer and QueueModal opening and closing and compare with baseline (d). Update Playwright baselines only for the sheets you changed, and run the manual keyboard, stacking and background-scroll checks above.
+Verify:
 
-Phase 5 — Navigation: tabs, details, indicators, lists
-Transitions: in useMusicNavigation.ts, wrap the state setters (activeTab and the selected playlist, album and artist IDs) in startTransition, so it happens in one place. Do the same for selectedVibeId in VibesSection. 1a. Tab-caching experiment (measure before adding view transitions). Keep each mobile tab that has been visited mounted inside React <Activity>, with mode="hidden" while it isn't active, so switching back to it doesn't re-mount it.
-Hidden Activity content uses display: none, so showing it still costs style and layout, but it skips React's mount work.
-Effects in hidden content are cleaned up and re-run when it's shown again. Check that TanStack Query and any timers behave correctly.
-.mw-content-column is one scroll container shared by every tab. Report what happens to the scroll position.
-Measure trace (c) (3-run median) with and without it, and report script time per switch, the longest task and memory.
-Keep it only if it clearly helps; otherwise remove it and report the numbers.
-Tab switches:
-A view transition starts only after React has rendered the new tab, so render time is the delay between tap and animation. Do item 1a first.
+Traces: open and close the More drawer and QueueModal, and compare with baseline (d).
+Playwright: update baselines only for the sheets you changed.
+Manual checks:
+Every sheet: open it, then close it each way: swipe, close button, backdrop tap and Escape. The exit animation must play with its content still showing.
+Keyboard, in WebKit: Create, AddToPlaylist's create form, MemoryEditor and AddLyrics. No zoom on focus, and the fields stay above the keyboard.
+Stacking: AddToPlaylist from TrackActionsMenu inside Now Playing; AddToPlaylist from the queue; MemoryEditor from Now Playing; AddLyrics inside Lyrics. One Escape closes exactly one layer.
+Background: the page can't scroll or rubber-band behind any open sheet.
+Pending states: Create and Remove can't be dismissed while their request is in flight.
+Phase 5 — Navigation: back stack, tabs, details, indicators, lists
+
+Read "Side-audit findings" first, and do the tasks in order: task 1 is the foundation for the rest.
+
+Navigation stack (in useMusicNavigation.ts). Today "back" is hard-coded: albums and artists always go back to Search, and playlists always go back to PlaylistsTab. New views also open at whatever scroll position the previous view had. Replace this with a small in-memory stack of views:
+What each entry records: the view (tab plus selected IDs), the card that was tapped to open it (task 6 needs this for the reverse morph), and .mw-content-column's scroll position when the user left it.
+Opening a detail view pushes an entry and shows the new view scrolled to the top. Back pops the entry and restores the previous view and its scroll position.
+Switching tabs with the bottom nav or sidebar: each tab remembers its own last view and scroll position, as native apps do. Tapping the tab you're already on returns it to its root view, scrolled to the top.
+Highlighting: while a detail view is open, MobileBottomNav highlights the tab it was opened from. Search (opened from the header) highlights nothing.
+Vibes: VibesSection's local selectedVibeId joins the same stack, so the vibe detail's back button behaves like the others.
+Transitions: wrap every navigation update in startTransition here, in one place (task 4 needs it).
+Vitest tests:
+opening a view and going back restores the previous view and its scroll position
+switching tabs keeps each tab's state
+tapping the active tab again resets it
+back from an artist opened in Mix returns to Mix
+Tab-caching experiment (measure before adding view transitions): keep each visited mobile tab mounted inside React <Activity>, hidden while it isn't active.
+Fix this first: HeroSlideshow freezes for good if it's hidden in the middle of a crossfade. Its cleanup cancels the fade timer but leaves isFading stuck at true. Make hiding finish or cancel the crossfade cleanly so the slideshow resumes when shown again, and add a test.
+Tab state: tabs keeping their local state (the open vibe detail, search filters, time ranges) is the intended behavior and matches task 1.
+Scroll position: task 1's per-tab scroll memory takes care of the shared scroll container.
+Measure: trace (c) (3-run median) with and without <Activity>: script time per switch, longest task and memory. Keep it only if it clearly helps; otherwise remove it and report the numbers.
+Back gesture. Make this a separate commit so it can be reverted on its own. Navigation never touches browser history today, so the Android back gesture very likely leaves the app instead of going back. Sync the stack with history:
+What gets a history entry: each forward navigation, and each opened sheet or overlay (Now Playing, Lyrics and the Phase 4 sheets).
+On popstate: close the top-most open sheet first; if none is open, pop the stack.
+Use Phase 4's overlay stack to know which layer is on top.
+Coordinate with CloseWatcher: Base UI drawers already close on the Android back gesture through CloseWatcher (Chromium). Pick one mechanism per layer, so one back press always closes exactly one thing, and report your choice.
+In-app back and close buttons: route them, including Minimize, through history.back() so both paths stay in sync.
+No double animation: if the browser reports that it already animated a swipe-back (hasUAVisualTransition on the popstate event, where supported), skip our own transition.
+Reloads: a reload still lands on Home, as it does today.
+Report how it behaves in Android Chrome emulation and in WebKit (iOS Safari).
+Tab switches with <ViewTransition>:
+A view transition starts only after React has rendered the new view, so render time is the delay between the tap and the animation.
 Wrap the keyed view in .mw-content-column in <ViewTransition>, with a short custom animation defined through CSS view-transition classes: fade plus a 6–8px rise, ≤220ms.
-Keep the current scroll-position behavior on tab change.
 Once this works, remove .mw-view-enter from the wrapper. Grep before deleting the CSS class.
-Persistent elements must not flash. PlayerHeader, MobileMiniPlayer, MobileBottomNav, PaletteBackground and the ambient layer must stay completely still during tab transitions. Check this with a recording. Fix it either by giving them their own view-transition names or by excluding them, whichever is cleaner, and explain your choice.
-Card-to-detail morphs:
-Playlist covers (HomeTab Continue Listening, MixSection Your Playlists, PlaylistsTab rows) → PlaylistHeader
-Artist images (MixSection Top Artists, SearchResults) → ArtistHeader
-Album art (ArtistDetail albums, SearchResults) → AlbumHeader
-Vibe cards → the vibe detail header
-
-The same item can appear several times on one screen, so give a view-transition name only to the card that was tapped (record which one in navigation state) and to the matching header. Never name every card. Going back morphs into that same card if it's still on screen; otherwise it just uses the tab fade.
-
-Indicators: the MobileBottomNav active pill and the SegmentedControl indicator glide between items using a shared layoutId and spring.snappy. Keep them out of the view transition; see item 3.
+Navigations started inside Now Playing or Lyrics (artist or album links): don't run a view transition. A view transition would freeze the sheet's closing animation in its snapshot. Instead, swap the content underneath instantly while the sheet closes, so the closing sheet reveals the new page.
+Persistent elements must not flash. PlayerHeader, MobileMiniPlayer, MobileBottomNav, PaletteBackground and the ambient layer must stay completely still during transitions. Check this with a recording. Fix it either by giving them their own view-transition names or by excluding them, whichever is cleaner, and explain your choice.
+Card-to-detail morphs (sources and targets come from the Phase 5 prep audit):
+Opens	Sources (tapped card)	Target
+Playlist	HomeTab Continue Listening cards; PlaylistCard (MixSection, SearchResults); PlaylistsTab rows (PlaylistCover); MemoryCard	PlaylistHeader's 160px image
+Artist	ArtistCard (MixSection, SearchResults); MediaRow circles (FrequenciesSection, VibesSection); MemoryCard	ArtistHeader's round image
+Album	AlbumCard (ArtistDetail, SearchResults)	AlbumHeader's image
+Vibe	VibesSection grid cards	the vibe detail's 160px cover
+Name only the tapped card (the stack records it) and the matching header. Never name every card.
+Some sources are 2×2 collages while the header shows a single image. The default crossfade between the old and new snapshots handles that.
+Going back morphs into the same card if it's on screen; otherwise it uses the tab fade.
+Report, don't change: ArtistDetail and the vibe detail view have their own inner scroll containers inside .mw-content-column. Check whether they cause double scrolling or break scroll restoration on iOS, and propose a fix.
+Indicators:
+MobileBottomNav has no indicator element today; each button toggles its own background. Add a single pill that glides between items using layoutId and spring.snappy, following task 1's highlight rules, and fades out when nothing is highlighted. Keep the icon scale effect.
+SegmentedControl (used in both MixSection and VibesSection): same approach, with the layoutId scoped to each instance (for example with useId()) so the two never connect, since both can stay mounted under <Activity>.
+Keep both indicators out of the view transition (see task 5).
 Staggered entrances in HomeTab (Continue Listening, Recently Played), MixSection, the VibesSection grid, MemoriesSection and PlaylistsTab rows:
 Items rise and fade in using stagger.each, for the first stagger.maxItems visible items only. Later items appear without animation.
-Animate only on the tab's first mount, not when TanStack Query refetches or the list re-renders.
+Animate only on a view's first mount: not when TanStack Query refetches, when the list re-renders, or when a cached tab is shown again.
 MemoryCard keeps its tilt (--memory-tilt): animate a wrapper, not the card itself.
-Speed: keep every navigation transition at or under 250ms. React waits for a running view transition to finish before it starts the next one, so test rapid tab taps specifically and report whether they feel laggy.
+Speed: keep every navigation transition at or under 250ms. React waits for a running view transition to finish before starting the next one, so test rapid tab taps specifically and report whether they feel laggy.
 
 Verify:
 
 Traces: five fast tab switches in a row; card → detail → back for a playlist, an artist, an album and a vibe.
-Tests: Vitest passes (it now has ViewTransition). The full Playwright suite passes, and the iphone-reduced project shows no movement.
-Phase 6 — Polish & performance budget
+Back behavior: for each detail type, open it from every source in task 6 and check that back returns to the right view and scroll position, using both the in-app back button and browser back.
+Tests: Vitest passes, including the new stack tests. The full Playwright suite passes, and the iphone-reduced project shows no movement.
+Phase 6 — Polish, performance budget & ship readiness
 FrequenciesSection: show the stat numbers with @number-flow/react, respecting reduced motion.
 (The hairline fix moved to Phase 3, task 8.) Don't change the notes' drop-shadow or the orbs' animation here; task 3 covers the blur cost.
 Blur cost: in a throttled production trace, measure the blur-[100px] orbs and the backdrop-blur on MobileMiniPlayer, MobileBottomNav, PlayerHeader and the modals. If they're a measurable cost, propose cheaper mobile options (a more opaque surface, a smaller radius, a pre-blurred image) but don't apply them yet.
-"Connect Spotify" flash: under slow CPUs, the Connect overlay flashes before /api/spotify/session resolves. Show the normal shell (skeletons are fine) until the session check finishes, and show Connect only once the user is confirmed signed out. Keep the logic change minimal, and explain it.
+Session check and the "Connect Spotify" flash (the side audit found the cause):
+The flash: SpotifyPlayerUI ignores the session query's pending state, so while /api/spotify/session is in flight, token is null and the Connect overlay shows. Pass the pending state to PlayerOverlays and show Connect only once the check has finished. Until then, show the normal shell (skeletons are fine).
+Second bug: a visitor with no session at all gets a 401 "No active session", which currently ends in the "Session expired" modal. Tell the two cases apart: no session shows Connect, and an expired session shows Session Expired.
+Add Vitest tests for all three states: checking, signed out and expired. Keep the change minimal, and explain it.
 Android haptics:
 Add a tiny haptic() helper that calls navigator.vibrate(8) only when the API exists.
 Fire it on: Like toggle, a sheet snapping or dismissing, and play/pause. Never fire it on scroll.
 It does nothing on iOS, and that's expected.
+Service worker and deploys. The side audit found that sw.js caches nothing, so new code reaches users when they reload, but there are still problems to fix:
+Registration race: ServiceWorkerRegister registers only inside a load listener that's added after hydration, so if load has already fired, it never registers or updates. Register immediately when the document has already loaded, and remove the listener on unmount.
+Update settings: register with updateViaCache: "none", serve /sw.js with Cache-Control: no-cache from next.config.ts, and wrap skipWaiting() in event.waitUntil.
+Updates on resume: check for a new worker when the app returns to the foreground (visibilitychange, at most every few minutes), so installed PWAs don't stay on old code until they're relaunched.
+Stop routing every request through the worker. Today it calls respondWith(fetch(...)) for every request, including Spotify API calls, images, POSTs and /api, for no benefit. Don't intercept non-GET, cross-origin, /api/* or media requests. Afterwards, confirm Chrome still reports the app as installable (DevTools → Application → Manifest).
+Deploys during an open session: an open session can request JS chunks that a new deploy has removed. Find out where the app is hosted and report it. If it's Vercel, recommend turning on Skew Protection; otherwise, propose a one-time reload when a chunk fails to load. Don't build either until I confirm.
+Report trace (a) before and after this task.
 Bundle: compare with MOTION_BASELINE.md, list what grew and why, and list the five largest chunks for / and what's in them. Just report; the existing ~300 kB gzip is already heavy for phones, and I'll decide later whether to tackle it.
 
-Verify: repeat all four baseline traces on a production build and give me a side-by-side table (baseline vs. now). The full Playwright suite must pass on all four projects.
+Verify:
 
+Repeat all four baseline traces on a production build, and give me a side-by-side table (baseline vs. now).
+The full Playwright suite passes on all four projects.
+Chrome still reports the app as installable.
 After Phase 6 (for me, not the agent)
 
 Test on a real iPhone in Safari and as the installed PWA, plus a mid-range Android phone. Cover the sheet drag, the cover-to-record morph, the keyboard in the modals, rapid tab switching and the card-to-detail morphs. Playwright's WebKit isn't the same as iOS Safari.
