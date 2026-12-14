@@ -12,6 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@neondatabase/serverless": "^1.2.0",
     "@tanstack/react-query": "^5.104.1",
     "@upstash/redis": "^1.39.0",
@@ -19,11 +20,12 @@
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.3",
     "gsap": "^3.15.0",
+    "motion": "^15.0.2",
     "next": "16.3.5",
     "node-vibrant": "^4.0.4",
     "p-queue": "^9.3.3",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsx": "^4.23.15",
     "zustand": "^5.0.15"
   },
