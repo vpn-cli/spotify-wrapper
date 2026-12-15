@@ -1,10 +1,11 @@
 // Pass-through service worker with NO caching
 // Meets Chrome PWA installability & beforeinstallprompt criteria without caching stale builds
-const SW_VERSION = 'v2-no-cache-passthrough';
+const SW_VERSION = 'v3-no-cache-passthrough';
+const MEDIA_PATH_RE = /\.(?:mp4|webm|mp3|ogg|wav|m4a|aac|flac|png|jpe?g|webp|gif|avif|svg|ico)$/i;
 
 self.addEventListener('install', (event) => {
   // Immediately activate new service worker for existing visitors
-  self.skipWaiting();
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
@@ -17,21 +18,32 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  // NEVER intercept video files, media, or byte-range streaming requests
-  // Always let the browser native network stack handle range requests and media buffering
-  if (
-    url.pathname.startsWith('/videos/') ||
-    url.pathname.endsWith('.mp4') ||
-    url.pathname.endsWith('.webm') ||
-    url.pathname.endsWith('.mp3') ||
-    url.pathname.endsWith('.ogg') ||
-    url.pathname.endsWith('.wav') ||
-    event.request.headers.has('range')
-  ) {
-    return; // Pass directly to native browser networking pipeline
+  const { request } = event;
+  if (request.method !== 'GET') {
+    return;
   }
 
-  // Pure pass-through for other assets: never cache, always fetch live from network
-  event.respondWith(fetch(event.request));
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Never intercept media, image, or byte-range streaming requests
+  if (
+    request.headers.has('range') ||
+    request.destination === 'audio' ||
+    request.destination === 'video' ||
+    request.destination === 'image' ||
+    url.pathname.startsWith('/videos/') ||
+    MEDIA_PATH_RE.test(url.pathname)
+  ) {
+    return;
+  }
+
+  // Pure pass-through for same-origin non-API document/app GETs: never cache, always fetch live
+  event.respondWith(fetch(request));
 });
