@@ -57,6 +57,24 @@ describe("ServiceWorkerRegister", () => {
     unmount();
   });
 
+  it("ignores undefined registrations when service workers are blocked by browser/test harness", async () => {
+    Object.defineProperty(document, "readyState", {
+      configurable: true,
+      get: () => "complete",
+    });
+    registerMock.mockResolvedValueOnce(undefined);
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const { unmount } = render(<ServiceWorkerRegister />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(registerMock).toHaveBeenCalledTimes(1);
+    expect(warnSpy).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it("waits for load when document is still loading and removes listener on unmount", async () => {
     Object.defineProperty(document, "readyState", {
       configurable: true,
