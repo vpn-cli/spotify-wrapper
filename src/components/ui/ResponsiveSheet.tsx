@@ -56,18 +56,47 @@ export interface ResponsiveSheetProps {
   nestedOverlays?: React.ReactNode;
 }
 
+const DRAWER_CSS_PROPERTIES = [
+  { name: "--drawer-swipe-movement-x", syntax: "<length>", inherits: false, initialValue: "0px" },
+  { name: "--drawer-swipe-movement-y", syntax: "<length>", inherits: false, initialValue: "0px" },
+  { name: "--drawer-snap-point-offset", syntax: "<length>", inherits: false, initialValue: "0px" },
+  { name: "--drawer-swipe-progress", syntax: "<number>", inherits: false, initialValue: "0" },
+  { name: "--drawer-swipe-strength", syntax: "<number>", inherits: false, initialValue: "1" },
+] as const;
+
+let drawerPropsRegistered = false;
+
+function preRegisterDrawerProperties(): void {
+  if (drawerPropsRegistered || typeof CSS === "undefined" || !("registerProperty" in CSS)) {
+    return;
+  }
+  drawerPropsRegistered = true;
+  for (const prop of DRAWER_CSS_PROPERTIES) {
+    try {
+      CSS.registerProperty(prop);
+    } catch {
+      /* ignore already-registered */
+    }
+  }
+}
+
 let loadedImpl: React.ComponentType<ResponsiveSheetProps> | null = null;
 let preloadPromise: Promise<void> | null = null;
 
 /**
  * Preloads the dynamically split Base UI sheet implementation chunk after first paint
- * so first open has no network delay while keeping Base UI out of the `/` initial bundle.
+ * and pre-registers Base UI's --drawer-* properties so first open has no chunk delay
+ * or document-wide PropertyRegistration style invalidation on tap.
  */
 export function preloadResponsiveSheet(): Promise<void> {
-  if (loadedImpl) return Promise.resolve();
+  if (loadedImpl) {
+    preRegisterDrawerProperties();
+    return Promise.resolve();
+  }
   if (!preloadPromise) {
     preloadPromise = import("./ResponsiveSheetImpl").then((mod) => {
       loadedImpl = mod.ResponsiveSheetImpl;
+      preRegisterDrawerProperties();
     });
   }
   return preloadPromise;
