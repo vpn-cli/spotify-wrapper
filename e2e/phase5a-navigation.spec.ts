@@ -143,13 +143,11 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
     await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
     await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
-    if (testInfo.project.name === 'pixel') {
-      const vibeArtistBtn = contentCol.getByRole('button', { name: /Play Radiohead/i }).first();
-      await vibeArtistBtn.click();
-      await expect(page.getByRole('heading', { name: 'Radiohead' })).toBeVisible({ timeout: 10_000 });
-      await page.goBack();
-      await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
-    }
+    const vibeArtistBtn = contentCol.getByRole('button', { name: /Play Radiohead/i }).first();
+    await vibeArtistBtn.click();
+    await expect(page.getByRole('heading', { name: 'Radiohead' })).toBeVisible({ timeout: 10_000 });
+    await page.goBack();
+    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
     await page.goBack();
     await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
   });
@@ -267,12 +265,18 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     await page.addInitScript(() => {
       const OrigCW = (window as unknown as { CloseWatcher?: new () => unknown }).CloseWatcher;
       if (typeof OrigCW !== 'function') return;
-      const log: Array<{ active: boolean; instance: { close: () => void } }> = [];
+      const log: Array<{ active: boolean; destroyed: boolean; instance: { close: () => void } }> = [];
       (window as unknown as { __cwLog: typeof log }).__cwLog = log;
-      class TrackedCloseWatcher extends (OrigCW as new () => { close: () => void }) {
+      class TrackedCloseWatcher extends (OrigCW as new () => { close: () => void; destroy: () => void }) {
         constructor() {
           super();
-          log.push({ active: Boolean(navigator.userActivation?.isActive), instance: this });
+          const entry = { active: Boolean(navigator.userActivation?.isActive), destroyed: false, instance: this };
+          log.push(entry);
+          const origDestroy = this.destroy.bind(this);
+          this.destroy = () => {
+            entry.destroyed = true;
+            return origDestroy();
+          };
         }
       }
       (window as unknown as { CloseWatcher: unknown }).CloseWatcher = TrackedCloseWatcher;
@@ -299,13 +303,16 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
 
     // Both watchers must have been created with active user gesture (ungrouped)
     const cwLog = await page.evaluate(() =>
-      ((window as unknown as { __cwLog?: Array<{ active: boolean }> }).__cwLog || []).map((x) => x.active)
+      ((window as unknown as { __cwLog?: Array<{ active: boolean; destroyed: boolean }> }).__cwLog || [])
+        .filter((x) => !x.destroyed)
+        .map((x) => x.active)
     );
     expect(cwLog).toEqual([true, true]);
 
     // First CloseWatcher close (simulating Android Back without keydown) closes Queue Dialog ONLY
     await page.evaluate(() => {
-      const log = (window as unknown as { __cwLog: Array<{ instance: { close: () => void } }> }).__cwLog;
+      const log = ((window as unknown as { __cwLog: Array<{ destroyed: boolean; instance: { close: () => void } }> }).__cwLog)
+        .filter((x) => !x.destroyed);
       log[1].instance.close();
     });
     await expect(queueDialog).toBeHidden({ timeout: 5_000 });
@@ -313,7 +320,8 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
 
     // Second CloseWatcher close closes Now Playing
     await page.evaluate(() => {
-      const log = (window as unknown as { __cwLog: Array<{ instance: { close: () => void } }> }).__cwLog;
+      const log = ((window as unknown as { __cwLog: Array<{ destroyed: boolean; instance: { close: () => void } }> }).__cwLog)
+        .filter((x) => !x.destroyed);
       log[0].instance.close();
     });
     await expect(npPanel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });

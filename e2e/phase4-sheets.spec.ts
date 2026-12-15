@@ -48,7 +48,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       const isBody = active === document.body || active === null;
       return { inDialog, isBody };
     });
-    if (testInfo.project.name === 'iphone') {
+    if (testInfo.project.name.startsWith('iphone')) {
       expect(focusAfterTab.inDialog || focusAfterTab.isBody).toBe(true);
     } else {
       expect(focusAfterTab.inDialog).toBe(true);
@@ -66,7 +66,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.mouse.down();
     await page.mouse.move(195, 60, { steps: 6 });
     await page.mouse.up();
-    if (testInfo.project.name !== 'iphone') {
+    if (!testInfo.project.name.startsWith('iphone')) {
       await page.mouse.wheel(0, 300);
     }
     const scrollStateAfter = await page.evaluate(() => ({

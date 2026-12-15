@@ -194,7 +194,7 @@ export function VibesSection({
       .filter(Boolean);
 
     return (
-      <div className="flex flex-col h-full min-h-0 pb-6">
+      <div className="flex flex-col pb-6">
         <div className="flex items-center justify-between mb-4 shrink-0">
           <button 
             type="button"
@@ -239,7 +239,7 @@ export function VibesSection({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar pr-2 flex flex-col gap-6">
+        <div className="flex flex-col gap-6">
           {selectedVibe.artists.length > 0 && (
             <section>
               <h3 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-3 px-1">Vibe Artists</h3>
