@@ -25,6 +25,22 @@ describe('PlayerOverlays', () => {
     expect(screen.getByText(/Your music is still playing! But the controls need a fresh login/i)).toBeDefined();
   });
 
+  it('does not render Connect Spotify or SESSION EXPIRED while session check is pending', () => {
+    render(
+      <PlayerOverlays
+        isReconnecting={false}
+        recoveryError={null}
+        onDismissRecoveryError={vi.fn()}
+        isSessionExpired={false}
+        isSessionPending={true}
+        token={null}
+      />
+    );
+
+    expect(screen.queryByText('Connect Spotify')).toBeNull();
+    expect(screen.queryByText('SESSION EXPIRED')).toBeNull();
+  });
+
   it('renders Connect Spotify when unauthenticated and not expired', () => {
     render(
       <PlayerOverlays

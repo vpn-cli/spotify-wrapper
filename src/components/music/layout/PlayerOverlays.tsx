@@ -14,6 +14,7 @@ export interface PlayerOverlaysProps {
   recoveryError: string | null;
   onDismissRecoveryError: () => void;
   isSessionExpired: boolean;
+  isSessionPending?: boolean;
   token: string | null;
   onReLogin?: () => void;
   onConnect?: () => void;
@@ -26,6 +27,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
   recoveryError,
   onDismissRecoveryError,
   isSessionExpired,
+  isSessionPending = false,
   token,
   onReLogin = redirectToSpotifyAuth,
   onConnect = redirectToSpotifyAuth,
@@ -126,7 +128,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
         </div>
       )}
 
-      {!token && !isSessionExpired && (
+      {!token && !isSessionExpired && !isSessionPending && (
         <div className="absolute inset-0 z-(--z-blocking) flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
           {onGoHome && (
             <div className="absolute top-4 left-4 z-10">

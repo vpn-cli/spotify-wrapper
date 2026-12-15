@@ -625,6 +625,25 @@ describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
       unsubHealthy();
       errorSpy.mockRestore();
     });
+
+    it('treats 401 "No active session" as signed out without notifying login required', async () => {
+      const { getSpotifySession, getLastSessionFailureReason, onLoginRequired } = await import('../spotifyClient');
+      const loginCb = vi.fn();
+      const unsub = onLoginRequired(loginCb);
+
+      (global.fetch as any).mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: 'No active session' }),
+      });
+
+      const session = await getSpotifySession();
+      expect(session).toBeNull();
+      expect(getLastSessionFailureReason()).toBe('no-session');
+      expect(loginCb).not.toHaveBeenCalled();
+
+      unsub();
+    });
   });
 });
 

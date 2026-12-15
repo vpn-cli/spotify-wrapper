@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { proxyFetch, getSpotifySession } from '@/lib/spotifyClient';
+import { proxyFetch, getSpotifySession, getLastSessionFailureReason } from '@/lib/spotifyClient';
 import { useSpotifyPlayerStore, type AccountTier } from '@/store/spotifyStore';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import { fetchLikedTracks } from './useLikedTracks';
@@ -31,7 +31,12 @@ export function useSpotifySession() {
     queryKey: ['spotifySession'],
     queryFn: async () => {
       const session = await getSpotifySession();
-      if (!session?.accessToken) throw new Error('No session');
+      if (!session?.accessToken) {
+        if (getLastSessionFailureReason() === 'expired') {
+          throw new Error('Session expired');
+        }
+        return null;
+      }
       return session;
     },
     retry: false,

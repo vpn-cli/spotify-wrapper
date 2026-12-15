@@ -133,7 +133,7 @@ export default function SpotifyPlayerUI(props: SpotifyPlayerUIProps) {
 
 function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
   const { registerCloseWatcher } = useOverlayActions();
-  const { data: sessionData, isError: sessionError } = useSpotifySession();
+  const { data: sessionData, isPending: isSessionPending, isError: sessionError } = useSpotifySession();
   const token = sessionData?.accessToken || null;
 
   const {
@@ -378,7 +378,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
       <div className="relative z-(--z-content) flex flex-col h-full w-full flex-1 min-h-0">
         <PlayerOverlays
           isReconnecting={isReconnecting} recoveryError={recoveryError}
-          onDismissRecoveryError={handleDismissRecoveryError} isSessionExpired={isSessionExpired} token={token}
+          onDismissRecoveryError={handleDismissRecoveryError} isSessionExpired={isSessionExpired}
+          isSessionPending={Boolean(isSessionPending)} token={token}
           onGoHome={onGoHome}
         />
 

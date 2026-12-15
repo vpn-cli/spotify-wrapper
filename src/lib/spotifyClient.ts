@@ -63,7 +63,14 @@ export interface SpotifySessionPayload {
   expiresAt: number;
 }
 
+export type SpotifySessionFailureReason = 'none' | 'no-session' | 'expired' | 'unavailable';
+
 let inFlightTokenPromise: Promise<SpotifySessionPayload | null> | null = null;
+let lastSessionFailureReason: SpotifySessionFailureReason = 'none';
+
+export function getLastSessionFailureReason(): SpotifySessionFailureReason {
+  return lastSessionFailureReason;
+}
 
 async function fetchSessionPayload(silent = false): Promise<SpotifySessionPayload | null> {
   const maxAttempts = 2;
@@ -76,12 +83,17 @@ async function fetchSessionPayload(silent = false): Promise<SpotifySessionPayloa
       });
       if (!res.ok) {
         if (res.status === 401) {
+          const errBody = await res.json().catch(() => ({}));
+          if (errBody?.error === 'No active session') {
+            lastSessionFailureReason = 'no-session';
+            return null;
+          }
           if (attempt < maxAttempts - 1) {
             // Winning concurrent refresh cookie will be set by then; wait ~600ms and retry once
             await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
             continue;
           }
-          const errBody = await res.json().catch(() => ({}));
+          lastSessionFailureReason = 'expired';
           if (!silent) {
             console.error(`[${new Date().toISOString()}] [Spotify Session Token Fetch Failed] Status: 401 (confirmed on retry)`, errBody);
             notifyLoginRequired();
@@ -93,6 +105,7 @@ async function fetchSessionPayload(silent = false): Promise<SpotifySessionPayloa
           await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
           continue;
         }
+        lastSessionFailureReason = 'unavailable';
         const errBody = await res.json().catch(() => ({}));
         if (!silent) {
           console.error(`[${new Date().toISOString()}] [Spotify Session Token Fetch Failed] Status: ${res.status}`, errBody);
@@ -105,12 +118,14 @@ async function fetchSessionPayload(silent = false): Promise<SpotifySessionPayloa
           await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
           continue;
         }
+        lastSessionFailureReason = 'expired';
         if (!silent) {
           console.error(`[${new Date().toISOString()}] [Spotify Session Token Missing] Response:`, data);
           notifyLoginRequired();
         }
         return null;
       }
+      lastSessionFailureReason = 'none';
       notifySessionRecovered();
       return {
         accessToken: data.accessToken,
@@ -121,6 +136,7 @@ async function fetchSessionPayload(silent = false): Promise<SpotifySessionPayloa
         await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
         continue;
       }
+      lastSessionFailureReason = 'unavailable';
       if (!silent) {
         console.error(`[${new Date().toISOString()}] [Spotify Session Token Fetch Error]`, err);
       }
