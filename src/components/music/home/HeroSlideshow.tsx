@@ -121,6 +121,7 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
     };
     mediaQuery.addEventListener("change", handleMotionChange);
     const handleVisibility = () => setIsDocHidden(document.hidden);
+    setIsDocHidden(document.hidden);
     document.addEventListener("visibilitychange", handleVisibility);
     setHasInitialized(true);
 
@@ -142,10 +143,26 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
     return () => observer.disconnect();
   }, [hasInitialized]);
 
-  // Clear timers on unmount
+  // Clear timers on unmount or <Activity> hide
   useEffect(() => () => {
     clearTimers();
-    if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+    if (fadeTimerRef.current) {
+      clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+      if (isFadingRef.current) {
+        const finished = nextIndexRef.current;
+        if (finished !== null) {
+          setCurrentIndex(finished);
+          savedCurrentIndex = finished;
+        }
+        setNextIndex(null);
+        setIsFading(false);
+        nextReadyRef.current = false;
+        timerExpiredRef.current = false;
+        remainingMsRef.current = null;
+        savedRemainingMs = null;
+      }
+    }
   }, []);
 
   const skipToFollowingSlide = useCallback(() => {
@@ -172,6 +189,7 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
     setIsFading(true);
 
     fadeTimerRef.current = setTimeout(() => {
+      fadeTimerRef.current = null;
       const finished = nextIndexRef.current;
       if (finished !== null) {
         setCurrentIndex(finished);
@@ -214,6 +232,13 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
   // Auto-advance & preload timer: pauses when hidden/offscreen, resumes with remaining time
   useEffect(() => {
     clearTimers();
+    if (isFading && !fadeTimerRef.current) {
+      setNextIndex(null);
+      setIsFading(false);
+      nextReadyRef.current = false;
+      timerExpiredRef.current = false;
+      return;
+    }
     const earlyReason = !hasInitialized ? "not initialised"
       : slides.length <= 1 ? "one slide"
       : isFading ? "fading"

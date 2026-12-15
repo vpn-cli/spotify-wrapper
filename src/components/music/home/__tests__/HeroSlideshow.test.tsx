@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Activity } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
@@ -275,6 +275,74 @@ describe('HeroSlideshow fake timer tests', () => {
     // Confirm the slideshow advanced to the skipped slide
     const finalSrc = container.querySelector('img')?.src;
     expect(finalSrc).not.toBe(initialSrc);
+  });
+
+  it('(e) hiding under <Activity> mid-crossfade finishes cleanly and resumes advancing when shown again', async () => {
+    const { container, rerender } = render(
+      <Activity mode="visible">
+        <HeroSlideshow {...mockProps} stillMs={5000} preloadLeadMs={2500} />
+      </Activity>
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const firstSrc = container.querySelector('img')?.src;
+    expect(firstSrc).toBeDefined();
+
+    // Advance to 5000ms so crossfade starts (FADE_MS = 800ms)
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+      await Promise.resolve();
+    });
+
+    // Mid-crossfade (400ms into 800ms fade), hide via <Activity mode="hidden">
+    await act(async () => {
+      vi.advanceTimersByTime(400);
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      rerender(
+        <Activity mode="hidden">
+          <HeroSlideshow {...mockProps} stillMs={5000} preloadLeadMs={2500} />
+        </Activity>
+      );
+      await Promise.resolve();
+    });
+
+    // Show again via <Activity mode="visible">
+    await act(async () => {
+      rerender(
+        <Activity mode="visible">
+          <HeroSlideshow {...mockProps} stillMs={5000} preloadLeadMs={2500} />
+        </Activity>
+      );
+      await Promise.resolve();
+    });
+
+    const secondSrc = container.querySelector('img')?.src;
+    expect(secondSrc).toBeDefined();
+    expect(secondSrc).not.toBe(firstSrc);
+
+    // Advance another full slide + fade (stepping past preload so SlideLayer decodes next image)
+    await act(async () => {
+      vi.advanceTimersByTime(2600);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(2400);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(FADE_MS);
+      await Promise.resolve();
+    });
+
+    const thirdSrc = container.querySelector('img')?.src;
+    expect(thirdSrc).toBeDefined();
+    expect(thirdSrc).not.toBe(secondSrc);
   });
 });
 
