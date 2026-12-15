@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v8: adds the Phase 4 results and answers. Phase 5 is split into 5a (navigation behavior, starting with a measure-only task 0) and 5b (navigation animations). The back gesture now uses CloseWatcher for overlays and history only for navigation. Phase 6's bundle task now asks for options to load the sheet code later.
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v9: adds Phase 5a.1 (perf pass + VibesSection WebKit scroll fix before Phase 5b) and Phase 5b Q1–Q4 clarifications (React <ViewTransition>, data-morph-id, artwork-only morphs, ArtistDetail report-only).
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -494,26 +494,39 @@ Tests: Vitest passes, including the new stack tests, and the full Playwright sui
 Back behavior: for each detail type, open it from every source listed in Phase 5b, task 3, and check that back returns to the right view and scroll position. Use both the in-app back button and browser back.
 Back gesture (Android Chrome emulation): with More open → closes More; with Queue open over Now Playing → closes Queue only; with Lyrics open → closes Lyrics; in an album opened from Mix → back to Mix; at Home's root → leaves.
 Report: the task 0 numbers and the task 2 with/without numbers.
+Phase 5a.1 — Performance pass & WebKit inner-scroll fix (completed before Phase 5b)
+
+Landed in atomic per-fix commits with 5-run medians (production build, 390×844, 4× CPU throttle) after each fix:
+Lazy-load Base UI Drawer/Dialog (ResponsiveSheetImpl) + modal host chunks (QueueModal, MemoryEditorModal, PlaylistModals) on idle with per-slot hasOpened latches, removing Base UI and modal code from the `/` initial bundle. Measure both first open (after idle preload) and repeat opens.
+Eliminate document-wide `PropertyRegistration` invalidations from Base UI's 5 `--drawer-*` CSS properties by pre-registering them once during idle preload (`preloadResponsiveSheet()`), keeping exact Base UI syntax/inherits/initial-value (verified: `@property` in CSS still triggered Base UI's programmatic `CSS.registerProperty` recalc).
+Switch Base UI `Drawer.Root` and `Dialog.Root` to `modal="trap-focus"` (skipping `useScrollLock` and `markOthers`), paired with ONE app-level `aria-hidden` attribute on the `SpotifyPlayerUI` shell outside Base UI's portal and `aria-hidden="true"` on `MusicWorld`'s decorative ambient layer. Verify focus trap, Escape focus return, ARIA snapshot isolation, and touch scroll lock on `iphone` and `pixel`.
+Narrow `.mw-content-column` locking (`LockedContentColumn`) to non-inherited properties (`touchAction: 'none'`, `overscrollBehavior: 'none'` via memoized inline style + `aria-hidden`) instead of `inert` and `overflow-y-auto`/`overflow-hidden` class swaps.
+Split `OverlayStackContext` into zero-dependency stable actions (`useOverlayActions`) + `useSyncExternalStore` subscriptions (`useIsBackgroundLocked`, `useIsAppShellHidden`) and wrap `AppShellFrame`/`LockedContentColumn`.
+Move modal open states (`QueueModal`, `MemoryEditorModal`, `AddToPlaylistModal`, `CreatePlaylistModal`, `RemovePlaylistModal`) into an isolated store (`useMusicModalsStore`) + `MusicModalsHost` and memoize `NowPlayingPanel` callbacks so opening/closing `More` or closing `Queue` causes 0 renders of `SpotifyPlayerUIInner`, `HomeTab`, and `NowPlayingPanel`.
+Coalesce `useReportMobileBottomBarHeight` measurements via `ResizeObserver` (`borderBoxSize`) + `requestAnimationFrame` (with synchronous jsdom fallback) to eliminate double forced layout/style invalidation during initial load.
+Fix WebKit pointer interception in `VibesSection` detail (remove nested `h-full min-h-0` / `flex-1 overflow-y-auto min-h-0` inside `.mw-content-column`) and re-enable `Vibe → Artist → Vibe` on `iphone` in `e2e/phase5a-navigation.spec.ts`.
+Keep backdrop blur as-is; revisit with real-device GPU measurements in Phase 6.
+
 Phase 5b — Navigation animations: transitions, morphs, indicators, lists
 Tab switches with <ViewTransition>:
-A view transition starts only after React has rendered the new view, so render time is the delay between the tap and the animation.
+Uses React `<ViewTransition>` (React 19.3.1 confirmed) for both tab transitions and card↔header morphs (no FLIP clones). Where `document.startViewTransition` is missing, fall back to a short CSS fade (≤ 150 ms). Notice Playwright's `iphone` WebKit supports `startViewTransition`, while feature detection protects older WebKit builds.
 Wrap the keyed view in .mw-content-column in <ViewTransition>, with a short custom animation defined through CSS view-transition classes: fade plus a 6–8px rise, ≤220ms.
 Once this works, remove .mw-view-enter from the wrapper. Grep before deleting the CSS class.
 Navigations started inside Now Playing or Lyrics (artist or album links): don't run a view transition. A view transition would freeze the sheet's closing animation in its snapshot. Instead, swap the content underneath instantly while the sheet closes, so the closing sheet reveals the new page.
 Persistent elements must not flash. PlayerHeader, MobileMiniPlayer, MobileBottomNav, PaletteBackground and the ambient layer must stay completely still during transitions. Check this with a recording. Fix it either by giving them their own view-transition names or by excluding them, whichever is cleaner, and explain your choice.
 Card-to-detail morphs (sources and targets come from the Phase 5 prep audit):
 Opens	Sources (tapped card)	Target
-Playlist	HomeTab Continue Listening cards; PlaylistCard (MixSection, SearchResults); PlaylistsTab rows (PlaylistCover); MemoryCard	PlaylistHeader's 160px image
-Artist	ArtistCard (MixSection, SearchResults); MediaRow circles (FrequenciesSection, VibesSection); MemoryCard	ArtistHeader's round image
-Album	AlbumCard (ArtistDetail, SearchResults)	AlbumHeader's image
-Vibe	VibesSection grid cards	the vibe detail's 160px cover
-Name only the tapped card (the Phase 5a stack records it) and the matching header. Never name every card.
-Some sources are 2×2 collages while the header shows a single image. The default crossfade between the old and new snapshots handles that.
-Going back morphs into the same card if it's on screen; otherwise it uses the tab fade.
-Report, don't change: ArtistDetail and the vibe detail view have their own inner scroll containers inside .mw-content-column. Check whether they cause double scrolling or break scroll restoration on iOS, and propose a fix.
+Playlist	HomeTab Continue Listening cards; PlaylistCard (MixSection, SearchResults); PlaylistsTab rows (PlaylistCover); MemoryCard	PlaylistHeader's 160px image (artwork slot only)
+Artist	ArtistCard (MixSection, SearchResults); MediaRow circles (FrequenciesSection, VibesSection); MemoryCard	ArtistHeader's round image (artwork slot only)
+Album	AlbumCard (ArtistDetail, SearchResults)	AlbumHeader's image (artwork slot only)
+Vibe	VibesSection grid cards	the vibe detail's 160px cover (artwork slot only)
+Morph only the artwork slot (cover/thumbnail/avatar) on every card type; titles and metadata use the normal view fade. Round artist avatars morph to the round header; collage → single image uses the default crossfade.
+Identity & reverse morphs: add `data-morph-id = kind:id:origin` (plus index only if the same item can appear twice in one list). Use `sourceElement` only for forward morphs. On Back, look up `data-morph-id` AFTER scroll restoration; morph only if connected, non-zero size, and inside `.mw-content-column` viewport; otherwise fall back to a plain fade.
+Uncached detail: start fetching detail data on `pointerdown`. If the header image is ready within ~100 ms, morph; otherwise use the tab fade. Never block navigation waiting for a morph.
+Report, don't change: `VibesSection` inner scroll was fixed in 5a.1; `ArtistDetail` stays report-only in 5b unless it blocks the morph or shows the same WebKit tap bug (if it does, stop and ask).
 Indicators:
 MobileBottomNav has no indicator element today; each button toggles its own background. Add a single pill that glides between items using layoutId and spring.snappy, following the highlight rules in Phase 5a, task 1. It fades out when nothing is highlighted. Keep the icon scale effect.
-SegmentedControl (used in both MixSection and VibesSection): same approach, with the layoutId scoped to each instance (for example with useId()) so the two never connect, since both can stay mounted under <Activity>.
+SegmentedControl (used in both MixSection and VibesSection): same approach, with the layoutId scoped to each instance (for example with useId()) for clean instance isolation.
 Keep both indicators out of the view transition (see task 2).
 Staggered entrances in HomeTab (Continue Listening, Recently Played), MixSection, the VibesSection grid, MemoriesSection and PlaylistsTab rows:
 Items rise and fade in using stagger.each, for the first stagger.maxItems visible items only. Later items appear without animation.
