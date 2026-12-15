@@ -2,6 +2,7 @@
 
 import React, { memo } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { haptic } from '@/lib/haptics';
 
 export interface PlaybackControlsProps {
   token: string | null;
@@ -74,7 +75,10 @@ export const PlaybackControls = memo(function PlaybackControls({
 
       {/* Play / Pause: 56px with soft ring */}
       <button
-        onClick={togglePlay}
+        onClick={() => {
+          haptic();
+          void togglePlay();
+        }}
         data-cursor="music"
         className={`kitty-music-control ${!isPaused && !isFree && !isLoading && !isPanelInactive ? 'kitty-play-pulse' : ''} w-14 h-14 min-w-[56px] min-h-[56px] rounded-full flex items-center justify-center text-[var(--on-vibrant)] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
           isFree

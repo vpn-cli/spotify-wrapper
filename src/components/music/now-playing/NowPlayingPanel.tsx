@@ -20,6 +20,7 @@ import {
   useOverlayLayer,
 } from '@/context/OverlayStackContext';
 import { trapTabWithinContainer } from '@/lib/focusTrap';
+import { haptic } from '@/lib/haptics';
 import {
   exitTween,
   morphCrossfade,
@@ -584,6 +585,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       const shouldDismiss = currentY > vh * 0.25 || info.velocity.y > 500;
 
       if (shouldDismiss) {
+        haptic();
         sheetY.stop();
         requestAnimationFrame(() => sheetY.stop());
         onMobileClose?.();
@@ -690,7 +692,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                 {onMobileClose && (
                   <button
                     type="button"
-                    onClick={onMobileClose}
+                    onClick={() => {
+                      haptic();
+                      onMobileClose();
+                    }}
                     className="lg:hidden mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs shrink-0"
                     aria-label="Minimize Now Playing"
                     title="Minimize Now Playing"

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { haptic } from "@/lib/haptics";
 
 export interface LikeButtonProps {
   isSaved?: boolean;
@@ -48,6 +49,7 @@ export const LikeButton = React.memo(function LikeButton({
     async (e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
       if (disabled || !onToggle) return;
+      haptic();
 
       if (!isSaved) {
         if (!reducedMotion) {

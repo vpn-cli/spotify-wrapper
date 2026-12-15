@@ -6,6 +6,7 @@ import { Dialog, type DialogPopup, type DialogRoot } from "@base-ui/react/dialog
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import { useIsLayerCovered, useOverlayLayer } from "@/context/OverlayStackContext";
 import { CloseIcon } from "@/components/music/icons";
+import { haptic } from "@/lib/haptics";
 import type { ResponsiveSheetInternalProps } from "./ResponsiveSheet";
 import { captureTapOrigin, isBackdropDoubleTap, type TapOrigin } from "./tapOrigin";
 
@@ -140,9 +141,23 @@ export function ResponsiveSheetImpl({
         eventDetails.cancel();
         return;
       }
+      if (!nextOpen) {
+        haptic();
+      }
       onOpenChange(nextOpen);
     },
     [shouldCancelOpenChange, onOpenChange]
+  );
+
+  const handleSnapPointChange = useCallback(
+    (
+      nextSnapPoint: Parameters<NonNullable<DrawerRoot.Props["onSnapPointChange"]>>[0],
+      eventDetails: DrawerRoot.SnapPointChangeEventDetails
+    ) => {
+      haptic();
+      onSnapPointChange?.(nextSnapPoint, eventDetails);
+    },
+    [onSnapPointChange]
   );
 
   const handleDialogOpenChange = useCallback(
@@ -291,7 +306,7 @@ export function ResponsiveSheetImpl({
         disablePointerDismissal={!dismissible}
         snapPoints={snapPoints}
         snapPoint={snapPoint}
-        onSnapPointChange={onSnapPointChange}
+        onSnapPointChange={handleSnapPointChange}
         snapToSequentialPoints={snapToSequentialPoints}
       >
         {trigger && <Drawer.Trigger render={trigger} />}

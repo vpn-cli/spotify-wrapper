@@ -14,6 +14,7 @@ import { formatTime } from "../playback/playbackHelpers";
 import { useMusicView, isStandaloneMode } from "../hooks/useMusicView";
 import { PaletteBackground } from "../palette/PaletteBackground";
 import { LikeButton } from "../LikeButton";
+import { haptic } from "@/lib/haptics";
 
 export function WidgetPlayer() {
   const { expandToFull } = useMusicView();
@@ -270,7 +271,10 @@ export function WidgetPlayer() {
                 </button>
 
                 <button
-                  onClick={togglePlayGlobal}
+                  onClick={() => {
+                    haptic();
+                    void togglePlayGlobal();
+                  }}
                   disabled={isLoading}
                   className={`mw-btn app-region-no-drag w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center text-[var(--on-vibrant)] ${
                     isFree ? "bg-[#1DB954]" : "bg-[var(--color-vibrant)]"

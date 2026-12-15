@@ -8,6 +8,7 @@ import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 import { LikeButton } from "../LikeButton";
 import { MusicNoteIcon, PlayIcon, PauseIcon } from "../icons";
+import { haptic } from "@/lib/haptics";
 
 export interface MobileMiniPlayerProps {
   onOpen: () => void;
@@ -166,6 +167,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
               if (!currentTrack) {
                 onOpen();
               } else {
+                haptic();
                 void togglePlay();
               }
             }}

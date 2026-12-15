@@ -4,6 +4,7 @@
 
 import React from "react";
 import { PlayIcon, PauseIcon } from "../icons";
+import { haptic } from "@/lib/haptics";
 
 export interface CurrentlyPlayingHeroProps {
   currentTrack: any;
@@ -53,6 +54,7 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
           <button
             onClick={() => {
               if (currentTrack) {
+                haptic();
                 togglePlay();
               } else {
                 const tracksToPlay =
