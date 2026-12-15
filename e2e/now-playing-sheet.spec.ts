@@ -43,7 +43,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     expect(style.visibility).toBe('visible');
     expect(style.opacity).toBe('1');
     expect(style.inert).toBe(false);
-    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('aria-hidden', 'true');
   });
 
   test('mobile: closed sheet is laid out but hidden/inert, opens with morph, and locks background', async ({ page }, testInfo) => {
@@ -73,7 +73,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
     await expect(panel).not.toHaveAttribute('inert', '');
-    await expect(page.locator('.mw-content-column')).toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).toHaveAttribute('aria-hidden', 'true');
 
     // Clone should be hidden again once settled
     const cloneVis = await page.locator('[data-testid="cover-morph-clone"]').evaluate((el) => getComputedStyle(el).visibility);
@@ -82,7 +82,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     // Minimize back to closed
     await panel.getByRole('button', { name: 'Minimize Now Playing' }).click();
     await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
-    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('aria-hidden', 'true');
     const savedScroll = await page.locator('.mw-content-column').evaluate((el) => el.scrollTop);
     expect(savedScroll).toBe(120);
   });
@@ -202,11 +202,11 @@ test.describe('Phase 3: Now Playing Sheet', () => {
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(panel).toHaveAttribute('data-sheet-state', 'desktop', { timeout: 5_000 });
-    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('aria-hidden', 'true');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
-    await expect(page.locator('.mw-content-column')).toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).toHaveAttribute('aria-hidden', 'true');
   });
 
   test('mobile: track change while closed skips sleeve transition and shows new track on open', async ({ page }, testInfo) => {

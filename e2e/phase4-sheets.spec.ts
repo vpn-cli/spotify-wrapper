@@ -18,7 +18,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
 
     const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
     await expect(moreDialog).toBeVisible();
-    await expect(page.locator('.mw-content-column')).toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).toHaveAttribute('aria-hidden', 'true');
 
     // Accessibility: background shell is hidden from screen readers; body snapshot contains only the dialog
     const a11ySnapshot = await page.locator('body').ariaSnapshot();
@@ -86,7 +86,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     // Close via Escape -> returns focus to More button
     await page.keyboard.press('Escape');
     await expect(moreDialog).toBeHidden({ timeout: 5_000 });
-    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('aria-hidden', 'true');
     await expect(moreBtn).toBeFocused();
 
     // Reopen and close via backdrop tap
@@ -120,11 +120,11 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     const createDialog = page.getByRole('dialog', { name: 'CREATE PLAYLIST' });
     await expect(createDialog).toBeVisible({ timeout: 5_000 });
     await expect(moreDialog).toBeHidden({ timeout: 5_000 });
-    await expect(page.locator('.mw-content-column')).toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).toHaveAttribute('aria-hidden', 'true');
 
     await page.keyboard.press('Escape');
     await expect(createDialog).toBeHidden({ timeout: 5_000 });
-    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('aria-hidden', 'true');
   });
 
   test('Stacking: Now Playing -> TrackActionsMenu -> AddToPlaylist (1 Escape = 1 layer) and QueueModal -> nested AddToPlaylist', async ({ page }, testInfo) => {

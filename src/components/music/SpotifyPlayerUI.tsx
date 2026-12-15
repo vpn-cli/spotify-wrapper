@@ -47,6 +47,11 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { OverlayStackProvider, useOverlayStack } from "@/context/OverlayStackContext";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 
+const LOCKED_CONTENT_STYLE: React.CSSProperties = {
+  touchAction: "none",
+  overscrollBehavior: "none",
+};
+
 export interface SpotifyPlayerUIProps {
   onGoHome?: () => void;
   onAmbientPausedChange?: (paused: boolean) => void;
@@ -294,11 +299,9 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           {/* Main Content Area */}
           <div
             ref={contentColumnRef}
-            inert={isContentLocked ? true : undefined}
             aria-hidden={isContentLocked ? true : undefined}
-            className={`mw-content-column flex-1 min-w-0 ${
-              isContentLocked ? 'overflow-hidden touch-none' : 'overflow-y-auto'
-            } p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]`}
+            style={isContentLocked ? LOCKED_CONTENT_STYLE : undefined}
+            className="mw-content-column flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]"
           >
             <div
               key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
