@@ -92,7 +92,8 @@ describe("MorphArtwork and morphStore", () => {
     });
 
     const probesAfterTap = screen.getAllByTestId("vt-probe");
-    expect(probesAfterTap[0].getAttribute("data-vt-name")).toBe("mw-morph-playlist");
+    const activeNameA = probesAfterTap[0].getAttribute("data-vt-name") ?? "";
+    expect(activeNameA).toMatch(/^mw-morph-playlist-\d+$/);
     expect(probesAfterTap[0].getAttribute("data-vt-share")).toBe("mw-vt-morph");
     expect(probesAfterTap[1].getAttribute("data-vt-name")).toBe("");
 
@@ -104,7 +105,12 @@ describe("MorphArtwork and morphStore", () => {
       </div>
     );
     const targetProbe = screen.getByTestId("vt-probe");
-    expect(targetProbe.getAttribute("data-vt-name")).toBe("mw-morph-playlist");
+    expect(targetProbe.getAttribute("data-vt-name")).toBe(activeNameA);
+
+    act(() => {
+      morphStore.clear();
+    });
+    expect(targetProbe.getAttribute("data-vt-name")).toBe("");
   });
 
   it("suppresses morph naming when the source card is outside .mw-content-column viewport", () => {

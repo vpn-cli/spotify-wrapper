@@ -1,7 +1,5 @@
 "use client";
 
-import { flushSync } from "react-dom";
-
 export type MorphKind = "playlist" | "artist" | "album" | "vibe";
 
 export interface ActiveMorph {
@@ -13,6 +11,7 @@ export interface ActiveMorph {
 
 const listeners = new Set<() => void>();
 let activeMorph: ActiveMorph | null = null;
+let morphSeq = 0;
 
 function emit() {
   listeners.forEach((listener) => listener());
@@ -40,8 +39,8 @@ export function parseMorphEntityId(morphId: string): string | null {
   return parts.length >= 2 && parts[1] ? parts[1] : null;
 }
 
-export function toViewTransitionName(kind: MorphKind): string {
-  return `mw-morph-${kind}`;
+export function toViewTransitionName(kind: MorphKind, seq?: number): string {
+  return seq !== undefined ? `mw-morph-${kind}-${seq}` : `mw-morph-${kind}`;
 }
 
 export const morphStore = {
@@ -54,8 +53,14 @@ export const morphStore = {
       listeners.delete(listener);
     };
   },
-  setActive(morphId: string, kind: MorphKind, entityId: string): void {
+  setActive(
+    morphId: string,
+    kind: MorphKind,
+    entityId: string,
+    options?: { forceNewSequence?: boolean }
+  ): void {
     if (
+      !options?.forceNewSequence &&
       activeMorph &&
       activeMorph.morphId === morphId &&
       activeMorph.kind === kind &&
@@ -63,11 +68,12 @@ export const morphStore = {
     ) {
       return;
     }
+    morphSeq += 1;
     activeMorph = {
       morphId,
       kind,
       entityId,
-      vtName: toViewTransitionName(kind),
+      vtName: toViewTransitionName(kind, morphSeq),
     };
     emit();
   },
@@ -82,13 +88,10 @@ export const morphStore = {
       this.clear();
       return;
     }
-    this.setActive(morphId, kind, entityId);
+    this.setActive(morphId, kind, entityId, { forceNewSequence: true });
   },
   ensureActiveSync(morphId: string, kind: MorphKind, entityId: string): void {
-    if (activeMorph?.morphId === morphId) return;
-    flushSync(() => {
-      this.setActive(morphId, kind, entityId);
-    });
+    this.setActive(morphId, kind, entityId);
   },
   clear(): void {
     if (activeMorph === null) return;

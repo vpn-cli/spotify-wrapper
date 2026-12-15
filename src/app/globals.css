@@ -499,6 +499,9 @@ html.custom-cursor-active * {
     view-transition-name: mw-vt-bottom-nav;
   }
 
+  ::view-transition {
+    pointer-events: none;
+  }
   ::view-transition-old(root),
   ::view-transition-old(mw-vt-header),
   ::view-transition-old(mw-vt-mini-player),

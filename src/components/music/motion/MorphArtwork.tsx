@@ -9,9 +9,9 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { morphStore, toViewTransitionName, type MorphKind } from "@/lib/motion/morphStore";
+import { morphStore, type MorphKind } from "@/lib/motion/morphStore";
 
-const SERVER_FALSE = () => false;
+const SERVER_NULL = () => null;
 
 function isVisibleInContentColumn(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
@@ -59,21 +59,21 @@ export function MorphArtwork({
   const hostRef = useRef<HTMLDivElement>(null);
   const [suppressedForOffscreen, setSuppressedForOffscreen] = useState(false);
 
-  const isSelected = useSyncExternalStore(
+  const activeSnapshot = useSyncExternalStore(
     morphStore.subscribe,
     useCallback(() => {
       const current = morphStore.getSnapshot();
-      if (!current) return false;
+      if (!current) return null;
       if (isTarget) {
-        return current.kind === kind && current.entityId === entityId;
+        return current.kind === kind && current.entityId === entityId ? current.vtName : null;
       }
-      return Boolean(morphId && current.morphId === morphId);
+      return morphId && current.morphId === morphId ? current.vtName : null;
     }, [isTarget, kind, entityId, morphId]),
-    SERVER_FALSE
+    SERVER_NULL
   );
 
   useLayoutEffect(() => {
-    if (!isSelected || isTarget || prefersReducedMotion) {
+    if (!activeSnapshot || isTarget || prefersReducedMotion) {
       if (suppressedForOffscreen) setSuppressedForOffscreen(false);
       return;
     }
@@ -83,11 +83,11 @@ export function MorphArtwork({
     } else if (suppressedForOffscreen) {
       setSuppressedForOffscreen(false);
     }
-  }, [isSelected, isTarget, prefersReducedMotion, suppressedForOffscreen]);
+  }, [activeSnapshot, isTarget, prefersReducedMotion, suppressedForOffscreen]);
 
   const activeName =
-    !prefersReducedMotion && isSelected && !suppressedForOffscreen
-      ? toViewTransitionName(kind)
+    !prefersReducedMotion && activeSnapshot && !suppressedForOffscreen
+      ? activeSnapshot
       : undefined;
 
   return (
