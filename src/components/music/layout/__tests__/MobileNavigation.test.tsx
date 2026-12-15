@@ -76,6 +76,60 @@ describe("Mobile Navigation & Mini Player", () => {
     expect(onNavigate).toHaveBeenCalledWith("vibes");
   });
 
+  it("recovers unhandled primary-tab pointer taps if click is retargeted or dropped during ViewTransition", async () => {
+    const onNavigate = vi.fn();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MobileBottomNav
+          activeTab="home"
+          onNavigate={onNavigate}
+          onOpenPlaylist={vi.fn()}
+          onCreatePlaylist={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+
+    const mixBtn = screen.getByRole("button", { name: /Mix/i });
+    vi.spyOn(mixBtn, "getBoundingClientRect").mockReturnValue({
+      left: 100,
+      right: 180,
+      top: 700,
+      bottom: 760,
+      width: 80,
+      height: 60,
+      x: 100,
+      y: 700,
+      toJSON: () => ({}),
+    });
+
+    // Normal pointerdown -> click calls onNavigate exactly once
+    mixBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    fireEvent.click(mixBtn);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenLastCalledWith("mix");
+
+    // Dropped/retargeted click (pointerdown on tab, pointerup inside bounds, click on document) still recovers
+    const memoriesBtn = screen.getByRole("button", { name: /Memories/i });
+    vi.spyOn(memoriesBtn, "getBoundingClientRect").mockReturnValue({
+      left: 180,
+      right: 260,
+      top: 700,
+      bottom: 760,
+      width: 80,
+      height: 60,
+      x: 180,
+      y: 700,
+      toJSON: () => ({}),
+    });
+    memoriesBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 200, clientY: 730 }));
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledTimes(2);
+      expect(onNavigate).toHaveBeenLastCalledWith("memories");
+    });
+  });
+
   it("expands mobile player from MobileMiniPlayer and triggers togglePlay", () => {
     const onOpen = vi.fn();
     const togglePlay = vi.fn().mockResolvedValue(undefined);

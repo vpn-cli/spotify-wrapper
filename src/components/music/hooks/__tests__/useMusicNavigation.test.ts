@@ -360,4 +360,27 @@ describe('useMusicNavigation', () => {
 
     pushStateSpy.mockRestore();
   });
+
+  it('commits latest tab tap with skipTransition=true when a view transition is active', () => {
+    const { result } = renderHook(() =>
+      useMusicNavigation({ enableHistory: false })
+    );
+
+    Object.defineProperty(document, 'activeViewTransition', {
+      configurable: true,
+      value: {},
+    });
+
+    try {
+      act(() => {
+        result.current.navigate('memories');
+        result.current.navigate('playlists');
+        result.current.navigate('mix');
+      });
+      expect(result.current.activeTab).toBe('mix');
+      expect(result.current.skipTransition).toBe(true);
+    } finally {
+      delete (document as Document & { activeViewTransition?: unknown }).activeViewTransition;
+    }
+  });
 });

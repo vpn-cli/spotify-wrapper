@@ -6,6 +6,7 @@ import {
   useRef,
   useEffect,
   useLayoutEffect,
+  useTransition,
   startTransition,
   type RefObject,
 } from "react";
@@ -159,6 +160,10 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   const [navState, setNavState] = useState<NavState>(createInitialNavState);
   const navStateRef = useRef<NavState>(navState);
   navStateRef.current = navState;
+  const [isNavPending, startNavTransition] = useTransition();
+  const isNavPendingRef = useRef(false);
+  isNavPendingRef.current = isNavPending;
+  const pendingSyncRef = useRef(false);
 
   const [globalSearch, setGlobalSearch] = useState("");
 
@@ -350,7 +355,17 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
         trimTrailingHistoryForRoot("search");
       }
 
-      startTransition(() => {
+      const activeVt =
+        typeof document !== "undefined"
+          ? (document as Document & {
+              activeViewTransition?: unknown;
+            }).activeViewTransition
+          : undefined;
+      const shouldSkipRunningTransition =
+        Boolean(activeVt) || isNavPendingRef.current || pendingSyncRef.current;
+
+      const applyNavigate = (skipTransitionFlag: boolean) => {
+        pendingSyncRef.current = false;
         setNavState((prev) => {
           const targetRoot: StackRootKey = isRootTab(tab)
             ? tab
@@ -367,7 +382,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
               },
               pendingScrollTop: 0,
               version: prev.version + 1,
-              skipTransition: false,
+              skipTransition: skipTransitionFlag,
             };
           }
 
@@ -387,7 +402,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
               },
               pendingScrollTop: targetTop?.scrollTop ?? 0,
               version: prev.version + 1,
-              skipTransition: false,
+              skipTransition: skipTransitionFlag,
             };
           }
 
@@ -406,10 +421,19 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
             },
             pendingScrollTop: 0,
             version: prev.version + 1,
-            skipTransition: false,
+            skipTransition: skipTransitionFlag,
           };
         });
-      });
+      };
+
+      if (shouldSkipRunningTransition) {
+        applyNavigate(true);
+      } else {
+        pendingSyncRef.current = true;
+        startNavTransition(() => {
+          applyNavigate(false);
+        });
+      }
       notifyNavigate();
     },
     [notifyNavigate, readScrollTop, trimTrailingHistoryForRoot]
