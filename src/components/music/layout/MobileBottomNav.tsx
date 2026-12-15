@@ -1,9 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
+import { AnimatePresence, m } from "motion/react";
 import { logoutSpotify } from "@/lib/spotifyAuth";
 import { usePlaylists } from "@/hooks/useSpotify";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { spring } from "@/lib/motion/presets";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon, ChevronRightIcon } from "../icons";
@@ -48,6 +51,8 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
   const resolvedInert = isInert || isChromeInert;
   const resolvedHidden = isInert || isChromeHidden;
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const navIndicatorId = `mobile-nav-pill-${useId()}`;
+  const prefersReducedMotion = usePrefersReducedMotion();
   const navRef = useRef<HTMLElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const suppressReturnFocusRef = useRef(false);
@@ -56,6 +61,15 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
   useReportMobileBottomBarHeight("bottomNav", navRef, true);
 
   const isMoreActive = ["vibes", "library", "frequencies", "recent"].includes(activeTab);
+  const highlightedKey = isMoreOpen || isMoreActive
+    ? "more"
+    : PRIMARY_TABS.some((t) => t.id === activeTab)
+      ? activeTab
+      : null;
+
+  const pillTransition = prefersReducedMotion
+    ? { duration: 0.12, ease: "linear" as const }
+    : { layout: spring.snappy, opacity: { duration: 0.14, ease: "easeOut" as const } };
 
   return (
     <>
@@ -204,7 +218,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       >
         <div className="grid grid-cols-5 gap-1">
           {PRIMARY_TABS.map((item) => {
-            const isActive = activeTab === item.id;
+            const isActive = highlightedKey === item.id;
             return (
               <button
                 key={item.id}
@@ -214,22 +228,35 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   onNavigate(item.id);
                 }}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
                   isActive
-                    ? "bg-[var(--color-light)] text-[var(--color-vibrant)] font-bold"
+                    ? "text-[var(--color-vibrant)] font-bold"
                     : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
                 }`}
               >
+                <AnimatePresence initial={false}>
+                  {isActive && (
+                    <m.span
+                      layoutId={navIndicatorId}
+                      aria-hidden="true"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={pillTransition}
+                      className="absolute inset-0 rounded-xl bg-[var(--color-light)] pointer-events-none"
+                    />
+                  )}
+                </AnimatePresence>
                 <img
                   src={`/icons/nav/${item.id}.png`}
                   width={26}
                   height={26}
                   alt=""
-                  className={`w-[26px] h-[26px] object-contain transition-transform ${
+                  className={`relative z-10 w-[26px] h-[26px] object-contain transition-transform ${
                     isActive ? "scale-110" : "opacity-85"
                   }`}
                 />
-                <span className="text-[11px] leading-tight truncate max-w-full">
+                <span className="relative z-10 text-[11px] leading-tight truncate max-w-full">
                   {item.label}
                 </span>
               </button>
@@ -245,21 +272,34 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             onClick={() => setIsMoreOpen(true)}
             aria-expanded={isMoreOpen}
             aria-haspopup="dialog"
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
-              isMoreOpen || isMoreActive
-                ? "bg-[var(--color-light)] text-[var(--color-vibrant)] font-bold"
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
+              highlightedKey === "more"
+                ? "text-[var(--color-vibrant)] font-bold"
                 : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
             }`}
           >
+            <AnimatePresence initial={false}>
+              {highlightedKey === "more" && (
+                <m.span
+                  layoutId={navIndicatorId}
+                  aria-hidden="true"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={pillTransition}
+                  className="absolute inset-0 rounded-xl bg-[var(--color-light)] pointer-events-none"
+                />
+              )}
+            </AnimatePresence>
             <span
-              className="w-[26px] h-[26px] flex items-center justify-center gap-0.5"
+              className="relative z-10 w-[26px] h-[26px] flex items-center justify-center gap-0.5"
               aria-hidden="true"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-current" />
               <span className="w-1.5 h-1.5 rounded-full bg-current" />
               <span className="w-1.5 h-1.5 rounded-full bg-current" />
             </span>
-            <span className="text-[11px] leading-tight">More</span>
+            <span className="relative z-10 text-[11px] leading-tight">More</span>
           </button>
         </div>
       </nav>
