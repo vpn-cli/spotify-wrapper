@@ -5,6 +5,7 @@ async function loadMobileApp(page: Page) {
   await setupMockE2ERoutes(page);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText('Karma Police').first()).toBeVisible({ timeout: 15_000 });
+  await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(850);
 }
 

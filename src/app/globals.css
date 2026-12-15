@@ -602,6 +602,11 @@ html.custom-cursor-active * {
     .mw-like-sparkle-1, .mw-like-sparkle-2, .mw-like-sparkle-3, .mw-like-sparkle-4, .mw-like-snoopy {
       display: none !important;
     }
+    .mw-world-main {
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+    }
   }
 }
 

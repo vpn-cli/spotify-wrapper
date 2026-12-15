@@ -104,10 +104,10 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
 
       {/* Main Content Flow */}
       <m.main
-        initial={{ opacity: 0, y: 20 }}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={prefersReducedMotion ? { duration: 0 } : spring.entrance}
-        className="relative z-(--z-content) w-full h-full overflow-hidden"
+        className="mw-world-main relative z-(--z-content) w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
           onAmbientPausedChange={setIsAmbientPaused}
