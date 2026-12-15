@@ -1,5 +1,10 @@
 import '@testing-library/jest-dom';
-import { vi } from 'vitest';
+import { beforeAll, vi } from 'vitest';
+import { preloadResponsiveSheet } from '@/components/ui/ResponsiveSheet';
+
+beforeAll(async () => {
+  await preloadResponsiveSheet();
+});
 
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {

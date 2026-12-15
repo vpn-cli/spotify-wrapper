@@ -8,7 +8,7 @@ import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon, ChevronRightIcon } from "../icons";
 import { MusicNavTab } from "./PlayerSidebar";
-import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+import { ResponsiveSheet, preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
 
 export interface MobileBottomNavProps {
@@ -234,6 +234,9 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
           <button
             ref={moreButtonRef}
             type="button"
+            onPointerDown={() => {
+              void preloadResponsiveSheet();
+            }}
             onClick={() => setIsMoreOpen((prev) => !prev)}
             aria-expanded={isMoreOpen}
             aria-haspopup="dialog"

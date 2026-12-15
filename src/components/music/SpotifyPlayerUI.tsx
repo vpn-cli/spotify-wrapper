@@ -45,6 +45,7 @@ import { usePlayerStateSync } from "./hooks/usePlayerStateSync";
 import { useMusicNavigation, TabType } from "./hooks/useMusicNavigation";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { OverlayStackProvider, useOverlayStack } from "@/context/OverlayStackContext";
+import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 
 export interface SpotifyPlayerUIProps {
   onGoHome?: () => void;
@@ -100,6 +101,27 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   useEffect(() => {
     onAmbientPausedChange?.(shouldPauseAmbient);
   }, [shouldPauseAmbient, onAmbientPausedChange]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const idleWin = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof idleWin.requestIdleCallback === "function") {
+      const id = idleWin.requestIdleCallback(
+        () => {
+          void preloadResponsiveSheet();
+        },
+        { timeout: 1500 }
+      );
+      return () => idleWin.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => {
+      void preloadResponsiveSheet();
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     return () => {
