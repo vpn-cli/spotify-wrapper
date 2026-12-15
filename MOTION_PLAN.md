@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v11: adds the Phase 5b findings, Phase 6 task 8 (tab-switch cost A/B) and the real-phone test, which now runs alongside Phase 6 instead of after it.
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v12: adds ground rule 15: never use localhost for Spotify sign-in, the Web API or the Web Playback SDK. Nothing else changed since v11.
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -27,6 +27,11 @@ Run benchmarks on a cooled machine, before the Playwright suite.
 Always include the nowPlayingOpen control.
 Measure any older reference commit in the same session as the current one; never compare against numbers from an earlier session.
 Only I edit this file. Don't change MOTION_PLAN.md yourself. If something in it is wrong or out of date, say so in your report.
+Spotify: never localhost. Spotify rejects localhost as a redirect URI. Over plain HTTP, it accepts only a loopback IP with an explicit port.
+Local work: anything that signs in to Spotify, calls the Web API or loads the Web Playback SDK runs and opens at http://127.0.0.1:<port> (or http://[::1]:<port>), never at localhost. The sign-in cookies are tied to 127.0.0.1, so the app opened on localhost shows "Session expired".
+Any other address (a preview deploy, a tunnel, a phone on Wi-Fi) must use HTTPS, and its callback URL must be registered in the Spotify dashboard.
+Mock-mode Playwright (localhost:3100) makes no Spotify calls, so it can stay as it is. PlayerOverlays has behavior that applies only on localhost, so report before moving it.
+The same rule is in AGENTS.md (39c9587).
 Decisions already made
 
 Don't swap these out. If one causes a real problem, flag it in your report.
