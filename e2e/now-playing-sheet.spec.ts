@@ -126,10 +126,12 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     const panel = page.locator('.mw-now-playing-panel');
     const openBtn = page.locator('[data-testid="mobile-mini-player"] button').first();
 
-    // Tap twice quickly
-    await openBtn.click();
+    // Tap twice quickly on the mini-player -> must stay open (second tap must not close it)
+    const openBox = await openBtn.boundingBox();
+    expect(openBox).not.toBeNull();
+    await page.mouse.click(openBox!.x + openBox!.width / 2, openBox!.y + openBox!.height / 2);
     await page.waitForTimeout(40);
-    await openBtn.click({ force: true }).catch(() => {});
+    await page.mouse.click(openBox!.x + openBox!.width / 2, openBox!.y + openBox!.height / 2);
     await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
 
     // Close, then re-open and tap Minimize mid-open (~100ms)

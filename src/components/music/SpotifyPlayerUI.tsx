@@ -143,6 +143,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const showLyricsRef = useRef(showLyrics);
   showLyricsRef.current = showLyrics;
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
+  const isMobilePlayerOpenRef = useRef(isMobilePlayerOpen);
+  isMobilePlayerOpenRef.current = isMobilePlayerOpen;
   const [isSheetSettledOpen, setIsSheetSettledOpen] = useState(false);
   const isMobile = useIsMobile();
   const shouldPauseAmbient = isMobile && (isSheetSettledOpen || showLyrics);
@@ -179,11 +181,19 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     };
   }, [onAmbientPausedChange]);
   const handleOpenMobilePlayer = useCallback(() => {
+    if (isMobilePlayerOpenRef.current) return;
+    isMobilePlayerOpenRef.current = true;
     prepareMobileOpenRef.current?.();
-    registerCloseWatcher('now-playing', () => setIsMobilePlayerOpen(false));
+    registerCloseWatcher('now-playing', () => {
+      isMobilePlayerOpenRef.current = false;
+      setIsMobilePlayerOpen(false);
+    });
     setIsMobilePlayerOpen(true);
   }, [registerCloseWatcher]);
-  const handleCloseMobilePlayer = useCallback(() => setIsMobilePlayerOpen(false), []);
+  const handleCloseMobilePlayer = useCallback(() => {
+    isMobilePlayerOpenRef.current = false;
+    setIsMobilePlayerOpen(false);
+  }, []);
   const handleCloseLyrics = useCallback(() => setShowLyrics(false), []);
   const handleToggleLyrics = useCallback(() => {
     if (!showLyricsRef.current) {
@@ -194,6 +204,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   const handleNavigation = useCallback(() => {
     if (doesLyricsOverlayCoverContent()) setShowLyrics(false);
+    isMobilePlayerOpenRef.current = false;
     setIsMobilePlayerOpen(false);
   }, []);
 
@@ -207,6 +218,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   const handleOpenArtistFromPlayer = useCallback(
     (id: string) => {
+      isMobilePlayerOpenRef.current = false;
       setIsMobilePlayerOpen(false);
       openArtist(id);
     },
@@ -214,6 +226,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   );
   const handleOpenAlbumFromPlayer = useCallback(
     (id: string) => {
+      isMobilePlayerOpenRef.current = false;
       setIsMobilePlayerOpen(false);
       openAlbum(id);
     },
