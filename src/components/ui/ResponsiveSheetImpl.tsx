@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useId, useRef, useState } from "react";
 import { Drawer, type DrawerPopup, type DrawerRoot } from "@base-ui/react/drawer";
 import { Dialog, type DialogPopup, type DialogRoot } from "@base-ui/react/dialog";
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
@@ -53,17 +53,13 @@ export function ResponsiveSheetImpl({
   const sheetId = useId();
   const popupRef = useRef<HTMLDivElement>(null);
 
+  const [prevOpen, setPrevOpen] = useState(open);
   const [isExiting, setIsExiting] = useState(false);
-  const wasOpenRef = useRef(open);
 
-  useEffect(() => {
-    if (wasOpenRef.current && !open) {
-      setIsExiting(true);
-    } else if (open) {
-      setIsExiting(false);
-    }
-    wasOpenRef.current = open;
-  }, [open]);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    setIsExiting(!open);
+  }
 
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;

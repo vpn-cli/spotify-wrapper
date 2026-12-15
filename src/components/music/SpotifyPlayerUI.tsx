@@ -18,7 +18,7 @@ import { ArtistDetail } from "./ArtistDetail";
 import { MixSection } from "./MixSection";
 import { FrequenciesSection } from "./FrequenciesSection";
 import { VibesSection } from "./VibesSection";
-import { MusicModalsHost } from "./MusicModalsHost";
+import { MusicModalsHost, preloadMusicModals } from "./MusicModalsHost";
 import { usePlaylistMutations } from "@/hooks/usePlaylistMutations";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useMusicModalsStore } from "@/store/useMusicModalsStore";
@@ -155,6 +155,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
       const id = idleWin.requestIdleCallback(
         () => {
           void preloadResponsiveSheet();
+          void preloadMusicModals();
         },
         { timeout: 1500 }
       );
@@ -162,6 +163,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     }
     const timer = window.setTimeout(() => {
       void preloadResponsiveSheet();
+      void preloadMusicModals();
     }, 300);
     return () => window.clearTimeout(timer);
   }, []);
