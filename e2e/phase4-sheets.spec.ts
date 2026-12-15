@@ -20,10 +20,74 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await expect(moreDialog).toBeVisible();
     await expect(page.locator('.mw-content-column')).toHaveAttribute('inert', '');
 
+    // Accessibility: background shell is hidden from screen readers; body snapshot contains only the dialog
+    const a11ySnapshot = await page.locator('body').ariaSnapshot();
+    expect(a11ySnapshot).toContain('dialog "Explore & Library"');
+    expect(a11ySnapshot).not.toContain('Karma Police');
+    expect(a11ySnapshot).not.toContain('button "More"');
+
+    // Focus trap: focus enters dialog, stays inside on Tab (and never lands on background elements;
+    // WebKit skips <button> on plain Tab so it either stays in dialog or falls back to body without leaving to background inputs).
+    await expect.poll(async () => {
+      return await page.evaluate(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        return dialog ? {
+          inDialog: dialog.contains(document.activeElement),
+          activeTag: document.activeElement?.tagName,
+          activeClass: (document.activeElement as HTMLElement | null)?.className?.slice(0, 40),
+        } : null;
+      });
+    }, { timeout: 3_000 }).toMatchObject({ inDialog: true });
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const focusAfterTab = await page.evaluate(() => {
+      const active = document.activeElement;
+      const dialog = document.querySelector('[role="dialog"]');
+      const inDialog = Boolean(active && dialog && dialog.contains(active));
+      const isBody = active === document.body || active === null;
+      return { inDialog, isBody };
+    });
+    if (testInfo.project.name === 'iphone') {
+      expect(focusAfterTab.inDialog || focusAfterTab.isBody).toBe(true);
+    } else {
+      expect(focusAfterTab.inDialog).toBe(true);
+    }
+
+    // Background scroll & viewport position stay locked while sheet is open
+    const scrollStateBefore = await page.evaluate(() => ({
+      winY: window.scrollY,
+      docOverflow: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+      colTop: document.querySelector('.mw-content-column')?.scrollTop ?? 0,
+    }));
+    expect(scrollStateBefore.docOverflow).toBe(false);
+    // Touch/pointer drag inside the sheet's viewport backdrop must not scroll background or document
+    await page.mouse.move(195, 160);
+    await page.mouse.down();
+    await page.mouse.move(195, 60, { steps: 6 });
+    await page.mouse.up();
+    if (testInfo.project.name !== 'iphone') {
+      await page.mouse.wheel(0, 300);
+    }
+    const scrollStateAfter = await page.evaluate(() => ({
+      winY: window.scrollY,
+      colTop: document.querySelector('.mw-content-column')?.scrollTop ?? 0,
+    }));
+    expect(scrollStateAfter).toEqual({
+      winY: scrollStateBefore.winY,
+      colTop: scrollStateBefore.colTop,
+    });
+    // Re-open if the backdrop pointerup happened to close, before verifying Escape focus return
+    if (!(await moreDialog.isVisible())) {
+      await moreBtn.click();
+      await expect(moreDialog).toBeVisible();
+    }
+
     // Close via Escape -> returns focus to More button
     await page.keyboard.press('Escape');
     await expect(moreDialog).toBeHidden({ timeout: 5_000 });
     await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+    await expect(moreBtn).toBeFocused();
 
     // Reopen and close via backdrop tap
     await moreBtn.click();

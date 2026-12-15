@@ -61,7 +61,7 @@ export default function SpotifyPlayerUI(props: SpotifyPlayerUIProps) {
 }
 
 function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
-  const { isBackgroundLocked, registerCloseWatcher } = useOverlayStack();
+  const { isBackgroundLocked, isAppShellHidden, registerCloseWatcher } = useOverlayStack();
   const { data: sessionData, isError: sessionError } = useSpotifySession();
   const token = sessionData?.accessToken || null;
 
@@ -265,7 +265,10 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   }, [currentTrack?.id, currentTrack?.name, currentTrack?.artists, currentTrack?.artist, effectiveQueue, queueIndex]);
 
   return (
-    <div className="w-full h-[100dvh] flex flex-col text-[var(--color-dark)] font-sans relative overflow-hidden">
+    <div
+      aria-hidden={isAppShellHidden ? true : undefined}
+      className="w-full h-[100dvh] flex flex-col text-[var(--color-dark)] font-sans relative overflow-hidden"
+    >
       <PaletteBackground currentTrack={currentTrack} effectiveQueue={effectiveQueue} queueIndex={queueIndex} />
 
       <div className="relative z-(--z-content) flex flex-col h-full w-full flex-1 min-h-0">

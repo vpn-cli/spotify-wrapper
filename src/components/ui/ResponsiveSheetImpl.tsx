@@ -70,6 +70,7 @@ export function ResponsiveSheetImpl({
 
   useOverlayLayer(sheetId, open, {
     lockBackground: open || isExiting,
+    hideAppShell: open,
     useCloseWatcher: open && !isDrawer,
     dismissible,
     onClose: () => onOpenChangeRef.current(false),
@@ -126,8 +127,8 @@ export function ResponsiveSheetImpl({
           className={`fixed inset-0 min-h-dvh touch-none ${zClass} ${backdropClassName} opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:duration-[150ms] motion-reduce:ease-linear`}
         />
         <Drawer.Viewport
-          className={`fixed inset-0 ${zClass} flex items-end justify-center ${
-            hasSnapPoints ? "touch-none [--bleed:3rem]" : ""
+          className={`fixed inset-0 ${zClass} flex items-end justify-center touch-none overscroll-none ${
+            hasSnapPoints ? "[--bleed:3rem]" : ""
           }`}
         >
           <Drawer.Popup
@@ -207,6 +208,7 @@ export function ResponsiveSheetImpl({
     return (
       <Drawer.Root
         open={open}
+        modal="trap-focus"
         onOpenChange={handleDrawerOpenChange}
         onOpenChangeComplete={handleOpenChangeComplete}
         disablePointerDismissal={!dismissible}
@@ -229,6 +231,7 @@ export function ResponsiveSheetImpl({
   return (
     <Dialog.Root
       open={open}
+      modal="trap-focus"
       onOpenChange={handleDialogOpenChange}
       onOpenChangeComplete={handleOpenChangeComplete}
       disablePointerDismissal={!dismissible}

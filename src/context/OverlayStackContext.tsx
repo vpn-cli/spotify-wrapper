@@ -19,6 +19,8 @@ interface OverlayStackContextValue {
   isTopLayer: (id: string) => boolean;
   setLayerLock: (id: string, locked: boolean) => void;
   isBackgroundLocked: boolean;
+  setAppShellHidden: (id: string, hidden: boolean) => void;
+  isAppShellHidden: boolean;
   registerCloseWatcher: (id: string, onClose: () => void, options?: CloseWatcherOptions) => void;
   unregisterCloseWatcher: (id: string) => void;
   updateCloseWatcher: (
@@ -36,6 +38,8 @@ const NOOP_CONTEXT: OverlayStackContextValue = {
   isTopLayer: () => true,
   setLayerLock: () => {},
   isBackgroundLocked: false,
+  setAppShellHidden: () => {},
+  isAppShellHidden: false,
   registerCloseWatcher: (id, onClose, options) =>
     fallbackCloseWatchers.register(id, onClose, options),
   unregisterCloseWatcher: (id) => fallbackCloseWatchers.unregister(id),
@@ -50,6 +54,7 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
   stackRef.current = stack;
 
   const [lockedIds, setLockedIds] = useState<string[]>([]);
+  const [appShellHiddenIds, setAppShellHiddenIds] = useState<string[]>([]);
   const closeWatchersRef = useRef<ReturnType<typeof createCloseWatcherRegistry> | null>(null);
   if (!closeWatchersRef.current) {
     closeWatchersRef.current = createCloseWatcherRegistry();
@@ -88,6 +93,15 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
     });
   }, []);
 
+  const setAppShellHidden = useCallback((id: string, hidden: boolean) => {
+    setAppShellHiddenIds((prev) => {
+      const has = prev.includes(id);
+      if (hidden && !has) return [...prev, id];
+      if (!hidden && has) return prev.filter((item) => item !== id);
+      return prev;
+    });
+  }, []);
+
   const registerCloseWatcher = useCallback(
     (id: string, onClose: () => void, options?: CloseWatcherOptions) => {
       closeWatchersRef.current?.register(id, onClose, options);
@@ -107,6 +121,7 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
   );
 
   const isBackgroundLocked = lockedIds.length > 0;
+  const isAppShellHidden = appShellHiddenIds.length > 0;
 
   const value = useMemo<OverlayStackContextValue>(
     () => ({
@@ -116,6 +131,8 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
       isTopLayer,
       setLayerLock,
       isBackgroundLocked,
+      setAppShellHidden,
+      isAppShellHidden,
       registerCloseWatcher,
       unregisterCloseWatcher,
       updateCloseWatcher,
@@ -127,6 +144,8 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
       isTopLayer,
       setLayerLock,
       isBackgroundLocked,
+      setAppShellHidden,
+      isAppShellHidden,
       registerCloseWatcher,
       unregisterCloseWatcher,
       updateCloseWatcher,
@@ -143,6 +162,8 @@ export function useOverlayStack(): OverlayStackContextValue {
 export interface UseOverlayLayerOptions {
   /** Whether this layer should lock background scrolling / inertness. Defaults to `active`. */
   lockBackground?: boolean;
+  /** Whether this layer lives in an external portal and should set `aria-hidden` on the app shell wrapper. */
+  hideAppShell?: boolean;
   /** Whether to register a CloseWatcher while `active` (where supported). */
   useCloseWatcher?: boolean;
   /** Callback invoked when the layer's CloseWatcher fires `close`. */
@@ -165,11 +186,13 @@ export function useOverlayLayer(
     removeLayer,
     isTopLayer,
     setLayerLock,
+    setAppShellHidden,
     registerCloseWatcher,
     unregisterCloseWatcher,
     updateCloseWatcher,
   } = useOverlayStack();
   const lockBackground = options?.lockBackground ?? active;
+  const hideAppShell = options?.hideAppShell ?? false;
   const useCloseWatcher = options?.useCloseWatcher ?? false;
   const dismissible = options?.dismissible ?? true;
   const onCloseRef = useRef(options?.onClose);
@@ -191,6 +214,13 @@ export function useOverlayLayer(
       setLayerLock(id, false);
     };
   }, [id, lockBackground, setLayerLock]);
+
+  useEffect(() => {
+    setAppShellHidden(id, hideAppShell);
+    return () => {
+      setAppShellHidden(id, false);
+    };
+  }, [id, hideAppShell, setAppShellHidden]);
 
   useLayoutEffect(() => {
     if (!active || !useCloseWatcher) {
