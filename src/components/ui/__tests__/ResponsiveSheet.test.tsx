@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ResponsiveSheet } from "../ResponsiveSheet";
 import { useRetainedValue } from "@/hooks/useRetainedValue";
-import { OverlayStackProvider, useOverlayLayer, useOverlayStack } from "@/context/OverlayStackContext";
+import { OverlayStackProvider, useIsAppShellInert, useOverlayLayer, useOverlayStack } from "@/context/OverlayStackContext";
 
 function mockMatchMedia(isDesktop: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -159,5 +159,39 @@ describe("ResponsiveSheet, useRetainedValue, and OverlayStackContext", () => {
     expect(screen.getByTestId("stack").textContent).toBe("base,child");
     expect(screen.getByTestId("top-base").textContent).toBe("false");
     expect(screen.getByTestId("top-child").textContent).toBe("true");
+  });
+
+  it("applies inertAppShell only after open settles and removes it only after close completes", async () => {
+    function InertProbe() {
+      const isAppShellInert = useIsAppShellInert();
+      return <div data-testid="app-shell" inert={isAppShellInert ? true : undefined} />;
+    }
+
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <OverlayStackProvider>
+          <InertProbe />
+          <button onClick={() => setOpen(true)}>Open</button>
+          <button onClick={() => setOpen(false)}>Close</button>
+          <ResponsiveSheet open={open} onOpenChange={setOpen} title="Inert Test">
+            <p>Sheet content</p>
+          </ResponsiveSheet>
+        </OverlayStackProvider>
+      );
+    }
+
+    render(<Harness />);
+    expect(screen.getByTestId("app-shell").hasAttribute("inert")).toBe(false);
+
+    fireEvent.click(screen.getByText("Open"));
+    await waitFor(() => {
+      expect(screen.getByTestId("app-shell").hasAttribute("inert")).toBe(true);
+    });
+
+    fireEvent.click(screen.getByText("Close"));
+    await waitFor(() => {
+      expect(screen.getByTestId("app-shell").hasAttribute("inert")).toBe(false);
+    });
   });
 });

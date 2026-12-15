@@ -11,6 +11,7 @@ import { LyricsLoadingView, LyricsInstrumentalView, LyricsPlainView, LyricsNotFo
 import { AddLyricsModal } from './AddLyricsModal';
 import { SyncOffsetControl } from './SyncOffsetControl';
 import { useOverlayLayer } from '@/context/OverlayStackContext';
+import { trapTabWithinContainer } from '@/lib/focusTrap';
 import { CloseIcon, ChevronDownIcon } from '../icons';
 
 export interface LyricsTrackDisplay {
@@ -81,13 +82,53 @@ export const LyricsView = React.memo(
     const [initialLyricsInput, setInitialLyricsInput] = useState<string>('');
     const isMobile = useIsMobile();
     const isPresent = useIsPresent();
+    const containerRef = useRef<HTMLDivElement>(null);
+    const previousFocusRef = useRef<HTMLElement | null>(null);
+    const wasMobileRef = useRef(isMobile);
+    wasMobileRef.current = isMobile;
+    const [isSettledOpen, setIsSettledOpen] = useState(!isMobile);
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
     const { isTopLayer } = useOverlayLayer('lyrics', isPresent, {
       lockBackground: true,
+      inertContent: isSettledOpen,
+      inertChrome: isMobile && isSettledOpen,
+      hideChrome: isMobile,
+      inertNowPlaying: isMobile && isSettledOpen,
+      hideNowPlaying: isMobile,
       useCloseWatcher: isPresent,
       onClose: () => onCloseRef.current(),
     });
+
+    useEffect(() => {
+      if (!isMobile) {
+        setIsSettledOpen(true);
+      }
+    }, [isMobile]);
+
+    useLayoutEffect(() => {
+      if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+        previousFocusRef.current = document.activeElement;
+      }
+      return () => {
+        const prevEl = previousFocusRef.current;
+        if (!wasMobileRef.current || !prevEl || !prevEl.isConnected) return;
+        requestAnimationFrame(() => {
+          if (!prevEl.isConnected || prevEl.closest('[inert]')) return;
+          if (document.querySelector('[data-base-ui-portal]')) return;
+          prevEl.focus({ preventScroll: true });
+        });
+      };
+    }, []);
+
+    useEffect(() => {
+      if (!isMobile || !isPresent || !isSettledOpen) return;
+      if (!isTopLayer()) return;
+      const el = containerRef.current;
+      if (el && !el.contains(document.activeElement)) {
+        el.focus({ preventScroll: true });
+      }
+    }, [isMobile, isPresent, isSettledOpen, isTopLayer]);
 
     const [isReducedMotion, setIsReducedMotion] = useState<boolean>(() => {
       if (typeof window !== 'undefined') {
@@ -254,8 +295,25 @@ export const LyricsView = React.memo(
       setIsAddLyricsOpen(true);
     }, []);
 
+    const handleLyricsKeyDown = useCallback(
+      (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!isMobile || !isPresent || !isTopLayer()) return;
+        trapTabWithinContainer(containerRef.current, e);
+      },
+      [isMobile, isPresent, isTopLayer]
+    );
+
     return (
       <m.div
+        ref={containerRef}
+        tabIndex={isMobile ? -1 : undefined}
+        aria-label="Lyrics"
+        onKeyDown={handleLyricsKeyDown}
+        onAnimationComplete={() => {
+          if (isMobile && isPresent) {
+            setIsSettledOpen(true);
+          }
+        }}
         initial={
           !isMobile
             ? false
@@ -278,7 +336,7 @@ export const LyricsView = React.memo(
             ? reducedFade
             : spring.sheet
         }
-        className="fixed lg:absolute top-0 bottom-0 z-(--z-overlay) lg:z-(--z-player-sheet) bg-[var(--color-bg)] flex flex-col pointer-events-auto lg:transition-all lg:duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]"
+        className="outline-none fixed lg:absolute top-0 bottom-0 z-(--z-overlay) lg:z-(--z-player-sheet) bg-[var(--color-bg)] flex flex-col pointer-events-auto lg:transition-all lg:duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]"
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 sm:p-4 shrink-0 border-b-2 border-[var(--color-muted)] bg-[var(--color-light)]/50">

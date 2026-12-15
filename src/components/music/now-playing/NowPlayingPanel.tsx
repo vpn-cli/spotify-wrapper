@@ -14,7 +14,12 @@ import {
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
-import { useOverlayLayer } from '@/context/OverlayStackContext';
+import {
+  useIsNowPlayingHidden,
+  useIsNowPlayingInert,
+  useOverlayLayer,
+} from '@/context/OverlayStackContext';
+import { trapTabWithinContainer } from '@/lib/focusTrap';
 import {
   exitTween,
   morphCrossfade,
@@ -61,6 +66,7 @@ export interface NowPlayingPanelProps {
   isMobileOpen?: boolean;
   onMobileClose?: () => void;
   miniCoverRef?: React.RefObject<HTMLDivElement | null>;
+  miniTriggerRef?: React.RefObject<HTMLButtonElement | null>;
   prepareOpenRef?: React.MutableRefObject<(() => void) | null>;
   onSheetSettledOpenChange?: (settledOpen: boolean) => void;
 }
@@ -102,6 +108,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   isMobileOpen = false,
   onMobileClose,
   miniCoverRef,
+  miniTriggerRef,
   prepareOpenRef,
   onSheetSettledOpenChange,
 }: NowPlayingPanelProps) {
@@ -115,14 +122,21 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const [sheetPhase, setSheetPhase] = useState<SheetPhase>(isMobileOpen ? 'open' : 'closed');
+  const [isSettledInert, setIsSettledInert] = useState<boolean>(isMobile && isMobileOpen);
   const sheetPhaseRef = useRef<SheetPhase>(sheetPhase);
   sheetPhaseRef.current = sheetPhase;
 
   const onMobileCloseRef = useRef(onMobileClose);
   onMobileCloseRef.current = onMobileClose;
 
+  const isNowPlayingInert = useIsNowPlayingInert();
+  const isNowPlayingHidden = useIsNowPlayingHidden();
+
   const { isTopLayer } = useOverlayLayer('now-playing', isMobile && isMobileOpen, {
-    lockBackground: isMobile && sheetPhase === 'open',
+    lockBackground: isMobile && (sheetPhase === 'open' || isSettledInert),
+    inertContent: isMobile && isSettledInert,
+    inertChrome: isMobile && isSettledInert,
+    hideChrome: isMobile && isSettledInert,
     useCloseWatcher: isMobile && isMobileOpen,
     onClose: () => onMobileCloseRef.current?.(),
   });
@@ -240,6 +254,59 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     onSheetSettledOpenChange?.(isMobile && sheetPhase === 'open');
   }, [isMobile, sheetPhase, onSheetSettledOpenChange]);
 
+  const prevFocusPhaseRef = useRef<SheetPhase>(sheetPhase);
+  const hadOpenCycleRef = useRef<boolean>(isMobile && isMobileOpen);
+
+  useEffect(() => {
+    if (isMobile && (isMobileOpen || sheetPhase !== 'closed')) {
+      hadOpenCycleRef.current = true;
+    }
+  }, [isMobile, isMobileOpen, sheetPhase]);
+
+  useEffect(() => {
+    const prevPhase = prevFocusPhaseRef.current;
+    prevFocusPhaseRef.current = sheetPhase;
+
+    if (!isMobile) {
+      hadOpenCycleRef.current = false;
+      return;
+    }
+
+    if (sheetPhase === 'open' && prevPhase !== 'open') {
+      if (isTopLayer() && !isNowPlayingInert && panelRef.current && !panelRef.current.contains(document.activeElement)) {
+        panelRef.current.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    if (sheetPhase === 'closed' && !isMobileOpen && hadOpenCycleRef.current) {
+      hadOpenCycleRef.current = false;
+      const target = miniTriggerRef?.current;
+      if (!target || !target.isConnected) return;
+
+      const active = document.activeElement;
+      const shouldRestore =
+        !active ||
+        active === document.body ||
+        Boolean(panelRef.current?.contains(active));
+      if (!shouldRestore) return;
+
+      const tryFocus = () => {
+        if (!target.isConnected || target.closest('[inert]')) return false;
+        if (document.querySelector('[data-base-ui-portal]')) return false;
+        target.focus({ preventScroll: true });
+        return true;
+      };
+
+      if (!tryFocus()) {
+        const raf = requestAnimationFrame(() => {
+          tryFocus();
+        });
+        return () => cancelAnimationFrame(raf);
+      }
+    }
+  }, [isMobile, isMobileOpen, sheetPhase, isTopLayer, isNowPlayingInert, miniTriggerRef]);
+
   useEffect(() => {
     return () => {
       morphGenRef.current += 1;
@@ -259,6 +326,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       sheetY.set(0);
       openProgress.set(isMobileOpen ? 1 : 0);
       setSheetPhase(isMobileOpen ? 'open' : 'closed');
+      setIsSettledInert(false);
       prevMobileOpenRef.current = isMobileOpen;
       return;
     }
@@ -269,6 +337,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       sheetY.set(0);
       openProgress.set(isMobileOpen ? 1 : 0);
       setSheetPhase(isMobileOpen ? 'open' : 'closed');
+      setIsSettledInert(isMobileOpen);
       prevMobileOpenRef.current = isMobileOpen;
       return;
     }
@@ -318,6 +387,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         const t = window.setTimeout(() => {
           if (morphGenRef.current !== gen) return;
           setSheetPhase('open');
+          setIsSettledInert(true);
         }, waitMs);
         activeAnimsRef.current.push({ stop: () => window.clearTimeout(t) });
         return;
@@ -372,6 +442,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           hideCloneBox();
           setMiniCoverHidden(false);
           setSheetPhase('open');
+          setIsSettledInert(true);
         });
       });
       return;
@@ -409,6 +480,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         sheetY.set(0);
         if (panelRef.current) panelRef.current.scrollTop = 0;
         setSheetPhase('closed');
+        setIsSettledInert(false);
       });
       return;
     }
@@ -461,6 +533,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         sheetY.set(0);
         if (panelRef.current) panelRef.current.scrollTop = 0;
         setSheetPhase('closed');
+        setIsSettledInert(false);
       });
     });
   }, [
@@ -528,6 +601,16 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   const isClosedMobile = isMobile && displayPhase === 'closed';
   const isPanelInactive = isMobile && displayPhase !== 'open';
   const isInteractiveSheet = !isMobile || (isMobileOpen && displayPhase !== 'closing');
+  const isPanelInert = isClosedMobile || (isMobile && isNowPlayingInert);
+  const isPanelAriaHidden = isClosedMobile || (isMobile && isNowPlayingHidden);
+
+  const handlePanelKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (!isMobile || isClosedMobile || isNowPlayingInert || !isTopLayer()) return;
+      trapTabWithinContainer(panelRef.current, e);
+    },
+    [isMobile, isClosedMobile, isNowPlayingInert, isTopLayer]
+  );
 
   const sectionMotion = (index: number) => {
     if (!isMobile || prefersReducedMotion) {
@@ -562,8 +645,13 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       <m.div
         ref={panelRef}
         data-sheet-state={isMobile ? displayPhase : 'desktop'}
-        inert={isClosedMobile ? true : undefined}
-        aria-hidden={isClosedMobile ? true : undefined}
+        inert={isPanelInert ? true : undefined}
+        aria-hidden={isPanelAriaHidden ? true : undefined}
+        role={isMobile && !isClosedMobile ? 'dialog' : undefined}
+        aria-modal={isMobile && !isClosedMobile ? true : undefined}
+        aria-label={isMobile && !isClosedMobile ? 'Now Playing' : undefined}
+        tabIndex={isMobile && !isClosedMobile ? -1 : undefined}
+        onKeyDown={handlePanelKeyDown}
         drag={isMobile && isMobileOpen && displayPhase !== 'closing' ? 'y' : false}
         dragControls={dragControls}
         dragListener={false}
@@ -577,7 +665,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         }
         onDragEnd={handleDragEnd}
         style={isMobile ? { y: sheetY, opacity: sheetOpacity } : undefined}
-        className={`mw-now-playing-panel shrink-0 bg-[var(--color-light)] flex-col fixed inset-0 z-(--z-player-sheet) flex w-full overflow-y-auto overscroll-contain custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:visible lg:opacity-100 lg:pointer-events-auto lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0 ${
+        className={`mw-now-playing-panel outline-none shrink-0 bg-[var(--color-light)] flex-col fixed inset-0 z-(--z-player-sheet) flex w-full overflow-y-auto overscroll-contain custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:visible lg:opacity-100 lg:pointer-events-auto lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0 ${
           !isInteractiveSheet ? 'pointer-events-none' : ''
         } ${
           !isMobileOpen && displayPhase === 'closed'

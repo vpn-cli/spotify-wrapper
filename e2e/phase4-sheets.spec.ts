@@ -225,6 +225,17 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.getByRole('button', { name: '+ ADD LYRICS' }).click();
     const addLyricsDialog = page.getByRole('dialog', { name: 'ADD LYRICS (EDIT MODE)' });
     await expect(addLyricsDialog).toBeVisible();
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.querySelector('[aria-label="Lyrics"]')?.closest('[inert]')))
+    ).toBe(true);
+    const addLyricsSnap = await page.locator('body').ariaSnapshot();
+    expect(addLyricsSnap).toContain('ADD LYRICS (EDIT MODE)');
+    expect(addLyricsSnap).not.toContain('button "More"');
+    await page.keyboard.press('Tab');
+    expect(await addLyricsDialog.evaluate((dialog) => {
+      const active = document.activeElement;
+      return Boolean((active && dialog.contains(active)) || active === document.body || active === null);
+    })).toBe(true);
 
     // One Escape closes ONLY AddLyricsModal, leaving LyricsView open
     await page.keyboard.press('Escape');
@@ -305,5 +316,228 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Open Queue' }).click();
     const queueSearchFont = await page.locator('#queue-search').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(queueSearchFont).toBeGreaterThanOrEqual(16);
+  });
+
+  test('Keyboard containment (check 1): 0 background Tab stops and clean ARIA snapshot across all overlays + Now Playing focus lifecycle', async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Check 1 runs on iphone and pixel'
+    );
+    await loadMobileApp(page);
+
+    const assertZeroBackgroundTabStops = async (
+      overlayLocator: ReturnType<Page['locator']>,
+      label: string,
+      tabs = 10
+    ) => {
+      for (let i = 0; i < tabs; i++) {
+        await page.keyboard.press('Tab');
+        const check = await overlayLocator.evaluate((overlay) => {
+          const active = document.activeElement as HTMLElement | null;
+          const inOverlay = Boolean(active && (overlay === active || overlay.contains(active)));
+          const isBody = active === document.body || active === null;
+          const isFocusGuard = Boolean(active?.hasAttribute('data-base-ui-focus-guard'));
+          const isNextPortal = active?.tagName?.toLowerCase() === 'nextjs-portal';
+          const inBg = Boolean(
+            active &&
+            (active.closest('.mw-content-column') ||
+              active.closest('.mw-player-header') ||
+              active.closest('[data-testid="mobile-mini-player"]') ||
+              active.closest('nav[aria-label="Mobile Navigation"]') ||
+              active.closest('[data-testid="free-tier-notice"]'))
+          );
+          return {
+            inOverlay,
+            isBody,
+            isFocusGuard,
+            isNextPortal,
+            inBg,
+            activeTag: active?.tagName ?? null,
+            activeId: active?.id ?? null,
+            activeClass: active?.className?.toString?.().slice(0, 60) ?? '',
+          };
+        });
+        expect(check.inBg, `${label} leaked Tab #${i + 1} to background (${check.activeTag}#${check.activeId})`).toBe(false);
+        expect(
+          check.inOverlay || check.isBody || check.isFocusGuard,
+          `${label} Tab #${i + 1} landed outside overlay: ${check.activeTag}#${check.activeId} (${check.activeClass}) nextPortal=${check.isNextPortal}`
+        ).toBe(true);
+      }
+
+      await page.keyboard.press('Shift+Tab');
+      const shiftCheck = await overlayLocator.evaluate((overlay) => {
+        const active = document.activeElement as HTMLElement | null;
+        const inOverlay = Boolean(active && (overlay === active || overlay.contains(active)));
+        const isBody = active === document.body || active === null;
+        const isFocusGuard = Boolean(active?.hasAttribute('data-base-ui-focus-guard'));
+        return { inOverlay, isBody, isFocusGuard, activeTag: active?.tagName ?? null };
+      });
+      expect(shiftCheck.inOverlay || shiftCheck.isBody || shiftCheck.isFocusGuard, `${label} Shift+Tab leaked (${shiftCheck.activeTag})`).toBe(true);
+    };
+
+    const assertCleanAriaSnapshot = async (expectedSubstring: string) => {
+      const snap = await page.locator('body').ariaSnapshot();
+      expect(snap).toContain(expectedSubstring);
+      expect(snap).not.toContain('Search songs, artists, playlists');
+      expect(snap).not.toContain('button "More"');
+      expect(snap).not.toContain('Continue Listening');
+    };
+
+    const miniTrigger = page.locator('[data-testid="mobile-mini-player"] button').first();
+    const npPanel = page.locator('.mw-now-playing-panel');
+
+    // 1. More drawer (portal sheet -> AppShellFrame gets inert once settled)
+    await page.getByRole('button', { name: 'More' }).click();
+    const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
+    await expect(moreDialog).toBeVisible();
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
+    ).toBe(true);
+    await assertCleanAriaSnapshot('dialog "Explore & Library"');
+    await assertZeroBackgroundTabStops(moreDialog, 'More drawer', 10);
+
+    // 2. More -> New Playlist -> CreatePlaylistModal
+    await moreDialog.getByRole('button', { name: /New Playlist/i }).click();
+    const createDialog = page.getByRole('dialog', { name: 'CREATE PLAYLIST' });
+    await expect(createDialog).toBeVisible();
+    await expect(page.getByText('Explore & Library')).toHaveCount(0, { timeout: 5_000 });
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
+    ).toBe(true);
+    await assertCleanAriaSnapshot('dialog "CREATE PLAYLIST"');
+    await assertZeroBackgroundTabStops(createDialog, 'CreatePlaylistModal', 8);
+    await page.keyboard.press('Escape');
+    await expect(createDialog).toBeHidden({ timeout: 5_000 });
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
+    ).toBe(false);
+
+    // 3. PlaylistDetail -> EditPlaylistModal & RemovePlaylistModal
+    await page.locator('.mw-content-column').getByRole('button', { name: /My Favorites/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Back to playlists' })).toBeVisible({ timeout: 10_000 });
+
+    await page.getByRole('button', { name: 'Edit Playlist' }).click();
+    const editDialog = page.getByRole('dialog', { name: 'EDIT PLAYLIST' });
+    await expect(editDialog).toBeVisible();
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
+    ).toBe(true);
+    await assertCleanAriaSnapshot('dialog "EDIT PLAYLIST"');
+    await assertZeroBackgroundTabStops(editDialog, 'EditPlaylistModal', 8);
+    await page.keyboard.press('Escape');
+    await expect(editDialog).toBeHidden({ timeout: 5_000 });
+
+    await page.getByRole('button', { name: 'Delete Playlist' }).click();
+    const removeDialog = page.getByRole('dialog', { name: 'REMOVE PLAYLIST?' });
+    await expect(removeDialog).toBeVisible();
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
+    ).toBe(true);
+    await assertCleanAriaSnapshot('dialog "REMOVE PLAYLIST?"');
+    await assertZeroBackgroundTabStops(removeDialog, 'RemovePlaylistModal', 6);
+    await page.keyboard.press('Escape');
+    await expect(removeDialog).toBeHidden({ timeout: 5_000 });
+
+    await page.getByRole('button', { name: 'Back to playlists' }).click();
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
+
+    // 4. Now Playing: inert on .mw-content-column + bars once settled, focus moves in and returns to mini-player on close
+    await miniTrigger.click();
+    await expect(npPanel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+    await expect(page.locator('.mw-content-column')).toHaveAttribute('inert', '');
+    await expect(page.locator('.mw-player-header')).toHaveAttribute('inert', '');
+    await expect(page.locator('[data-testid="mobile-mini-player"]')).toHaveAttribute('inert', '');
+    await expect(page.locator('nav[aria-label="Mobile Navigation"]')).toHaveAttribute('inert', '');
+    await expect.poll(() =>
+      page.evaluate(() => {
+        const panel = document.querySelector('.mw-now-playing-panel');
+        return Boolean(panel && (document.activeElement === panel || panel.contains(document.activeElement)));
+      })
+    ).toBe(true);
+    await assertCleanAriaSnapshot('dialog "Now Playing"');
+    await assertZeroBackgroundTabStops(npPanel, 'Now Playing', 14);
+
+    // 5. QueueModal & nested AddToPlaylistModal over Now Playing
+    await npPanel.getByRole('button', { name: 'Open Queue' }).click();
+    const queueDialog = page.getByRole('dialog', { name: /Playback Queue/i });
+    await expect(queueDialog).toBeVisible();
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.querySelector('.mw-now-playing-panel')?.closest('[inert]')))
+    ).toBe(true);
+    await assertCleanAriaSnapshot('dialog "Playback Queue');
+    await assertZeroBackgroundTabStops(queueDialog, 'QueueModal', 10);
+
+    await queueDialog.getByRole('button', { name: /Recently Played/i }).click();
+    await queueDialog.getByRole('button', { name: /Add .* to playlist/i }).first().click();
+    const nestedAddDialog = page.getByRole('dialog', { name: 'ADD TO PLAYLIST' });
+    await expect(nestedAddDialog).toBeVisible();
+    await expect.poll(() =>
+      nestedAddDialog.evaluate((el) => el === document.activeElement || el.contains(document.activeElement))
+    ).toBe(true);
+    await assertCleanAriaSnapshot('dialog "ADD TO PLAYLIST"');
+    await assertZeroBackgroundTabStops(nestedAddDialog, 'Nested AddToPlaylistModal', 8);
+
+    await page.keyboard.press('Escape');
+    await expect(nestedAddDialog).toBeHidden({ timeout: 5_000 });
+    await page.keyboard.press('Escape');
+    await expect(queueDialog).toBeHidden({ timeout: 5_000 });
+    await expect(npPanel).toHaveAttribute('data-sheet-state', 'open');
+
+    // 6. MemoryEditorModal over Now Playing
+    await npPanel.getByRole('button', { name: 'Track options' }).click();
+    await page.getByRole('menuitem', { name: 'Add memory' }).click();
+    const memoryDialog = page.getByRole('dialog', { name: /ADD MEMORY|EDIT MEMORY/i });
+    await expect(memoryDialog).toBeVisible();
+    await expect.poll(() =>
+      page.evaluate(() => Boolean(document.querySelector('.mw-now-playing-panel')?.closest('[inert]')))
+    ).toBe(true);
+    await assertCleanAriaSnapshot('MEMORY');
+    await assertZeroBackgroundTabStops(memoryDialog, 'MemoryEditorModal', 8);
+    await page.keyboard.press('Escape');
+    await expect(memoryDialog).toBeHidden({ timeout: 5_000 });
+
+    // 7. LyricsView over Now Playing -> AddLyricsModal & SyncOffsetControl secret modal
+    await page.evaluate(() => window.localStorage.setItem('arh_edit_mode', 'true'));
+    await npPanel.getByRole('button', { name: 'Toggle Lyrics' }).click();
+    await expect(page.locator('.lyrics-container')).toBeVisible();
+    await expect(npPanel).toHaveAttribute('inert', '');
+    await assertCleanAriaSnapshot('Close Lyrics');
+    await assertZeroBackgroundTabStops(page.locator('[aria-label="Lyrics"]'), 'LyricsView', 8);
+
+    const editBtn = page.getByRole('button', { name: /EDIT MODE/i });
+    if (!(await editBtn.textContent())?.includes('ON')) {
+      await editBtn.click();
+    }
+    const saveOffsetBtn = page.getByRole('button', { name: 'Save', exact: true });
+    if (await saveOffsetBtn.isVisible().catch(() => false)) {
+      await saveOffsetBtn.click();
+      const secretDialog = page.getByRole('dialog', { name: /ADMIN SECRET/i });
+      await expect(secretDialog).toBeVisible();
+      await expect.poll(() =>
+        page.evaluate(() => Boolean(document.querySelector('[aria-label="Lyrics"]')?.closest('[inert]')))
+      ).toBe(true);
+      await assertCleanAriaSnapshot('ADMIN SECRET');
+      await assertZeroBackgroundTabStops(secretDialog, 'SyncOffsetControl Modal', 6);
+      await page.keyboard.press('Escape');
+      await expect(secretDialog).toBeHidden({ timeout: 5_000 });
+    }
+
+    // Close Lyrics -> returns to Now Playing -> close Now Playing -> returns focus to mini-player
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.lyrics-container')).toBeHidden({ timeout: 5_000 });
+    await expect(npPanel).not.toHaveAttribute('inert', '');
+
+    await npPanel.getByRole('button', { name: 'Minimize Now Playing' }).click();
+    await expect(npPanel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('inert', '');
+    await expect(page.locator('[data-testid="mobile-mini-player"]')).not.toHaveAttribute('inert', '');
+    await expect(miniTrigger).toBeFocused();
+
+    // Also verify Escape on Now Playing returns focus to mini-player
+    await miniTrigger.click();
+    await expect(npPanel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+    await page.keyboard.press('Escape');
+    await expect(npPanel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+    await expect(miniTrigger).toBeFocused();
   });
 });

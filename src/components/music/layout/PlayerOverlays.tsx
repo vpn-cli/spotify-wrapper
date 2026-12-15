@@ -7,6 +7,7 @@ import { HEADER_TITLE } from "../textConfig";
 import { SpotifyRestingBanner } from "../SpotifyRestingBanner";
 import { FreeTierNotice } from "../FreeTierNotice";
 import { sfx } from "@/lib/audio";
+import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 
 export interface PlayerOverlaysProps {
   isReconnecting: boolean;
@@ -31,6 +32,8 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
   onResetSession = logoutSpotify,
   onGoHome,
 }: PlayerOverlaysProps) {
+  const isChromeInert = useIsChromeInert();
+  const isChromeHidden = useIsChromeHidden();
   const [isLocalhost, setIsLocalhost] = React.useState(false);
 
   React.useEffect(() => {
@@ -49,11 +52,15 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
   return (
     <>
       <SpotifyRestingBanner />
-      <FreeTierNotice />
+      <FreeTierNotice isInert={isChromeInert} isHidden={isChromeHidden} />
 
       {/* Inline Reconnecting Notice / Recovery Error Banner */}
       {(isReconnecting || recoveryError) && (
-        <div className="absolute top-[calc(4rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-(--z-banner) flex items-center justify-center pointer-events-none transition-all duration-300">
+        <div
+          inert={isChromeInert ? true : undefined}
+          aria-hidden={isChromeHidden ? true : undefined}
+          className="absolute top-[calc(4rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-(--z-banner) flex items-center justify-center pointer-events-none transition-all duration-300"
+        >
           {isReconnecting && (
             <div className="pointer-events-auto bg-[#1DB954] text-white px-4 py-2 rounded-full font-pixel text-caption flex items-center gap-2 shadow-[0_4px_12px_rgba(29,185,84,0.4)] border border-white/20 animate-pulse">
               <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />

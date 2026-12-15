@@ -6,6 +6,7 @@ import { InstallAppButton } from "./InstallAppButton";
 import { useMusicView } from "../hooks/useMusicView";
 import { StickerIcon } from "../StickerIcon";
 import { HEADER_TITLE } from "../textConfig";
+import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 
 export interface PlayerHeaderProps {
   onGoHome?: () => void;
@@ -23,6 +24,10 @@ export const PlayerHeader = React.memo(function PlayerHeader({
   isInert = false,
 }: PlayerHeaderProps) {
   const { switchToWidget } = useMusicView();
+  const isChromeInert = useIsChromeInert();
+  const isChromeHidden = useIsChromeHidden();
+  const resolvedInert = isInert || isChromeInert;
+  const resolvedHidden = isInert || isChromeHidden;
   const [isStandalone, setIsStandalone] = React.useState(false);
 
   React.useEffect(() => {
@@ -39,8 +44,8 @@ export const PlayerHeader = React.memo(function PlayerHeader({
   }, []);
   return (
     <div
-      inert={isInert ? true : undefined}
-      aria-hidden={isInert ? true : undefined}
+      inert={resolvedInert ? true : undefined}
+      aria-hidden={resolvedHidden ? true : undefined}
       className="mw-player-header relative z-(--z-chrome) flex h-[calc(3.5rem+env(safe-area-inset-top))] border-b-2 border-[var(--color-muted)] items-center px-3 sm:px-4 gap-2 sm:gap-3 justify-between shrink-0 bg-[var(--color-bg)]/95 backdrop-blur pt-[env(safe-area-inset-top)]"
     >
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">

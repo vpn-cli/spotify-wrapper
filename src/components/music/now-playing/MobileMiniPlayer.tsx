@@ -5,6 +5,7 @@ import React, { memo, useEffect, useRef, useState } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { pickImage } from "@/lib/spotify/images";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
+import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 import { LikeButton } from "../LikeButton";
 import { MusicNoteIcon, PlayIcon, PauseIcon } from "../icons";
 
@@ -15,6 +16,7 @@ export interface MobileMiniPlayerProps {
   toggleSaveTrack: () => Promise<void>;
   getPositionMs: () => number;
   coverRef?: React.RefObject<HTMLDivElement | null>;
+  triggerRef?: React.RefObject<HTMLButtonElement | null>;
   isCoverHidden?: boolean;
   isInert?: boolean;
 }
@@ -26,9 +28,14 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
   toggleSaveTrack,
   getPositionMs,
   coverRef,
+  triggerRef,
   isCoverHidden = false,
   isInert = false,
 }: MobileMiniPlayerProps) {
+  const isChromeInert = useIsChromeInert();
+  const isChromeHidden = useIsChromeHidden();
+  const resolvedInert = isInert || isChromeInert;
+  const resolvedHidden = isInert || isChromeHidden;
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
   const duration = useSpotifyPlayerStore((s) => s.duration);
@@ -81,8 +88,8 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
     <div
       ref={containerRef}
       data-testid="mobile-mini-player"
-      inert={isInert ? true : undefined}
-      aria-hidden={isInert ? true : undefined}
+      inert={resolvedInert ? true : undefined}
+      aria-hidden={resolvedHidden ? true : undefined}
       className="lg:hidden shrink-0 px-2.5 pb-2 pt-1 bg-transparent z-(--z-chrome)"
     >
       <div className="relative overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-white/95 backdrop-blur-md shadow-[0_6px_20px_rgba(32,35,63,0.12)] flex items-center gap-2 pr-2">
@@ -102,6 +109,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
 
         {/* Expand area */}
         <button
+          ref={triggerRef}
           type="button"
           onClick={onOpen}
           aria-label={

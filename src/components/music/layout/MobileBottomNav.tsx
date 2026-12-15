@@ -10,6 +10,7 @@ import { PlusIcon, ChevronRightIcon } from "../icons";
 import { MusicNavTab } from "./PlayerSidebar";
 import { ResponsiveSheet, preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
+import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 
 export interface MobileBottomNavProps {
   activeTab: string;
@@ -42,6 +43,10 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
   onLogout = logoutSpotify,
   isInert = false,
 }: MobileBottomNavProps) {
+  const isChromeInert = useIsChromeInert();
+  const isChromeHidden = useIsChromeHidden();
+  const resolvedInert = isInert || isChromeInert;
+  const resolvedHidden = isInert || isChromeHidden;
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
@@ -193,8 +198,8 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       <nav
         ref={navRef}
         aria-label="Mobile Navigation"
-        inert={isInert ? true : undefined}
-        aria-hidden={isInert ? true : undefined}
+        inert={resolvedInert ? true : undefined}
+        aria-hidden={resolvedHidden ? true : undefined}
         className="lg:hidden shrink-0 border-t-2 border-[var(--color-muted)] bg-[var(--color-bg)]/95 backdrop-blur-md px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-(--z-chrome)"
       >
         <div className="grid grid-cols-5 gap-1">

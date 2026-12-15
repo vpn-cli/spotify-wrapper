@@ -45,7 +45,9 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   OverlayStackProvider,
   useIsAppShellHidden,
+  useIsAppShellInert,
   useIsBackgroundLocked,
+  useIsContentInert,
   useOverlayActions,
 } from "@/context/OverlayStackContext";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
@@ -62,8 +64,10 @@ export interface SpotifyPlayerUIProps {
 
 function AppShellFrame({ children }: { children: React.ReactNode }) {
   const isAppShellHidden = useIsAppShellHidden();
+  const isAppShellInert = useIsAppShellInert();
   return (
     <div
+      inert={isAppShellInert ? true : undefined}
       aria-hidden={isAppShellHidden ? true : undefined}
       className="w-full h-[100dvh] flex flex-col text-[var(--color-dark)] font-sans relative overflow-hidden"
     >
@@ -82,10 +86,12 @@ function LockedContentColumn({
   children: React.ReactNode;
 }) {
   const isBackgroundLocked = useIsBackgroundLocked();
+  const isContentInert = useIsContentInert();
   const isContentLocked = forceLocked || isBackgroundLocked;
   return (
     <div
       ref={columnRef}
+      inert={isContentInert ? true : undefined}
       aria-hidden={isContentLocked ? true : undefined}
       style={isContentLocked ? LOCKED_CONTENT_STYLE : undefined}
       className="mw-content-column flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]"
@@ -129,6 +135,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const progressBarRef = useRef<ProgressBarHandle>(null);
   const lyricsViewRef = useRef<LyricsViewHandle | null>(null);
   const miniCoverRef = useRef<HTMLDivElement | null>(null);
+  const miniTriggerRef = useRef<HTMLButtonElement | null>(null);
   const prepareMobileOpenRef = useRef<(() => void) | null>(null);
   const contentColumnRef = useRef<HTMLDivElement | null>(null);
 
@@ -138,7 +145,6 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
   const [isSheetSettledOpen, setIsSheetSettledOpen] = useState(false);
   const isMobile = useIsMobile();
-  const isMobileSheetBlocking = isMobile && isSheetSettledOpen;
   const shouldPauseAmbient = isMobile && (isSheetSettledOpen || showLyrics);
 
   useEffect(() => {
@@ -338,7 +344,6 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
         <PlayerHeader
           onGoHome={onGoHome} searchQuery={globalSearch}
           onSearchChange={handleSearchChange} onClearSearch={handleClearSearch}
-          isInert={isMobileSheetBlocking}
         />
 
         {/* Main Body */}
@@ -349,7 +354,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           />
 
           {/* Main Content Area */}
-          <LockedContentColumn columnRef={contentColumnRef} forceLocked={isMobileSheetBlocking}>
+          <LockedContentColumn columnRef={contentColumnRef} forceLocked={false}>
             <div
               key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
               className={`${skipTransition ? '' : 'mw-view-enter '}flex flex-col gap-6 flex-1 min-h-0`}
@@ -476,6 +481,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
             isMobileOpen={isMobilePlayerOpen}
             onMobileClose={handleCloseMobilePlayer}
             miniCoverRef={miniCoverRef}
+            miniTriggerRef={miniTriggerRef}
             prepareOpenRef={prepareMobileOpenRef}
             onSheetSettledOpenChange={setIsSheetSettledOpen}
           />
@@ -505,14 +511,13 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           toggleSaveTrack={toggleSaveTrack}
           getPositionMs={getPositionMs}
           coverRef={miniCoverRef}
-          isInert={isMobileSheetBlocking}
+          triggerRef={miniTriggerRef}
         />
         <MobileBottomNav
           activeTab={highlightedTab ?? ""}
           onNavigate={navigate}
           onOpenPlaylist={openPlaylist}
           onCreatePlaylist={handleCreatePlaylist}
-          isInert={isMobileSheetBlocking}
         />
 
         <MusicModalsHost

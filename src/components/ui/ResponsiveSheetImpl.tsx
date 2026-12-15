@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useCallback, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Drawer, type DrawerPopup, type DrawerRoot } from "@base-ui/react/drawer";
 import { Dialog, type DialogPopup, type DialogRoot } from "@base-ui/react/dialog";
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
-import { useOverlayLayer } from "@/context/OverlayStackContext";
+import { useIsLayerCovered, useOverlayLayer } from "@/context/OverlayStackContext";
 import { CloseIcon } from "@/components/music/icons";
 import type { ResponsiveSheetProps } from "./ResponsiveSheet";
 
@@ -52,21 +52,51 @@ export function ResponsiveSheetImpl({
   const isDrawer = useIsBelowBreakpoint(breakpoint);
   const sheetId = useId();
   const popupRef = useRef<HTMLDivElement>(null);
+  const isLayerCovered = useIsLayerCovered(sheetId);
 
   const [prevOpen, setPrevOpen] = useState(open);
   const [isExiting, setIsExiting] = useState(false);
+  const [isSettledOpen, setIsSettledOpen] = useState(false);
+  const openedAtRef = useRef<number>(open ? performance.now() : 0);
+  const settleFrameRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+
+  const clearPendingSettle = useCallback(() => {
+    if (settleFrameRef.current !== null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(settleFrameRef.current);
+      settleFrameRef.current = null;
+    }
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return clearPendingSettle;
+  }, [clearPendingSettle]);
 
   if (open !== prevOpen) {
     setPrevOpen(open);
     setIsExiting(!open);
+    if (open) {
+      openedAtRef.current = performance.now();
+    }
   }
+
+  useEffect(() => {
+    if (!open) {
+      clearPendingSettle();
+    }
+  }, [open, clearPendingSettle]);
 
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
 
   useOverlayLayer(sheetId, open, {
     lockBackground: open || isExiting,
-    hideAppShell: open,
+    hideAppShell: open || isExiting,
+    inertAppShell: isSettledOpen,
     useCloseWatcher: open && !isDrawer,
     dismissible,
     onClose: () => onOpenChangeRef.current(false),
@@ -96,12 +126,30 @@ export function ResponsiveSheetImpl({
 
   const handleOpenChangeComplete = useCallback(
     (nextOpen: boolean) => {
-      if (!nextOpen) {
+      if (nextOpen) {
+        const elapsed = performance.now() - openedAtRef.current;
+        if (elapsed >= 100 || typeof requestAnimationFrame !== "function") {
+          setIsSettledOpen(true);
+        } else {
+          // When mounted already open (0ms CSS transition), wait until after frame 1 paints
+          // so inert style recalc never lands on tap-to-first-frame.
+          clearPendingSettle();
+          settleFrameRef.current = requestAnimationFrame(() => {
+            settleFrameRef.current = null;
+            settleTimerRef.current = window.setTimeout(() => {
+              settleTimerRef.current = null;
+              setIsSettledOpen(true);
+            }, 0);
+          });
+        }
+      } else {
+        clearPendingSettle();
         setIsExiting(false);
+        setIsSettledOpen(false);
       }
       onOpenChangeComplete?.(nextOpen);
     },
-    [onOpenChangeComplete]
+    [clearPendingSettle, onOpenChangeComplete]
   );
 
   const resolvedInitialFocus = initialFocusNonTouch
@@ -123,6 +171,7 @@ export function ResponsiveSheetImpl({
           className={`fixed inset-0 min-h-dvh touch-none ${zClass} ${backdropClassName} opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:duration-[150ms] motion-reduce:ease-linear`}
         />
         <Drawer.Viewport
+          inert={isExiting || isLayerCovered ? true : undefined}
           className={`fixed inset-0 ${zClass} flex items-end justify-center touch-none overscroll-none ${
             hasSnapPoints ? "[--bleed:3rem]" : ""
           }`}
@@ -237,7 +286,10 @@ export function ResponsiveSheetImpl({
         <Dialog.Backdrop
           className={`fixed inset-0 min-h-dvh touch-none ${zClass} ${backdropClassName} transition-opacity duration-[250ms] ${SHEET_EASE} data-[ending-style]:duration-[200ms] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:duration-[150ms] motion-reduce:ease-linear`}
         />
-        <Dialog.Viewport className={`fixed inset-0 ${zClass} flex items-center justify-center p-4 overflow-y-auto`}>
+        <Dialog.Viewport
+          inert={isExiting || isLayerCovered ? true : undefined}
+          className={`fixed inset-0 ${zClass} flex items-center justify-center p-4 overflow-y-auto`}
+        >
           <Dialog.Popup
             ref={popupRef}
             initialFocus={resolvedInitialFocus as DialogPopup.Props["initialFocus"]}
