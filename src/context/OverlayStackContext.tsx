@@ -8,9 +8,31 @@ import React, {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
+  useSyncExternalStore,
 } from "react";
 import { createCloseWatcherRegistry, type CloseWatcherOptions } from "@/lib/closeWatcher";
+
+interface OverlayStackSnapshot {
+  stack: readonly string[];
+  lockedIds: readonly string[];
+  appShellHiddenIds: readonly string[];
+}
+
+interface OverlayStackActionsValue {
+  pushLayer: (id: string) => void;
+  removeLayer: (id: string) => void;
+  isTopLayer: (id: string) => boolean;
+  setLayerLock: (id: string, locked: boolean) => void;
+  setAppShellHidden: (id: string, hidden: boolean) => void;
+  registerCloseWatcher: (id: string, onClose: () => void, options?: CloseWatcherOptions) => void;
+  unregisterCloseWatcher: (id: string) => void;
+  updateCloseWatcher: (
+    id: string,
+    options: { onClose?: () => void; dismissible?: boolean }
+  ) => void;
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => OverlayStackSnapshot;
+}
 
 interface OverlayStackContextValue {
   stack: readonly string[];
@@ -29,32 +51,41 @@ interface OverlayStackContextValue {
   ) => void;
 }
 
+const EMPTY_SNAPSHOT: OverlayStackSnapshot = {
+  stack: [],
+  lockedIds: [],
+  appShellHiddenIds: [],
+};
+
+const NOOP_UNSUBSCRIBE = () => {};
+const SERVER_EMPTY_SNAPSHOT = () => EMPTY_SNAPSHOT;
+const SERVER_FALSE = () => false;
+
 const fallbackCloseWatchers = createCloseWatcherRegistry();
 
-const NOOP_CONTEXT: OverlayStackContextValue = {
-  stack: [],
+const NOOP_ACTIONS: OverlayStackActionsValue = {
   pushLayer: () => {},
   removeLayer: () => {},
   isTopLayer: () => true,
   setLayerLock: () => {},
-  isBackgroundLocked: false,
   setAppShellHidden: () => {},
-  isAppShellHidden: false,
   registerCloseWatcher: (id, onClose, options) =>
     fallbackCloseWatchers.register(id, onClose, options),
   unregisterCloseWatcher: (id) => fallbackCloseWatchers.unregister(id),
   updateCloseWatcher: (id, options) => fallbackCloseWatchers.update(id, options),
+  subscribe: () => NOOP_UNSUBSCRIBE,
+  getSnapshot: SERVER_EMPTY_SNAPSHOT,
 };
 
-const OverlayStackContext = createContext<OverlayStackContextValue>(NOOP_CONTEXT);
+const OverlayStackActionsContext = createContext<OverlayStackActionsValue>(NOOP_ACTIONS);
 
 export function OverlayStackProvider({ children }: { children: React.ReactNode }) {
-  const [stack, setStack] = useState<string[]>([]);
-  const stackRef = useRef<string[]>(stack);
-  stackRef.current = stack;
+  const snapshotRef = useRef<OverlayStackSnapshot>(EMPTY_SNAPSHOT);
+  const listenersRef = useRef<Set<() => void> | null>(null);
+  if (!listenersRef.current) {
+    listenersRef.current = new Set();
+  }
 
-  const [lockedIds, setLockedIds] = useState<string[]>([]);
-  const [appShellHiddenIds, setAppShellHiddenIds] = useState<string[]>([]);
   const closeWatchersRef = useRef<ReturnType<typeof createCloseWatcherRegistry> | null>(null);
   if (!closeWatchersRef.current) {
     closeWatchersRef.current = createCloseWatcherRegistry();
@@ -67,96 +98,148 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
     };
   }, []);
 
-  const pushLayer = useCallback((id: string) => {
-    setStack((prev) => {
-      if (prev[prev.length - 1] === id) return prev;
-      const filtered = prev.filter((item) => item !== id);
-      return [...filtered, id];
-    });
+  const value = useMemo<OverlayStackActionsValue>(() => {
+    const emit = () => {
+      listenersRef.current?.forEach((listener) => listener());
+    };
+
+    return {
+      pushLayer: (id: string) => {
+        const prev = snapshotRef.current;
+        if (prev.stack[prev.stack.length - 1] === id) return;
+        const filtered = prev.stack.filter((item) => item !== id);
+        snapshotRef.current = {
+          ...prev,
+          stack: [...filtered, id],
+        };
+        emit();
+      },
+      removeLayer: (id: string) => {
+        const prev = snapshotRef.current;
+        if (!prev.stack.includes(id)) return;
+        snapshotRef.current = {
+          ...prev,
+          stack: prev.stack.filter((item) => item !== id),
+        };
+        emit();
+      },
+      isTopLayer: (id: string) => {
+        const current = snapshotRef.current.stack;
+        return current.length === 0 || current[current.length - 1] === id;
+      },
+      setLayerLock: (id: string, locked: boolean) => {
+        const prev = snapshotRef.current;
+        const has = prev.lockedIds.includes(id);
+        if (locked && !has) {
+          snapshotRef.current = {
+            ...prev,
+            lockedIds: [...prev.lockedIds, id],
+          };
+          emit();
+        } else if (!locked && has) {
+          snapshotRef.current = {
+            ...prev,
+            lockedIds: prev.lockedIds.filter((item) => item !== id),
+          };
+          emit();
+        }
+      },
+      setAppShellHidden: (id: string, hidden: boolean) => {
+        const prev = snapshotRef.current;
+        const has = prev.appShellHiddenIds.includes(id);
+        if (hidden && !has) {
+          snapshotRef.current = {
+            ...prev,
+            appShellHiddenIds: [...prev.appShellHiddenIds, id],
+          };
+          emit();
+        } else if (!hidden && has) {
+          snapshotRef.current = {
+            ...prev,
+            appShellHiddenIds: prev.appShellHiddenIds.filter((item) => item !== id),
+          };
+          emit();
+        }
+      },
+      registerCloseWatcher: (id: string, onClose: () => void, options?: CloseWatcherOptions) => {
+        closeWatchersRef.current?.register(id, onClose, options);
+      },
+      unregisterCloseWatcher: (id: string) => {
+        closeWatchersRef.current?.unregister(id);
+      },
+      updateCloseWatcher: (
+        id: string,
+        options: { onClose?: () => void; dismissible?: boolean }
+      ) => {
+        closeWatchersRef.current?.update(id, options);
+      },
+      subscribe: (listener: () => void) => {
+        const listeners = listenersRef.current;
+        listeners?.add(listener);
+        return () => {
+          listeners?.delete(listener);
+        };
+      },
+      getSnapshot: () => snapshotRef.current,
+    };
   }, []);
 
-  const removeLayer = useCallback((id: string) => {
-    setStack((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : prev));
-  }, []);
-
-  const isTopLayer = useCallback((id: string) => {
-    const current = stackRef.current;
-    return current.length === 0 || current[current.length - 1] === id;
-  }, []);
-
-  const setLayerLock = useCallback((id: string, locked: boolean) => {
-    setLockedIds((prev) => {
-      const has = prev.includes(id);
-      if (locked && !has) return [...prev, id];
-      if (!locked && has) return prev.filter((item) => item !== id);
-      return prev;
-    });
-  }, []);
-
-  const setAppShellHidden = useCallback((id: string, hidden: boolean) => {
-    setAppShellHiddenIds((prev) => {
-      const has = prev.includes(id);
-      if (hidden && !has) return [...prev, id];
-      if (!hidden && has) return prev.filter((item) => item !== id);
-      return prev;
-    });
-  }, []);
-
-  const registerCloseWatcher = useCallback(
-    (id: string, onClose: () => void, options?: CloseWatcherOptions) => {
-      closeWatchersRef.current?.register(id, onClose, options);
-    },
-    []
+  return (
+    <OverlayStackActionsContext.Provider value={value}>
+      {children}
+    </OverlayStackActionsContext.Provider>
   );
+}
 
-  const unregisterCloseWatcher = useCallback((id: string) => {
-    closeWatchersRef.current?.unregister(id);
-  }, []);
+/** Stable overlay stack actions that never trigger re-renders on stack changes. */
+export function useOverlayActions(): OverlayStackActionsValue {
+  return useContext(OverlayStackActionsContext);
+}
 
-  const updateCloseWatcher = useCallback(
-    (id: string, options: { onClose?: () => void; dismissible?: boolean }) => {
-      closeWatchersRef.current?.update(id, options);
-    },
-    []
+/** Subscribes only to whether any overlay layer currently locks background scrolling/hiddenness. */
+export function useIsBackgroundLocked(): boolean {
+  const { subscribe, getSnapshot } = useContext(OverlayStackActionsContext);
+  return useSyncExternalStore(
+    subscribe,
+    () => getSnapshot().lockedIds.length > 0,
+    SERVER_FALSE
   );
+}
 
-  const isBackgroundLocked = lockedIds.length > 0;
-  const isAppShellHidden = appShellHiddenIds.length > 0;
-
-  const value = useMemo<OverlayStackContextValue>(
-    () => ({
-      stack,
-      pushLayer,
-      removeLayer,
-      isTopLayer,
-      setLayerLock,
-      isBackgroundLocked,
-      setAppShellHidden,
-      isAppShellHidden,
-      registerCloseWatcher,
-      unregisterCloseWatcher,
-      updateCloseWatcher,
-    }),
-    [
-      stack,
-      pushLayer,
-      removeLayer,
-      isTopLayer,
-      setLayerLock,
-      isBackgroundLocked,
-      setAppShellHidden,
-      isAppShellHidden,
-      registerCloseWatcher,
-      unregisterCloseWatcher,
-      updateCloseWatcher,
-    ]
+/** Subscribes only to whether a portal overlay is currently open above the app shell. */
+export function useIsAppShellHidden(): boolean {
+  const { subscribe, getSnapshot } = useContext(OverlayStackActionsContext);
+  return useSyncExternalStore(
+    subscribe,
+    () => getSnapshot().appShellHiddenIds.length > 0,
+    SERVER_FALSE
   );
-
-  return <OverlayStackContext.Provider value={value}>{children}</OverlayStackContext.Provider>;
 }
 
 export function useOverlayStack(): OverlayStackContextValue {
-  return useContext(OverlayStackContext);
+  const actions = useContext(OverlayStackActionsContext);
+  const snapshot = useSyncExternalStore(
+    actions.subscribe,
+    actions.getSnapshot,
+    SERVER_EMPTY_SNAPSHOT
+  );
+
+  return useMemo<OverlayStackContextValue>(
+    () => ({
+      stack: snapshot.stack,
+      pushLayer: actions.pushLayer,
+      removeLayer: actions.removeLayer,
+      isTopLayer: actions.isTopLayer,
+      setLayerLock: actions.setLayerLock,
+      isBackgroundLocked: snapshot.lockedIds.length > 0,
+      setAppShellHidden: actions.setAppShellHidden,
+      isAppShellHidden: snapshot.appShellHiddenIds.length > 0,
+      registerCloseWatcher: actions.registerCloseWatcher,
+      unregisterCloseWatcher: actions.unregisterCloseWatcher,
+      updateCloseWatcher: actions.updateCloseWatcher,
+    }),
+    [actions, snapshot]
+  );
 }
 
 export interface UseOverlayLayerOptions {
@@ -190,7 +273,7 @@ export function useOverlayLayer(
     registerCloseWatcher,
     unregisterCloseWatcher,
     updateCloseWatcher,
-  } = useOverlayStack();
+  } = useOverlayActions();
   const lockBackground = options?.lockBackground ?? active;
   const hideAppShell = options?.hideAppShell ?? false;
   const useCloseWatcher = options?.useCloseWatcher ?? false;

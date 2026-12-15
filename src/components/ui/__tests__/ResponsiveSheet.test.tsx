@@ -119,8 +119,9 @@ describe("ResponsiveSheet, useRetainedValue, and OverlayStackContext", () => {
 
   it("tracks top layer and background lock in OverlayStackContext", () => {
     function LayerProbe({ id, active }: { id: string; active: boolean }) {
-      const { isTopLayer } = useOverlayLayer(id, active);
-      return <span data-testid={`top-${id}`}>{String(isTopLayer())}</span>;
+      useOverlayLayer(id, active);
+      const { isTopLayer } = useOverlayStack();
+      return <span data-testid={`top-${id}`}>{String(isTopLayer(id))}</span>;
     }
 
     function StackProbe() {

@@ -44,7 +44,12 @@ import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
 import { usePlayerStateSync } from "./hooks/usePlayerStateSync";
 import { useMusicNavigation, TabType } from "./hooks/useMusicNavigation";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { OverlayStackProvider, useOverlayStack } from "@/context/OverlayStackContext";
+import {
+  OverlayStackProvider,
+  useIsAppShellHidden,
+  useIsBackgroundLocked,
+  useOverlayActions,
+} from "@/context/OverlayStackContext";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 
 const LOCKED_CONTENT_STYLE: React.CSSProperties = {
@@ -57,16 +62,53 @@ export interface SpotifyPlayerUIProps {
   onAmbientPausedChange?: (paused: boolean) => void;
 }
 
+function AppShellFrame({ children }: { children: React.ReactNode }) {
+  const isAppShellHidden = useIsAppShellHidden();
+  return (
+    <div
+      aria-hidden={isAppShellHidden ? true : undefined}
+      className="w-full h-[100dvh] flex flex-col text-[var(--color-dark)] font-sans relative overflow-hidden"
+    >
+      {children}
+    </div>
+  );
+}
+
+function LockedContentColumn({
+  columnRef,
+  forceLocked,
+  children,
+}: {
+  columnRef: React.RefObject<HTMLDivElement | null>;
+  forceLocked: boolean;
+  children: React.ReactNode;
+}) {
+  const isBackgroundLocked = useIsBackgroundLocked();
+  const isContentLocked = forceLocked || isBackgroundLocked;
+  return (
+    <div
+      ref={columnRef}
+      aria-hidden={isContentLocked ? true : undefined}
+      style={isContentLocked ? LOCKED_CONTENT_STYLE : undefined}
+      className="mw-content-column flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]"
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function SpotifyPlayerUI(props: SpotifyPlayerUIProps) {
   return (
     <OverlayStackProvider>
-      <SpotifyPlayerUIInner {...props} />
+      <AppShellFrame>
+        <SpotifyPlayerUIInner {...props} />
+      </AppShellFrame>
     </OverlayStackProvider>
   );
 }
 
 function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
-  const { isBackgroundLocked, isAppShellHidden, registerCloseWatcher } = useOverlayStack();
+  const { registerCloseWatcher } = useOverlayActions();
   const { data: sessionData, isError: sessionError } = useSpotifySession();
   const token = sessionData?.accessToken || null;
 
@@ -100,7 +142,6 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const [isSheetSettledOpen, setIsSheetSettledOpen] = useState(false);
   const isMobile = useIsMobile();
   const isMobileSheetBlocking = isMobile && isSheetSettledOpen;
-  const isContentLocked = isMobileSheetBlocking || isBackgroundLocked;
   const shouldPauseAmbient = isMobile && (isSheetSettledOpen || showLyrics);
 
   useEffect(() => {
@@ -270,10 +311,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   }, [currentTrack?.id, currentTrack?.name, currentTrack?.artists, currentTrack?.artist, effectiveQueue, queueIndex]);
 
   return (
-    <div
-      aria-hidden={isAppShellHidden ? true : undefined}
-      className="w-full h-[100dvh] flex flex-col text-[var(--color-dark)] font-sans relative overflow-hidden"
-    >
+    <>
       <PaletteBackground currentTrack={currentTrack} effectiveQueue={effectiveQueue} queueIndex={queueIndex} />
 
       <div className="relative z-(--z-content) flex flex-col h-full w-full flex-1 min-h-0">
@@ -297,12 +335,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           />
 
           {/* Main Content Area */}
-          <div
-            ref={contentColumnRef}
-            aria-hidden={isContentLocked ? true : undefined}
-            style={isContentLocked ? LOCKED_CONTENT_STYLE : undefined}
-            className="mw-content-column flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]"
-          >
+          <LockedContentColumn columnRef={contentColumnRef} forceLocked={isMobileSheetBlocking}>
             <div
               key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
               className={`${skipTransition ? '' : 'mw-view-enter '}flex flex-col gap-6 flex-1 min-h-0`}
@@ -413,7 +446,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
               />
             )}
             </div>
-          </div>
+          </LockedContentColumn>
 
           {/* Right Sidebar (Desktop) & Full-Screen Sheet (Mobile) */}
           <NowPlayingPanel
@@ -498,6 +531,6 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           }}
         />
       </div>
-    </div>
+    </>
   );
 }
