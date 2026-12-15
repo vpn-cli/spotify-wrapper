@@ -187,6 +187,11 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     test.skip(testInfo.project.name !== 'desktop', 'Desktop-only baseline');
     const nowPlayingPanel = page.locator('.mw-now-playing-panel');
     await expect(nowPlayingPanel).toBeVisible();
+    await expect(nowPlayingPanel.getByRole('button', { name: 'Queue (4)' })).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(nowPlayingPanel.getByText('No Surprises')).toBeVisible({ timeout: 10_000 });
+    await waitForImages(page);
 
     await expect(page).toHaveScreenshot('desktop-home.png', {
       mask: [
