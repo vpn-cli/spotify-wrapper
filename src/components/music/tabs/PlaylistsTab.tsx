@@ -5,6 +5,7 @@ import { usePlaylists } from "@/hooks/useSpotify";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon } from "../icons";
+import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 
 export interface PlaylistsTabProps {
   onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
@@ -17,6 +18,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
   onCreatePlaylist,
   rateLimitTimer,
 }: PlaylistsTabProps) {
+  const queryClient = useOptionalQueryClient();
   const [playlistSearch, setPlaylistSearch] = useState("");
   const { data: playlists = [], isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError } = usePlaylists({ enabled: true });
 
@@ -76,6 +78,14 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
                   imageSlot={<PlaylistCover images={p.images} size={56} />}
                   imageSize={56}
                   imageShape="rounded"
+                  morphKind="playlist"
+                  morphEntityId={p.id}
+                  morphOrigin="playlists"
+                  morphIndex={idx}
+                  onPointerDown={() => {
+                    const firstUrl = p.images?.[0]?.url || (typeof p.images?.[0] === 'string' ? p.images[0] : null);
+                    prefetchPlaylistDetail(queryClient, p.id, firstUrl);
+                  }}
                   onClick={(e) => onOpenPlaylist(p.id, e?.currentTarget)}
                 />
               );

@@ -169,7 +169,7 @@ export function MemoriesSection({
 
       {/* Scrapbook Grid: one column when narrow, two when wide */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 px-3 sm:px-4">
-        {memoriesWithDecor.map(({ memory, decor }) => {
+        {memoriesWithDecor.map(({ memory, decor }, idx) => {
           const entity = entityMap.get(memory.spotifyUri);
           return (
             <MemoryCard
@@ -178,6 +178,7 @@ export function MemoriesSection({
               entity={entity}
               isLoading={isLoading}
               decor={decor}
+              morphIndex={idx}
               onPlayTrack={onPlayTrack}
               onClickArtist={onClickArtist}
               onClickPlaylist={onClickPlaylist}

@@ -1,16 +1,31 @@
 import React from 'react';
 import { MusicNoteIcon } from './icons';
+import { MorphArtwork } from './motion/MorphArtwork';
+import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
+import { prefetchPlaylistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 
 interface PlaylistCardProps {
   playlist: any;
   onClick: (e?: React.MouseEvent<HTMLButtonElement>) => void;
   onAddMemory?: (playlist: any) => void;
   variant?: 'default' | 'compact';
+  morphOrigin?: string;
+  morphIndex?: number;
 }
 
-export function PlaylistCard({ playlist, onClick, onAddMemory, variant = 'default' }: PlaylistCardProps) {
+export function PlaylistCard({
+  playlist,
+  onClick,
+  onAddMemory,
+  variant = 'default',
+  morphOrigin = 'playlist-card',
+  morphIndex,
+}: PlaylistCardProps) {
+  const queryClient = useOptionalQueryClient();
   const isCompact = variant === 'compact';
   const imgSize = isCompact ? 'w-9 h-9' : 'w-11 h-11';
+  const morphId = makeMorphId('playlist', playlist.id, morphOrigin, morphIndex);
+  const firstCoverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
 
   return (
     <div
@@ -18,23 +33,34 @@ export function PlaylistCard({ playlist, onClick, onAddMemory, variant = 'defaul
     >
       <button
         type="button"
+        onPointerDown={() => {
+          morphStore.setActive(morphId, 'playlist', playlist.id);
+          prefetchPlaylistDetail(queryClient, playlist.id, firstCoverUrl);
+        }}
         onClick={(e) => onClick(e)}
         className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open playlist ${playlist.name}`}
       >
-        {playlist.images && playlist.images.length >= 4 ? (
-          <div className={`${imgSize} rounded-xl shadow-2xs overflow-hidden grid grid-cols-2 grid-rows-2 shrink-0 bg-[var(--color-muted)] border border-[var(--color-muted)]/30`}>
-            {playlist.images.slice(0, 4).map((img: any, i: number) => (
-              <img key={i} src={img.url || img} alt="" className="w-full h-full object-cover" />
-            ))}
-          </div>
-        ) : playlist.images && playlist.images[0] ? (
-          <img src={playlist.images[0].url || playlist.images[0]} alt="" className={`${imgSize} rounded-xl shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30`} />
-        ) : (
-          <div className={`${imgSize} rounded-xl bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/30 flex items-center justify-center shadow-2xs shrink-0 text-[var(--color-dark)]`}>
-            <MusicNoteIcon size={isCompact ? 14 : 16} />
-          </div>
-        )}
+        <MorphArtwork
+          kind="playlist"
+          entityId={playlist.id}
+          morphId={morphId}
+          className={`${imgSize} rounded-xl shadow-2xs overflow-hidden shrink-0 border border-[var(--color-muted)]/30`}
+        >
+          {playlist.images && playlist.images.length >= 4 ? (
+            <div className="w-full h-full grid grid-cols-2 grid-rows-2 bg-[var(--color-muted)]">
+              {playlist.images.slice(0, 4).map((img: any, i: number) => (
+                <img key={i} src={img.url || img} alt="" className="w-full h-full object-cover" />
+              ))}
+            </div>
+          ) : playlist.images && playlist.images[0] ? (
+            <img src={playlist.images[0].url || playlist.images[0]} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full bg-[var(--color-muted)]/20 flex items-center justify-center text-[var(--color-dark)]">
+              <MusicNoteIcon size={isCompact ? 14 : 16} />
+            </div>
+          )}
+        </MorphArtwork>
         <div className="flex-1 overflow-hidden min-w-0 flex flex-col justify-center">
           <div
             className="font-pixel text-body font-bold text-[var(--color-dark)] truncate leading-snug"

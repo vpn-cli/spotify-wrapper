@@ -9,6 +9,11 @@ import {
   startTransition,
   type RefObject,
 } from "react";
+import {
+  morphStore,
+  parseMorphEntityId,
+  parseMorphKind,
+} from "@/lib/motion/morphStore";
 
 export type TabType =
   | "home"
@@ -58,7 +63,18 @@ export interface NavigationEntry {
   selectedArtistId: string | null;
   selectedVibeId: string | null;
   sourceElement: HTMLElement | null;
+  morphId: string | null;
   scrollTop: number;
+}
+
+function extractMorphId(sourceElement?: HTMLElement | null): string | null {
+  if (!sourceElement) return null;
+  const own = sourceElement.getAttribute("data-morph-id");
+  if (own) return own;
+  const nested = sourceElement.querySelector("[data-morph-id]");
+  if (nested) return nested.getAttribute("data-morph-id");
+  const ancestor = sourceElement.closest("[data-morph-id]");
+  return ancestor ? ancestor.getAttribute("data-morph-id") : null;
 }
 
 interface NavState {
@@ -84,6 +100,7 @@ function createRootEntry(tab: StackRootKey): NavigationEntry {
     selectedArtistId: null,
     selectedVibeId: null,
     sourceElement: null,
+    morphId: null,
     scrollTop: 0,
   };
 }
@@ -254,6 +271,20 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
         (event as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition
       );
 
+      if (hasUAVisualTransition) {
+        morphStore.clear();
+      } else {
+        const snapshot = navStateRef.current;
+        const firstPopped = popped[0];
+        if (firstPopped && firstPopped.kind === "detail") {
+          const poppedStack = snapshot.stacks[firstPopped.root];
+          const poppedEntry = poppedStack[poppedStack.length - 1];
+          morphStore.setActiveByMorphId(poppedEntry?.morphId ?? null);
+        } else {
+          morphStore.clear();
+        }
+      }
+
       const applyPop = () => {
         setNavState((prev) => {
           let nextRoot = prev.activeRoot;
@@ -309,6 +340,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     (tab: TabType) => {
       const currentScroll = readScrollTop();
       const prevSnapshot = navStateRef.current;
+      morphStore.clear();
 
       if (isRootTab(tab) && prevSnapshot.activeRoot === tab) {
         if (prevSnapshot.stacks[tab].length > 1) {
@@ -394,6 +426,17 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
       const snapshotTop = snapshotStack[snapshotStack.length - 1];
       if (!isSameEntryView(snapshotTop, entry)) {
         pushBrowserHistory({ kind: "detail", root: snapshot.activeRoot });
+        if (skipTransition) {
+          morphStore.clear();
+        } else if (entry.morphId) {
+          const kind = parseMorphKind(entry.morphId);
+          const entityId = parseMorphEntityId(entry.morphId);
+          if (kind && entityId) {
+            morphStore.ensureActiveSync(entry.morphId, kind, entityId);
+          }
+        } else {
+          morphStore.clear();
+        }
       }
 
       const applyDetail = () => {
@@ -446,6 +489,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           selectedArtistId: null,
           selectedVibeId: null,
           sourceElement: sourceElement ?? null,
+          morphId: extractMorphId(sourceElement),
         },
         currentScroll,
         Boolean(navOptions?.skipTransition)
@@ -470,6 +514,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           selectedArtistId: null,
           selectedVibeId: null,
           sourceElement: sourceElement ?? null,
+          morphId: extractMorphId(sourceElement),
         },
         currentScroll,
         Boolean(navOptions?.skipTransition)
@@ -494,6 +539,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           selectedArtistId: id,
           selectedVibeId: null,
           sourceElement: sourceElement ?? null,
+          morphId: extractMorphId(sourceElement),
         },
         currentScroll,
         Boolean(navOptions?.skipTransition)
@@ -514,6 +560,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           selectedArtistId: null,
           selectedVibeId: id,
           sourceElement: sourceElement ?? null,
+          morphId: extractMorphId(sourceElement),
         },
         currentScroll
       );
@@ -527,6 +574,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
       setGlobalSearch(value);
       const currentScroll = readScrollTop();
       const snapshot = navStateRef.current;
+      morphStore.clear();
 
       if (snapshot.activeRoot !== "search") {
         pushBrowserHistory({
@@ -577,6 +625,9 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     if (snapshotStack.length <= 1) {
       return;
     }
+
+    const poppedEntry = snapshotStack[snapshotStack.length - 1];
+    morphStore.setActiveByMorphId(poppedEntry?.morphId ?? null);
 
     if (enableHistory && typeof window !== "undefined") {
       const mirror = historyStackRef.current;
@@ -642,6 +693,15 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   const highlightedTab: RootTabType | null =
     navState.activeRoot === "search" ? null : navState.activeRoot;
 
+  useEffect(() => {
+    const targetMorphId = currentEntry.morphId;
+    if (morphStore.getSnapshot()?.morphId === targetMorphId) return;
+    const timer = window.setTimeout(() => {
+      morphStore.setActiveByMorphId(targetMorphId);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [currentEntry.morphId, navState.version]);
+
   return {
     activeTab: currentEntry.tab,
     highlightedTab,
@@ -650,6 +710,9 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     selectedArtistId: currentEntry.selectedArtistId,
     selectedVibeId: currentEntry.selectedVibeId,
     currentSourceElement: currentEntry.sourceElement,
+    currentMorphId: currentEntry.morphId,
+    pendingScrollTop: navState.pendingScrollTop,
+    navVersion: navState.version,
     canGoBack: currentStack.length > 1,
     activeStackLength: currentStack.length,
     skipTransition: navState.skipTransition,

@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { formatTime } from './playback/playbackHelpers';
 import { PersonIcon, MusicNoteIcon } from './icons';
+import { MorphArtwork } from './motion/MorphArtwork';
+import { makeMorphId, morphStore, type MorphKind } from '@/lib/motion/morphStore';
 
 export interface MediaRowProps {
   /** Main title of the media item (e.g. track name, artist name, playlist name) */
@@ -27,6 +29,13 @@ export interface MediaRowProps {
   actionsVisibility?: 'hover' | 'always';
   /** Primary click handler for the whole row */
   onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Optional pointer-down handler (e.g. detail prefetch) */
+  onPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  /** Optional shared-element morph config for artwork slot only */
+  morphKind?: MorphKind;
+  morphEntityId?: string;
+  morphOrigin?: string;
+  morphIndex?: number;
   /** Highlights the row as currently playing/active */
   isActive?: boolean;
   /** Custom fallback element/icon when image is missing or fails to load */
@@ -47,6 +56,11 @@ export const MediaRow = React.memo(function MediaRow({
   actions,
   actionsVisibility = 'hover',
   onClick,
+  onPointerDown,
+  morphKind,
+  morphEntityId,
+  morphOrigin = 'row',
+  morphIndex,
   isActive = false,
   fallbackIcon,
   className = '',
@@ -55,6 +69,10 @@ export const MediaRow = React.memo(function MediaRow({
   const showFallback = !imageUrl || imgError;
   const isCircle = imageShape === 'circle';
   const shapeClass = isCircle ? 'rounded-full' : 'rounded-xl';
+  const morphId =
+    morphKind && morphEntityId
+      ? makeMorphId(morphKind, morphEntityId, morphOrigin, morphIndex)
+      : undefined;
 
   const formattedDuration =
     duration !== undefined
@@ -62,6 +80,36 @@ export const MediaRow = React.memo(function MediaRow({
         ? formatTime(duration)
         : duration
       : undefined;
+
+  const artworkNode = imageSlot ? (
+    <div
+      style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
+      className={`${shapeClass} overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30 flex items-center justify-center max-sm:!w-10 max-sm:!h-10`}
+      aria-hidden="true"
+    >
+      {imageSlot}
+    </div>
+  ) : showFallback ? (
+    <div
+      style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
+      className={`${shapeClass} bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/30 text-[var(--color-dark)] font-bold flex items-center justify-center shadow-2xs shrink-0 text-body max-sm:!w-10 max-sm:!h-10`}
+      aria-hidden="true"
+    >
+      {fallbackIcon ?? (isCircle ? <PersonIcon size={Math.round(imageSize * 0.45)} /> : <MusicNoteIcon size={Math.round(imageSize * 0.45)} />)}
+    </div>
+  ) : (
+    <img
+      src={imageUrl}
+      alt=""
+      width={imageSize}
+      height={imageSize}
+      loading="lazy"
+      decoding="async"
+      onError={() => setImgError(true)}
+      style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
+      className={`${shapeClass} shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30 max-sm:!w-10 max-sm:!h-10`}
+    />
+  );
 
   const content = (
     <>
@@ -73,34 +121,17 @@ export const MediaRow = React.memo(function MediaRow({
       )}
 
       {/* Media Image, Image Slot, or Fallback Avatar */}
-      {imageSlot ? (
-        <div
-          style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-          className={`${shapeClass} overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30 flex items-center justify-center max-sm:!w-10 max-sm:!h-10`}
-          aria-hidden="true"
+      {morphId && morphKind && morphEntityId ? (
+        <MorphArtwork
+          kind={morphKind}
+          entityId={morphEntityId}
+          morphId={morphId}
+          className={`${shapeClass} shrink-0 overflow-hidden`}
         >
-          {imageSlot}
-        </div>
-      ) : showFallback ? (
-        <div
-          style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-          className={`${shapeClass} bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/30 text-[var(--color-dark)] font-bold flex items-center justify-center shadow-2xs shrink-0 text-body max-sm:!w-10 max-sm:!h-10`}
-          aria-hidden="true"
-        >
-          {fallbackIcon ?? (isCircle ? <PersonIcon size={Math.round(imageSize * 0.45)} /> : <MusicNoteIcon size={Math.round(imageSize * 0.45)} />)}
-        </div>
+          {artworkNode}
+        </MorphArtwork>
       ) : (
-        <img
-          src={imageUrl}
-          alt=""
-          width={imageSize}
-          height={imageSize}
-          loading="lazy"
-          decoding="async"
-          onError={() => setImgError(true)}
-          style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-          className={`${shapeClass} shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30 max-sm:!w-10 max-sm:!h-10`}
-        />
+        artworkNode
       )}
 
       {/* Title & Subtitle */}
@@ -136,6 +167,12 @@ export const MediaRow = React.memo(function MediaRow({
       {onClick ? (
         <button
           type="button"
+          onPointerDown={(e) => {
+            if (morphId && morphKind && morphEntityId) {
+              morphStore.setActive(morphId, morphKind, morphEntityId);
+            }
+            onPointerDown?.(e);
+          }}
           onClick={onClick}
           className="mw-row-main flex-1 flex items-center gap-2.5 sm:gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
           aria-label={`Play ${title}${typeof subtitle === 'string' ? ` by ${subtitle}` : ''}`}

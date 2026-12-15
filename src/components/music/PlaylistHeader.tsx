@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeftIcon, MusicNoteIcon, PlayIcon, ShuffleIcon, EditIcon, TrashIcon } from './icons';
+import { MorphArtwork } from './motion/MorphArtwork';
 
 interface PlaylistHeaderProps {
   playlist: any;
@@ -73,17 +74,24 @@ export function PlaylistHeader({
       {/* Panel container matching Vibes detail header */}
       <div className="mw-panel shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-6">
         {/* Cover: about 160px with a shadow on the left */}
-        {coverUrl ? (
-          <img
-            src={coverUrl}
-            alt={playlist.name}
-            className="w-40 h-40 rounded-xl shadow-lg object-cover shrink-0 border border-[var(--color-muted)]"
-          />
-        ) : (
-          <div className="w-40 h-40 rounded-xl bg-[var(--color-muted)] flex items-center justify-center shadow-lg shrink-0 border border-[var(--color-muted)] text-[var(--color-dark)]">
-            <MusicNoteIcon size={48} />
-          </div>
-        )}
+        <MorphArtwork
+          kind="playlist"
+          entityId={playlist.id}
+          isTarget
+          className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
+        >
+          {coverUrl ? (
+            <img
+              src={coverUrl}
+              alt={playlist.name}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
+              <MusicNoteIcon size={48} />
+            </div>
+          )}
+        </MorphArtwork>
 
         {/* Beside it: small PLAYLIST label, large title, one meta line, action row */}
         <div className="flex-1 min-w-0 flex flex-col justify-center text-center sm:text-left w-full">

@@ -9,6 +9,9 @@ import { PlayIcon, ChevronRightIcon, MusicNoteIcon } from "../icons";
 import { HeroSlideshow } from "./HeroSlideshow";
 import { StickerIcon } from "../StickerIcon";
 import { SectionHeader } from "../SectionHeader";
+import { MorphArtwork } from "../motion/MorphArtwork";
+import { makeMorphId, morphStore } from "@/lib/motion/morphStore";
+import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 
 export interface HomeTabProps {
   token?: string | null;
@@ -26,6 +29,7 @@ export const HomeTab = React.memo(function HomeTab({
   playTracks,
   togglePlay,
 }: HomeTabProps) {
+  const queryClient = useOptionalQueryClient();
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
 
@@ -99,42 +103,51 @@ export const HomeTab = React.memo(function HomeTab({
           }
         />
         <div className="flex gap-4 overflow-x-auto custom-scrollbar pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
-          {homePlaylists.map((playlist: any, idx: number) => (
+          {homePlaylists.map((playlist: any, idx: number) => {
+            const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
+            const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
+            return (
             <button
               key={`${playlist.id || 'playlist'}-${idx}`}
+              onPointerDown={() => {
+                morphStore.setActive(morphId, 'playlist', playlist.id);
+                prefetchPlaylistDetail(queryClient, playlist.id, coverUrl);
+              }}
               onClick={(e) => onOpenPlaylist(playlist.id, e.currentTarget)}
               className="w-[160px] sm:w-[180px] shrink-0 group overflow-hidden rounded-2xl bg-[var(--color-bg)]/95 text-left mw-card"
             >
-              {playlist.images && playlist.images.length >= 4 ? (
-                <div className="relative aspect-[4/3] w-full overflow-hidden grid grid-cols-2 grid-rows-2 bg-[var(--color-light)]">
-                  {playlist.images.slice(0, 4).map((img: any, i: number) => (
-                    <img key={i} src={img.url || img} alt="" className="w-full h-full object-cover" />
-                  ))}
-                  <div className="absolute bottom-2 right-2 mw-card-play pointer-events-none">
-                    <PlayIcon size={18} className="text-white ml-0.5" />
-                  </div>
+              <div className="relative aspect-[4/3] w-full">
+                <MorphArtwork
+                  kind="playlist"
+                  entityId={playlist.id}
+                  morphId={morphId}
+                  className="w-full h-full overflow-hidden bg-[var(--color-light)]"
+                >
+                  {playlist.images && playlist.images.length >= 4 ? (
+                    <div className="w-full h-full grid grid-cols-2 grid-rows-2">
+                      {playlist.images.slice(0, 4).map((img: any, i: number) => (
+                        <img key={i} src={img.url || img} alt="" className="w-full h-full object-cover" />
+                      ))}
+                    </div>
+                  ) : playlist.images?.[0] ? (
+                    <img src={(playlist.images[1] || playlist.images[0]).url || playlist.images[0]} loading="lazy" alt={playlist.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center font-bold text-heading text-[var(--color-muted)]">
+                      <MusicNoteIcon size={28} className="text-[var(--color-muted)]" />
+                    </div>
+                  )}
+                </MorphArtwork>
+                <div className="absolute bottom-2 right-2 mw-card-play pointer-events-none">
+                  <PlayIcon size={18} className="text-white ml-0.5" />
                 </div>
-              ) : playlist.images?.[0] ? (
-                <div className="relative aspect-[4/3] w-full">
-                  <img src={(playlist.images[1] || playlist.images[0]).url || playlist.images[0]} loading="lazy" alt={playlist.name} className="absolute inset-0 h-full w-full object-cover" />
-                  <div className="absolute bottom-2 right-2 mw-card-play pointer-events-none">
-                    <PlayIcon size={18} className="text-white ml-0.5" />
-                  </div>
-                </div>
-              ) : (
-                <div className="relative aspect-[4/3] w-full bg-[var(--color-light)] flex items-center justify-center font-bold text-heading text-[var(--color-muted)]">
-                  <MusicNoteIcon size={28} className="text-[var(--color-muted)]" />
-                  <div className="absolute bottom-2 right-2 mw-card-play pointer-events-none">
-                    <PlayIcon size={18} className="text-white ml-0.5" />
-                  </div>
-                </div>
-              )}
+              </div>
               <div className="p-3">
                 <div className="truncate font-pixel text-body font-bold text-[var(--color-dark)] mw-card-title">{playlist.name}</div>
                 <div className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80">{(playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0))))} songs</div>
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
       </section>
 

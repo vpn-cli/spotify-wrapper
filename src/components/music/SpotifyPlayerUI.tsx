@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { ViewTransition, useEffect, useState, useMemo, useCallback, useRef } from "react";
+import React, { ViewTransition, useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef } from "react";
 import { AnimatePresence } from "motion/react";
 import {
   useSpotifySession,
@@ -74,6 +74,26 @@ function AppShellFrame({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   );
+}
+
+function ScrollRestorer({
+  columnRef,
+  pendingScrollTop,
+  navVersion,
+}: {
+  columnRef: React.RefObject<HTMLDivElement | null>;
+  pendingScrollTop: number;
+  navVersion: number;
+}) {
+  const lastVersionRef = useRef(0);
+  useLayoutEffect(() => {
+    if (lastVersionRef.current === navVersion) return;
+    lastVersionRef.current = navVersion;
+    if (columnRef.current) {
+      columnRef.current.scrollTop = pendingScrollTop;
+    }
+  }, [columnRef, pendingScrollTop, navVersion]);
+  return null;
 }
 
 function LockedContentColumn({
@@ -209,7 +229,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   }, []);
 
   const {
-    activeTab, highlightedTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, selectedVibeId, skipTransition, globalSearch,
+    activeTab, highlightedTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, selectedVibeId, skipTransition, pendingScrollTop, navVersion, globalSearch,
     navigate, openPlaylist, openAlbum, openArtist, openVibe, handleSearchChange, handleClearSearch,
     handleBackFromPlaylist, handleBackFromAlbum, handleBackFromArtist, handleBackFromVibe, setSelectedPlaylistId,
   } = useMusicNavigation({ onNavigate: handleNavigation, scrollContainerRef: contentColumnRef });
@@ -376,6 +396,11 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
           {/* Main Content Area */}
           <LockedContentColumn columnRef={contentColumnRef} forceLocked={false}>
+            <ScrollRestorer
+              columnRef={contentColumnRef}
+              pendingScrollTop={pendingScrollTop}
+              navVersion={navVersion}
+            />
             <ViewTransition
               key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
               enter={skipTransition ? "none" : "mw-vt-enter"}

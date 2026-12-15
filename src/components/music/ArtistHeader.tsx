@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeftIcon, PersonIcon } from './icons';
+import { MorphArtwork } from './motion/MorphArtwork';
 
 interface ArtistHeaderProps {
   artist: any;
@@ -18,13 +19,20 @@ export function ArtistHeader({ artist, onBack }: ArtistHeaderProps) {
       >
         <ChevronLeftIcon size={20} />
       </button>
-      {artist.images && artist.images[0] ? (
-        <img src={artist.images[0].url} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-full shadow-md object-cover shrink-0 border-2 border-[var(--color-muted)]" />
-      ) : (
-        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[var(--color-muted)] flex items-center justify-center shadow-md shrink-0 border-2 border-[var(--color-muted)] text-[var(--color-dark)]">
-          <PersonIcon size={32} />
-        </div>
-      )}
+      <MorphArtwork
+        kind="artist"
+        entityId={artist.id}
+        isTarget
+        className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden shadow-md shrink-0 border-2 border-[var(--color-muted)]"
+      >
+        {artist.images && artist.images[0] ? (
+          <img src={artist.images[0].url} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
+            <PersonIcon size={32} />
+          </div>
+        )}
+      </MorphArtwork>
       <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-center">
         <h2 className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] truncate" title={artist.name}>{artist.name}</h2>
         {artist.followers?.total ? (

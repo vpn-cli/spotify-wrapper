@@ -1,14 +1,28 @@
 import React from 'react';
+import { MorphArtwork } from './motion/MorphArtwork';
+import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
+import { prefetchAlbumDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 
 interface AlbumCardProps {
   album: any;
   onClick: (id: string, sourceElement?: HTMLElement | null) => void;
   variant?: 'default' | 'compact';
+  morphOrigin?: string;
+  morphIndex?: number;
 }
 
-export function AlbumCard({ album, onClick, variant = 'default' }: AlbumCardProps) {
+export function AlbumCard({
+  album,
+  onClick,
+  variant = 'default',
+  morphOrigin = 'album-card',
+  morphIndex,
+}: AlbumCardProps) {
+  const queryClient = useOptionalQueryClient();
   const isCompact = variant === 'compact';
   const imgSize = isCompact ? 'w-9 h-9' : 'w-11 h-11';
+  const morphId = makeMorphId('album', album.id, morphOrigin, morphIndex);
+  const coverUrl = album.images?.[0]?.url || null;
 
   return (
     <div
@@ -16,17 +30,28 @@ export function AlbumCard({ album, onClick, variant = 'default' }: AlbumCardProp
     >
       <button
         type="button"
+        onPointerDown={() => {
+          morphStore.setActive(morphId, 'album', album.id);
+          prefetchAlbumDetail(queryClient, album.id, coverUrl);
+        }}
         onClick={(e) => onClick(album.id, e.currentTarget)}
         className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open album ${album.name}`}
       >
-        {album.images && album.images[0] ? (
-          <img src={album.images[0].url} alt="" className={`${imgSize} rounded-xl shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30`} />
-        ) : (
-          <div className={`${imgSize} rounded-xl bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/30 text-[var(--color-dark)] font-bold text-caption flex items-center justify-center shadow-2xs shrink-0`}>
-            ♪
-          </div>
-        )}
+        <MorphArtwork
+          kind="album"
+          entityId={album.id}
+          morphId={morphId}
+          className={`${imgSize} rounded-xl overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30`}
+        >
+          {coverUrl ? (
+            <img src={coverUrl} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] font-bold text-caption flex items-center justify-center">
+              ♪
+            </div>
+          )}
+        </MorphArtwork>
         <div className="flex-1 overflow-hidden min-w-0 flex flex-col justify-center">
           <div
             className="font-pixel text-body font-bold text-[var(--color-dark)] truncate leading-snug"

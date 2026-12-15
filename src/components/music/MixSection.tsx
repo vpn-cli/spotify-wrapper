@@ -243,13 +243,15 @@ export function MixSection({
          isTopArtistsLoading ? renderLoading('top artists') :
          topArtists && topArtists.length > 0 ? (
            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-             {topArtists.map((artist: any) => (
+             {topArtists.map((artist: any, idx: number) => (
                <ArtistCard 
                  key={artist.id} 
                  artist={artist} 
                  onClick={onClickArtist} 
                  onAddMemory={(artist) => onAddMemory(artist, 'artist')}
                  variant="compact"
+                 morphOrigin="mix-artists"
+                 morphIndex={idx}
                />
              ))}
            </div>
@@ -266,13 +268,15 @@ export function MixSection({
          isPlaylistsLoading ? renderLoading('playlists') :
          playlists && playlists.length > 0 ? (
            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-             {playlists.slice(0, 10).map((playlist: any) => (
+             {playlists.slice(0, 10).map((playlist: any, idx: number) => (
                <PlaylistCard 
                  key={playlist.id} 
                  playlist={playlist} 
                  onClick={(e) => onClickPlaylist(playlist.id, e?.currentTarget)}
                  onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')}
                  variant="compact"
+                 morphOrigin="mix-playlists"
+                 morphIndex={idx}
                />
              ))}
            </div>

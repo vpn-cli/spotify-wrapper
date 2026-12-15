@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeftIcon, MusicNoteIcon } from './icons';
+import { MorphArtwork } from './motion/MorphArtwork';
 
 interface AlbumHeaderProps {
   album: any;
@@ -21,13 +22,20 @@ export function AlbumHeader({ album, onBack }: AlbumHeaderProps) {
       >
         <ChevronLeftIcon size={20} />
       </button>
-      {album.images && album.images[0] ? (
-        <img src={album.images[0].url} alt="" className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl shadow-md object-cover shrink-0 border border-[var(--color-muted)]" />
-      ) : (
-        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-[var(--color-muted)] flex items-center justify-center shadow-md shrink-0 border border-[var(--color-muted)] text-[var(--color-dark)]">
-          <MusicNoteIcon size={32} />
-        </div>
-      )}
+      <MorphArtwork
+        kind="album"
+        entityId={album.id}
+        isTarget
+        className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shadow-md shrink-0 border border-[var(--color-muted)]"
+      >
+        {album.images && album.images[0] ? (
+          <img src={album.images[0].url} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
+            <MusicNoteIcon size={32} />
+          </div>
+        )}
+      </MorphArtwork>
       <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-center">
         <h2 className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] truncate" title={album.name}>{album.name}</h2>
         <div className="font-pixel text-caption sm:text-body text-[var(--color-dark)] font-medium mt-1 truncate" title={artistName}>

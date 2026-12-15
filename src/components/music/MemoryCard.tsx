@@ -2,6 +2,13 @@ import React from 'react';
 import { Memory } from '@/store/useMemoriesStore';
 import { StickerIcon } from './StickerIcon';
 import { PlayIcon } from './icons';
+import { MorphArtwork } from './motion/MorphArtwork';
+import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
+import {
+  prefetchArtistDetail,
+  prefetchPlaylistDetail,
+  useOptionalQueryClient,
+} from '@/lib/motion/prefetchDetail';
 import {
   MemoryDecor,
   PaperType,
@@ -14,6 +21,7 @@ interface MemoryCardProps {
   entity: any | null;
   isLoading: boolean;
   decor: MemoryDecor;
+  morphIndex?: number;
   onPlayTrack: (uri: string) => void;
   onClickArtist: (id: string, sourceElement?: HTMLElement | null) => void;
   onClickPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
@@ -128,12 +136,14 @@ export function MemoryCard({
   entity,
   isLoading,
   decor,
+  morphIndex,
   onPlayTrack,
   onClickArtist,
   onClickPlaylist,
   onEditMemory,
   onDeleteMemory,
 }: MemoryCardProps) {
+  const queryClient = useOptionalQueryClient();
   const isFailed = !isLoading && !entity;
 
   const coverImage =
@@ -249,8 +259,33 @@ export function MemoryCard({
           <div className="p-2 text-center text-[var(--color-dark)] font-pixel text-caption font-medium border border-[var(--color-muted)]/30 rounded-xl bg-white/50">
             SPOTIFY ENTITY UNAVAILABLE
           </div>
-        ) : entity ? (
+        ) : entity ? (() => {
+          const canMorph =
+            (memory.entityType === 'artist' || memory.entityType === 'playlist') &&
+            Boolean(entity.id);
+          const morphKind = memory.entityType === 'artist' ? 'artist' : 'playlist';
+          const morphId = canMorph
+            ? makeMorphId(morphKind, entity.id, 'memories', morphIndex)
+            : undefined;
+          const artwork = coverImage ? (
+            <img src={coverImage} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-[var(--color-dark)] font-bold text-caption">
+              ♪
+            </div>
+          );
+
+          return (
           <div
+            onPointerDown={() => {
+              if (!canMorph || !morphId) return;
+              morphStore.setActive(morphId, morphKind, entity.id);
+              if (morphKind === 'artist') {
+                prefetchArtistDetail(queryClient, entity.id, coverImage);
+              } else {
+                prefetchPlaylistDetail(queryClient, entity.id, coverImage);
+              }
+            }}
             onClick={(e) => {
               if (memory.entityType === 'track') onPlayTrack(entity.uri);
               else if (memory.entityType === 'artist') onClickArtist(entity.id, e.currentTarget);
@@ -271,12 +306,12 @@ export function MemoryCard({
           >
             {/* 56px cover with thicker bottom border */}
             <div className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-lg overflow-hidden border-2 border-b-4 border-white shadow-2xs shrink-0 bg-[var(--color-muted)]/20 relative">
-              {coverImage ? (
-                <img src={coverImage} alt="" className="w-full h-full object-cover" />
+              {canMorph && morphId ? (
+                <MorphArtwork kind={morphKind} entityId={entity.id} morphId={morphId} className="w-full h-full">
+                  {artwork}
+                </MorphArtwork>
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-[var(--color-dark)] font-bold text-caption">
-                  ♪
-                </div>
+                artwork
               )}
               <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/polaroid:opacity-100 flex items-center justify-center transition-opacity">
                 <PlayIcon size={18} className="text-white ml-0.5" />
@@ -294,7 +329,8 @@ export function MemoryCard({
               )}
             </div>
           </div>
-        ) : (
+          );
+        })() : (
           <div className="h-14 animate-pulse bg-[var(--color-light)] rounded-xl border border-[var(--color-muted)]/30" />
         )}
       </div>

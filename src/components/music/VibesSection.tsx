@@ -7,6 +7,9 @@ import { SegmentedControl } from './SegmentedControl';
 import { pickImage } from '@/lib/spotify/images';
 import { ChevronLeftIcon, PlayIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
+import { MorphArtwork } from './motion/MorphArtwork';
+import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
+import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 
 interface VibesSectionProps {
   selectedVibeId?: string | null;
@@ -35,6 +38,7 @@ export function VibesSection({
   selectedVibeId: controlledVibeId, onOpenVibe, onBackFromVibe,
   onPlayTrack, onPlayTracks, onAddToQueue, onAddToPlaylist, onClickArtist, onAddMemory, rateLimitTimer,
 }: VibesSectionProps) {
+  const queryClient = useOptionalQueryClient();
   const [timeRange, setTimeRange] = useState<TimeRange>('medium_term');
   const [localSelectedVibeId, setLocalSelectedVibeId] = useState<string | null>(null);
   const selectedVibeId = controlledVibeId !== undefined ? controlledVibeId : localSelectedVibeId;
@@ -206,9 +210,14 @@ export function VibesSection({
         </div>
         
         <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row items-center sm:items-start gap-6 shadow-sm">
-          <div className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]">
+          <MorphArtwork
+            kind="vibe"
+            entityId={selectedVibe.id}
+            isTarget
+            className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
+          >
             <PlaylistCover images={selectedVibeCoverUrls} size={160} />
-          </div>
+          </MorphArtwork>
 
           <div className="flex-1 min-w-0 flex flex-col justify-center text-left w-full">
             <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
@@ -244,7 +253,7 @@ export function VibesSection({
             <section>
               <h3 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-3 px-1">Vibe Artists</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {selectedVibe.artists.map((artist) => (
+                {selectedVibe.artists.map((artist, idx) => (
                   <MediaRow 
                     key={artist.id} 
                     title={artist.name}
@@ -252,6 +261,11 @@ export function VibesSection({
                     imageUrl={pickImage(artist.images, 48)}
                     imageShape="circle"
                     imageSize={48}
+                    morphKind="artist"
+                    morphEntityId={artist.id}
+                    morphOrigin="vibe-detail"
+                    morphIndex={idx}
+                    onPointerDown={() => prefetchArtistDetail(queryClient, artist.id, pickImage(artist.images, 48))}
                     onClick={(e) => onClickArtist(artist.id, e?.currentTarget)} 
                     actions={
                       onAddMemory ? (
@@ -335,6 +349,10 @@ export function VibesSection({
                return (
                    <div
                    key={vibe.id}
+                   onPointerDown={() => {
+                     const vibeMorphId = makeMorphId('vibe', vibe.id, 'vibes-grid');
+                     morphStore.setActive(vibeMorphId, 'vibe', vibe.id);
+                   }}
                    onClick={(e) => openVibeDetail(vibe.id, e.currentTarget)}
                    data-cursor="music"
                    className="mw-card p-3 flex flex-col items-start text-left cursor-pointer select-none group rounded-[1rem] overflow-hidden"
@@ -351,17 +369,24 @@ export function VibesSection({
                  >
                    {/* Collage filling full width at 1/1 aspect ratio with 0.75rem radius */}
                    <div className="relative w-full aspect-square rounded-xl overflow-hidden shrink-0">
-                     {coverUrls.length >= 4 ? (
-                       <div className="w-full h-full grid grid-cols-2 grid-rows-2">
-                         {coverUrls.slice(0, 4).map((src: any, idx: number) => (
-                           <img key={idx} src={typeof src === 'string' ? src : src.url} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                         ))}
-                       </div>
-                     ) : coverUrls.length > 0 ? (
-                       <img src={typeof coverUrls[0] === 'string' ? coverUrls[0] : coverUrls[0].url} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                     ) : (
-                       <div className="w-full h-full bg-[var(--color-muted)]/20 flex items-center justify-center text-[var(--color-dark)] font-bold text-caption">♪</div>
-                     )}
+                     <MorphArtwork
+                       kind="vibe"
+                       entityId={vibe.id}
+                       morphId={makeMorphId('vibe', vibe.id, 'vibes-grid')}
+                       className="w-full h-full"
+                     >
+                       {coverUrls.length >= 4 ? (
+                         <div className="w-full h-full grid grid-cols-2 grid-rows-2">
+                           {coverUrls.slice(0, 4).map((src: any, idx: number) => (
+                             <img key={idx} src={typeof src === 'string' ? src : src.url} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                           ))}
+                         </div>
+                       ) : coverUrls.length > 0 ? (
+                         <img src={typeof coverUrls[0] === 'string' ? coverUrls[0] : coverUrls[0].url} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                       ) : (
+                         <div className="w-full h-full bg-[var(--color-muted)]/20 flex items-center justify-center text-[var(--color-dark)] font-bold text-caption">♪</div>
+                       )}
+                     </MorphArtwork>
 
                      {vibe.tracks.length > 0 && (
                        <button

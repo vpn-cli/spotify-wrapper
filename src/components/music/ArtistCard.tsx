@@ -1,15 +1,30 @@
 import React from 'react';
+import { MorphArtwork } from './motion/MorphArtwork';
+import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
+import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 
 interface ArtistCardProps {
   artist: any;
   onClick: (id: string, sourceElement?: HTMLElement | null) => void;
   onAddMemory?: (artist: any) => void;
   variant?: 'default' | 'compact';
+  morphOrigin?: string;
+  morphIndex?: number;
 }
 
-export function ArtistCard({ artist, onClick, onAddMemory, variant = 'default' }: ArtistCardProps) {
+export function ArtistCard({
+  artist,
+  onClick,
+  onAddMemory,
+  variant = 'default',
+  morphOrigin = 'artist-card',
+  morphIndex,
+}: ArtistCardProps) {
+  const queryClient = useOptionalQueryClient();
   const isCompact = variant === 'compact';
   const imgSize = isCompact ? 'w-9 h-9' : 'w-11 h-11';
+  const morphId = makeMorphId('artist', artist.id, morphOrigin, morphIndex);
+  const avatarUrl = artist.images?.[0]?.url || null;
 
   return (
     <div
@@ -17,17 +32,28 @@ export function ArtistCard({ artist, onClick, onAddMemory, variant = 'default' }
     >
       <button 
         type="button"
+        onPointerDown={() => {
+          morphStore.setActive(morphId, 'artist', artist.id);
+          prefetchArtistDetail(queryClient, artist.id, avatarUrl);
+        }}
         onClick={(e) => onClick(artist.id, e.currentTarget)}
         className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open artist ${artist.name}`}
       >
-        {artist.images && artist.images[0] ? (
-          <img src={artist.images[0].url} alt="" className={`${imgSize} rounded-full shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30`} />
-        ) : (
-          <div className={`${imgSize} rounded-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] font-bold text-caption flex items-center justify-center shadow-2xs shrink-0 border border-[var(--color-muted)]/30`}>
-            👤
-          </div>
-        )}
+        <MorphArtwork
+          kind="artist"
+          entityId={artist.id}
+          morphId={morphId}
+          className={`${imgSize} rounded-full overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30`}
+        >
+          {avatarUrl ? (
+            <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] font-bold text-caption flex items-center justify-center">
+              👤
+            </div>
+          )}
+        </MorphArtwork>
         <div className="flex-1 overflow-hidden min-w-0 flex flex-col justify-center">
           <div
             className="font-pixel text-body font-bold text-[var(--color-dark)] truncate leading-snug"

@@ -3,6 +3,7 @@ import { useTopTracks, useTopArtists } from '@/hooks/useSpotify';
 import { TrackList } from './TrackList';
 import { MediaRow } from './MediaRow';
 import { pickImage } from '@/lib/spotify/images';
+import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 
 interface FrequenciesSectionProps {
   onPlayTrack: (uri: string) => void;
@@ -25,6 +26,7 @@ export function FrequenciesSection({
   onAddMemory,
   rateLimitTimer
 }: FrequenciesSectionProps) {
+  const queryClient = useOptionalQueryClient();
   const [timeRange, setTimeRange] = useState<TimeRange>('medium_term');
 
   // Request slightly more items to generate better insights
@@ -218,6 +220,11 @@ export function FrequenciesSection({
                  imageUrl={pickImage(artist.images, 48)}
                  imageShape="circle"
                  imageSize={48}
+                 morphKind="artist"
+                 morphEntityId={artist.id}
+                 morphOrigin="frequencies"
+                 morphIndex={idx}
+                 onPointerDown={() => prefetchArtistDetail(queryClient, artist.id, pickImage(artist.images, 48))}
                  onClick={(e) => onClickArtist(artist.id, e?.currentTarget)}
                  actions={
                    onAddMemory ? (

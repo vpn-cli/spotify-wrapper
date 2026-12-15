@@ -144,8 +144,8 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
               <div className="flex flex-col gap-3">
                 <h3 className="font-pixel text-meta text-[var(--color-vibrant)]">ALBUMS</h3>
                 <div className="flex flex-col gap-2">
-                  {albums.map((album: any) => (
-                    <AlbumCard key={album.id} album={album} onClick={onClickAlbum} variant="default" />
+                  {albums.map((album: any, idx: number) => (
+                    <AlbumCard key={album.id} album={album} onClick={onClickAlbum} variant="default" morphOrigin="artist-albums" morphIndex={idx} />
                   ))}
                 </div>
               </div>
@@ -155,8 +155,8 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
               <div className="flex flex-col gap-3">
                 <h3 className="font-pixel text-meta text-[var(--color-vibrant)]">SINGLES & EPS</h3>
                 <div className="flex flex-col gap-2">
-                  {singles.map((single: any) => (
-                    <AlbumCard key={single.id} album={single} onClick={onClickAlbum} variant="default" />
+                  {singles.map((single: any, idx: number) => (
+                    <AlbumCard key={single.id} album={single} onClick={onClickAlbum} variant="default" morphOrigin="artist-singles" morphIndex={idx} />
                   ))}
                 </div>
               </div>

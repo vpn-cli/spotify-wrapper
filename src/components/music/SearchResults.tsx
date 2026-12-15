@@ -114,7 +114,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
         <div className="flex flex-col gap-1">
           <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Artists</h4>
           {artists.map((a, idx) => (
-            <ArtistCard key={`${a.id}-${idx}`} artist={a} onClick={handleArtistClick} onAddMemory={(artist) => onAddMemory(artist, 'artist')} variant="compact" />
+            <ArtistCard key={`${a.id}-${idx}`} artist={a} onClick={handleArtistClick} onAddMemory={(artist) => onAddMemory(artist, 'artist')} variant="compact" morphOrigin="search-artists" morphIndex={idx} />
           ))}
         </div>
       )}
@@ -123,7 +123,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
         <div className="flex flex-col gap-1">
           <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Albums</h4>
           {albums.map((a, idx) => (
-            <AlbumCard key={`${a.id}-${idx}`} album={a} onClick={handleAlbumClick} variant="compact" />
+            <AlbumCard key={`${a.id}-${idx}`} album={a} onClick={handleAlbumClick} variant="compact" morphOrigin="search-albums" morphIndex={idx} />
           ))}
         </div>
       )}
@@ -132,7 +132,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
         <div className="flex flex-col gap-1">
           <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Playlists</h4>
           {matchingPlaylists.map((p: any, idx: number) => (
-            <PlaylistCard key={`${p.id}-${idx}`} playlist={p} onClick={(e) => onClickPlaylist(p.id, e?.currentTarget)} onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')} variant="compact" />
+            <PlaylistCard key={`${p.id}-${idx}`} playlist={p} onClick={(e) => onClickPlaylist(p.id, e?.currentTarget)} onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')} variant="compact" morphOrigin="search-playlists" morphIndex={idx} />
           ))}
         </div>
       )}
