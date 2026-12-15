@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Drawer, type DrawerPopup, type DrawerRoot } from "@base-ui/react/drawer";
 import { Dialog, type DialogPopup, type DialogRoot } from "@base-ui/react/dialog";
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import { useIsLayerCovered, useOverlayLayer } from "@/context/OverlayStackContext";
 import { CloseIcon } from "@/components/music/icons";
 import type { ResponsiveSheetInternalProps } from "./ResponsiveSheet";
+import { captureTapOrigin, isBackdropDoubleTap, type TapOrigin } from "./tapOrigin";
 
 const SHEET_EASE = "ease-(--ease-sheet)";
 
@@ -49,6 +50,8 @@ export function ResponsiveSheetImpl({
   scrollableBody = true,
   nestedOverlays,
   initialSettled = false,
+  initialTapOrigin,
+  initialOpenedAt,
 }: ResponsiveSheetInternalProps) {
   const isDrawer = useIsBelowBreakpoint(breakpoint);
   const sheetId = useId();
@@ -59,6 +62,9 @@ export function ResponsiveSheetImpl({
   const [isExiting, setIsExiting] = useState(false);
   const [isSettledOpen, setIsSettledOpen] = useState(initialSettled && open);
   const openedAtRef = useRef<number>(open ? performance.now() : 0);
+  const openedAtWallRef = useRef<number>(initialOpenedAt ?? (open ? Date.now() : 0));
+  const tapOriginRef = useRef<TapOrigin | null>(initialTapOrigin ?? null);
+  const prevLayoutOpenRef = useRef(false);
   const settleFrameRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
 
@@ -85,6 +91,20 @@ export function ResponsiveSheetImpl({
     }
   }
 
+  useLayoutEffect(() => {
+    const wasOpen = prevLayoutOpenRef.current;
+    prevLayoutOpenRef.current = open;
+    if (!open) {
+      openedAtWallRef.current = 0;
+      tapOriginRef.current = null;
+      return;
+    }
+    if (!wasOpen) {
+      tapOriginRef.current = initialTapOrigin ?? captureTapOrigin();
+      openedAtWallRef.current = initialOpenedAt ?? Date.now();
+    }
+  }, [open, initialTapOrigin, initialOpenedAt]);
+
   useEffect(() => {
     if (!open) {
       clearPendingSettle();
@@ -103,26 +123,37 @@ export function ResponsiveSheetImpl({
     onClose: () => onOpenChangeRef.current(false),
   });
 
+  const shouldCancelOpenChange = useCallback(
+    (nextOpen: boolean, reason: string, event: Event) => {
+      if (!nextOpen && !dismissible) return true;
+      if (!nextOpen && reason === "outside-press") {
+        return isBackdropDoubleTap(event, tapOriginRef.current, openedAtWallRef.current);
+      }
+      return false;
+    },
+    [dismissible]
+  );
+
   const handleDrawerOpenChange = useCallback(
     (nextOpen: boolean, eventDetails: DrawerRoot.ChangeEventDetails) => {
-      if (!nextOpen && !dismissible) {
+      if (shouldCancelOpenChange(nextOpen, eventDetails.reason, eventDetails.event)) {
         eventDetails.cancel();
         return;
       }
       onOpenChange(nextOpen);
     },
-    [dismissible, onOpenChange]
+    [shouldCancelOpenChange, onOpenChange]
   );
 
   const handleDialogOpenChange = useCallback(
     (nextOpen: boolean, eventDetails: DialogRoot.ChangeEventDetails) => {
-      if (!nextOpen && !dismissible) {
+      if (shouldCancelOpenChange(nextOpen, eventDetails.reason, eventDetails.event)) {
         eventDetails.cancel();
         return;
       }
       onOpenChange(nextOpen);
     },
-    [dismissible, onOpenChange]
+    [shouldCancelOpenChange, onOpenChange]
   );
 
   const handleOpenChangeComplete = useCallback(

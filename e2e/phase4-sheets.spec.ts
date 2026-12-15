@@ -616,4 +616,45 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await expect(realMoreDialog).not.toHaveAttribute('data-starting-style', '');
     await expect(realMoreDialog.getByRole('button', { name: 'Vibes Genres & moods' })).toBeVisible();
   });
+
+  test('Loaded sheet double-tap guard: repeat tap on opening trigger area does not close loaded Drawer/Dialog, while tapping elsewhere closes immediately', async ({ page }, testInfo) => {
+    await loadMobileApp(page);
+
+    // Navigate to My Favorites playlist so "Edit Playlist" button is in the upper viewport
+    // where the bottom sheet backdrop (or dialog backdrop) sits directly over the trigger.
+    await page.locator('.mw-content-column').getByRole('button', { name: /My Favorites/i }).first().click();
+    const editBtn = page.getByRole('button', { name: 'Edit Playlist' });
+    await expect(editBtn).toBeVisible({ timeout: 10_000 });
+
+    const editBox = await editBtn.boundingBox();
+    expect(editBox).not.toBeNull();
+    const cx = editBox!.x + editBox!.width / 2;
+    const cy = editBox!.y + editBox!.height / 2;
+
+    // Double-tap Edit Playlist once chunks are already loaded -> sheet must remain open
+    await page.mouse.click(cx, cy);
+    await page.waitForTimeout(26);
+    await page.mouse.click(cx, cy);
+
+    const editDialog = page.getByRole('dialog', { name: 'EDIT PLAYLIST' });
+    await expect(editDialog).toBeVisible({ timeout: 3_000 });
+    await page.waitForTimeout(300);
+    await expect(editDialog).toBeVisible();
+
+    // Tapping backdrop area away from the trigger closes immediately
+    await page.mouse.click(20, 20);
+    await expect(editDialog).toBeHidden({ timeout: 3_000 });
+
+    // On mobile, also verify fast dblclick on More does not close the drawer on the backdrop
+    if (testInfo.project.name !== 'desktop') {
+      const moreBtn = page.getByRole('button', { name: 'More' });
+      await moreBtn.dblclick();
+      const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
+      await expect(moreDialog).toBeVisible({ timeout: 3_000 });
+      await page.waitForTimeout(300);
+      await expect(moreDialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(moreDialog).toBeHidden({ timeout: 3_000 });
+    }
+  });
 });

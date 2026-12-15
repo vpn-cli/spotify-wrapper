@@ -8,6 +8,7 @@ import {
   SheetLoadingShell,
   type SheetLoadingSlotState,
 } from "./SheetLoadingShell";
+import type { TapOrigin } from "./tapOrigin";
 
 export interface ResponsiveSheetHeaderProps {
   Title: React.ComponentType<{ className?: string; children?: React.ReactNode }>;
@@ -88,6 +89,8 @@ function preRegisterDrawerProperties(): void {
 export interface ResponsiveSheetInternalProps extends ResponsiveSheetProps {
   /** True when SheetLoadingShell was already settled open before takeover. */
   initialSettled?: boolean;
+  initialTapOrigin?: TapOrigin | null;
+  initialOpenedAt?: number;
 }
 
 let loadedImpl: React.ComponentType<ResponsiveSheetInternalProps> | null = null;
@@ -131,6 +134,8 @@ function PreloadedResponsiveSheet({
   // Snapshot on mount whether SheetLoadingShell was already shown for this open cycle.
   const [enteredFromFallback] = useState(() => slotState.wasShown);
   const [initialSettled] = useState(() => slotState.wasSettled);
+  const [initialTapOrigin] = useState(() => slotState.tapOrigin ?? null);
+  const [initialOpenedAt] = useState(() => slotState.openedAt);
   // Post-preload first open starts false -> flips true in useLayoutEffect so Base UI
   // applies data-starting-style and plays the enter transition once.
   // When taking over from SheetLoadingShell, mount open={true} directly so Base UI's
@@ -149,6 +154,8 @@ function PreloadedResponsiveSheet({
     if (!props.open) {
       slotState.wasShown = false;
       slotState.wasSettled = false;
+      slotState.tapOrigin = null;
+      slotState.openedAt = undefined;
     }
   }, [props.open, slotState]);
 
@@ -159,6 +166,8 @@ function PreloadedResponsiveSheet({
       {...props}
       open={effectiveOpen}
       initialSettled={enteredFromFallback ? initialSettled : false}
+      initialTapOrigin={enteredFromFallback ? initialTapOrigin : undefined}
+      initialOpenedAt={enteredFromFallback ? initialOpenedAt : undefined}
     />
   );
 }
@@ -222,6 +231,8 @@ export function ResponsiveSheet(props: ResponsiveSheetProps) {
         <LazyResponsiveSheetImpl
           {...props}
           initialSettled={slotState.wasSettled}
+          initialTapOrigin={slotState.tapOrigin ?? undefined}
+          initialOpenedAt={slotState.openedAt}
         />
       </Suspense>
     </SheetLoadingContext.Provider>

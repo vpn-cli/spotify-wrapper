@@ -16,43 +16,20 @@ import { useOverlayLayer } from "@/context/OverlayStackContext";
 import { CloseIcon } from "@/components/music/icons";
 import { trapTabWithinContainer } from "@/lib/focusTrap";
 
+import {
+  captureTapOrigin,
+  isBackdropDoubleTap,
+  type TapOrigin,
+} from "./tapOrigin";
+
 export interface SheetLoadingSlotState {
   wasShown: boolean;
   wasSettled: boolean;
+  tapOrigin?: TapOrigin | null;
+  openedAt?: number;
 }
 
 export const SheetLoadingContext = createContext<SheetLoadingSlotState | null>(null);
-
-interface TapOriginInfo {
-  rect: DOMRect | null;
-  x: number;
-  y: number;
-  time: number;
-}
-
-let lastTapOrigin: TapOriginInfo | null = null;
-let tapListenerAttached = false;
-
-function ensureTapOriginTracker(): void {
-  if (tapListenerAttached || typeof document === "undefined") return;
-  tapListenerAttached = true;
-  document.addEventListener(
-    "pointerdown",
-    (e: PointerEvent) => {
-      const target = e.target instanceof Element ? e.target.closest('button, a, [role="button"]') ?? e.target : null;
-      const rect = target instanceof HTMLElement ? target.getBoundingClientRect() : null;
-      lastTapOrigin = {
-        rect: rect && (rect.width > 0 || rect.height > 0) ? rect : null,
-        x: e.clientX,
-        y: e.clientY,
-        time: Date.now(),
-      };
-    },
-    { capture: true, passive: true }
-  );
-}
-
-ensureTapOriginTracker();
 
 const Z_CLASSES: Record<"modal" | "overlay", string> = {
   modal: "z-(--z-modal)",
@@ -102,8 +79,7 @@ export function SheetLoadingShell({
   const slotCtx = useContext(SheetLoadingContext);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const triggerRectRef = useRef<DOMRect | null>(null);
-  const triggerPointRef = useRef<{ x: number; y: number } | null>(null);
+  const tapOriginRef = useRef<TapOrigin | null>(null);
   const openedAtRef = useRef<number>(Date.now());
   const openRef = useRef(open);
   openRef.current = open;
@@ -129,27 +105,21 @@ export function SheetLoadingShell({
   useLayoutEffect(() => {
     if (!open) return;
     dismissedRef.current = false;
-    if (slotCtx) {
-      slotCtx.wasShown = true;
-    }
-    let capturedRect: DOMRect | null = null;
     if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
       const active = document.activeElement;
-      if (active !== document.body) {
+      if (active !== document.body && !active.hasAttribute("data-sheet-loading")) {
         previousFocusRef.current = active;
-        const r = active.getBoundingClientRect();
-        if (r.width > 0 || r.height > 0) {
-          capturedRect = r;
-        }
       }
     }
-    const recentTap = lastTapOrigin && Date.now() - lastTapOrigin.time < 500 ? lastTapOrigin : null;
-    if (!capturedRect && recentTap?.rect) {
-      capturedRect = recentTap.rect;
+    const origin = captureTapOrigin();
+    const now = Date.now();
+    tapOriginRef.current = origin;
+    openedAtRef.current = now;
+    if (slotCtx) {
+      slotCtx.wasShown = true;
+      slotCtx.tapOrigin = origin;
+      slotCtx.openedAt = now;
     }
-    triggerRectRef.current = capturedRect;
-    triggerPointRef.current = recentTap ? { x: recentTap.x, y: recentTap.y } : null;
-    openedAtRef.current = Date.now();
   }, [open, slotCtx]);
 
   useEffect(() => {
@@ -201,23 +171,8 @@ export function SheetLoadingShell({
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (e.target !== e.currentTarget) return;
-      const elapsed = Date.now() - openedAtRef.current;
-      if (elapsed < 500) {
-        if (e.detail >= 2) return;
-        const rect = triggerRectRef.current;
-        if (
-          rect &&
-          e.clientX >= rect.left - 8 &&
-          e.clientX <= rect.right + 8 &&
-          e.clientY >= rect.top - 8 &&
-          e.clientY <= rect.bottom + 8
-        ) {
-          return;
-        }
-        const pt = triggerPointRef.current;
-        if (pt && Math.abs(e.clientX - pt.x) <= 24 && Math.abs(e.clientY - pt.y) <= 24) {
-          return;
-        }
+      if (isBackdropDoubleTap(e.nativeEvent, tapOriginRef.current, openedAtRef.current)) {
+        return;
       }
       requestClose();
     },

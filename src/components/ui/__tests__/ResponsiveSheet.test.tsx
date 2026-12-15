@@ -335,4 +335,70 @@ describe("ResponsiveSheet, useRetainedValue, and OverlayStackContext", () => {
     const freshDialog = await screen.findByRole("dialog", { name: "Fresh Sheet" });
     expect(freshDialog).toBeTruthy();
   });
+
+  it("ignores rapid backdrop double-tap on the opening trigger area for loaded Drawer and Dialog, while closing on backdrop clicks elsewhere", async () => {
+    await preloadResponsiveSheet();
+
+    for (const isDesktop of [false, true]) {
+      mockMatchMedia(isDesktop);
+      const onOpenChange = vi.fn();
+
+      function RealSheetHarness() {
+        const [open, setOpen] = useState(false);
+        return (
+          <OverlayStackProvider>
+            <button
+              data-testid={`real-trigger-${isDesktop}`}
+              ref={(el) => {
+                if (el) {
+                  el.getBoundingClientRect = () =>
+                    ({ left: 300, top: 760, right: 380, bottom: 820, width: 80, height: 60, x: 300, y: 760, toJSON: () => {} } as DOMRect);
+                }
+              }}
+              onClick={() => setOpen(true)}
+            >
+              Open
+            </button>
+            <ResponsiveSheet
+              open={open}
+              onOpenChange={(next) => {
+                setOpen(next);
+                onOpenChange(next);
+              }}
+              title={isDesktop ? "Loaded Dialog" : "Loaded Drawer"}
+            >
+              <p>Body</p>
+            </ResponsiveSheet>
+          </OverlayStackProvider>
+        );
+      }
+
+      const { unmount } = render(<RealSheetHarness />);
+      const trigger = screen.getByTestId(`real-trigger-${isDesktop}`);
+      trigger.focus();
+      fireEvent.pointerDown(trigger, { clientX: 340, clientY: 790 });
+      fireEvent.click(trigger, { clientX: 340, clientY: 790 });
+
+      const dialog = await screen.findByRole("dialog", {
+        name: isDesktop ? "Loaded Dialog" : "Loaded Drawer",
+      });
+      expect(dialog).toBeTruthy();
+      onOpenChange.mockClear();
+
+      // Backdrop element lives inside the portal right before the viewport
+      const portal = dialog.closest("[data-base-ui-portal]") as HTMLElement;
+      const backdrop = portal.firstElementChild as HTMLElement;
+
+      // Second tap on trigger coordinates within 500ms must NOT close
+      fireEvent.pointerDown(backdrop, { clientX: 340, clientY: 790 });
+      fireEvent.click(backdrop, { detail: 1, clientX: 340, clientY: 790 });
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      // Tap elsewhere on the backdrop closes immediately
+      fireEvent.pointerDown(backdrop, { clientX: 120, clientY: 80 });
+      fireEvent.click(backdrop, { detail: 1, clientX: 120, clientY: 80 });
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      unmount();
+    }
+  });
 });
