@@ -23,7 +23,7 @@ export function ServiceWorkerRegister() {
       navigator.serviceWorker
         .register("/sw.js", { updateViaCache: "none" })
         .then((reg) => {
-          if (isDisposed) return;
+          if (!reg || isDisposed) return;
           registration = reg;
           checkForUpdate(reg);
         })

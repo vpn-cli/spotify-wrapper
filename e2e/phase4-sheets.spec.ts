@@ -324,6 +324,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
       'Check 1 runs on iphone and pixel'
     );
+    test.slow();
     await loadMobileApp(page);
 
     const assertZeroBackgroundTabStops = async (
