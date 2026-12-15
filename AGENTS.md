@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Spotify API & Web Playback SDK Origin Rule
+- `localhost` is banned for the Spotify Web API and Web Playback SDK (Spotify OAuth rejects `http://localhost` redirect URIs and Web Playback SDK/auth cookies require matching the registered loopback host).
+- Always use `127.0.0.1` (e.g., `http://127.0.0.1:3000`) instead of `localhost` for Spotify OAuth, redirect URIs, live server URLs, and browser testing against Spotify API / Web Playback SDK.
