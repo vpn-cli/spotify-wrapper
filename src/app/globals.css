@@ -480,16 +480,67 @@ html.custom-cursor-active * {
     outline-offset: 2px;
   }
 
-  @keyframes mw-view-enter {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
   @keyframes mw-view-enter-reduced {
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  .mw-view-enter {
-    animation: mw-view-enter var(--motion-slow) var(--ease-out);
+  .mw-view-fade-fallback {
+    animation: mw-view-enter-reduced 150ms linear;
+  }
+
+  /* Keep persistent chrome above view transitions and prevent root crossfade flash */
+  .mw-player-header {
+    view-transition-name: mw-vt-header;
+  }
+  [data-testid="mobile-mini-player"] {
+    view-transition-name: mw-vt-mini-player;
+  }
+  nav[aria-label="Mobile Navigation"] {
+    view-transition-name: mw-vt-bottom-nav;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-old(mw-vt-header),
+  ::view-transition-old(mw-vt-mini-player),
+  ::view-transition-old(mw-vt-bottom-nav) {
+    display: none;
+  }
+  ::view-transition-new(root),
+  ::view-transition-new(mw-vt-header),
+  ::view-transition-new(mw-vt-mini-player),
+  ::view-transition-new(mw-vt-bottom-nav) {
+    animation: none;
+  }
+  ::view-transition-group(mw-vt-header),
+  ::view-transition-group(mw-vt-mini-player),
+  ::view-transition-group(mw-vt-bottom-nav) {
+    animation: none;
+    z-index: 20;
+  }
+
+  @keyframes mw-vt-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes mw-vt-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes mw-vt-rise {
+    from { transform: translateY(7px); }
+    to { transform: translateY(0); }
+  }
+  ::view-transition-group(.mw-vt-enter),
+  ::view-transition-group(.mw-vt-exit) {
+    z-index: 1;
+  }
+  ::view-transition-old(.mw-vt-exit) {
+    animation: mw-vt-fade-out 140ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  ::view-transition-new(.mw-vt-enter) {
+    animation:
+      mw-vt-fade-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+      mw-vt-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
   @keyframes mw-sheet-backdrop-in {
@@ -588,8 +639,11 @@ html.custom-cursor-active * {
     .mw-nav-icon, .mw-nav-item:hover .mw-nav-icon, .mw-nav-item:focus-visible .mw-nav-icon {
       transform: scale(var(--icon-scale, 1)) !important;
     }
-    .mw-view-enter {
-      animation-name: mw-view-enter-reduced !important;
+    ::view-transition-old(.mw-vt-exit) {
+      animation: mw-vt-fade-out 100ms linear both !important;
+    }
+    ::view-transition-new(.mw-vt-enter) {
+      animation: mw-vt-fade-in 100ms linear both !important;
     }
     .mw-sheet-backdrop-in,
     .mw-sheet-drawer-in,

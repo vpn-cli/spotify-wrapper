@@ -384,7 +384,11 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   );
 
   const pushDetail = useCallback(
-    (entry: Omit<NavigationEntry, "scrollTop">, currentScroll: number) => {
+    (
+      entry: Omit<NavigationEntry, "scrollTop">,
+      currentScroll: number,
+      skipTransition = false
+    ) => {
       const snapshot = navStateRef.current;
       const snapshotStack = snapshot.stacks[snapshot.activeRoot];
       const snapshotTop = snapshotStack[snapshotStack.length - 1];
@@ -392,7 +396,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
         pushBrowserHistory({ kind: "detail", root: snapshot.activeRoot });
       }
 
-      startTransition(() => {
+      const applyDetail = () => {
         setNavState((prev) => {
           const currentStack = prev.stacks[prev.activeRoot];
           const top = currentStack[currentStack.length - 1];
@@ -401,7 +405,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
               ...prev,
               pendingScrollTop: 0,
               version: prev.version + 1,
-              skipTransition: false,
+              skipTransition,
             };
           }
           const savedCurrentStack = withSavedScroll(currentStack, currentScroll);
@@ -413,16 +417,26 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
             },
             pendingScrollTop: 0,
             version: prev.version + 1,
-            skipTransition: false,
+            skipTransition,
           };
         });
-      });
+      };
+
+      if (skipTransition) {
+        applyDetail();
+      } else {
+        startTransition(applyDetail);
+      }
     },
     [pushBrowserHistory]
   );
 
   const openPlaylist = useCallback(
-    (id: string, sourceElement?: HTMLElement | null) => {
+    (
+      id: string,
+      sourceElement?: HTMLElement | null,
+      navOptions?: { skipTransition?: boolean }
+    ) => {
       const currentScroll = readScrollTop();
       pushDetail(
         {
@@ -433,7 +447,8 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           selectedVibeId: null,
           sourceElement: sourceElement ?? null,
         },
-        currentScroll
+        currentScroll,
+        Boolean(navOptions?.skipTransition)
       );
       notifyNavigate();
     },
@@ -441,7 +456,11 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   );
 
   const openAlbum = useCallback(
-    (id: string, sourceElement?: HTMLElement | null) => {
+    (
+      id: string,
+      sourceElement?: HTMLElement | null,
+      navOptions?: { skipTransition?: boolean }
+    ) => {
       const currentScroll = readScrollTop();
       pushDetail(
         {
@@ -452,7 +471,8 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           selectedVibeId: null,
           sourceElement: sourceElement ?? null,
         },
-        currentScroll
+        currentScroll,
+        Boolean(navOptions?.skipTransition)
       );
       notifyNavigate();
     },
@@ -460,7 +480,11 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   );
 
   const openArtist = useCallback(
-    (id: string, sourceElement?: HTMLElement | null) => {
+    (
+      id: string,
+      sourceElement?: HTMLElement | null,
+      navOptions?: { skipTransition?: boolean }
+    ) => {
       const currentScroll = readScrollTop();
       pushDetail(
         {
@@ -471,7 +495,8 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           selectedVibeId: null,
           sourceElement: sourceElement ?? null,
         },
-        currentScroll
+        currentScroll,
+        Boolean(navOptions?.skipTransition)
       );
       notifyNavigate();
     },

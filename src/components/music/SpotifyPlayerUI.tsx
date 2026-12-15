@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import React, { ViewTransition, useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { AnimatePresence } from "motion/react";
 import {
   useSpotifySession,
@@ -218,20 +218,29 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   const handleOpenArtistFromPlayer = useCallback(
     (id: string) => {
+      const fromOverlay = isMobile && (isMobilePlayerOpenRef.current || showLyricsRef.current);
       isMobilePlayerOpenRef.current = false;
       setIsMobilePlayerOpen(false);
-      openArtist(id);
+      openArtist(id, null, { skipTransition: fromOverlay });
     },
-    [openArtist]
+    [isMobile, openArtist]
   );
   const handleOpenAlbumFromPlayer = useCallback(
     (id: string) => {
+      const fromOverlay = isMobile && (isMobilePlayerOpenRef.current || showLyricsRef.current);
       isMobilePlayerOpenRef.current = false;
       setIsMobilePlayerOpen(false);
-      openAlbum(id);
+      openAlbum(id, null, { skipTransition: fromOverlay });
     },
-    [openAlbum]
+    [isMobile, openAlbum]
   );
+
+  const [supportsViewTransition, setSupportsViewTransition] = useState(true);
+  useEffect(() => {
+    setSupportsViewTransition(
+      typeof document !== "undefined" && typeof document.startViewTransition === "function"
+    );
+  }, []);
 
   const lyricsTrackDisplay = useMemo(() => ({
     name: currentTrack?.name,
@@ -367,10 +376,15 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
           {/* Main Content Area */}
           <LockedContentColumn columnRef={contentColumnRef} forceLocked={false}>
-            <div
+            <ViewTransition
               key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
-              className={`${skipTransition ? '' : 'mw-view-enter '}flex flex-col gap-6 flex-1 min-h-0`}
+              enter={skipTransition ? "none" : "mw-vt-enter"}
+              exit={skipTransition ? "none" : "mw-vt-exit"}
+              default="none"
             >
+              <div
+                className={`${!supportsViewTransition && !skipTransition ? 'mw-view-fade-fallback ' : ''}flex flex-col gap-6 flex-1 min-h-0`}
+              >
               {activeTab === 'home' && (
               <HomeTab
                 token={token} onNavigate={navigate} onOpenPlaylist={openPlaylist}
@@ -476,7 +490,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
                 onAddMemory={handleAddMemory}
               />
             )}
-            </div>
+              </div>
+            </ViewTransition>
           </LockedContentColumn>
 
           {/* Right Sidebar (Desktop) & Full-Screen Sheet (Mobile) */}

@@ -103,6 +103,24 @@ describe('useMusicNavigation', () => {
     expect(scrollEl.scrollTop).toBe(340);
   });
 
+  it('supports skipTransition option for navigations started inside overlays', () => {
+    const { result } = renderHook(() => useMusicNavigation({ enableHistory: false }));
+
+    act(() => {
+      result.current.openArtist('art-overlay', null, { skipTransition: true });
+    });
+    expect(result.current.activeTab).toBe('artist');
+    expect(result.current.selectedArtistId).toBe('art-overlay');
+    expect(result.current.skipTransition).toBe(true);
+
+    act(() => {
+      result.current.openAlbum('alb-overlay', null, { skipTransition: true });
+    });
+    expect(result.current.activeTab).toBe('album');
+    expect(result.current.selectedAlbumId).toBe('alb-overlay');
+    expect(result.current.skipTransition).toBe(true);
+  });
+
   it('switching tabs keeps each tab state and scroll position', () => {
     const scrollEl = document.createElement('div');
     const scrollContainerRef = { current: scrollEl };
