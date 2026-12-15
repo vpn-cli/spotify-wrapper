@@ -242,7 +242,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             onPointerDown={() => {
               void preloadResponsiveSheet();
             }}
-            onClick={() => setIsMoreOpen((prev) => !prev)}
+            onClick={() => setIsMoreOpen(true)}
             aria-expanded={isMoreOpen}
             aria-haspopup="dialog"
             className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${

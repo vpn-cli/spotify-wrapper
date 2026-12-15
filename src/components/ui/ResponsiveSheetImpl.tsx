@@ -6,7 +6,7 @@ import { Dialog, type DialogPopup, type DialogRoot } from "@base-ui/react/dialog
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import { useIsLayerCovered, useOverlayLayer } from "@/context/OverlayStackContext";
 import { CloseIcon } from "@/components/music/icons";
-import type { ResponsiveSheetProps } from "./ResponsiveSheet";
+import type { ResponsiveSheetInternalProps } from "./ResponsiveSheet";
 
 const SHEET_EASE = "ease-(--ease-sheet)";
 
@@ -48,7 +48,8 @@ export function ResponsiveSheetImpl({
   toolbar,
   scrollableBody = true,
   nestedOverlays,
-}: ResponsiveSheetProps) {
+  initialSettled = false,
+}: ResponsiveSheetInternalProps) {
   const isDrawer = useIsBelowBreakpoint(breakpoint);
   const sheetId = useId();
   const popupRef = useRef<HTMLDivElement>(null);
@@ -56,7 +57,7 @@ export function ResponsiveSheetImpl({
 
   const [prevOpen, setPrevOpen] = useState(open);
   const [isExiting, setIsExiting] = useState(false);
-  const [isSettledOpen, setIsSettledOpen] = useState(false);
+  const [isSettledOpen, setIsSettledOpen] = useState(initialSettled && open);
   const openedAtRef = useRef<number>(open ? performance.now() : 0);
   const settleFrameRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);

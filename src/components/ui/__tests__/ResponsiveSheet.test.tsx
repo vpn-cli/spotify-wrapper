@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { ResponsiveSheet } from "../ResponsiveSheet";
+import { ResponsiveSheet, preloadResponsiveSheet } from "../ResponsiveSheet";
+import { SheetLoadingContext, SheetLoadingShell, type SheetLoadingSlotState } from "../SheetLoadingShell";
 import { useRetainedValue } from "@/hooks/useRetainedValue";
 import { OverlayStackProvider, useIsAppShellInert, useOverlayLayer, useOverlayStack } from "@/context/OverlayStackContext";
 
@@ -193,5 +194,145 @@ describe("ResponsiveSheet, useRetainedValue, and OverlayStackContext", () => {
     await waitFor(() => {
       expect(screen.getByTestId("app-shell").hasAttribute("inert")).toBe(false);
     });
+  });
+
+  it("renders SheetLoadingShell with skeleton, supports Escape/Close/backdrop, and ignores repeated trigger taps", () => {
+    mockMatchMedia(false);
+    const onClose = vi.fn();
+    const slotState: SheetLoadingSlotState = { wasShown: false, wasSettled: false };
+
+    render(
+      <OverlayStackProvider>
+        <button
+          data-testid="trigger-btn"
+          ref={(el) => {
+            if (el) {
+              el.getBoundingClientRect = () =>
+                ({ left: 10, top: 700, right: 90, bottom: 750, width: 80, height: 50, x: 10, y: 700, toJSON: () => {} } as DOMRect);
+            }
+          }}
+        >
+          More
+        </button>
+        <SheetLoadingContext.Provider value={slotState}>
+          <SheetLoadingShell
+            open={true}
+            onClose={onClose}
+            title="More"
+            closeButtonAriaLabel="Close menu"
+          />
+        </SheetLoadingContext.Provider>
+      </OverlayStackProvider>
+    );
+
+    expect(slotState.wasShown).toBe(true);
+    const shell = screen.getByTestId("sheet-loading-shell");
+    expect(shell.getAttribute("role")).toBe("dialog");
+    expect(shell.getAttribute("aria-modal")).toBe("true");
+    expect(screen.getByRole("heading", { name: "More" })).toBeTruthy();
+
+    // Backdrop element is the first child inside sheet-loading-portal
+    const portal = screen.getByTestId("sheet-loading-portal");
+    const backdrop = portal.firstElementChild as HTMLElement;
+
+    // Rapid second tap (detail >= 2) must not close while loading
+    fireEvent.click(backdrop, { detail: 2, clientX: 50, clientY: 100 });
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Single tap on real backdrop area away from trigger closes immediately
+    fireEvent.click(backdrop, { detail: 1, clientX: 50, clientY: 100 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Escape closes
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    // Close button closes
+    fireEvent.click(screen.getByLabelText("Close menu"));
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("ignores rapid repeat taps at the trigger coordinates right after opening SheetLoadingShell", () => {
+    mockMatchMedia(false);
+    const onClose = vi.fn();
+
+    function TriggerHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <OverlayStackProvider>
+          <button
+            data-testid="trigger-btn"
+            ref={(el) => {
+              if (el) {
+                el.getBoundingClientRect = () =>
+                  ({ left: 20, top: 720, right: 120, bottom: 770, width: 100, height: 50, x: 20, y: 720, toJSON: () => {} } as DOMRect);
+              }
+            }}
+            onClick={() => setOpen(true)}
+          >
+            Open Sheet
+          </button>
+          <SheetLoadingShell open={open} onClose={() => { setOpen(false); onClose(); }} title="Queue" />
+        </OverlayStackProvider>
+      );
+    }
+
+    render(<TriggerHarness />);
+    const trigger = screen.getByTestId("trigger-btn");
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const portal = screen.getByTestId("sheet-loading-portal");
+    const backdrop = portal.firstElementChild as HTMLElement;
+
+    // Rapid second tap landing inside the trigger bounding box stays open
+    fireEvent.click(backdrop, { detail: 1, clientX: 60, clientY: 745 });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId("sheet-loading-shell")).toBeTruthy();
+  });
+
+  it("takes over from SheetLoadingShell without replaying enter animation, but animates post-preload opens", async () => {
+    mockMatchMedia(false);
+    const slotWithFallback: SheetLoadingSlotState = { wasShown: true, wasSettled: false };
+    await preloadResponsiveSheet();
+
+    const { rerender } = render(
+      <OverlayStackProvider>
+        <SheetLoadingContext.Provider value={slotWithFallback}>
+          <ResponsiveSheet open={true} onOpenChange={vi.fn()} title="Takeover Sheet">
+            <p>Loaded body</p>
+          </ResponsiveSheet>
+        </SheetLoadingContext.Provider>
+      </OverlayStackProvider>
+    );
+
+    const takeoverDialog = screen.getByRole("dialog", { name: "Takeover Sheet" });
+    expect(takeoverDialog).toBeTruthy();
+    // Taking over from SheetLoadingShell mounts open={true} immediately without data-starting-style
+    expect(takeoverDialog.hasAttribute("data-starting-style")).toBe(false);
+
+    // Close to reset slot state, then open fresh post-preload
+    const freshSlot: SheetLoadingSlotState = { wasShown: false, wasSettled: false };
+    rerender(
+      <OverlayStackProvider>
+        <SheetLoadingContext.Provider value={freshSlot}>
+          <ResponsiveSheet open={false} onOpenChange={vi.fn()} title="Fresh Sheet">
+            <p>Fresh body</p>
+          </ResponsiveSheet>
+        </SheetLoadingContext.Provider>
+      </OverlayStackProvider>
+    );
+    rerender(
+      <OverlayStackProvider>
+        <SheetLoadingContext.Provider value={freshSlot}>
+          <ResponsiveSheet open={true} onOpenChange={vi.fn()} title="Fresh Sheet">
+            <p>Fresh body</p>
+          </ResponsiveSheet>
+        </SheetLoadingContext.Provider>
+      </OverlayStackProvider>
+    );
+
+    const freshDialog = await screen.findByRole("dialog", { name: "Fresh Sheet" });
+    expect(freshDialog).toBeTruthy();
   });
 });

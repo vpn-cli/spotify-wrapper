@@ -540,4 +540,80 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await expect(npPanel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
     await expect(miniTrigger).toBeFocused();
   });
+
+  test('Sheet loading shell: instant feedback while chunks load, repeat-tap safe, Escape/backdrop dismiss, seamless takeover', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only sheet check');
+    await setupMockE2ERoutes(page);
+
+    let holdLazyChunks = true;
+    const heldRoutes: Array<() => Promise<void>> = [];
+
+    await page.route('**/_next/static/chunks/**', async (route) => {
+      const cleanUrl = route.request().url().split('?')[0];
+      if (!holdLazyChunks || !cleanUrl.endsWith('.js')) {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const body = await response.body();
+      const text = body.toString('utf8');
+      const isLazySheetChunk =
+        text.includes('FloatingFocusManager') ||
+        text.includes('useRetainedValue');
+
+      if (!isLazySheetChunk) {
+        await route.fulfill({ response, body });
+        return;
+      }
+
+      await new Promise<void>((resolve) => {
+        heldRoutes.push(async () => {
+          await route.fulfill({ response, body });
+          resolve();
+        });
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Karma Police').first()).toBeVisible({ timeout: 15_000 });
+
+    const moreBtn = page.getByRole('button', { name: 'More' });
+    const moreBox = await moreBtn.boundingBox();
+    expect(moreBox).not.toBeNull();
+
+    // 1. Tap More while chunks are held -> lightweight loading shell renders immediately
+    await moreBtn.click();
+    const loadingShell = page.getByTestId('sheet-loading-shell');
+    await expect(loadingShell).toBeVisible({ timeout: 2_000 });
+    await expect(loadingShell.getByRole('heading', { name: 'Explore & Library' })).toBeVisible();
+    await expect(loadingShell.locator('[aria-busy="true"]')).toBeVisible();
+
+    // 2. Repeated tap at the trigger coordinates while still loading must NOT close the shell
+    await page.mouse.click(moreBox!.x + moreBox!.width / 2, moreBox!.y + moreBox!.height / 2);
+    await page.waitForTimeout(100);
+    await expect(loadingShell).toBeVisible();
+
+    // 3. Escape closes the loading shell
+    await page.keyboard.press('Escape');
+    await expect(loadingShell).toBeHidden({ timeout: 3_000 });
+
+    // 4. Open again and tap upper backdrop area (away from bottom trigger) -> closes shell
+    await moreBtn.click();
+    await expect(loadingShell).toBeVisible({ timeout: 2_000 });
+    await page.mouse.click(195, 60);
+    await expect(loadingShell).toBeHidden({ timeout: 3_000 });
+
+    // 5. Open again, then release held chunks -> real sheet takes over without data-starting-style replay
+    await moreBtn.click();
+    await expect(loadingShell).toBeVisible({ timeout: 2_000 });
+
+    holdLazyChunks = false;
+    await Promise.all(heldRoutes.splice(0).map((fn) => fn()));
+
+    const realMoreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
+    await expect(realMoreDialog).toBeVisible({ timeout: 10_000 });
+    await expect(loadingShell).toBeHidden();
+    await expect(realMoreDialog).not.toHaveAttribute('data-starting-style', '');
+    await expect(realMoreDialog.getByRole('button', { name: 'Vibes Genres & moods' })).toBeVisible();
+  });
 });

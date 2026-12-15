@@ -153,25 +153,24 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const idleWin = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof idleWin.requestIdleCallback === "function") {
-      const id = idleWin.requestIdleCallback(
-        () => {
-          void preloadResponsiveSheet();
-          void preloadMusicModals();
-        },
-        { timeout: 1500 }
-      );
-      return () => idleWin.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(() => {
+    let rafId: number | null = null;
+    let timerId: number | null = null;
+    const triggerPreload = () => {
       void preloadResponsiveSheet();
       void preloadMusicModals();
-    }, 300);
-    return () => window.clearTimeout(timer);
+    };
+    if (typeof window.requestAnimationFrame === "function") {
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        timerId = window.setTimeout(triggerPreload, 0);
+      });
+    } else {
+      timerId = window.setTimeout(triggerPreload, 0);
+    }
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
   }, []);
 
   useEffect(() => {

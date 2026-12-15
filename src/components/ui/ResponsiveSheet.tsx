@@ -1,8 +1,13 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DrawerPopup, DrawerRoot } from "@base-ui/react/drawer";
 import type { SheetBreakpoint } from "@/hooks/useIsBelowBreakpoint";
+import {
+  SheetLoadingContext,
+  SheetLoadingShell,
+  type SheetLoadingSlotState,
+} from "./SheetLoadingShell";
 
 export interface ResponsiveSheetHeaderProps {
   Title: React.ComponentType<{ className?: string; children?: React.ReactNode }>;
@@ -80,7 +85,12 @@ function preRegisterDrawerProperties(): void {
   }
 }
 
-let loadedImpl: React.ComponentType<ResponsiveSheetProps> | null = null;
+export interface ResponsiveSheetInternalProps extends ResponsiveSheetProps {
+  /** True when SheetLoadingShell was already settled open before takeover. */
+  initialSettled?: boolean;
+}
+
+let loadedImpl: React.ComponentType<ResponsiveSheetInternalProps> | null = null;
 let preloadPromise: Promise<void> | null = null;
 
 /**
@@ -109,15 +119,69 @@ const LazyResponsiveSheetImpl = React.lazy(() =>
   })
 );
 
+function PreloadedResponsiveSheet({
+  Impl,
+  props,
+  slotState,
+}: {
+  Impl: React.ComponentType<ResponsiveSheetInternalProps>;
+  props: ResponsiveSheetProps;
+  slotState: SheetLoadingSlotState;
+}) {
+  // Snapshot on mount whether SheetLoadingShell was already shown for this open cycle.
+  const [enteredFromFallback] = useState(() => slotState.wasShown);
+  const [initialSettled] = useState(() => slotState.wasSettled);
+  // Post-preload first open starts false -> flips true in useLayoutEffect so Base UI
+  // applies data-starting-style and plays the enter transition once.
+  // When taking over from SheetLoadingShell, mount open={true} directly so Base UI's
+  // animateInitialOpen=false skips data-starting-style and avoids a double enter animation.
+  const [enteredOpen, setEnteredOpen] = useState(
+    () => !props.open || enteredFromFallback
+  );
+
+  useLayoutEffect(() => {
+    if (!enteredOpen && props.open) {
+      setEnteredOpen(true);
+    }
+  }, [enteredOpen, props.open]);
+
+  useEffect(() => {
+    if (!props.open) {
+      slotState.wasShown = false;
+      slotState.wasSettled = false;
+    }
+  }, [props.open, slotState]);
+
+  const effectiveOpen = enteredOpen ? props.open : false;
+
+  return (
+    <Impl
+      {...props}
+      open={effectiveOpen}
+      initialSettled={enteredFromFallback ? initialSettled : false}
+    />
+  );
+}
+
 /**
  * Thin shell around Base UI Drawer/Dialog that keeps Base UI out of the initial
- * `/` bundle and avoids mounting closed sheet trees until their first open.
+ * `/` bundle and renders an instant plain-CSS loading shell while chunks download.
  */
 export function ResponsiveSheet(props: ResponsiveSheetProps) {
+  const parentSlot = useContext(SheetLoadingContext);
+  const localSlotRef = useRef<SheetLoadingSlotState>({ wasShown: false, wasSettled: false });
+  const slotState = parentSlot ?? localSlotRef.current;
+
   const [hasOpened, setHasOpened] = useState(props.open);
 
   if (props.open && !hasOpened) {
     setHasOpened(true);
+  }
+
+  if (!props.open && !loadedImpl) {
+    slotState.wasShown = false;
+    slotState.wasSettled = false;
+    return null;
   }
 
   if (!hasOpened) {
@@ -125,13 +189,41 @@ export function ResponsiveSheet(props: ResponsiveSheetProps) {
   }
 
   if (loadedImpl) {
-    const Impl = loadedImpl;
-    return <Impl {...props} />;
+    return (
+      <PreloadedResponsiveSheet
+        Impl={loadedImpl}
+        props={props}
+        slotState={slotState}
+      />
+    );
   }
 
   return (
-    <Suspense fallback={null}>
-      <LazyResponsiveSheetImpl {...props} />
-    </Suspense>
+    <SheetLoadingContext.Provider value={slotState}>
+      <Suspense
+        fallback={
+          <SheetLoadingShell
+            open={props.open}
+            onClose={() => props.onOpenChange(false)}
+            title={props.title}
+            breakpoint={props.breakpoint}
+            zToken={props.zToken}
+            showHandle={props.showHandle}
+            closeButtonAriaLabel={props.closeButtonAriaLabel}
+            ariaLabel={props.ariaLabel}
+            backdropClassName={props.backdropClassName}
+            popupClassName={props.popupClassName}
+            headerClassName={props.headerClassName}
+            titleClassName={props.titleClassName}
+            halfHeight={Boolean(props.snapPoints && props.snapPoints.length > 0)}
+          />
+        }
+      >
+        <LazyResponsiveSheetImpl
+          {...props}
+          initialSettled={slotState.wasSettled}
+        />
+      </Suspense>
+    </SheetLoadingContext.Provider>
   );
 }

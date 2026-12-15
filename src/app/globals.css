@@ -492,6 +492,28 @@ html.custom-cursor-active * {
     animation: mw-view-enter var(--motion-slow) var(--ease-out);
   }
 
+  @keyframes mw-sheet-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes mw-sheet-drawer-in {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes mw-sheet-dialog-in {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .mw-sheet-backdrop-in {
+    animation: mw-sheet-backdrop-in 400ms var(--ease-sheet) both;
+  }
+  .mw-sheet-drawer-in {
+    animation: mw-sheet-drawer-in 400ms var(--ease-sheet) both;
+  }
+  .mw-sheet-dialog-in {
+    animation: mw-sheet-dialog-in 280ms var(--ease-sheet) both;
+  }
+
   @keyframes mw-star-spring {
     0% { transform: scale(1); }
     35% { transform: scale(1.35); }
@@ -568,6 +590,13 @@ html.custom-cursor-active * {
     }
     .mw-view-enter {
       animation-name: mw-view-enter-reduced !important;
+    }
+    .mw-sheet-backdrop-in,
+    .mw-sheet-drawer-in,
+    .mw-sheet-dialog-in {
+      animation-name: mw-view-enter-reduced !important;
+      animation-duration: 150ms !important;
+      animation-timing-function: linear !important;
     }
     .mw-like-star-spring { animation: none !important; }
     .mw-like-sparkle-1, .mw-like-sparkle-2, .mw-like-sparkle-3, .mw-like-sparkle-4, .mw-like-snoopy {
