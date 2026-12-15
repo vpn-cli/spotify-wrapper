@@ -2,7 +2,7 @@ import React from 'react';
 
 interface ArtistCardProps {
   artist: any;
-  onClick: (id: string) => void;
+  onClick: (id: string, sourceElement?: HTMLElement | null) => void;
   onAddMemory?: (artist: any) => void;
   variant?: 'default' | 'compact';
 }
@@ -17,7 +17,7 @@ export function ArtistCard({ artist, onClick, onAddMemory, variant = 'default' }
     >
       <button 
         type="button"
-        onClick={() => onClick(artist.id)}
+        onClick={(e) => onClick(artist.id, e.currentTarget)}
         className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open artist ${artist.name}`}
       >

@@ -3,7 +3,7 @@ import { MusicNoteIcon } from './icons';
 
 interface PlaylistCardProps {
   playlist: any;
-  onClick: () => void;
+  onClick: (e?: React.MouseEvent<HTMLButtonElement>) => void;
   onAddMemory?: (playlist: any) => void;
   variant?: 'default' | 'compact';
 }
@@ -18,7 +18,7 @@ export function PlaylistCard({ playlist, onClick, onAddMemory, variant = 'defaul
     >
       <button
         type="button"
-        onClick={onClick}
+        onClick={(e) => onClick(e)}
         className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open playlist ${playlist.name}`}
       >

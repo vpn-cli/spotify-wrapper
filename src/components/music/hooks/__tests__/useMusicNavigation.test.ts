@@ -7,10 +7,13 @@ describe('useMusicNavigation', () => {
     const { result } = renderHook(() => useMusicNavigation());
 
     expect(result.current.activeTab).toBe('home');
+    expect(result.current.highlightedTab).toBe('home');
     expect(result.current.selectedPlaylistId).toBeNull();
     expect(result.current.selectedAlbumId).toBeNull();
     expect(result.current.selectedArtistId).toBeNull();
+    expect(result.current.selectedVibeId).toBeNull();
     expect(result.current.globalSearch).toBe('');
+    expect(result.current.canGoBack).toBe(false);
   });
 
   it('notifies onNavigate on view transitions and updates state', () => {
@@ -21,6 +24,7 @@ describe('useMusicNavigation', () => {
       result.current.navigate('mix');
     });
     expect(result.current.activeTab).toBe('mix');
+    expect(result.current.highlightedTab).toBe('mix');
     expect(onNavigate).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -28,6 +32,7 @@ describe('useMusicNavigation', () => {
     });
     expect(result.current.selectedPlaylistId).toBe('pl-123');
     expect(result.current.activeTab).toBe('playlists');
+    expect(result.current.highlightedTab).toBe('mix');
     expect(onNavigate).toHaveBeenCalledTimes(2);
 
     act(() => {
@@ -49,6 +54,7 @@ describe('useMusicNavigation', () => {
     });
     expect(result.current.globalSearch).toBe('lofi');
     expect(result.current.activeTab).toBe('search');
+    expect(result.current.highlightedTab).toBeNull();
     expect(onNavigate).toHaveBeenCalledTimes(5);
   });
 
@@ -65,43 +71,190 @@ describe('useMusicNavigation', () => {
       result.current.handleClearSearch();
     });
     expect(result.current.globalSearch).toBe('');
-    expect(onNavigate).toHaveBeenCalledTimes(1); // Still 1
+    expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
-  it('supports named back handlers with onNavigate notifications', () => {
-    const onNavigate = vi.fn();
-    const { result } = renderHook(() => useMusicNavigation({ onNavigate }));
+  it('opening a view and going back restores the previous view and its scroll position', () => {
+    const scrollEl = document.createElement('div');
+    scrollEl.scrollTop = 340;
+    const scrollContainerRef = { current: scrollEl };
+    const cardEl = document.createElement('button');
+
+    const { result } = renderHook(() =>
+      useMusicNavigation({ scrollContainerRef })
+    );
 
     act(() => {
-      result.current.openPlaylist('pl-1');
+      result.current.openPlaylist('pl-1', cardEl);
     });
-    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(result.current.activeTab).toBe('playlists');
+    expect(result.current.selectedPlaylistId).toBe('pl-1');
+    expect(result.current.highlightedTab).toBe('home');
+    expect(result.current.currentSourceElement).toBe(cardEl);
+    expect(scrollEl.scrollTop).toBe(0);
 
+    // Scroll inside playlist detail, then go back
+    scrollEl.scrollTop = 180;
     act(() => {
       result.current.handleBackFromPlaylist();
     });
+    expect(result.current.activeTab).toBe('home');
     expect(result.current.selectedPlaylistId).toBeNull();
-    expect(onNavigate).toHaveBeenCalledTimes(2);
+    expect(scrollEl.scrollTop).toBe(340);
+  });
+
+  it('switching tabs keeps each tab state and scroll position', () => {
+    const scrollEl = document.createElement('div');
+    const scrollContainerRef = { current: scrollEl };
+
+    const { result } = renderHook(() =>
+      useMusicNavigation({ scrollContainerRef })
+    );
+
+    scrollEl.scrollTop = 210;
+    act(() => {
+      result.current.openPlaylist('pl-home');
+    });
+    scrollEl.scrollTop = 95;
 
     act(() => {
-      result.current.openAlbum('alb-1');
+      result.current.navigate('mix');
     });
+    expect(result.current.activeTab).toBe('mix');
+    expect(result.current.highlightedTab).toBe('mix');
+    expect(scrollEl.scrollTop).toBe(0);
+
+    scrollEl.scrollTop = 420;
+    act(() => {
+      result.current.navigate('home');
+    });
+    expect(result.current.activeTab).toBe('playlists');
+    expect(result.current.selectedPlaylistId).toBe('pl-home');
+    expect(result.current.highlightedTab).toBe('home');
+    expect(scrollEl.scrollTop).toBe(95);
+
+    act(() => {
+      result.current.navigate('mix');
+    });
+    expect(result.current.activeTab).toBe('mix');
+    expect(scrollEl.scrollTop).toBe(420);
+  });
+
+  it('tapping the active tab again resets it to its root view scrolled to the top', () => {
+    const scrollEl = document.createElement('div');
+    const scrollContainerRef = { current: scrollEl };
+
+    const { result } = renderHook(() =>
+      useMusicNavigation({ scrollContainerRef })
+    );
+
+    scrollEl.scrollTop = 150;
+    act(() => {
+      result.current.openPlaylist('pl-from-home');
+    });
+    scrollEl.scrollTop = 260;
+
+    expect(result.current.activeTab).toBe('playlists');
+    expect(result.current.highlightedTab).toBe('home');
+
+    // Tapping 'home' again while already in home's stack resets to home root at scrollTop 0
+    act(() => {
+      result.current.navigate('home');
+    });
+    expect(result.current.activeTab).toBe('home');
+    expect(result.current.selectedPlaylistId).toBeNull();
+    expect(result.current.highlightedTab).toBe('home');
+    expect(result.current.canGoBack).toBe(false);
+    expect(scrollEl.scrollTop).toBe(0);
+  });
+
+  it('back from an artist opened in Mix returns to Mix', () => {
+    const scrollEl = document.createElement('div');
+    const scrollContainerRef = { current: scrollEl };
+
+    const { result } = renderHook(() =>
+      useMusicNavigation({ scrollContainerRef })
+    );
+
+    act(() => {
+      result.current.navigate('mix');
+    });
+    scrollEl.scrollTop = 512;
+
+    act(() => {
+      result.current.openArtist('art-mix');
+    });
+    expect(result.current.activeTab).toBe('artist');
+    expect(result.current.selectedArtistId).toBe('art-mix');
+    expect(result.current.highlightedTab).toBe('mix');
+    expect(scrollEl.scrollTop).toBe(0);
+
+    // Drill deeper into an album from that artist
+    scrollEl.scrollTop = 128;
+    act(() => {
+      result.current.openAlbum('alb-mix');
+    });
+    expect(result.current.activeTab).toBe('album');
+    expect(result.current.highlightedTab).toBe('mix');
+    expect(scrollEl.scrollTop).toBe(0);
+
     act(() => {
       result.current.handleBackFromAlbum();
     });
-    expect(result.current.selectedAlbumId).toBeNull();
-    expect(result.current.activeTab).toBe('search');
-    expect(onNavigate).toHaveBeenCalledTimes(4);
+    expect(result.current.activeTab).toBe('artist');
+    expect(result.current.selectedArtistId).toBe('art-mix');
+    expect(scrollEl.scrollTop).toBe(128);
 
-    act(() => {
-      result.current.openArtist('art-1');
-    });
     act(() => {
       result.current.handleBackFromArtist();
     });
+    expect(result.current.activeTab).toBe('mix');
     expect(result.current.selectedArtistId).toBeNull();
+    expect(result.current.highlightedTab).toBe('mix');
+    expect(scrollEl.scrollTop).toBe(512);
+  });
+
+  it('manages vibe detail on the same stack and highlights nothing during search', () => {
+    const scrollEl = document.createElement('div');
+    const scrollContainerRef = { current: scrollEl };
+    const { result } = renderHook(() =>
+      useMusicNavigation({ scrollContainerRef })
+    );
+
+    act(() => {
+      result.current.navigate('vibes');
+    });
+    scrollEl.scrollTop = 90;
+    act(() => {
+      result.current.openVibe('indie rock');
+    });
+    expect(result.current.activeTab).toBe('vibes');
+    expect(result.current.selectedVibeId).toBe('indie rock');
+    expect(result.current.highlightedTab).toBe('vibes');
+    expect(scrollEl.scrollTop).toBe(0);
+
+    act(() => {
+      result.current.handleBackFromVibe();
+    });
+    expect(result.current.selectedVibeId).toBeNull();
+    expect(scrollEl.scrollTop).toBe(90);
+
+    act(() => {
+      result.current.handleSearchChange('radiohead');
+    });
     expect(result.current.activeTab).toBe('search');
-    expect(onNavigate).toHaveBeenCalledTimes(6);
+    expect(result.current.highlightedTab).toBeNull();
+
+    act(() => {
+      result.current.openAlbum('alb-search');
+    });
+    expect(result.current.highlightedTab).toBeNull();
+
+    act(() => {
+      result.current.handleBackFromAlbum();
+    });
+    expect(result.current.activeTab).toBe('search');
+    expect(result.current.highlightedTab).toBeNull();
   });
 
   it('maintains stable callback references even when onNavigate changes', () => {

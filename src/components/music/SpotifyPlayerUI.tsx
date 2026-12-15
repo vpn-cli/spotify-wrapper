@@ -85,6 +85,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const miniCoverRef = useRef<HTMLDivElement | null>(null);
   const prepareMobileOpenRef = useRef<(() => void) | null>(null);
   const addToPlaylistReturnFocusRef = useRef<HTMLElement | null>(null);
+  const contentColumnRef = useRef<HTMLDivElement | null>(null);
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
@@ -116,10 +117,10 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   }, []);
 
   const {
-    activeTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, globalSearch,
-    navigate, openPlaylist, openAlbum, openArtist, handleSearchChange, handleClearSearch,
-    handleBackFromPlaylist, handleBackFromAlbum, handleBackFromArtist, setSelectedPlaylistId,
-  } = useMusicNavigation({ onNavigate: handleNavigation });
+    activeTab, highlightedTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, selectedVibeId, globalSearch,
+    navigate, openPlaylist, openAlbum, openArtist, openVibe, handleSearchChange, handleClearSearch,
+    handleBackFromPlaylist, handleBackFromAlbum, handleBackFromArtist, handleBackFromVibe, setSelectedPlaylistId,
+  } = useMusicNavigation({ onNavigate: handleNavigation, scrollContainerRef: contentColumnRef });
 
   const lyricsTrackDisplay = useMemo(() => ({
     name: currentTrack?.name,
@@ -253,12 +254,13 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
         {/* Main Body */}
         <div className="flex flex-1 overflow-hidden min-h-0 relative">
           <PlayerSidebar
-            activeTab={activeTab} onNavigate={navigate}
+            activeTab={highlightedTab ?? ""} onNavigate={navigate}
             onOpenPlaylist={openPlaylist} onCreatePlaylist={handleCreatePlaylist}
           />
 
           {/* Main Content Area */}
           <div
+            ref={contentColumnRef}
             inert={isContentLocked ? true : undefined}
             aria-hidden={isContentLocked ? true : undefined}
             className={`mw-content-column flex-1 min-w-0 ${
@@ -266,7 +268,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
             } p-3.5 sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-5 sm:gap-6 relative bg-[var(--color-light)]`}
           >
             <div
-              key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}`}
+              key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
               className="mw-view-enter flex flex-col gap-6 flex-1 min-h-0"
             >
               {activeTab === 'home' && (
@@ -329,6 +331,9 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
             {activeTab === 'vibes' && (
               <VibesSection
+                selectedVibeId={selectedVibeId}
+                onOpenVibe={openVibe}
+                onBackFromVibe={handleBackFromVibe}
                 onPlayTrack={playTrack} onPlayTracks={playTracks} onAddToQueue={handleAddToQueue}
                 onAddToPlaylist={handleAddToPlaylist} onClickArtist={openArtist}
                 onAddMemory={(entity, type) => { setMemoryEditorEntity(entity); setMemoryEditorType(type); setMemoryEditorMemoryId(null); }}
@@ -420,7 +425,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           isInert={isMobileSheetBlocking}
         />
         <MobileBottomNav
-          activeTab={activeTab}
+          activeTab={highlightedTab ?? ""}
           onNavigate={navigate}
           onOpenPlaylist={openPlaylist}
           onCreatePlaylist={handleCreatePlaylist}

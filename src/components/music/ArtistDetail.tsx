@@ -7,7 +7,7 @@ import { TrackList } from './TrackList';
 interface ArtistDetailProps {
   artistId: string;
   onBack: () => void;
-  onClickAlbum: (id: string) => void;
+  onClickAlbum: (id: string, sourceElement?: HTMLElement | null) => void;
   onPlayTrack?: (uri: string, contextUri?: string, trackObj?: any) => void;
   onAddToQueue?: (track: any, contextUri?: string) => void;
   onAddToPlaylist?: (uri: string) => void;

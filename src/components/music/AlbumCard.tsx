@@ -2,7 +2,7 @@ import React from 'react';
 
 interface AlbumCardProps {
   album: any;
-  onClick: (id: string) => void;
+  onClick: (id: string, sourceElement?: HTMLElement | null) => void;
   variant?: 'default' | 'compact';
 }
 
@@ -16,7 +16,7 @@ export function AlbumCard({ album, onClick, variant = 'default' }: AlbumCardProp
     >
       <button
         type="button"
-        onClick={() => onClick(album.id)}
+        onClick={(e) => onClick(album.id, e.currentTarget)}
         className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open album ${album.name}`}
       >

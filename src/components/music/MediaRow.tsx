@@ -26,7 +26,7 @@ export interface MediaRowProps {
   /** Visibility mode for trailing action buttons. 'hover' hides until row hover; 'always' keeps them visible. Defaults to 'hover' */
   actionsVisibility?: 'hover' | 'always';
   /** Primary click handler for the whole row */
-  onClick?: () => void;
+  onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void;
   /** Highlights the row as currently playing/active */
   isActive?: boolean;
   /** Custom fallback element/icon when image is missing or fails to load */

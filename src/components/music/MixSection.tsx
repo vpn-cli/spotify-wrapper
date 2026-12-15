@@ -13,8 +13,8 @@ interface MixSectionProps {
   onPlayTracks: (uris: string[], tracks?: any[], offsetPosition?: number) => void;
   onAddToQueue: (uri: string, track?: any) => void;
   onAddToPlaylist: (uri: string) => void;
-  onClickArtist: (id: string) => void;
-  onClickPlaylist: (id: string) => void;
+  onClickArtist: (id: string, sourceElement?: HTMLElement | null) => void;
+  onClickPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
   onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   rateLimitTimer: number | null;
 }
@@ -270,7 +270,7 @@ export function MixSection({
                <PlaylistCard 
                  key={playlist.id} 
                  playlist={playlist} 
-                 onClick={() => onClickPlaylist(playlist.id)} 
+                 onClick={(e) => onClickPlaylist(playlist.id, e?.currentTarget)}
                  onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')}
                  variant="compact"
                />

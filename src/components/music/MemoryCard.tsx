@@ -15,8 +15,8 @@ interface MemoryCardProps {
   isLoading: boolean;
   decor: MemoryDecor;
   onPlayTrack: (uri: string) => void;
-  onClickArtist: (id: string) => void;
-  onClickPlaylist: (id: string) => void;
+  onClickArtist: (id: string, sourceElement?: HTMLElement | null) => void;
+  onClickPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
   onEditMemory: (entity: any | null, type: 'track' | 'artist' | 'playlist', memoryId?: string) => void;
   onDeleteMemory: (id: string) => void;
 }
@@ -251,10 +251,10 @@ export function MemoryCard({
           </div>
         ) : entity ? (
           <div
-            onClick={() => {
+            onClick={(e) => {
               if (memory.entityType === 'track') onPlayTrack(entity.uri);
-              else if (memory.entityType === 'artist') onClickArtist(entity.id);
-              else if (memory.entityType === 'playlist') onClickPlaylist(entity.id);
+              else if (memory.entityType === 'artist') onClickArtist(entity.id, e.currentTarget);
+              else if (memory.entityType === 'playlist') onClickPlaylist(entity.id, e.currentTarget);
             }}
             role="button"
             tabIndex={0}
@@ -262,8 +262,8 @@ export function MemoryCard({
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 if (memory.entityType === 'track') onPlayTrack(entity.uri);
-                else if (memory.entityType === 'artist') onClickArtist(entity.id);
-                else if (memory.entityType === 'playlist') onClickPlaylist(entity.id);
+                else if (memory.entityType === 'artist') onClickArtist(entity.id, e.currentTarget);
+                else if (memory.entityType === 'playlist') onClickPlaylist(entity.id, e.currentTarget);
               }
             }}
             aria-label={`Play ${entity.name || 'item'}`}

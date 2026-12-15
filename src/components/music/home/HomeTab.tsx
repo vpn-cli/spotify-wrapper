@@ -13,7 +13,7 @@ import { SectionHeader } from "../SectionHeader";
 export interface HomeTabProps {
   token?: string | null;
   onNavigate: (tab: any) => void;
-  onOpenPlaylist: (id: string) => void;
+  onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
   playTrack: (uri: string, contextUri?: string, track?: any) => void;
   playTracks: (uris: string[], tracks?: any[]) => void;
   togglePlay: () => void;
@@ -102,7 +102,7 @@ export const HomeTab = React.memo(function HomeTab({
           {homePlaylists.map((playlist: any, idx: number) => (
             <button
               key={`${playlist.id || 'playlist'}-${idx}`}
-              onClick={() => onOpenPlaylist(playlist.id)}
+              onClick={(e) => onOpenPlaylist(playlist.id, e.currentTarget)}
               className="w-[160px] sm:w-[180px] shrink-0 group overflow-hidden rounded-2xl bg-[var(--color-bg)]/95 text-left mw-card"
             >
               {playlist.images && playlist.images.length >= 4 ? (

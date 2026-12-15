@@ -9,11 +9,14 @@ import { ChevronLeftIcon, PlayIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
 
 interface VibesSectionProps {
+  selectedVibeId?: string | null;
+  onOpenVibe?: (id: string, sourceElement?: HTMLElement | null) => void;
+  onBackFromVibe?: () => void;
   onPlayTrack: (uri: string, contextUri?: string, trackObj?: any) => void;
   onPlayTracks: (uris: string[], tracks?: any[]) => void;
   onAddToQueue: (track: any, contextUri?: string) => void;
   onAddToPlaylist: (uri: string) => void;
-  onClickArtist: (id: string) => void;
+  onClickArtist: (id: string, sourceElement?: HTMLElement | null) => void;
   onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   rateLimitTimer: number | null;
 }
@@ -29,10 +32,20 @@ interface VibeCategory {
 }
 
 export function VibesSection({
+  selectedVibeId: controlledVibeId, onOpenVibe, onBackFromVibe,
   onPlayTrack, onPlayTracks, onAddToQueue, onAddToPlaylist, onClickArtist, onAddMemory, rateLimitTimer,
 }: VibesSectionProps) {
   const [timeRange, setTimeRange] = useState<TimeRange>('medium_term');
-  const [selectedVibeId, setSelectedVibeId] = useState<string | null>(null);
+  const [localSelectedVibeId, setLocalSelectedVibeId] = useState<string | null>(null);
+  const selectedVibeId = controlledVibeId !== undefined ? controlledVibeId : localSelectedVibeId;
+  const openVibeDetail = (id: string, sourceEl?: HTMLElement | null) => {
+    if (onOpenVibe) onOpenVibe(id, sourceEl);
+    else setLocalSelectedVibeId(id);
+  };
+  const closeVibeDetail = () => {
+    if (onBackFromVibe) onBackFromVibe();
+    else setLocalSelectedVibeId(null);
+  };
 
   // Use limit 50 to get a good dataset for deriving vibes
   const { data: topTracks, isLoading: isTopTracksLoading, isError: isTopTracksError, error: topTracksError } = useTopTracks(timeRange, { enabled: true, limit: 50 });
@@ -185,7 +198,7 @@ export function VibesSection({
         <div className="flex items-center justify-between mb-4 shrink-0">
           <button 
             type="button"
-            onClick={() => setSelectedVibeId(null)}
+            onClick={closeVibeDetail}
             className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
           >
             <ChevronLeftIcon size={14} /> Back to Vibes
@@ -239,7 +252,7 @@ export function VibesSection({
                     imageUrl={pickImage(artist.images, 48)}
                     imageShape="circle"
                     imageSize={48}
-                    onClick={() => onClickArtist(artist.id)} 
+                    onClick={(e) => onClickArtist(artist.id, e?.currentTarget)} 
                     actions={
                       onAddMemory ? (
                         <button
@@ -320,9 +333,9 @@ export function VibesSection({
                  .filter(Boolean);
 
                return (
-                 <div
+                   <div
                    key={vibe.id}
-                   onClick={() => setSelectedVibeId(vibe.id)}
+                   onClick={(e) => openVibeDetail(vibe.id, e.currentTarget)}
                    data-cursor="music"
                    className="mw-card p-3 flex flex-col items-start text-left cursor-pointer select-none group rounded-[1rem] overflow-hidden"
                    style={{ backgroundColor: 'color-mix(in srgb, var(--color-vibrant) 8%, #ffffff)' }}
@@ -331,7 +344,7 @@ export function VibesSection({
                    onKeyDown={(e) => {
                      if (e.key === 'Enter' || e.key === ' ') {
                        e.preventDefault();
-                       setSelectedVibeId(vibe.id);
+                       openVibeDetail(vibe.id, e.currentTarget);
                      }
                    }}
                    aria-label={`Open vibe ${vibe.label}`}

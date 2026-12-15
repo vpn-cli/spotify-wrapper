@@ -12,8 +12,8 @@ interface MemoriesSectionProps {
   onPlayPlaylist: (uri: string) => void;
   onAddToQueue: (track: any) => void;
   onAddToPlaylist: (uri: string) => void;
-  onClickArtist: (id: string) => void;
-  onClickPlaylist: (id: string) => void;
+  onClickArtist: (id: string, sourceElement?: HTMLElement | null) => void;
+  onClickPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
   onEditMemory: (entity: any | null, type: 'track' | 'artist' | 'playlist', memoryId?: string) => void;
 }
 

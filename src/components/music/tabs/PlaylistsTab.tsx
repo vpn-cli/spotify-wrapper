@@ -7,7 +7,7 @@ import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon } from "../icons";
 
 export interface PlaylistsTabProps {
-  onOpenPlaylist: (id: string) => void;
+  onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
   onCreatePlaylist: () => void;
   rateLimitTimer?: number | null;
 }
@@ -76,7 +76,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
                   imageSlot={<PlaylistCover images={p.images} size={56} />}
                   imageSize={56}
                   imageShape="rounded"
-                  onClick={() => onOpenPlaylist(p.id)}
+                  onClick={(e) => onOpenPlaylist(p.id, e?.currentTarget)}
                 />
               );
             })}

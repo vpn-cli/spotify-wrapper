@@ -9,7 +9,7 @@ interface FrequenciesSectionProps {
   onPlayTracks: (uris: string[]) => void;
   onAddToQueue: (uri: string) => void;
   onAddToPlaylist: (uri: string) => void;
-  onClickArtist: (id: string) => void;
+  onClickArtist: (id: string, sourceElement?: HTMLElement | null) => void;
   onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   rateLimitTimer: number | null;
 }
@@ -218,7 +218,7 @@ export function FrequenciesSection({
                  imageUrl={pickImage(artist.images, 48)}
                  imageShape="circle"
                  imageSize={48}
-                 onClick={() => onClickArtist(artist.id)} 
+                 onClick={(e) => onClickArtist(artist.id, e?.currentTarget)}
                  actions={
                    onAddMemory ? (
                      <button
