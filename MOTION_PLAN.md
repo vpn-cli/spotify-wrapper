@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v9: adds Phase 5a.1 (perf pass + VibesSection WebKit scroll fix before Phase 5b) and Phase 5b Q1–Q4 clarifications (React <ViewTransition>, data-morph-id, artwork-only morphs, ArtistDetail report-only).
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v10: replaces v9, which the agent wrote itself. It adds the findings from Phases 5a, 5a.1 and 5a.2, ground rules 13–14 (the benchmark protocol, and only I edit this file), Phase 5b task 0 (double-tap guard and a flaky test), and an updated Phase 6 bundle task. Phase 5b is otherwise unchanged from v8.
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -22,13 +22,18 @@ Open questions: decisions you need from me
 Don't stop processes you didn't start, such as my dev server on port 3000. If a port or a lock file is in use, ask me.
 Diagnose-only items stay diagnose-only. When a task says "report" or "diagnose", don't fix anything in that phase.
 Leave the suite green. At the end of every phase, the full Playwright suite passes. When a phase changes something visually on purpose, update the affected baselines in that same phase and list them in the report.
+Benchmark protocol:
+Run benchmarks on a cooled machine, before the Playwright suite.
+Always include the nowPlayingOpen control.
+Measure any older reference commit in the same session as the current one; never compare against numbers from an earlier session.
+Only I edit this file. Don't change MOTION_PLAN.md yourself. If something in it is wrong or out of date, say so in your report.
 Decisions already made
 
 Don't swap these out. If one causes a real problem, flag it in your report.
 
 Job	Choice	Notes
 Component animation engine	motion (motion/react)	Exit animations, shared-element morphs (layoutId) and drag with momentum. Load it via LazyMotion and use m.* components.
-Bottom sheets & modals	@base-ui/react, used directly: Drawer below sm, Dialog at sm and up	Don't set up shadcn. Don't add Vaul.
+Bottom sheets & modals	@base-ui/react, used directly: Drawer below sm, Dialog at sm and up	Loaded lazily, preloaded once the first content renders, with an instant CSS loading shell (5a.1/5a.2). Don't set up shadcn. Don't add Vaul.
 Tab & detail transitions	React <ViewTransition>	Already works in the app through Next's bundled React 19.3 canary. Phase 2 bumps react and react-dom to 19.3.x so Vitest gets the same API.
 GSAP	Remove it in Phase 2	It's used once, and the inline transform it leaves behind traps every fixed overlay (see findings).
 Animated numbers	@number-flow/react	For the FrequenciesSection stats.
@@ -180,6 +185,27 @@ Back gesture: Base UI drawers close on Android back, top layer only, and nesting
 Answers:
 Back gesture for Dialogs, Now Playing and Lyrics: yes, in Phase 5a, task 3. They use CloseWatcher directly, so they behave the same way as the drawers. History entries are used only for navigation.
 Removing the backdrop blur: measure it first (the A/B test in Phase 5a, task 0). I'll decide based on the numbers.
+Phase 5a, 5a.1 & 5a.2 findings
+5a (navigation behavior): done.
+Back returns to the view you came from, at the same scroll position, and each tab remembers its own state.
+The Android back gesture closes the top layer through CloseWatcher, including Dialog-mode sheets, Now Playing and Lyrics; navigation goes back one view; at Home's root, back leaves the app.
+phase5a-navigation.spec.ts covers this, and it passes.
+5a.1 (sheet performance), ten commits ending at 0081a58:
+Lazy loading: Base UI and the modal bodies are lazy-loaded, so the initial JS for / is back to ~325 kB gzip.
+Smaller first-open cost: the --drawer-* CSS properties are registered ahead of time, so the first open doesn't trigger a full style invalidation.
+Less re-rendering: modal state lives in its own store, and NowPlayingPanel's callbacks are memoized. About 90% fewer components re-render when a sheet opens or closes.
+Vibes: the vibe detail view's nested scroll container was removed.
+Results (4× throttle): More open (repeat) 107 → 64 ms; More close 215 → 84 ms; Queue close 150 → 76 ms; the longest task on load 386 → 291 ms; LCP 1,215 → 976 ms.
+Accepted: closing a sheet still costs about twice what it did before Phase 4 (roughly one frame on a real phone), because of Base UI's own work on close.
+Carried to Phase 6: the longest task on load (291 ms at 4×).
+5a.2 (fixes after the checks):
+Keyboard containment: inert is back on the background while any overlay is settled open, so there are 0 background Tab stops on every overlay. Now Playing now moves focus into the sheet when it opens, and back to the mini-player when it closes.
+Accepted cost: More open is about 14% slower and Queue close about 15% slower, roughly 4–6 ms on a real phone.
+Instant loading shell: sheet code now preloads right after the first content renders. If a sheet is tapped before its code has arrived, a CSS loading shell appears on the next frame (9–22 ms), and the real sheet takes over without replaying its enter animation. On Slow 4G with a cold cache, the real content arrives in about 760–785 ms.
+Open items carried into Phase 5b, task 0:
+Double-tap: once a sheet's code has loaded, a quick double-tap on More opens the drawer and then closes it 26 ms later, because the second tap lands on the backdrop.
+Flaky test: [iphone-reduced] Pending states: CreatePlaylistModal timed out once during the full suite while waiting for the More button to settle.
+Process: v9 and the targets behind 5a.1 didn't come from me. From now on, ground rule 14 applies.
 Phase 1 — Test harness + baseline (no app code changes)
 
 Goal: "before" screenshots and real performance numbers, with zero changes to app source.
@@ -494,39 +520,30 @@ Tests: Vitest passes, including the new stack tests, and the full Playwright sui
 Back behavior: for each detail type, open it from every source listed in Phase 5b, task 3, and check that back returns to the right view and scroll position. Use both the in-app back button and browser back.
 Back gesture (Android Chrome emulation): with More open → closes More; with Queue open over Now Playing → closes Queue only; with Lyrics open → closes Lyrics; in an album opened from Mix → back to Mix; at Home's root → leaves.
 Report: the task 0 numbers and the task 2 with/without numbers.
-Phase 5a.1 — Performance pass & WebKit inner-scroll fix (completed before Phase 5b)
-
-Landed in atomic per-fix commits with 5-run medians (production build, 390×844, 4× CPU throttle) after each fix:
-Lazy-load Base UI Drawer/Dialog (ResponsiveSheetImpl) + modal host chunks (QueueModal, MemoryEditorModal, PlaylistModals) on idle with per-slot hasOpened latches, removing Base UI and modal code from the `/` initial bundle. Measure both first open (after idle preload) and repeat opens.
-Eliminate document-wide `PropertyRegistration` invalidations from Base UI's 5 `--drawer-*` CSS properties by pre-registering them once during idle preload (`preloadResponsiveSheet()`), keeping exact Base UI syntax/inherits/initial-value (verified: `@property` in CSS still triggered Base UI's programmatic `CSS.registerProperty` recalc).
-Switch Base UI `Drawer.Root` and `Dialog.Root` to `modal="trap-focus"` (skipping `useScrollLock` and `markOthers`), paired with ONE app-level `aria-hidden` attribute on the `SpotifyPlayerUI` shell outside Base UI's portal and `aria-hidden="true"` on `MusicWorld`'s decorative ambient layer. Verify focus trap, Escape focus return, ARIA snapshot isolation, and touch scroll lock on `iphone` and `pixel`.
-Narrow `.mw-content-column` locking (`LockedContentColumn`) to non-inherited properties (`touchAction: 'none'`, `overscrollBehavior: 'none'` via memoized inline style + `aria-hidden`) instead of `inert` and `overflow-y-auto`/`overflow-hidden` class swaps.
-Split `OverlayStackContext` into zero-dependency stable actions (`useOverlayActions`) + `useSyncExternalStore` subscriptions (`useIsBackgroundLocked`, `useIsAppShellHidden`) and wrap `AppShellFrame`/`LockedContentColumn`.
-Move modal open states (`QueueModal`, `MemoryEditorModal`, `AddToPlaylistModal`, `CreatePlaylistModal`, `RemovePlaylistModal`) into an isolated store (`useMusicModalsStore`) + `MusicModalsHost` and memoize `NowPlayingPanel` callbacks so opening/closing `More` or closing `Queue` causes 0 renders of `SpotifyPlayerUIInner`, `HomeTab`, and `NowPlayingPanel`.
-Coalesce `useReportMobileBottomBarHeight` measurements via `ResizeObserver` (`borderBoxSize`) + `requestAnimationFrame` (with synchronous jsdom fallback) to eliminate double forced layout/style invalidation during initial load.
-Fix WebKit pointer interception in `VibesSection` detail (remove nested `h-full min-h-0` / `flex-1 overflow-y-auto min-h-0` inside `.mw-content-column`) and re-enable `Vibe → Artist → Vibe` on `iphone` in `e2e/phase5a-navigation.spec.ts`.
-Keep backdrop blur as-is; revisit with real-device GPU measurements in Phase 6.
-
 Phase 5b — Navigation animations: transitions, morphs, indicators, lists
+Follow-ups from 5a.2 (do these first, each in its own commit):
+Double-tap guard on the real sheets. Apply the loading shell's guard to the loaded Drawer and Dialog too: ignore backdrop presses on the opening trigger's area during the first ~500 ms after opening. Escape, the close button, back and backdrop taps elsewhere still close the sheet immediately.
+Now Playing double-tap. A second quick tap on the mini-player while Now Playing is opening must not close it. Minimize mid-open still reverses smoothly. Update the Phase 3 test that expected the old behavior.
+Flaky test: find the root cause of the iphone-reduced "Pending states: CreatePlaylistModal" timeout. If something is still animating under reduced motion, fix that. Only if the cause really is a test wait, fix the wait. Don't just raise the timeout.
 Tab switches with <ViewTransition>:
-Uses React `<ViewTransition>` (React 19.3.1 confirmed) for both tab transitions and card↔header morphs (no FLIP clones). Where `document.startViewTransition` is missing, fall back to a short CSS fade (≤ 150 ms). Notice Playwright's `iphone` WebKit supports `startViewTransition`, while feature detection protects older WebKit builds.
+A view transition starts only after React has rendered the new view, so render time is the delay between the tap and the animation.
 Wrap the keyed view in .mw-content-column in <ViewTransition>, with a short custom animation defined through CSS view-transition classes: fade plus a 6–8px rise, ≤220ms.
 Once this works, remove .mw-view-enter from the wrapper. Grep before deleting the CSS class.
 Navigations started inside Now Playing or Lyrics (artist or album links): don't run a view transition. A view transition would freeze the sheet's closing animation in its snapshot. Instead, swap the content underneath instantly while the sheet closes, so the closing sheet reveals the new page.
 Persistent elements must not flash. PlayerHeader, MobileMiniPlayer, MobileBottomNav, PaletteBackground and the ambient layer must stay completely still during transitions. Check this with a recording. Fix it either by giving them their own view-transition names or by excluding them, whichever is cleaner, and explain your choice.
 Card-to-detail morphs (sources and targets come from the Phase 5 prep audit):
 Opens	Sources (tapped card)	Target
-Playlist	HomeTab Continue Listening cards; PlaylistCard (MixSection, SearchResults); PlaylistsTab rows (PlaylistCover); MemoryCard	PlaylistHeader's 160px image (artwork slot only)
-Artist	ArtistCard (MixSection, SearchResults); MediaRow circles (FrequenciesSection, VibesSection); MemoryCard	ArtistHeader's round image (artwork slot only)
-Album	AlbumCard (ArtistDetail, SearchResults)	AlbumHeader's image (artwork slot only)
-Vibe	VibesSection grid cards	the vibe detail's 160px cover (artwork slot only)
-Morph only the artwork slot (cover/thumbnail/avatar) on every card type; titles and metadata use the normal view fade. Round artist avatars morph to the round header; collage → single image uses the default crossfade.
-Identity & reverse morphs: add `data-morph-id = kind:id:origin` (plus index only if the same item can appear twice in one list). Use `sourceElement` only for forward morphs. On Back, look up `data-morph-id` AFTER scroll restoration; morph only if connected, non-zero size, and inside `.mw-content-column` viewport; otherwise fall back to a plain fade.
-Uncached detail: start fetching detail data on `pointerdown`. If the header image is ready within ~100 ms, morph; otherwise use the tab fade. Never block navigation waiting for a morph.
-Report, don't change: `VibesSection` inner scroll was fixed in 5a.1; `ArtistDetail` stays report-only in 5b unless it blocks the morph or shows the same WebKit tap bug (if it does, stop and ask).
+Playlist	HomeTab Continue Listening cards; PlaylistCard (MixSection, SearchResults); PlaylistsTab rows (PlaylistCover); MemoryCard	PlaylistHeader's 160px image
+Artist	ArtistCard (MixSection, SearchResults); MediaRow circles (FrequenciesSection, VibesSection); MemoryCard	ArtistHeader's round image
+Album	AlbumCard (ArtistDetail, SearchResults)	AlbumHeader's image
+Vibe	VibesSection grid cards	the vibe detail's 160px cover
+Name only the tapped card (the Phase 5a stack records it) and the matching header. Never name every card.
+Some sources are 2×2 collages while the header shows a single image. The default crossfade between the old and new snapshots handles that.
+Going back morphs into the same card if it's on screen; otherwise it uses the tab fade.
+Inner scroll containers: 5a.1 removed the vibe detail view's (a85acf3). Check whether ArtistDetail's inner scroll container causes the same double scrolling or breaks scroll restoration. If it does, fix it the same way, and report.
 Indicators:
 MobileBottomNav has no indicator element today; each button toggles its own background. Add a single pill that glides between items using layoutId and spring.snappy, following the highlight rules in Phase 5a, task 1. It fades out when nothing is highlighted. Keep the icon scale effect.
-SegmentedControl (used in both MixSection and VibesSection): same approach, with the layoutId scoped to each instance (for example with useId()) for clean instance isolation.
+SegmentedControl (used in both MixSection and VibesSection): same approach, with the layoutId scoped to each instance (for example with useId()) so the two never connect, since both can stay mounted under <Activity>.
 Keep both indicators out of the view transition (see task 2).
 Staggered entrances in HomeTab (Continue Listening, Recently Played), MixSection, the VibesSection grid, MemoriesSection and PlaylistsTab rows:
 Items rise and fade in using stagger.each, for the first stagger.maxItems visible items only. Later items appear without animation.
@@ -558,9 +575,10 @@ Updates on resume: check for a new worker when the app returns to the foreground
 Stop routing every request through the worker. Today it calls respondWith(fetch(...)) for every request, including Spotify API calls, images, POSTs and /api, for no benefit. Don't intercept non-GET, cross-origin, /api/* or media requests. Afterwards, confirm Chrome still reports the app as installable (DevTools → Application → Manifest).
 Deploys during an open session: an open session can request JS chunks that a new deploy has removed. Find out where the app is hosted and report it. If it's Vercel, recommend turning on Skew Protection; otherwise, propose a one-time reload when a chunk fails to load. Don't build either until I confirm.
 Report trace (a) before and after this task.
-Bundle: compare with MOTION_BASELINE.md, list what grew and why, and list the five largest chunks for / and what's in them.
-Phase 4 put Base UI into the initial load. Propose ways to load the sheet code after first paint (for example, preloading it when the browser is idle) without slowing a sheet's first open, with estimated savings for each.
-Just report; I'll decide what to apply.
+Bundle and startup (report only):
+Base UI is already lazy (5a.1). List the five largest chunks in the initial load for / and what's in them.
+In one session (ground rule 13), measure trace (a) on fbd3a11 (the end of Phase 2, when the longest task on load was ~178 ms) and on the current commit. Report whether startup got slower since then, and why.
+Propose ways to cut the initial JS and the startup long task, with an estimated saving for each. I'll decide what to apply.
 
 Verify:
 
