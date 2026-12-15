@@ -81,7 +81,13 @@ export const LyricsView = React.memo(
     const [initialLyricsInput, setInitialLyricsInput] = useState<string>('');
     const isMobile = useIsMobile();
     const isPresent = useIsPresent();
-    const { isTopLayer } = useOverlayLayer('lyrics', isPresent, { lockBackground: true });
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
+    const { isTopLayer } = useOverlayLayer('lyrics', isPresent, {
+      lockBackground: true,
+      useCloseWatcher: isPresent,
+      onClose: () => onCloseRef.current(),
+    });
 
     const [isReducedMotion, setIsReducedMotion] = useState<boolean>(() => {
       if (typeof window !== 'undefined') {

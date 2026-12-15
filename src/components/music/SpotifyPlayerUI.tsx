@@ -60,7 +60,7 @@ export default function SpotifyPlayerUI(props: SpotifyPlayerUIProps) {
 }
 
 function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
-  const { isBackgroundLocked } = useOverlayStack();
+  const { isBackgroundLocked, registerCloseWatcher } = useOverlayStack();
   const { data: sessionData, isError: sessionError } = useSpotifySession();
   const token = sessionData?.accessToken || null;
 
@@ -88,6 +88,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const contentColumnRef = useRef<HTMLDivElement | null>(null);
 
   const [showLyrics, setShowLyrics] = useState(false);
+  const showLyricsRef = useRef(showLyrics);
+  showLyricsRef.current = showLyrics;
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
   const [isSheetSettledOpen, setIsSheetSettledOpen] = useState(false);
   const isMobile = useIsMobile();
@@ -106,10 +108,16 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   }, [onAmbientPausedChange]);
   const handleOpenMobilePlayer = useCallback(() => {
     prepareMobileOpenRef.current?.();
+    registerCloseWatcher('now-playing', () => setIsMobilePlayerOpen(false));
     setIsMobilePlayerOpen(true);
-  }, []);
+  }, [registerCloseWatcher]);
   const handleCloseLyrics = useCallback(() => setShowLyrics(false), []);
-  const handleToggleLyrics = useCallback(() => setShowLyrics((prev) => !prev), []);
+  const handleToggleLyrics = useCallback(() => {
+    if (!showLyricsRef.current) {
+      registerCloseWatcher('lyrics', () => setShowLyrics(false));
+    }
+    setShowLyrics((prev) => !prev);
+  }, [registerCloseWatcher]);
 
   const handleNavigation = useCallback(() => {
     if (doesLyricsOverlayCoverContent()) setShowLyrics(false);
@@ -117,7 +125,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   }, []);
 
   const {
-    activeTab, highlightedTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, selectedVibeId, globalSearch,
+    activeTab, highlightedTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, selectedVibeId, skipTransition, globalSearch,
     navigate, openPlaylist, openAlbum, openArtist, openVibe, handleSearchChange, handleClearSearch,
     handleBackFromPlaylist, handleBackFromAlbum, handleBackFromArtist, handleBackFromVibe, setSelectedPlaylistId,
   } = useMusicNavigation({ onNavigate: handleNavigation, scrollContainerRef: contentColumnRef });
@@ -269,7 +277,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           >
             <div
               key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
-              className="mw-view-enter flex flex-col gap-6 flex-1 min-h-0"
+              className={`${skipTransition ? '' : 'mw-view-enter '}flex flex-col gap-6 flex-1 min-h-0`}
             >
               {activeTab === 'home' && (
               <HomeTab

@@ -118,8 +118,13 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   const sheetPhaseRef = useRef<SheetPhase>(sheetPhase);
   sheetPhaseRef.current = sheetPhase;
 
+  const onMobileCloseRef = useRef(onMobileClose);
+  onMobileCloseRef.current = onMobileClose;
+
   const { isTopLayer } = useOverlayLayer('now-playing', isMobile && isMobileOpen, {
     lockBackground: isMobile && sheetPhase === 'open',
+    useCloseWatcher: isMobile && isMobileOpen,
+    onClose: () => onMobileCloseRef.current?.(),
   });
 
   useEffect(() => {

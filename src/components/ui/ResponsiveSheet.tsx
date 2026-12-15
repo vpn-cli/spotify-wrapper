@@ -116,7 +116,15 @@ export function ResponsiveSheet({
     wasOpenRef.current = open;
   }, [open]);
 
-  useOverlayLayer(sheetId, open, { lockBackground: open || isExiting });
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+
+  useOverlayLayer(sheetId, open, {
+    lockBackground: open || isExiting,
+    useCloseWatcher: open && !isDrawer,
+    dismissible,
+    onClose: () => onOpenChangeRef.current(false),
+  });
 
   const handleDrawerOpenChange = useCallback(
     (nextOpen: boolean, eventDetails: DrawerRoot.ChangeEventDetails) => {

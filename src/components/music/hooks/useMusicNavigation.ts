@@ -66,6 +66,14 @@ interface NavState {
   stacks: Record<StackRootKey, NavigationEntry[]>;
   pendingScrollTop: number;
   version: number;
+  skipTransition: boolean;
+}
+
+interface HistoryRecord {
+  seq: number;
+  kind: "detail" | "search";
+  root: StackRootKey;
+  returnRoot?: StackRootKey;
 }
 
 function createRootEntry(tab: StackRootKey): NavigationEntry {
@@ -96,6 +104,7 @@ function createInitialNavState(): NavState {
     },
     pendingScrollTop: 0,
     version: 0,
+    skipTransition: false,
   };
 }
 
@@ -107,13 +116,33 @@ function withSavedScroll(stack: NavigationEntry[], scrollTop: number): Navigatio
   return next;
 }
 
+function isSameEntryView(
+  a: NavigationEntry | undefined,
+  b: Omit<NavigationEntry, "scrollTop">
+): boolean {
+  return Boolean(
+    a &&
+      a.tab === b.tab &&
+      a.selectedPlaylistId === b.selectedPlaylistId &&
+      a.selectedAlbumId === b.selectedAlbumId &&
+      a.selectedArtistId === b.selectedArtistId &&
+      a.selectedVibeId === b.selectedVibeId
+  );
+}
+
 export interface UseMusicNavigationOptions {
   onNavigate?: () => void;
   scrollContainerRef?: RefObject<HTMLElement | null>;
+  /** Sync forward/back navigation with browser history. Defaults to `true`. */
+  enableHistory?: boolean;
 }
 
 export function useMusicNavigation(options?: UseMusicNavigationOptions) {
+  const enableHistory = options?.enableHistory ?? true;
   const [navState, setNavState] = useState<NavState>(createInitialNavState);
+  const navStateRef = useRef<NavState>(navState);
+  navStateRef.current = navState;
+
   const [globalSearch, setGlobalSearch] = useState("");
 
   const onNavigateRef = useRef(options?.onNavigate);
@@ -125,6 +154,8 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   const scrollContainerRefStable = useRef(scrollContainerRef);
   scrollContainerRefStable.current = scrollContainerRef;
 
+  const historyStackRef = useRef<HistoryRecord[]>([]);
+  const nextHistorySeqRef = useRef(1);
   const lastAppliedVersionRef = useRef(0);
 
   useLayoutEffect(() => {
@@ -144,9 +175,149 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     onNavigateRef.current?.();
   }, []);
 
+  const pushBrowserHistory = useCallback(
+    (record: Omit<HistoryRecord, "seq">) => {
+      if (!enableHistory || typeof window === "undefined") return;
+      const seq = nextHistorySeqRef.current++;
+      historyStackRef.current.push({ ...record, seq });
+      try {
+        const nextState = {
+          ...(window.history.state && typeof window.history.state === "object"
+            ? window.history.state
+            : {}),
+          mwNavSeq: seq,
+          mwNavRoot: record.root,
+        };
+        window.history.pushState(nextState, "");
+      } catch {
+        // Ignore SecurityError in restricted environments.
+      }
+    },
+    [enableHistory]
+  );
+
+  const trimTrailingHistoryForRoot = useCallback(
+    (root: StackRootKey, kind?: "detail" | "search") => {
+      if (!enableHistory || typeof window === "undefined") return;
+      let contiguousTopCount = 0;
+      const stack = historyStackRef.current;
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const rec = stack[i];
+        if (rec.root === root && (!kind || rec.kind === kind)) {
+          contiguousTopCount++;
+        } else {
+          break;
+        }
+      }
+      if (contiguousTopCount > 0) {
+        stack.splice(stack.length - contiguousTopCount, contiguousTopCount);
+      }
+      // Also remove any non-top orphaned entries for this root/kind
+      historyStackRef.current = stack.filter(
+        (rec) => !(rec.root === root && (!kind || rec.kind === kind))
+      );
+      if (contiguousTopCount > 0) {
+        try {
+          window.history.go(-contiguousTopCount);
+        } catch {
+          // Ignore if history navigation is restricted.
+        }
+      }
+    },
+    [enableHistory]
+  );
+
+  useEffect(() => {
+    if (!enableHistory || typeof window === "undefined") return;
+
+    const handlePopState = (event: PopStateEvent) => {
+      const targetSeq =
+        event.state &&
+        typeof event.state === "object" &&
+        typeof (event.state as { mwNavSeq?: unknown }).mwNavSeq === "number"
+          ? (event.state as { mwNavSeq: number }).mwNavSeq
+          : 0;
+
+      const mirror = historyStackRef.current;
+      if (mirror.length === 0 || mirror[mirror.length - 1].seq <= targetSeq) {
+        return;
+      }
+
+      const popped: HistoryRecord[] = [];
+      while (mirror.length > 0 && mirror[mirror.length - 1].seq > targetSeq) {
+        const entry = mirror.pop();
+        if (entry) popped.push(entry);
+      }
+      if (popped.length === 0) return;
+
+      const hasUAVisualTransition = Boolean(
+        (event as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition
+      );
+
+      const applyPop = () => {
+        setNavState((prev) => {
+          let nextRoot = prev.activeRoot;
+          const nextStacks = { ...prev.stacks };
+          let restoredScroll = 0;
+
+          for (const rec of popped) {
+            if (rec.kind === "search") {
+              const searchStack = nextStacks.search;
+              if (searchStack.length > 1) {
+                nextStacks.search = searchStack.slice(0, -1);
+              }
+              if (nextRoot === "search") {
+                const returnRoot = rec.returnRoot ?? "home";
+                nextRoot = returnRoot;
+                const targetStack = nextStacks[returnRoot];
+                restoredScroll = targetStack[targetStack.length - 1]?.scrollTop ?? 0;
+              }
+            } else {
+              const targetStack = nextStacks[rec.root];
+              if (targetStack.length > 1) {
+                const trimmed = targetStack.slice(0, -1);
+                nextStacks[rec.root] = trimmed;
+                nextRoot = rec.root;
+                restoredScroll = trimmed[trimmed.length - 1]?.scrollTop ?? 0;
+              }
+            }
+          }
+
+          return {
+            activeRoot: nextRoot,
+            stacks: nextStacks,
+            pendingScrollTop: restoredScroll,
+            version: prev.version + 1,
+            skipTransition: hasUAVisualTransition,
+          };
+        });
+      };
+
+      if (hasUAVisualTransition) {
+        applyPop();
+      } else {
+        startTransition(applyPop);
+      }
+      notifyNavigate();
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [enableHistory, notifyNavigate]);
+
   const navigate = useCallback(
     (tab: TabType) => {
       const currentScroll = readScrollTop();
+      const prevSnapshot = navStateRef.current;
+
+      if (isRootTab(tab) && prevSnapshot.activeRoot === tab) {
+        if (prevSnapshot.stacks[tab].length > 1) {
+          trimTrailingHistoryForRoot(tab, "detail");
+        }
+      } else if (prevSnapshot.activeRoot === "search" && tab !== "search") {
+        trimTrailingHistoryForRoot("search");
+      }
+
       startTransition(() => {
         setNavState((prev) => {
           const targetRoot: StackRootKey = isRootTab(tab)
@@ -164,6 +335,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
               },
               pendingScrollTop: 0,
               version: prev.version + 1,
+              skipTransition: false,
             };
           }
 
@@ -183,10 +355,10 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
               },
               pendingScrollTop: targetTop?.scrollTop ?? 0,
               version: prev.version + 1,
+              skipTransition: false,
             };
           }
 
-          // Fallback for non-root tabs navigated directly
           const updatedStack = withSavedScroll(prev.stacks[prev.activeRoot], currentScroll);
           return {
             ...prev,
@@ -202,35 +374,34 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
             },
             pendingScrollTop: 0,
             version: prev.version + 1,
+            skipTransition: false,
           };
         });
       });
       notifyNavigate();
     },
-    [notifyNavigate, readScrollTop]
+    [notifyNavigate, readScrollTop, trimTrailingHistoryForRoot]
   );
 
   const pushDetail = useCallback(
-    (
-      entry: Omit<NavigationEntry, "scrollTop">,
-      currentScroll: number
-    ) => {
+    (entry: Omit<NavigationEntry, "scrollTop">, currentScroll: number) => {
+      const snapshot = navStateRef.current;
+      const snapshotStack = snapshot.stacks[snapshot.activeRoot];
+      const snapshotTop = snapshotStack[snapshotStack.length - 1];
+      if (!isSameEntryView(snapshotTop, entry)) {
+        pushBrowserHistory({ kind: "detail", root: snapshot.activeRoot });
+      }
+
       startTransition(() => {
         setNavState((prev) => {
           const currentStack = prev.stacks[prev.activeRoot];
           const top = currentStack[currentStack.length - 1];
-          if (
-            top &&
-            top.tab === entry.tab &&
-            top.selectedPlaylistId === entry.selectedPlaylistId &&
-            top.selectedAlbumId === entry.selectedAlbumId &&
-            top.selectedArtistId === entry.selectedArtistId &&
-            top.selectedVibeId === entry.selectedVibeId
-          ) {
+          if (isSameEntryView(top, entry)) {
             return {
               ...prev,
               pendingScrollTop: 0,
               version: prev.version + 1,
+              skipTransition: false,
             };
           }
           const savedCurrentStack = withSavedScroll(currentStack, currentScroll);
@@ -238,18 +409,16 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
             ...prev,
             stacks: {
               ...prev.stacks,
-              [prev.activeRoot]: [
-                ...savedCurrentStack,
-                { ...entry, scrollTop: 0 },
-              ],
+              [prev.activeRoot]: [...savedCurrentStack, { ...entry, scrollTop: 0 }],
             },
             pendingScrollTop: 0,
             version: prev.version + 1,
+            skipTransition: false,
           };
         });
       });
     },
-    []
+    [pushBrowserHistory]
   );
 
   const openPlaylist = useCallback(
@@ -332,6 +501,18 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     (value: string) => {
       setGlobalSearch(value);
       const currentScroll = readScrollTop();
+      const snapshot = navStateRef.current;
+
+      if (snapshot.activeRoot !== "search") {
+        pushBrowserHistory({
+          kind: "search",
+          root: "search",
+          returnRoot: snapshot.activeRoot,
+        });
+      } else if (snapshot.stacks.search.length > 1) {
+        trimTrailingHistoryForRoot("search", "detail");
+      }
+
       startTransition(() => {
         setNavState((prev) => {
           if (prev.activeRoot === "search" && prev.stacks.search.length === 1) {
@@ -351,12 +532,13 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
             },
             pendingScrollTop: 0,
             version: prev.version + 1,
+            skipTransition: false,
           };
         });
       });
       notifyNavigate();
     },
-    [notifyNavigate, readScrollTop]
+    [notifyNavigate, pushBrowserHistory, readScrollTop, trimTrailingHistoryForRoot]
   );
 
   // handleClearSearch does not invoke onNavigate
@@ -365,6 +547,32 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   }, []);
 
   const goBack = useCallback(() => {
+    const snapshot = navStateRef.current;
+    const snapshotStack = snapshot.stacks[snapshot.activeRoot];
+    if (snapshotStack.length <= 1) {
+      return;
+    }
+
+    if (enableHistory && typeof window !== "undefined") {
+      const mirror = historyStackRef.current;
+      const top = mirror[mirror.length - 1];
+      if (top && top.kind === "detail" && top.root === snapshot.activeRoot) {
+        try {
+          window.history.back();
+          return;
+        } catch {
+          // Fall through to in-memory pop if history.back() fails.
+        }
+      } else {
+        const idx = [...mirror]
+          .reverse()
+          .findIndex((r) => r.kind === "detail" && r.root === snapshot.activeRoot);
+        if (idx >= 0) {
+          mirror.splice(mirror.length - 1 - idx, 1);
+        }
+      }
+    }
+
     startTransition(() => {
       setNavState((prev) => {
         const currentStack = prev.stacks[prev.activeRoot];
@@ -381,11 +589,12 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           },
           pendingScrollTop: restored?.scrollTop ?? 0,
           version: prev.version + 1,
+          skipTransition: false,
         };
       });
     });
     notifyNavigate();
-  }, [notifyNavigate]);
+  }, [enableHistory, notifyNavigate]);
 
   const handleBackFromPlaylist = goBack;
   const handleBackFromAlbum = goBack;
@@ -418,6 +627,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     currentSourceElement: currentEntry.sourceElement,
     canGoBack: currentStack.length > 1,
     activeStackLength: currentStack.length,
+    skipTransition: navState.skipTransition,
     globalSearch,
     navigate,
     openPlaylist,

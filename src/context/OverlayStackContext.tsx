@@ -1,6 +1,16 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createCloseWatcherRegistry, type CloseWatcherOptions } from "@/lib/closeWatcher";
 
 interface OverlayStackContextValue {
   stack: readonly string[];
@@ -9,7 +19,15 @@ interface OverlayStackContextValue {
   isTopLayer: (id: string) => boolean;
   setLayerLock: (id: string, locked: boolean) => void;
   isBackgroundLocked: boolean;
+  registerCloseWatcher: (id: string, onClose: () => void, options?: CloseWatcherOptions) => void;
+  unregisterCloseWatcher: (id: string) => void;
+  updateCloseWatcher: (
+    id: string,
+    options: { onClose?: () => void; dismissible?: boolean }
+  ) => void;
 }
+
+const fallbackCloseWatchers = createCloseWatcherRegistry();
 
 const NOOP_CONTEXT: OverlayStackContextValue = {
   stack: [],
@@ -18,6 +36,10 @@ const NOOP_CONTEXT: OverlayStackContextValue = {
   isTopLayer: () => true,
   setLayerLock: () => {},
   isBackgroundLocked: false,
+  registerCloseWatcher: (id, onClose, options) =>
+    fallbackCloseWatchers.register(id, onClose, options),
+  unregisterCloseWatcher: (id) => fallbackCloseWatchers.unregister(id),
+  updateCloseWatcher: (id, options) => fallbackCloseWatchers.update(id, options),
 };
 
 const OverlayStackContext = createContext<OverlayStackContextValue>(NOOP_CONTEXT);
@@ -28,6 +50,17 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
   stackRef.current = stack;
 
   const [lockedIds, setLockedIds] = useState<string[]>([]);
+  const closeWatchersRef = useRef<ReturnType<typeof createCloseWatcherRegistry> | null>(null);
+  if (!closeWatchersRef.current) {
+    closeWatchersRef.current = createCloseWatcherRegistry();
+  }
+
+  useEffect(() => {
+    const registry = closeWatchersRef.current;
+    return () => {
+      registry?.clear();
+    };
+  }, []);
 
   const pushLayer = useCallback((id: string) => {
     setStack((prev) => {
@@ -55,6 +88,24 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
     });
   }, []);
 
+  const registerCloseWatcher = useCallback(
+    (id: string, onClose: () => void, options?: CloseWatcherOptions) => {
+      closeWatchersRef.current?.register(id, onClose, options);
+    },
+    []
+  );
+
+  const unregisterCloseWatcher = useCallback((id: string) => {
+    closeWatchersRef.current?.unregister(id);
+  }, []);
+
+  const updateCloseWatcher = useCallback(
+    (id: string, options: { onClose?: () => void; dismissible?: boolean }) => {
+      closeWatchersRef.current?.update(id, options);
+    },
+    []
+  );
+
   const isBackgroundLocked = lockedIds.length > 0;
 
   const value = useMemo<OverlayStackContextValue>(
@@ -65,8 +116,21 @@ export function OverlayStackProvider({ children }: { children: React.ReactNode }
       isTopLayer,
       setLayerLock,
       isBackgroundLocked,
+      registerCloseWatcher,
+      unregisterCloseWatcher,
+      updateCloseWatcher,
     }),
-    [stack, pushLayer, removeLayer, isTopLayer, setLayerLock, isBackgroundLocked]
+    [
+      stack,
+      pushLayer,
+      removeLayer,
+      isTopLayer,
+      setLayerLock,
+      isBackgroundLocked,
+      registerCloseWatcher,
+      unregisterCloseWatcher,
+      updateCloseWatcher,
+    ]
   );
 
   return <OverlayStackContext.Provider value={value}>{children}</OverlayStackContext.Provider>;
@@ -79,19 +143,39 @@ export function useOverlayStack(): OverlayStackContextValue {
 export interface UseOverlayLayerOptions {
   /** Whether this layer should lock background scrolling / inertness. Defaults to `active`. */
   lockBackground?: boolean;
+  /** Whether to register a CloseWatcher while `active` (where supported). */
+  useCloseWatcher?: boolean;
+  /** Callback invoked when the layer's CloseWatcher fires `close`. */
+  onClose?: () => void;
+  /** Whether the layer can currently be dismissed by CloseWatcher. Defaults to `true`. */
+  dismissible?: boolean;
 }
 
 /**
- * Registers an open overlay layer in the shared stack for Escape ordering
- * and optional `.mw-content-column` background lock.
+ * Registers an open overlay layer in the shared stack for Escape ordering,
+ * optional `.mw-content-column` background lock, and optional CloseWatcher dismissal.
  */
 export function useOverlayLayer(
   id: string,
   active: boolean,
   options?: UseOverlayLayerOptions
 ) {
-  const { pushLayer, removeLayer, isTopLayer, setLayerLock } = useOverlayStack();
+  const {
+    pushLayer,
+    removeLayer,
+    isTopLayer,
+    setLayerLock,
+    registerCloseWatcher,
+    unregisterCloseWatcher,
+    updateCloseWatcher,
+  } = useOverlayStack();
   const lockBackground = options?.lockBackground ?? active;
+  const useCloseWatcher = options?.useCloseWatcher ?? false;
+  const dismissible = options?.dismissible ?? true;
+  const onCloseRef = useRef(options?.onClose);
+  onCloseRef.current = options?.onClose;
+  const dismissibleRef = useRef(dismissible);
+  dismissibleRef.current = dismissible;
 
   useEffect(() => {
     if (!active) return;
@@ -107,6 +191,29 @@ export function useOverlayLayer(
       setLayerLock(id, false);
     };
   }, [id, lockBackground, setLayerLock]);
+
+  useLayoutEffect(() => {
+    if (!active || !useCloseWatcher) {
+      unregisterCloseWatcher(id);
+      return;
+    }
+    registerCloseWatcher(
+      id,
+      () => {
+        onCloseRef.current?.();
+      },
+      { dismissible: dismissibleRef.current }
+    );
+    return () => {
+      unregisterCloseWatcher(id);
+    };
+  }, [id, active, useCloseWatcher, registerCloseWatcher, unregisterCloseWatcher]);
+
+  useEffect(() => {
+    if (active && useCloseWatcher) {
+      updateCloseWatcher(id, { dismissible });
+    }
+  }, [id, active, useCloseWatcher, dismissible, updateCloseWatcher]);
 
   return {
     isTopLayer: useCallback(() => isTopLayer(id), [isTopLayer, id]),

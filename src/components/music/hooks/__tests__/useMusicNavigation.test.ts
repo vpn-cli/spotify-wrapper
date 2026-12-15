@@ -81,7 +81,7 @@ describe('useMusicNavigation', () => {
     const cardEl = document.createElement('button');
 
     const { result } = renderHook(() =>
-      useMusicNavigation({ scrollContainerRef })
+      useMusicNavigation({ scrollContainerRef, enableHistory: false })
     );
 
     act(() => {
@@ -108,7 +108,7 @@ describe('useMusicNavigation', () => {
     const scrollContainerRef = { current: scrollEl };
 
     const { result } = renderHook(() =>
-      useMusicNavigation({ scrollContainerRef })
+      useMusicNavigation({ scrollContainerRef, enableHistory: false })
     );
 
     scrollEl.scrollTop = 210;
@@ -145,7 +145,7 @@ describe('useMusicNavigation', () => {
     const scrollContainerRef = { current: scrollEl };
 
     const { result } = renderHook(() =>
-      useMusicNavigation({ scrollContainerRef })
+      useMusicNavigation({ scrollContainerRef, enableHistory: false })
     );
 
     scrollEl.scrollTop = 150;
@@ -173,7 +173,7 @@ describe('useMusicNavigation', () => {
     const scrollContainerRef = { current: scrollEl };
 
     const { result } = renderHook(() =>
-      useMusicNavigation({ scrollContainerRef })
+      useMusicNavigation({ scrollContainerRef, enableHistory: false })
     );
 
     act(() => {
@@ -218,7 +218,7 @@ describe('useMusicNavigation', () => {
     const scrollEl = document.createElement('div');
     const scrollContainerRef = { current: scrollEl };
     const { result } = renderHook(() =>
-      useMusicNavigation({ scrollContainerRef })
+      useMusicNavigation({ scrollContainerRef, enableHistory: false })
     );
 
     act(() => {
@@ -279,5 +279,67 @@ describe('useMusicNavigation', () => {
       result.current.navigate('vibes');
     });
     expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it('syncs forward navigation with browser history and pops on popstate / history.back()', () => {
+    const scrollEl = document.createElement('div');
+    scrollEl.scrollTop = 275;
+    const scrollContainerRef = { current: scrollEl };
+
+    const pushStateSpy = vi.spyOn(window.history, 'pushState');
+    const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: { mwNavSeq: 0 } }));
+    });
+
+    const { result } = renderHook(() =>
+      useMusicNavigation({ scrollContainerRef, enableHistory: true })
+    );
+
+    act(() => {
+      result.current.openArtist('art-1');
+    });
+    expect(pushStateSpy).toHaveBeenCalledTimes(1);
+    expect(result.current.activeTab).toBe('artist');
+    expect(scrollEl.scrollTop).toBe(0);
+
+    act(() => {
+      result.current.handleBackFromArtist();
+    });
+    expect(backSpy).toHaveBeenCalledTimes(1);
+    expect(result.current.activeTab).toBe('home');
+    expect(scrollEl.scrollTop).toBe(275);
+    expect(result.current.skipTransition).toBe(false);
+
+    pushStateSpy.mockRestore();
+    backSpy.mockRestore();
+  });
+
+  it('sets skipTransition when popstate reports hasUAVisualTransition', () => {
+    const pushStateSpy = vi.spyOn(window.history, 'pushState');
+    const { result } = renderHook(() =>
+      useMusicNavigation({ enableHistory: true })
+    );
+
+    act(() => {
+      result.current.openAlbum('alb-ua');
+    });
+    expect(result.current.activeTab).toBe('album');
+
+    act(() => {
+      const ev = new PopStateEvent('popstate', { state: { mwNavSeq: 0 } }) as PopStateEvent & {
+        hasUAVisualTransition?: boolean;
+      };
+      ev.hasUAVisualTransition = true;
+      window.dispatchEvent(ev);
+    });
+    expect(result.current.activeTab).toBe('home');
+    expect(result.current.skipTransition).toBe(true);
+
+    act(() => {
+      result.current.navigate('mix');
+    });
+    expect(result.current.skipTransition).toBe(false);
+
+    pushStateSpy.mockRestore();
   });
 });
