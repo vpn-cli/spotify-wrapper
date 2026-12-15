@@ -164,7 +164,7 @@ export function FrequenciesSection({
                     value={metrics.uniqueArtists}
                     animated={!prefersReducedMotion}
                     respectMotionPreference
-                    className="font-pixel text-display font-extrabold text-[var(--color-dark)] tabular-nums"
+                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
                   />
                   <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
                     Unique Artists
@@ -179,7 +179,7 @@ export function FrequenciesSection({
                     value={metrics.multiArtistTrackCount}
                     animated={!prefersReducedMotion}
                     respectMotionPreference
-                    className="font-pixel text-display font-extrabold text-[var(--color-dark)] tabular-nums"
+                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
                   />
                   <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
                     Collab Tracks
@@ -194,7 +194,7 @@ export function FrequenciesSection({
                     value={metrics.mostTracksArtist.count > 0 ? metrics.mostTracksArtist.count : 0}
                     animated={!prefersReducedMotion}
                     respectMotionPreference
-                    className="font-pixel text-display font-extrabold text-[var(--color-dark)] tabular-nums"
+                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
                   />
                   <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
                     Most tracks in your top 20
