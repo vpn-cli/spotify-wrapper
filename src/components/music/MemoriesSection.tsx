@@ -5,6 +5,7 @@ import { proxyFetch } from '@/lib/spotifyClient';
 import { SectionHeader } from './SectionHeader';
 import { WarningIcon, CloseIcon } from './icons';
 import { MemoryCard } from './MemoryCard';
+import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 import { getMemoryDecor, MemoryDecor } from './memoryDecor';
 
 interface MemoriesSectionProps {
@@ -168,12 +169,47 @@ export function MemoriesSection({
       )}
 
       {/* Scrapbook Grid: one column when narrow, two when wide */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 px-3 sm:px-4">
-        {memoriesWithDecor.map(({ memory, decor }, idx) => {
-          const entity = entityMap.get(memory.spotifyUri);
-          return (
+      <MemoriesGrid
+        memoriesWithDecor={memoriesWithDecor}
+        entityMap={entityMap}
+        isLoading={isLoading}
+        onPlayTrack={onPlayTrack}
+        onClickArtist={onClickArtist}
+        onClickPlaylist={onClickPlaylist}
+        onEditMemory={onEditMemory}
+        deleteMemory={deleteMemory}
+      />
+    </div>
+  );
+}
+
+function MemoriesGrid({
+  memoriesWithDecor,
+  entityMap,
+  isLoading,
+  onPlayTrack,
+  onClickArtist,
+  onClickPlaylist,
+  onEditMemory,
+  deleteMemory,
+}: {
+  memoriesWithDecor: Array<{ memory: any; decor: any }>;
+  entityMap: Map<string, any>;
+  isLoading: boolean;
+  onPlayTrack: (uri: string) => void;
+  onClickArtist: (id: string, sourceElement?: HTMLElement | null) => void;
+  onClickPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
+  onEditMemory: (entity: any | null, type: 'track' | 'artist' | 'playlist', memoryId?: string) => void;
+  deleteMemory: (id: string) => void;
+}) {
+  const staggerMemories = useFirstMountStagger(memoriesWithDecor.length);
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 px-3 sm:px-4">
+      {memoriesWithDecor.map(({ memory, decor }, idx) => {
+        const entity = entityMap.get(memory.spotifyUri);
+        return (
+          <StaggerItem key={memory.id} index={idx} enabled={staggerMemories}>
             <MemoryCard
-              key={memory.id}
               memory={memory}
               entity={entity}
               isLoading={isLoading}
@@ -185,9 +221,9 @@ export function MemoriesSection({
               onEditMemory={onEditMemory}
               onDeleteMemory={deleteMemory}
             />
-          );
-        })}
-      </div>
+          </StaggerItem>
+        );
+      })}
     </div>
   );
 }

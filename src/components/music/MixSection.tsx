@@ -7,6 +7,7 @@ import { PlaylistCard } from './PlaylistCard';
 import { ShuffleIcon, PlayIcon } from './icons';
 import { SectionHeader } from './SectionHeader';
 import { SegmentedControl } from './SegmentedControl';
+import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 
 interface MixSectionProps {
   onPlayTrack: (uri: string, contextUri?: string, track?: any) => void;
@@ -39,6 +40,8 @@ export function MixSection({
   const { data: topTracks, isLoading: isTopTracksLoading, isError: isTopTracksError, error: topTracksError } = useTopTracks(timeRange, { enabled: true, limit: 20 });
   const { data: topArtists, isLoading: isTopArtistsLoading, isError: isTopArtistsError, error: topArtistsError } = useTopArtists(timeRange, { enabled: true, limit: 12 });
   const { data: playlists, isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError } = usePlaylists({ enabled: true });
+  const staggerArtists = useFirstMountStagger(topArtists?.length ?? 0);
+  const staggerPlaylists = useFirstMountStagger(playlists?.length ?? 0);
 
   const renderError = (error: any, label: string) => {
     if (error?.status === 429) {
@@ -132,7 +135,8 @@ export function MixSection({
            <>
              <div className={isExpanded ? "max-h-[600px] overflow-y-auto pr-1 custom-scrollbar" : ""}>
                <TrackList 
-                 tracks={displayedMix} 
+                 tracks={displayedMix}
+                 staggerEntrance
                  onPlayTrack={(uri) => {
                    const tappedIndex = filteredMix.findIndex((t: any) => t.uri === uri);
                    const position = tappedIndex >= 0 ? tappedIndex : 0;
@@ -244,15 +248,16 @@ export function MixSection({
          topArtists && topArtists.length > 0 ? (
            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
              {topArtists.map((artist: any, idx: number) => (
-               <ArtistCard 
-                 key={artist.id} 
-                 artist={artist} 
-                 onClick={onClickArtist} 
-                 onAddMemory={(artist) => onAddMemory(artist, 'artist')}
-                 variant="compact"
-                 morphOrigin="mix-artists"
-                 morphIndex={idx}
-               />
+               <StaggerItem key={artist.id} index={idx} enabled={staggerArtists}>
+                 <ArtistCard 
+                   artist={artist} 
+                   onClick={onClickArtist} 
+                   onAddMemory={(artist) => onAddMemory(artist, 'artist')}
+                   variant="compact"
+                   morphOrigin="mix-artists"
+                   morphIndex={idx}
+                 />
+               </StaggerItem>
              ))}
            </div>
          ) : (
@@ -269,15 +274,16 @@ export function MixSection({
          playlists && playlists.length > 0 ? (
            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
              {playlists.slice(0, 10).map((playlist: any, idx: number) => (
-               <PlaylistCard 
-                 key={playlist.id} 
-                 playlist={playlist} 
-                 onClick={(e) => onClickPlaylist(playlist.id, e?.currentTarget)}
-                 onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')}
-                 variant="compact"
-                 morphOrigin="mix-playlists"
-                 morphIndex={idx}
-               />
+               <StaggerItem key={playlist.id} index={idx} enabled={staggerPlaylists}>
+                 <PlaylistCard 
+                   playlist={playlist} 
+                   onClick={(e) => onClickPlaylist(playlist.id, e?.currentTarget)}
+                   onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')}
+                   variant="compact"
+                   morphOrigin="mix-playlists"
+                   morphIndex={idx}
+                 />
+               </StaggerItem>
              ))}
            </div>
          ) : (

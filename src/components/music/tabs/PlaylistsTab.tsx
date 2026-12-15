@@ -5,6 +5,7 @@ import { usePlaylists } from "@/hooks/useSpotify";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon } from "../icons";
+import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 
 export interface PlaylistsTabProps {
@@ -21,6 +22,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
   const queryClient = useOptionalQueryClient();
   const [playlistSearch, setPlaylistSearch] = useState("");
   const { data: playlists = [], isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError } = usePlaylists({ enabled: true });
+  const staggerPlaylists = useFirstMountStagger(playlists.length);
 
   return (
     <>
@@ -71,8 +73,12 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
               }`;
 
               return (
-                <MediaRow
+                <StaggerItem
                   key={`${p.id || 'playlist'}-${idx}`}
+                  index={idx}
+                  enabled={staggerPlaylists}
+                >
+                <MediaRow
                   title={p.name}
                   subtitle={subtitle}
                   imageSlot={<PlaylistCover images={p.images} size={56} />}
@@ -88,6 +94,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
                   }}
                   onClick={(e) => onOpenPlaylist(p.id, e?.currentTarget)}
                 />
+                </StaggerItem>
               );
             })}
           </div>

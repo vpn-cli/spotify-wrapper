@@ -10,6 +10,7 @@ import { HeroSlideshow } from "./HeroSlideshow";
 import { StickerIcon } from "../StickerIcon";
 import { SectionHeader } from "../SectionHeader";
 import { MorphArtwork } from "../motion/MorphArtwork";
+import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { makeMorphId, morphStore } from "@/lib/motion/morphStore";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 
@@ -77,6 +78,9 @@ export const HomeTab = React.memo(function HomeTab({
 
   const likedHomeTracks = useMemo(() => (likedData?.tracks || []).slice(0, 6), [likedData?.tracks]);
   const homePlaylists = useMemo(() => playlists.slice(0, 6), [playlists]);
+  const homeRecentOrLiked = recentHomeTracks.length ? recentHomeTracks : likedHomeTracks;
+  const staggerContinue = useFirstMountStagger(homePlaylists.length);
+  const staggerRecent = useFirstMountStagger(homeRecentOrLiked.length);
 
   return (
     <div className="flex flex-col gap-6">
@@ -107,8 +111,13 @@ export const HomeTab = React.memo(function HomeTab({
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
             return (
-            <button
+            <StaggerItem
               key={`${playlist.id || 'playlist'}-${idx}`}
+              index={idx}
+              enabled={staggerContinue}
+              className="shrink-0"
+            >
+            <button
               onPointerDown={() => {
                 morphStore.setActive(morphId, 'playlist', playlist.id);
                 prefetchPlaylistDetail(queryClient, playlist.id, coverUrl);
@@ -146,6 +155,7 @@ export const HomeTab = React.memo(function HomeTab({
                 <div className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80">{(playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0))))} songs</div>
               </div>
             </button>
+            </StaggerItem>
             );
           })}
         </div>
@@ -168,11 +178,16 @@ export const HomeTab = React.memo(function HomeTab({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {(recentHomeTracks.length ? recentHomeTracks : likedHomeTracks).map((track: any, idx: number) => (
-              <button
+            {homeRecentOrLiked.map((track: any, idx: number) => (
+              <StaggerItem
                 key={`${track.id || track.uri || 'track'}-${idx}`}
+                index={idx}
+                enabled={staggerRecent}
+                className="h-full"
+              >
+              <button
                 onClick={() => playTrack(track.uri)}
-                className="mw-card group flex items-center gap-3.5 overflow-hidden rounded-2xl bg-[var(--color-bg)]/95 text-left p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] h-full"
+                className="w-full mw-card group flex items-center gap-3.5 overflow-hidden rounded-2xl bg-[var(--color-bg)]/95 text-left p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] h-full"
               >
                 <div className="relative w-14 h-14 shrink-0 rounded-xl overflow-hidden shadow-xs bg-[var(--color-light)]">
                   {track.album?.images?.[0]?.url ? (
@@ -200,6 +215,7 @@ export const HomeTab = React.memo(function HomeTab({
                   </div>
                 </div>
               </button>
+              </StaggerItem>
             ))}
           </div>
         )}

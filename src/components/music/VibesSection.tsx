@@ -8,6 +8,7 @@ import { pickImage } from '@/lib/spotify/images';
 import { ChevronLeftIcon, PlayIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
 import { MorphArtwork } from './motion/MorphArtwork';
+import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 
@@ -170,6 +171,7 @@ export function VibesSection({
   const selectedVibe = useMemo(() => {
     return vibeCategories.find(v => v.id === selectedVibeId) || null;
   }, [vibeCategories, selectedVibeId]);
+  const staggerVibesGrid = useFirstMountStagger(vibeCategories.length);
 
   const renderError = (error: any, label: string) => {
     if (error?.status === 429) {
@@ -335,7 +337,7 @@ export function VibesSection({
              className="grid gap-4"
              style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}
            >
-             {vibeCategories.map((vibe) => {
+             {vibeCategories.map((vibe, idx) => {
                const artistCount = vibe.artists.length;
                const trackCount = vibe.tracks.length;
                const artistText = `${artistCount} ${artistCount === 1 ? 'artist' : 'artists'}`;
@@ -347,8 +349,8 @@ export function VibesSection({
                  .filter(Boolean);
 
                return (
+                   <StaggerItem key={vibe.id} index={idx} enabled={staggerVibesGrid}>
                    <div
-                   key={vibe.id}
                    onPointerDown={() => {
                      const vibeMorphId = makeMorphId('vibe', vibe.id, 'vibes-grid');
                      morphStore.setActive(vibeMorphId, 'vibe', vibe.id);
@@ -416,6 +418,7 @@ export function VibesSection({
                      </span>
                    </div>
                  </div>
+                   </StaggerItem>
                );
              })}
            </div>

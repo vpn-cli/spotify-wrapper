@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TrackRow } from './TrackRow';
+import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 
 interface TrackListProps {
   tracks: any[];
@@ -12,11 +13,13 @@ interface TrackListProps {
   emptyMessage?: string;
   isLoading?: boolean;
   variant?: 'default' | 'compact';
+  staggerEntrance?: boolean;
 }
 
-export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, onAddToQueue, onAddToPlaylist, onRemoveFromPlaylist, onAddMemory, onReorder, emptyMessage = "NO TRACKS FOUND", isLoading = false, variant = 'default' }: TrackListProps) {
+export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, onAddToQueue, onAddToPlaylist, onRemoveFromPlaylist, onAddMemory, onReorder, emptyMessage = "NO TRACKS FOUND", isLoading = false, variant = 'default', staggerEntrance = false }: TrackListProps) {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const shouldStagger = useFirstMountStagger(staggerEntrance ? tracks.length : 0);
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-20 text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING...</div>;
@@ -29,8 +32,8 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 flex flex-col gap-1">
       {tracks.map((t, i) => (
+        <StaggerItem key={`${t.id || t.uri || 'track'}-${i}`} index={i} enabled={staggerEntrance && shouldStagger}>
         <div
-          key={`${t.id || t.uri || 'track'}-${i}`}
           draggable={!!onReorder}
           onDragStart={(e) => {
             if (onReorder) {
@@ -74,6 +77,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
             <TrackRow index={i} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={onAddToPlaylist} onRemoveFromPlaylist={onRemoveFromPlaylist} onAddMemory={onAddMemory} variant={variant} />
           </div>
         </div>
+        </StaggerItem>
       ))}
     </div>
   );
