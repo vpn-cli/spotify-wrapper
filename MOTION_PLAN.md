@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v10: replaces v9, which the agent wrote itself. It adds the findings from Phases 5a, 5a.1 and 5a.2, ground rules 13–14 (the benchmark protocol, and only I edit this file), Phase 5b task 0 (double-tap guard and a flaky test), and an updated Phase 6 bundle task. Phase 5b is otherwise unchanged from v8.
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v11: adds the Phase 5b findings, Phase 6 task 8 (tab-switch cost A/B) and the real-phone test, which now runs alongside Phase 6 instead of after it.
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -206,6 +206,19 @@ Open items carried into Phase 5b, task 0:
 Double-tap: once a sheet's code has loaded, a quick double-tap on More opens the drawer and then closes it 26 ms later, because the second tap lands on the backdrop.
 Flaky test: [iphone-reduced] Pending states: CreatePlaylistModal timed out once during the full suite while waiting for the More button to settle.
 Process: v9 and the targets behind 5a.1 didn't come from me. From now on, ground rule 14 applies.
+Phase 5b findings
+Done:
+Tab switches use <ViewTransition>, with a short fade fallback where it isn't supported. The header, mini-player and bottom nav stay still during transitions.
+Card-to-detail morphs animate the artwork only, from every source card.
+MobileBottomNav and SegmentedControl have gliding indicators.
+Lists stagger in on first mount only.
+Double-tap guards are on the real sheets, and a second tap on the mini-player no longer closes Now Playing.
+The flaky test's real cause was a 20px shift before hydration under reduced motion. It's fixed.
+ArtistDetail's inner scroll container is gone, so Back restores the scroll position.
+568 unit tests pass, and Playwright is green.
+Bundle: 333 kB gzip, up 8 kB in Phase 5b.
+Rapid tab switching does more work in total. Five rapid switches at 4× throttle: 3,136 ms of main-thread time, 10 long tasks, 656 ms of RecalcStyle and 202 ms of Paint. The longest single task is lower than before (106 ms vs 153 ms). The comparison was against an earlier session's baseline, though, so it isn't conclusive. → Phase 6, task 8 (a same-session A/B) and the real-phone test.
+Accepted edge case: closing the More drawer at the exact moment a view transition starts cancels that transition. This only shows a dev-mode console notice, and nothing breaks.
 Phase 1 — Test harness + baseline (no app code changes)
 
 Goal: "before" screenshots and real performance numbers, with zero changes to app source.
@@ -579,12 +592,35 @@ Bundle and startup (report only):
 Base UI is already lazy (5a.1). List the five largest chunks in the initial load for / and what's in them.
 In one session (ground rule 13), measure trace (a) on fbd3a11 (the end of Phase 2, when the longest task on load was ~178 ms) and on the current commit. Report whether startup got slower since then, and why.
 Propose ways to cut the initial JS and the startup long task, with an estimated saving for each. I'll decide what to apply.
+Tab-switch cost A/B (report only). In one session (ground rule 13), measure trace (c) and 5b-fast-tabs on three versions:
+the current commit
+tab switches without <ViewTransition> (card morphs still on)
+no pill glide and no staggers
+
+For each version, report per-switch tap-to-first-frame, the long tasks, and dropped frames during the transition. Make versions 2 and 3 temporary local changes: revert them, and don't commit them.
 
 Verify:
 
 Repeat all four baseline traces on a production build, and give me a side-by-side table (baseline vs. now).
 The full Playwright suite passes on all four projects.
 Chrome still reports the app as installable.
-After Phase 6 (for me, not the agent)
+Real-phone test (for me, alongside Phase 6)
 
-Test on a real iPhone in Safari and as the installed PWA, plus a mid-range Android phone. Cover the sheet drag, the cover-to-record morph, the keyboard in the modals, rapid tab switching and the card-to-detail morphs. Playwright's WebKit isn't the same as iOS Safari.
+Test a production build with my real Spotify account on my iPhone (in Safari and as the installed PWA) and on an Android phone. Two ways to reach it:
+
+a preview deploy of feat/mobile-motion, with its callback URL added to the Spotify app's redirect URIs, or
+an HTTPS tunnel to next start on my PC. A plain LAN address won't work for sign-in, because Spotify only accepts HTTPS redirect URIs (apart from 127.0.0.1).
+
+Checklist:
+
+Now Playing: open it, flick it away, drag halfway and let go, Minimize.
+Sheets: swipe each one away and tap the backdrop. The keyboard in Create Playlist and Memory Editor must not zoom.
+Android back: back through the layers.
+Navigation: rapid tab switching (does it feel laggy?), card → detail and back, lists appearing, and scroll position kept on Back.
+Endurance: 10 minutes of normal use. Watch for heat, stutter and battery drain.
+
+The results decide Phase 6's open proposals: blur, tab-switch transitions, and bundle and startup cuts.
+
+After Phase 6 and the phone test
+
+A short final phase applies the proposals I approve. Then feat/mobile-motion is merged into main and deployed.
