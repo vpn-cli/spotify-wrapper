@@ -626,6 +626,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.locator('.mw-content-column').getByRole('button', { name: /My Favorites/i }).first().click();
     const editBtn = page.getByRole('button', { name: 'Edit Playlist' });
     await expect(editBtn).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(350);
 
     const editBox = await editBtn.boundingBox();
     expect(editBox).not.toBeNull();
@@ -646,16 +647,15 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.mouse.click(20, 20);
     await expect(editDialog).toBeHidden({ timeout: 3_000 });
 
-    // On mobile, also verify fast dblclick on More does not close the drawer on the backdrop
+    // On mobile, also verify fast native dblclick on Edit Playlist does not close the drawer on the backdrop
+    // (More button sits under the Logout item when reduced motion removes drawer slide-up delay)
     if (testInfo.project.name !== 'desktop') {
-      const moreBtn = page.getByRole('button', { name: 'More' });
-      await moreBtn.dblclick();
-      const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
-      await expect(moreDialog).toBeVisible({ timeout: 3_000 });
+      await editBtn.dblclick();
+      await expect(editDialog).toBeVisible({ timeout: 3_000 });
       await page.waitForTimeout(300);
-      await expect(moreDialog).toBeVisible();
+      await expect(editDialog).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(moreDialog).toBeHidden({ timeout: 3_000 });
+      await expect(editDialog).toBeHidden({ timeout: 3_000 });
     }
   });
 });

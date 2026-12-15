@@ -77,11 +77,30 @@ const playerFixture = rewriteIds(playerRaw);
 const meFixture = rewriteIds(meRaw);
 const devicesFixture = rewriteIds(devicesRaw);
 
+const MOCK_ALBUM = {
+  id: mapId('album_mock_1'),
+  name: 'OK Computer',
+  uri: `spotify:album:${mapId('album_mock_1')}`,
+  album_group: 'album',
+  album_type: 'album',
+  release_date: '1997-05-21',
+  total_tracks: 12,
+  artists: [{ id: mapId('artist_mock_1'), name: 'Radiohead' }],
+  images: [
+    {
+      url: 'https://i.scdn.co/image/ab67616d0000b273mockalbum',
+      height: 640,
+      width: 640,
+    },
+  ],
+};
+
 const MOCK_ARTIST = {
   id: mapId('artist_mock_1'),
   name: 'Radiohead',
   uri: `spotify:artist:${mapId('artist_mock_1')}`,
   genres: ['alternative rock', 'art rock'],
+  followers: { total: 1234567 },
   images: [
     {
       url: 'https://i.scdn.co/image/ab67616d0000b273mockradiohead',
@@ -385,8 +404,38 @@ async function setupPerfRoutes(page) {
       return;
     }
 
+    if (proxyPath.startsWith('artists/') && proxyPath.endsWith('/albums')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [MOCK_ALBUM], total: 1, limit: 20, offset: 0 }),
+      });
+      return;
+    }
+
     if (proxyPath.startsWith('artists/') && !proxyPath.endsWith('/albums')) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_ARTIST) });
+      return;
+    }
+
+    if (proxyPath.startsWith('albums/') && proxyPath.endsWith('/tracks')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: tracksFixture.slice(0, 3), total: 3, limit: 50, offset: 0 }),
+      });
+      return;
+    }
+
+    if (proxyPath.startsWith('albums/') && !proxyPath.endsWith('/tracks')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...MOCK_ALBUM,
+          tracks: { items: tracksFixture.slice(0, 3), total: 3, limit: 50, offset: 0 },
+        }),
+      });
       return;
     }
 
@@ -705,6 +754,88 @@ async function runSingleScenario(browser, baseUrl, scenarioId) {
         await panel.getByRole('button', { name: 'Minimize Now Playing' }).click();
         await panel.waitFor({ state: 'hidden', timeout: 10_000 });
         await page.waitForTimeout(150);
+      });
+    }
+
+    if (scenarioId === '5b-fast-tabs') {
+      const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+      return await runWithTracing(page, cdp, async () => {
+        await nav.getByRole('button', { name: 'Mix' }).click();
+        await page.waitForTimeout(40);
+        await nav.getByRole('button', { name: 'Memories' }).click();
+        await page.waitForTimeout(40);
+        await nav.getByRole('button', { name: 'Playlists' }).click();
+        await page.waitForTimeout(40);
+        await nav.getByRole('button', { name: 'Home' }).click();
+        await page.waitForTimeout(40);
+        await nav.getByRole('button', { name: 'Mix' }).click();
+        await page.getByText('Daily Birthday Mix').waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(280);
+      });
+    }
+
+    if (scenarioId === '5b-playlist') {
+      const contentCol = page.locator('.mw-content-column');
+      return await runWithTracing(page, cdp, async () => {
+        await contentCol.getByRole('button', { name: /My Favorites/i }).first().click();
+        await page.getByRole('button', { name: 'Back to playlists' }).waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(260);
+        await page.getByRole('button', { name: 'Back to playlists' }).click();
+        await page.getByText('Continue Listening').first().waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(260);
+      });
+    }
+
+    if (scenarioId === '5b-artist') {
+      const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+      const contentCol = page.locator('.mw-content-column');
+      await nav.getByRole('button', { name: 'Mix' }).click();
+      await page.getByText('Daily Birthday Mix').waitFor({ state: 'visible', timeout: 10_000 });
+      await page.waitForTimeout(300);
+
+      return await runWithTracing(page, cdp, async () => {
+        await contentCol.getByRole('button', { name: 'Open artist Radiohead' }).first().click();
+        await page.getByRole('heading', { name: 'Radiohead' }).waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(260);
+        await page.getByRole('button', { name: 'Go back' }).click();
+        await page.getByText('Daily Birthday Mix').waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(260);
+      });
+    }
+
+    if (scenarioId === '5b-album') {
+      const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+      const contentCol = page.locator('.mw-content-column');
+      await nav.getByRole('button', { name: 'Mix' }).click();
+      await page.getByText('Daily Birthday Mix').waitFor({ state: 'visible', timeout: 10_000 });
+      await contentCol.getByRole('button', { name: 'Open artist Radiohead' }).first().click();
+      await page.getByRole('button', { name: 'Open album OK Computer' }).first().waitFor({ state: 'visible', timeout: 10_000 });
+      await page.waitForTimeout(300);
+
+      return await runWithTracing(page, cdp, async () => {
+        await contentCol.getByRole('button', { name: 'Open album OK Computer' }).first().click();
+        await page.getByRole('heading', { name: 'OK Computer' }).waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(260);
+        await page.getByRole('button', { name: 'Go back' }).click();
+        await page.getByRole('heading', { name: 'Radiohead' }).waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(260);
+      });
+    }
+
+    if (scenarioId === '5b-vibe') {
+      const contentCol = page.locator('.mw-content-column');
+      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('button', { name: 'Vibes Genres & moods' }).click();
+      await page.getByText('Your top vibes').waitFor({ state: 'visible', timeout: 10_000 });
+      await page.waitForTimeout(350);
+
+      return await runWithTracing(page, cdp, async () => {
+        await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
+        await page.getByRole('button', { name: /Back to Vibes/i }).waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(260);
+        await page.getByRole('button', { name: /Back to Vibes/i }).click();
+        await page.getByText('Your top vibes').waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(260);
       });
     }
 
