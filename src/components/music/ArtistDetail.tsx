@@ -85,13 +85,13 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
   const singles = uniqueItems.filter((item: any) => item.album_group === 'single' || item.album_type === 'single');
 
   return (
-    <div className="flex flex-col h-full w-full">
+    <div className="flex flex-col w-full pb-6">
       <ArtistHeader 
         artist={artist} 
         onBack={onBack} 
       />
       
-      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar flex flex-col gap-6">
+      <div className="p-4 flex flex-col gap-6">
         {isAlbumsError && (albumsError as Record<string, unknown>)?.status === 429 ? (
           <div className="flex items-center justify-center text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4 h-20">
             RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((albumsError as Record<string, unknown>)?.retryAfter as number ?? 60)} SECONDS.
