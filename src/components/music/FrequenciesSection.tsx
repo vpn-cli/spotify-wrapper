@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import { useTopTracks, useTopArtists } from '@/hooks/useSpotify';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { TrackList } from './TrackList';
 import { MediaRow } from './MediaRow';
 import { pickImage } from '@/lib/spotify/images';
@@ -27,6 +29,7 @@ export function FrequenciesSection({
   rateLimitTimer
 }: FrequenciesSectionProps) {
   const queryClient = useOptionalQueryClient();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [timeRange, setTimeRange] = useState<TimeRange>('medium_term');
 
   // Request slightly more items to generate better insights
@@ -154,46 +157,57 @@ export function FrequenciesSection({
           renderError(topTracksError, 'profile')
         ) : metrics ? (
           <div className="bg-[var(--color-light)]/70 border-2 border-[var(--color-muted)] rounded-2xl p-4 shadow-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
-                <span className="font-pixel text-display font-extrabold text-[var(--color-dark)]">
-                  {metrics.uniqueArtists}
-                </span>
-                <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
-                  Unique Artists
-                </span>
-                <span className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5">
-                  in top {metrics.totalTracks} tracks
-                </span>
-              </div>
+            <NumberFlowGroup>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
+                  <NumberFlow
+                    value={metrics.uniqueArtists}
+                    animated={!prefersReducedMotion}
+                    respectMotionPreference
+                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
+                  />
+                  <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
+                    Unique Artists
+                  </span>
+                  <span className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5">
+                    in top {metrics.totalTracks} tracks
+                  </span>
+                </div>
 
-              <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
-                <span className="font-pixel text-display font-extrabold text-[var(--color-dark)]">
-                  {metrics.multiArtistTrackCount}
-                </span>
-                <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
-                  Collab Tracks
-                </span>
-                <span className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5">
-                  multiple artists
-                </span>
-              </div>
+                <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
+                  <NumberFlow
+                    value={metrics.multiArtistTrackCount}
+                    animated={!prefersReducedMotion}
+                    respectMotionPreference
+                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
+                  />
+                  <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
+                    Collab Tracks
+                  </span>
+                  <span className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5">
+                    multiple artists
+                  </span>
+                </div>
 
-              <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
-                <span className="font-pixel text-display font-extrabold text-[var(--color-dark)]">
-                  {metrics.mostTracksArtist.count > 0 ? metrics.mostTracksArtist.count : 0}
-                </span>
-                <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
-                  Most tracks in your top 20
-                </span>
-                <span
-                  className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5 truncate max-w-full"
-                  title={metrics.mostTracksArtist.tooltip}
-                >
-                  {metrics.mostTracksArtist.name}
-                </span>
+                <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
+                  <NumberFlow
+                    value={metrics.mostTracksArtist.count > 0 ? metrics.mostTracksArtist.count : 0}
+                    animated={!prefersReducedMotion}
+                    respectMotionPreference
+                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
+                  />
+                  <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
+                    Most tracks in your top 20
+                  </span>
+                  <span
+                    className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5 truncate max-w-full"
+                    title={metrics.mostTracksArtist.tooltip}
+                  >
+                    {metrics.mostTracksArtist.name}
+                  </span>
+                </div>
               </div>
-            </div>
+            </NumberFlowGroup>
           </div>
         ) : (
           <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">Not enough data to compute profile.</div>
