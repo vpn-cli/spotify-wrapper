@@ -9,7 +9,6 @@ import {
   useBirthdayMix,
   useTrackSavedStatus,
   useRecentlyPlayed,
-  usePlayerQueue,
 } from "@/hooks/useSpotify";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
 import { SearchResults } from "./SearchResults";
@@ -19,12 +18,11 @@ import { ArtistDetail } from "./ArtistDetail";
 import { MixSection } from "./MixSection";
 import { FrequenciesSection } from "./FrequenciesSection";
 import { VibesSection } from "./VibesSection";
-import { AddToPlaylistModal, CreatePlaylistModal, RemovePlaylistModal } from "./PlaylistModals";
-import { MemoriesSection } from "./MemoriesSection";
-import { MemoryEditorModal } from "./MemoryEditorModal";
-import { QueueModal } from "./QueueModal";
+import { MusicModalsHost } from "./MusicModalsHost";
 import { usePlaylistMutations } from "@/hooks/usePlaylistMutations";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
+import { useMusicModalsStore } from "@/store/useMusicModalsStore";
+import { MemoriesSection } from "./MemoriesSection";
 import { isSpotifyMockMode } from "@/mocks/spotify/config";
 import { LyricsView, LyricsViewHandle, doesLyricsOverlayCoverContent } from "./lyrics/LyricsView";
 import { prefetchLyrics } from "./lyrics/useLyrics";
@@ -132,7 +130,6 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const lyricsViewRef = useRef<LyricsViewHandle | null>(null);
   const miniCoverRef = useRef<HTMLDivElement | null>(null);
   const prepareMobileOpenRef = useRef<(() => void) | null>(null);
-  const addToPlaylistReturnFocusRef = useRef<HTMLElement | null>(null);
   const contentColumnRef = useRef<HTMLDivElement | null>(null);
 
   const [showLyrics, setShowLyrics] = useState(false);
@@ -179,6 +176,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     registerCloseWatcher('now-playing', () => setIsMobilePlayerOpen(false));
     setIsMobilePlayerOpen(true);
   }, [registerCloseWatcher]);
+  const handleCloseMobilePlayer = useCallback(() => setIsMobilePlayerOpen(false), []);
   const handleCloseLyrics = useCallback(() => setShowLyrics(false), []);
   const handleToggleLyrics = useCallback(() => {
     if (!showLyricsRef.current) {
@@ -197,6 +195,23 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     navigate, openPlaylist, openAlbum, openArtist, openVibe, handleSearchChange, handleClearSearch,
     handleBackFromPlaylist, handleBackFromAlbum, handleBackFromArtist, handleBackFromVibe, setSelectedPlaylistId,
   } = useMusicNavigation({ onNavigate: handleNavigation, scrollContainerRef: contentColumnRef });
+  const selectedPlaylistIdRef = useRef(selectedPlaylistId);
+  selectedPlaylistIdRef.current = selectedPlaylistId;
+
+  const handleOpenArtistFromPlayer = useCallback(
+    (id: string) => {
+      setIsMobilePlayerOpen(false);
+      openArtist(id);
+    },
+    [openArtist]
+  );
+  const handleOpenAlbumFromPlayer = useCallback(
+    (id: string) => {
+      setIsMobilePlayerOpen(false);
+      openAlbum(id);
+    },
+    [openAlbum]
+  );
 
   const lyricsTrackDisplay = useMemo(() => ({
     name: currentTrack?.name,
@@ -204,54 +219,45 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     art: currentTrack?.album?.images?.[0]?.url || (typeof currentTrack?.album?.images?.[0] === 'string' ? currentTrack.album.images[0] : null) || null,
   }), [currentTrack?.id]);
 
-  // Modal States
-  const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
-  const [editingPlaylist, setEditingPlaylist] = useState<any>(null);
-  const [removingPlaylist, setRemovingPlaylist] = useState<any>(null);
-  const [addingTrackUri, setAddingTrackUri] = useState<string | null>(null);
-  const [memoryEditorEntity, setMemoryEditorEntity] = useState<any>(null);
-  const [memoryEditorType, setMemoryEditorType] = useState<'track' | 'artist' | 'playlist' | null>(null);
-  const [memoryEditorMemoryId, setMemoryEditorMemoryId] = useState<string | null>(null);
-  const [isQueueModalOpen, setIsQueueModalOpen] = useState(false);
-  const [queueModalTab, setQueueModalTab] = useState<'queue' | 'recent'>('queue');
   const [selectedDevice] = useState<string>("");
 
   const { removeItems, reorderItems } = usePlaylistMutations();
 
   const handleExpandQueue = useCallback((tab: 'queue' | 'recent') => {
-    setQueueModalTab(tab);
-    setIsQueueModalOpen(true);
+    useMusicModalsStore.getState().openQueueModal(tab);
   }, []);
 
-  const handleCreatePlaylist = useCallback(() => setIsCreatingPlaylist(true), []);
+  const handleCreatePlaylist = useCallback(() => {
+    useMusicModalsStore.getState().openCreatePlaylist();
+  }, []);
   const handleAddMemory = useCallback((entity: any, type: 'track' | 'artist' | 'playlist') => {
-    setMemoryEditorEntity(entity);
-    setMemoryEditorType(type);
+    useMusicModalsStore.getState().openMemoryEditor(entity, type, null);
   }, []);
+  const handleEditMemory = useCallback(
+    (entity: any, type: 'track' | 'artist' | 'playlist', memoryId?: string) => {
+      useMusicModalsStore.getState().openMemoryEditor(entity, type, memoryId || null);
+    },
+    []
+  );
   const handleAddToPlaylist = useCallback((uri: string) => {
-    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
-      addToPlaylistReturnFocusRef.current = document.activeElement;
-    } else {
-      addToPlaylistReturnFocusRef.current = null;
-    }
-    setAddingTrackUri(uri);
+    useMusicModalsStore.getState().openAddToPlaylist(uri);
   }, []);
+  const handlePlaylistRemoved = useCallback(
+    (removedId: string) => {
+      if (selectedPlaylistIdRef.current === removedId) {
+        setSelectedPlaylistId(null);
+      }
+    },
+    [setSelectedPlaylistId]
+  );
 
   const { data: playlists = [], error: playlistsError } = usePlaylists({ enabled: true });
   const { data: likedData, error: likedError } = useLikedTracks(0, 50, { enabled: activeTab === 'library' || activeTab === 'home' });
   const { data: birthdayMixTracks = [], error: mixError } = useBirthdayMix({ enabled: true });
   const { data: recentTracks = [], error: recentError } = useRecentlyPlayed({
-    enabled: !currentTrack || activeTab === 'recent' || activeTab === 'home' || isQueueModalOpen,
+    enabled: !currentTrack || activeTab === 'recent' || activeTab === 'home',
   });
-  const { data: playerQueueData } = usePlayerQueue({ enabled: !!token && isQueueModalOpen });
-
-  const effectiveQueue = useMemo(() => {
-    if (queue && queue.length > 0) return queue;
-    if (playerQueueData?.queue && playerQueueData.queue.length > 0) {
-      return playerQueueData.queue.map((t: any) => ({ track: t, contextUri: undefined }));
-    }
-    return [];
-  }, [queue, playerQueueData]);
+  const effectiveQueue = queue;
 
   // Clear stale persisted mock tracks when running in live Spotify mode,
   // and auto-load last played track from Spotify if player cache is empty.
@@ -290,6 +296,12 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     selectedDevice, setRecoveryError, birthdayMixTracks,
     likedTracks: likedData?.tracks, recentTracks, isSaved, effectiveQueue,
   });
+
+  const handleModalPlayTrack = useCallback(
+    (uri: string, contextUri?: string, track?: any) =>
+      contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track),
+    [playContextTrack, playTrack]
+  );
 
   const rateLimitTimer = useRateLimitTimer([playlistsError, mixError, likedError, recentError]);
 
@@ -351,8 +363,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
               selectedPlaylistId ? (
                 <PlaylistDetail
                   playlistId={selectedPlaylistId} onBack={handleBackFromPlaylist}
-                  onEdit={() => { const p = playlists.find((pl: any) => pl.id === selectedPlaylistId); if (p) setEditingPlaylist(p); }}
-                  onRemove={() => { const p = playlists.find((pl: any) => pl.id === selectedPlaylistId); if (p) setRemovingPlaylist(p); }}
+                  onEdit={() => { const p = playlists.find((pl: any) => pl.id === selectedPlaylistId); if (p) useMusicModalsStore.getState().openEditPlaylist(p); }}
+                  onRemove={() => { const p = playlists.find((pl: any) => pl.id === selectedPlaylistId); if (p) useMusicModalsStore.getState().openRemovePlaylist(p); }}
                   onPlayPlaylist={(uri, tracks) => playPlaylist(uri, tracks)}
                   onPlayTrack={(uri, contextUri, track, tracksList) => contextUri ? playContextTrack(contextUri, uri, tracksList) : playTrack(uri, undefined, track)}
                   onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
@@ -405,7 +417,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
                 onBackFromVibe={handleBackFromVibe}
                 onPlayTrack={playTrack} onPlayTracks={playTracks} onAddToQueue={handleAddToQueue}
                 onAddToPlaylist={handleAddToPlaylist} onClickArtist={openArtist}
-                onAddMemory={(entity, type) => { setMemoryEditorEntity(entity); setMemoryEditorType(type); setMemoryEditorMemoryId(null); }}
+                onAddMemory={handleAddMemory}
                 rateLimitTimer={rateLimitTimer}
               />
             )}
@@ -414,7 +426,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
               <MemoriesSection
                 onPlayTrack={playTrack} onPlayPlaylist={playPlaylist} onAddToQueue={handleAddToQueue}
                 onAddToPlaylist={handleAddToPlaylist} onClickArtist={openArtist} onClickPlaylist={openPlaylist}
-                onEditMemory={(entity, type, memoryId) => { setMemoryEditorEntity(entity); setMemoryEditorType(type); setMemoryEditorMemoryId(memoryId || null); }}
+                onEditMemory={handleEditMemory}
               />
             )}
 
@@ -442,7 +454,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
                 artistId={selectedArtistId} onBack={handleBackFromArtist}
                 onClickAlbum={openAlbum} onPlayTrack={(uri, contextUri, track) => contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track)}
                 onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
-                onAddMemory={(entity, type) => { setMemoryEditorEntity(entity); setMemoryEditorType(type); setMemoryEditorMemoryId(null); }}
+                onAddMemory={handleAddMemory}
               />
             )}
             </div>
@@ -457,10 +469,10 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
             toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
             playTrack={playTrack} playContextTrack={playContextTrack} handleAddToQueue={handleAddToQueue}
             onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
-            onOpenArtist={(id) => { setIsMobilePlayerOpen(false); openArtist(id); }}
-            onOpenAlbum={(id) => { setIsMobilePlayerOpen(false); openAlbum(id); }}
+            onOpenArtist={handleOpenArtistFromPlayer}
+            onOpenAlbum={handleOpenAlbumFromPlayer}
             isMobileOpen={isMobilePlayerOpen}
-            onMobileClose={() => setIsMobilePlayerOpen(false)}
+            onMobileClose={handleCloseMobilePlayer}
             miniCoverRef={miniCoverRef}
             prepareOpenRef={prepareMobileOpenRef}
             onSheetSettledOpenChange={setIsSheetSettledOpen}
@@ -501,34 +513,10 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           isInert={isMobileSheetBlocking}
         />
 
-        <QueueModal
-          isOpen={isQueueModalOpen} onClose={() => setIsQueueModalOpen(false)} initialTab={queueModalTab}
-          onPlayTrack={(uri, contextUri, track) => contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track)}
-          canAddToPlaylist
+        <MusicModalsHost
+          onPlayTrack={handleModalPlayTrack}
           playQueueItem={playQueueItem}
-        />
-
-        <MemoryEditorModal
-          isOpen={!!memoryEditorEntity || !!memoryEditorMemoryId}
-          onClose={() => { setMemoryEditorEntity(null); setMemoryEditorType(null); setMemoryEditorMemoryId(null); }}
-          entity={memoryEditorEntity} entityType={memoryEditorType} memoryId={memoryEditorMemoryId}
-        />
-
-        <AddToPlaylistModal
-          trackUri={addingTrackUri}
-          onClose={() => setAddingTrackUri(null)}
-          finalFocus={addToPlaylistReturnFocusRef}
-        />
-        <CreatePlaylistModal isOpen={isCreatingPlaylist} onClose={() => setIsCreatingPlaylist(false)} />
-        <CreatePlaylistModal isOpen={Boolean(editingPlaylist)} onClose={() => setEditingPlaylist(null)} playlistToEdit={editingPlaylist} />
-        <RemovePlaylistModal
-          playlist={removingPlaylist}
-          onClose={() => setRemovingPlaylist(null)}
-          onComplete={() => {
-            if (removingPlaylist && selectedPlaylistId === removingPlaylist.id) {
-              setSelectedPlaylistId(null);
-            }
-          }}
+          onPlaylistRemoved={handlePlaylistRemoved}
         />
       </div>
     </>
