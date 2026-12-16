@@ -232,6 +232,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const showLyricsRef = useRef(showLyrics);
   showLyricsRef.current = showLyrics;
   const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
+  const [isNowPlayingMounted, setIsNowPlayingMounted] = useState(false);
   const isMobilePlayerOpenRef = useRef(isMobilePlayerOpen);
   isMobilePlayerOpenRef.current = isMobilePlayerOpen;
   const [isSheetSettledOpen, setIsSheetSettledOpen] = useState(false);
@@ -248,6 +249,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     let rafId: number | null = null;
     let timerId: number | null = null;
     const triggerPreload = () => {
+      setIsNowPlayingMounted(true);
       void preloadResponsiveSheet();
       void preloadMusicModals();
       preloadLazyViews();
@@ -593,23 +595,25 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           </LockedContentColumn>
 
           {/* Right Sidebar (Desktop) & Full-Screen Sheet (Mobile) */}
-          <NowPlayingPanel
-            progressBarRef={progressBarRef} showLyrics={showLyrics} onToggleLyrics={handleToggleLyrics}
-            isSaved={isSaved} toggleSaveTrack={toggleSaveTrack} getPositionMs={getPositionMs}
-            onSeek={handleSeek} onDragSeek={handleDragSeek} token={token} togglePlay={togglePlay}
-            prevTrack={prevTrack} nextTrack={nextTrack} toggleShuffle={toggleShuffle}
-            toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
-            playTrack={playTrack} playContextTrack={playContextTrack} handleAddToQueue={handleAddToQueue}
-            onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
-            onOpenArtist={handleOpenArtistFromPlayer}
-            onOpenAlbum={handleOpenAlbumFromPlayer}
-            isMobileOpen={isMobilePlayerOpen}
-            onMobileClose={handleCloseMobilePlayer}
-            miniCoverRef={miniCoverRef}
-            miniTriggerRef={miniTriggerRef}
-            prepareOpenRef={prepareMobileOpenRef}
-            onSheetSettledOpenChange={setIsSheetSettledOpen}
-          />
+          {(!isMobile || isNowPlayingMounted || isMobilePlayerOpen) && (
+            <NowPlayingPanel
+              progressBarRef={progressBarRef} showLyrics={showLyrics} onToggleLyrics={handleToggleLyrics}
+              isSaved={isSaved} toggleSaveTrack={toggleSaveTrack} getPositionMs={getPositionMs}
+              onSeek={handleSeek} onDragSeek={handleDragSeek} token={token} togglePlay={togglePlay}
+              prevTrack={prevTrack} nextTrack={nextTrack} toggleShuffle={toggleShuffle}
+              toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
+              playTrack={playTrack} playContextTrack={playContextTrack} handleAddToQueue={handleAddToQueue}
+              onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
+              onOpenArtist={handleOpenArtistFromPlayer}
+              onOpenAlbum={handleOpenAlbumFromPlayer}
+              isMobileOpen={isMobilePlayerOpen}
+              onMobileClose={handleCloseMobilePlayer}
+              miniCoverRef={miniCoverRef}
+              miniTriggerRef={miniTriggerRef}
+              prepareOpenRef={prepareMobileOpenRef}
+              onSheetSettledOpenChange={setIsSheetSettledOpen}
+            />
+          )}
 
           {/* Lyrics View Overlay */}
           <AnimatePresence>
