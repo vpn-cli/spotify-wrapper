@@ -42,6 +42,11 @@ export function PlaylistHeader({
   playDisabled,
   shuffleDisabled,
 }: PlaylistHeaderProps) {
+  const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
+  const { buttonRef: editButtonRef, handleClick: handleEditClick } = useButtonTapRecovery(() => onEdit?.());
+  const isMobile = useIsBelowBreakpoint('lg');
+  const [isActionsOpen, setIsActionsOpen] = useState(false);
+
   if (!playlist) return null;
 
   const totalDurationMs = tracks.reduce((acc, t) => {
@@ -61,10 +66,6 @@ export function PlaylistHeader({
       : playlist.items?.items?.length ?? tracks.length);
 
   const coverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
-  const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
-  const { buttonRef: editButtonRef, handleClick: handleEditClick } = useButtonTapRecovery(() => onEdit?.());
-  const isMobile = useIsBelowBreakpoint('lg');
-  const [isActionsOpen, setIsActionsOpen] = useState(false);
 
   return (
     <div className="flex flex-col shrink-0 px-0 lg:p-4 pb-2">
