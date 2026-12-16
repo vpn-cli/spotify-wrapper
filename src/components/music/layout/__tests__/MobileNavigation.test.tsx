@@ -261,7 +261,7 @@ describe("Mobile Navigation & Mini Player", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Open Now Playing for Pink Pony Club/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Pink Pony Club.*open Now Playing/i }));
     expect(onOpen).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Play" }));

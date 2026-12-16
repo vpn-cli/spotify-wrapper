@@ -133,6 +133,7 @@ export const MobileListRow = React.memo(function MobileListRow({
           }}
           onClick={onClick}
           className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 min-h-[44px] outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
+          aria-label={`Play ${title}${typeof subtitle === "string" ? ` by ${subtitle}` : ""}`}
         >
           {innerContent}
         </button>
