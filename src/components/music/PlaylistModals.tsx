@@ -1,9 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { usePlaylists } from '@/hooks/useSpotify';
+import { usePlaylists, useSpotifyMutations } from '@/hooks/useSpotify';
+import { useLikedTracks } from '@/hooks/useLikedTracks';
 import { usePlaylistMutations } from '@/hooks/usePlaylistMutations';
 import { useRetainedValue } from '@/hooks/useRetainedValue';
 import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
-import { PlusIcon, MusicNoteIcon } from './icons';
+import { PlusIcon } from './icons';
+import { PlaylistCover } from './PlaylistCover';
+import { useToastStore } from '@/store/toastStore';
+import { useConfettiStore } from '@/store/confettiStore';
+import { haptic } from '@/lib/haptics';
 
 interface AddToPlaylistModalProps {
   trackUri: string | null;
@@ -13,13 +18,25 @@ interface AddToPlaylistModalProps {
 
 export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlaylistModalProps) {
   const { data: playlists = [], isLoading } = usePlaylists();
-  const { addItems } = usePlaylistMutations();
+  const { data: likedData } = useLikedTracks(0, 50, { enabled: Boolean(trackUri) });
+  const { addItems, removeItems } = usePlaylistMutations();
+  const { toggleSave } = useSpotifyMutations();
   const { open, value: activeTrackUri, onOpenChangeComplete } = useRetainedValue(trackUri);
   const [isCreating, setIsCreating] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const createBtnRef = useRef<HTMLButtonElement>(null);
   const prevIsCreatingRef = useRef(false);
+
+  const activeTrackId = activeTrackUri?.startsWith('spotify:track:')
+    ? activeTrackUri.split(':')[2]
+    : activeTrackUri || '';
+  const isLiked = Boolean(
+    activeTrackUri &&
+      (likedData?.tracks || []).some(
+        (t: any) => t?.uri === activeTrackUri || (activeTrackId && t?.id === activeTrackId)
+      )
+  );
 
   useEffect(() => {
     if (!open) {
@@ -40,10 +57,39 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
     }
   }, [open, isCreating]);
 
-  const handleSelectPlaylist = (playlistId: string) => {
+  const handleSelectPlaylist = (playlist: any) => {
     if (!activeTrackUri) return;
-    addItems.mutate({ playlistId, uris: [activeTrackUri] });
+    addItems.mutate({ playlistId: playlist.id, uris: [activeTrackUri] });
+    useToastStore.getState().showToast({
+      message: `Added to ${playlist.name}`,
+      onUndo: () => {
+        removeItems.mutate({ playlistId: playlist.id, uri: activeTrackUri });
+      },
+    });
     onClose();
+  };
+
+  const handleToggleLiked = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!activeTrackId) return;
+    const wasLiked = isLiked;
+    if (!wasLiked) {
+      haptic();
+      const rect = e.currentTarget.getBoundingClientRect();
+      useConfettiStore.getState().triggerConfetti({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      });
+    }
+    onClose();
+    try {
+      await toggleSave.mutateAsync({ trackId: activeTrackId, isSaved: wasLiked });
+      useToastStore.getState().showToast({
+        message: wasLiked ? 'Removed from Liked Songs' : 'Saved to Liked Songs',
+        onUndo: async () => {
+          await toggleSave.mutateAsync({ trackId: activeTrackId, isSaved: !wasLiked });
+        },
+      });
+    } catch {}
   };
 
   return (
@@ -89,6 +135,26 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
             Create New Playlist
           </button>
 
+          <button
+            type="button"
+            onClick={handleToggleLiked}
+            className="w-full p-2.5 min-h-[48px] flex items-center gap-3 hover:bg-white rounded-xl transition-colors text-left border border-transparent hover:border-[var(--color-muted)]"
+          >
+            <div className="w-10 h-10 rounded-[var(--radius-thumb)] bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 24 24" width={18} height={18} fill="currentColor" aria-hidden="true">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+              </svg>
+            </div>
+            <div className="flex-1 truncate font-pixel text-body font-semibold text-[var(--color-dark)]">
+              Liked Songs
+            </div>
+            {isLiked && (
+              <span aria-label="Saved" className="text-[var(--color-vibrant)] font-bold text-lg px-1">
+                ✓
+              </span>
+            )}
+          </button>
+
           {isLoading ? (
             <div className="p-4 text-center font-pixel text-caption text-[var(--color-dark)] animate-pulse">Loading playlists...</div>
           ) : (
@@ -96,17 +162,13 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
               <button
                 key={playlist.id}
                 type="button"
-                onClick={() => handleSelectPlaylist(playlist.id)}
-                className="w-full p-2 flex items-center gap-3 hover:bg-white rounded-xl transition-colors text-left border border-transparent hover:border-[var(--color-muted)]"
+                onClick={() => handleSelectPlaylist(playlist)}
+                className="w-full p-2 min-h-[48px] flex items-center gap-3 hover:bg-white rounded-xl transition-colors text-left border border-transparent hover:border-[var(--color-muted)]"
               >
-                {playlist.images?.[0] ? (
-                  <img src={playlist.images[0].url} className="w-8 h-8 rounded object-cover" alt="" />
-                ) : (
-                  <div className="w-8 h-8 rounded bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
-                    <MusicNoteIcon size={14} />
-                  </div>
-                )}
-                <div className="flex-1 truncate font-pixel text-body font-bold text-[var(--color-dark)]">
+                <div className="w-10 h-10 rounded-[var(--radius-thumb)] overflow-hidden shrink-0">
+                  <PlaylistCover images={playlist.images} size={40} />
+                </div>
+                <div className="flex-1 truncate font-pixel text-body font-semibold text-[var(--color-dark)]">
                   {playlist.name}
                 </div>
               </button>
