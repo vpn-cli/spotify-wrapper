@@ -12,6 +12,7 @@ import { haptic } from "@/lib/haptics";
 
 export interface MobileMiniPlayerProps {
   onOpen: () => void;
+  onPressStart?: () => void;
   togglePlay: () => Promise<void>;
   isSaved: boolean;
   toggleSaveTrack: () => Promise<void>;
@@ -24,6 +25,7 @@ export interface MobileMiniPlayerProps {
 
 export const MobileMiniPlayer = memo(function MobileMiniPlayer({
   onOpen,
+  onPressStart,
   togglePlay,
   isSaved,
   toggleSaveTrack,
@@ -112,13 +114,14 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
         <button
           ref={triggerRef}
           type="button"
+          onPointerDown={() => onPressStart?.()}
           onClick={onOpen}
           aria-label={
             currentTrack
               ? `Open Now Playing for ${currentTrack.name}`
               : "Open Now Playing player"
           }
-          className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2 min-h-[58px] text-left cursor-pointer"
+          className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2 min-h-[58px] text-left cursor-pointer rounded-l-2xl transition-[transform,background-color] duration-75 active:scale-[0.985] active:bg-[var(--color-light)]/50 motion-reduce:active:scale-100"
         >
           <div
             ref={coverRef}

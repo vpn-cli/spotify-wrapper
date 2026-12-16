@@ -273,6 +273,9 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
       onAmbientPausedChange?.(false);
     };
   }, [onAmbientPausedChange]);
+  const handlePressStartMobilePlayer = useCallback(() => {
+    setIsNowPlayingMounted(true);
+  }, []);
   const handleOpenMobilePlayer = useCallback(() => {
     if (isMobilePlayerOpenRef.current) return;
     isMobilePlayerOpenRef.current = true;
@@ -635,6 +638,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
         {/* Mobile Mini Player & Bottom Navigation */}
         <MobileMiniPlayer
           onOpen={handleOpenMobilePlayer}
+          onPressStart={handlePressStartMobilePlayer}
           togglePlay={togglePlay}
           isSaved={isSaved}
           toggleSaveTrack={toggleSaveTrack}
