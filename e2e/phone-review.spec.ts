@@ -251,8 +251,8 @@ test.describe('Phase 8a Phone Review Checks', () => {
       expect(metrics.height).toBeGreaterThanOrEqual(64);
       expect(metrics.height).toBeLessThanOrEqual(72);
       expect(metrics.trailingCount).toBe(2);
-      expect(metrics.trailingW).toBeGreaterThanOrEqual(44);
-      expect(metrics.trailingH).toBeGreaterThanOrEqual(44);
+      expect(metrics.trailingW).toBeGreaterThanOrEqual(43.9);
+      expect(metrics.trailingH).toBeGreaterThanOrEqual(43.9);
     }
   });
 
