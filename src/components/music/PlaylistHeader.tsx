@@ -59,6 +59,7 @@ export function PlaylistHeader({
 
   const coverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
   const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
+  const { buttonRef: editButtonRef, handleClick: handleEditClick } = useButtonTapRecovery(() => onEdit?.());
 
   return (
     <div className="flex flex-col shrink-0 p-4 pb-2">
@@ -158,7 +159,8 @@ export function PlaylistHeader({
 
             {onEdit && (
               <button
-                onClick={onEdit}
+                ref={editButtonRef}
+                onClick={handleEditClick}
                 className="w-10 h-10 rounded-full bg-[var(--color-bg)] border-2 border-[var(--color-muted)] text-[var(--color-dark)] hover:bg-[var(--color-muted)]/20 active:scale-95 transition-all flex items-center justify-center shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
                 title="Edit Playlist"
                 aria-label="Edit Playlist"
