@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { m } from "motion/react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { spring, stagger } from "@/lib/motion/presets";
+import { stagger } from "@/lib/motion/presets";
 
 /**
  * Returns true only on the first non-empty commit of a list/grid so subsequent
@@ -51,13 +50,11 @@ export function StaggerItem({
   }
 
   return (
-    <m.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...spring.snappy, delay: index * stagger.each }}
-      className={className}
+    <div
+      style={{ "--i": index } as React.CSSProperties}
+      className={className ? `mw-stagger-item ${className}` : "mw-stagger-item"}
     >
       {children}
-    </m.div>
+    </div>
   );
 }

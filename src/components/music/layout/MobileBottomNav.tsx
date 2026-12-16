@@ -1,12 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
-import { AnimatePresence, m } from "motion/react";
+import React, { useEffect, useRef, useState } from "react";
 import { logoutSpotify } from "@/lib/spotifyAuth";
 import { usePlaylists } from "@/hooks/useSpotify";
-import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { spring } from "@/lib/motion/presets";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon, ChevronRightIcon } from "../icons";
@@ -51,8 +48,6 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
   const resolvedInert = isInert || isChromeInert;
   const resolvedHidden = isInert || isChromeHidden;
   const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const navIndicatorId = `mobile-nav-pill-${useId()}`;
-  const prefersReducedMotion = usePrefersReducedMotion();
   const navRef = useRef<HTMLElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const suppressReturnFocusRef = useRef(false);
@@ -162,9 +157,16 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       ? activeTab
       : null;
 
-  const pillTransition = prefersReducedMotion
-    ? { duration: 0.12, ease: "linear" as const }
-    : { layout: spring.snappy, opacity: { duration: 0.14, ease: "easeOut" as const } };
+  const highlightedIndex =
+    highlightedKey === "more"
+      ? PRIMARY_TABS.length
+      : PRIMARY_TABS.findIndex((t) => t.id === highlightedKey);
+  const lastPillIndexRef = useRef(0);
+  if (highlightedIndex >= 0) {
+    lastPillIndexRef.current = highlightedIndex;
+  }
+  const pillIndex = highlightedIndex >= 0 ? highlightedIndex : lastPillIndexRef.current;
+  const isPillVisible = highlightedIndex >= 0;
 
   return (
     <>
@@ -311,7 +313,17 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
         aria-hidden={resolvedHidden ? true : undefined}
         className="lg:hidden shrink-0 border-t-2 border-[var(--color-muted)] bg-[var(--color-bg)]/95 backdrop-blur-md px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-(--z-chrome)"
       >
-        <div className="grid grid-cols-5 gap-1">
+        <div className="relative grid grid-cols-5 gap-1">
+          <span
+            aria-hidden="true"
+            data-testid="mobile-nav-pill"
+            className="mw-nav-pill absolute top-0 bottom-0 left-0 rounded-xl bg-[var(--color-light)] pointer-events-none"
+            style={{
+              width: "calc((100% - 1rem) / 5)",
+              transform: `translateX(calc(${pillIndex} * (100% + 0.25rem)))`,
+              opacity: isPillVisible ? 1 : 0,
+            }}
+          />
           {PRIMARY_TABS.map((item) => {
             const isActive = highlightedKey === item.id;
             return (
@@ -344,19 +356,6 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                     : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
                 }`}
               >
-                <AnimatePresence initial={false}>
-                  {isActive && (
-                    <m.span
-                      layoutId={navIndicatorId}
-                      aria-hidden="true"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={pillTransition}
-                      className="absolute inset-0 rounded-xl bg-[var(--color-light)] pointer-events-none"
-                    />
-                  )}
-                </AnimatePresence>
                 <img
                   src={`/icons/nav/${item.id}.png`}
                   width={26}
@@ -388,19 +387,6 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
             }`}
           >
-            <AnimatePresence initial={false}>
-              {highlightedKey === "more" && (
-                <m.span
-                  layoutId={navIndicatorId}
-                  aria-hidden="true"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={pillTransition}
-                  className="absolute inset-0 rounded-xl bg-[var(--color-light)] pointer-events-none"
-                />
-              )}
-            </AnimatePresence>
             <span
               className="relative z-10 w-[26px] h-[26px] flex items-center justify-center gap-0.5"
               aria-hidden="true"
