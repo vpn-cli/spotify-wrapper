@@ -29,7 +29,7 @@ export const PaletteBackground = React.memo(function PaletteBackground({
     const computedMuted = palette?.computed?.muted || `color-mix(in srgb, ${base} 35%, #ffffff)`;
     const computedDark = palette?.computed?.dark || `color-mix(in srgb, ${base} 40%, #000000)`;
     const computedOnVibrant = palette?.computed?.onVibrant || "#ffffff";
-    const computedTextMuted = palette?.computed?.textMuted || "color-mix(in srgb, var(--color-dark) 65%, var(--color-bg))";
+    const computedTextMuted = palette?.computed?.textMuted || "color-mix(in srgb, var(--color-dark) 74%, var(--color-bg))";
 
     root.style.setProperty("--base-color", base);
     root.style.setProperty("--color-bg", computedBg);
@@ -122,7 +122,7 @@ export const PaletteBackground = React.memo(function PaletteBackground({
             --color-vibrant: ${palette?.computed?.vibrant || "var(--base-color)"};
             --color-dark: ${palette?.computed?.dark || "color-mix(in srgb, var(--base-color) 40%, #000000)"};
             --on-vibrant: ${palette?.computed?.onVibrant || "#ffffff"};
-            --color-text-muted: ${palette?.computed?.textMuted || "color-mix(in srgb, var(--color-dark) 65%, var(--color-bg))"};
+            --color-text-muted: ${palette?.computed?.textMuted || "color-mix(in srgb, var(--color-dark) 74%, var(--color-bg))"};
           }
           .bg-layer-0 {
             --layer-bg: ${layerPalettes[0]?.computed?.bg || "color-mix(in srgb, " + (layerPalettes[0]?.vibrant || "#C2185B") + " 8%, #ffffff)"};
