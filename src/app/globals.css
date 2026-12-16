@@ -115,6 +115,9 @@ html {
   font-optical-sizing: auto;
   letter-spacing: 0.015em;
 }
+[data-swiping="1"] .mw-row-swipe-icon {
+  opacity: 1;
+}
 .font-dot { font-family: 'DotGothic16', monospace; letter-spacing: 0.04em; }
 .font-baloo { font-family: 'Baloo 2', cursive, sans-serif; }
 .font-sniglet { font-family: 'Sniglet', cursive, sans-serif; }

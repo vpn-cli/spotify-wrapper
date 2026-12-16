@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { MusicNoteIcon, PersonIcon, PlusIcon, QueueIcon } from "./icons";
 import { MorphArtwork } from "./motion/MorphArtwork";
 import { makeMorphId, morphStore, type MorphKind } from "@/lib/motion/morphStore";
-import { haptic } from "@/lib/haptics";
+import { registerRowGestures } from "@/lib/motion/useDelegatedRowGestures";
 
 export interface MobileListRowProps {
   title: string;
@@ -52,26 +52,12 @@ export const MobileListRow = React.memo(function MobileListRow({
   className = "",
 }: MobileListRowProps) {
   const [imgError, setImgError] = useState(false);
-  const [swipeX, setSwipeX] = useState(0);
-  const [isSwiping, setIsSwiping] = useState(false);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const longPressTriggeredRef = useRef(false);
-  const swipeStateRef = useRef<{
-    startX: number;
-    startY: number;
-    rowWidth: number;
-    locked: 'none' | 'horizontal' | 'vertical';
-    thresholdHit: boolean;
-  } | null>(null);
-
-  const clearLongPress = () => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-    longPressOriginRef.current = null;
-  };
+  const rowRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      registerRowGestures(el, el ? { onAddToQueue, onLongPress } : null);
+    },
+    [onAddToQueue, onLongPress]
+  );
   const showFallback = !imageUrl || imgError;
   const isCircle = imageShape === "circle";
   const shapeClass = isCircle ? "rounded-full" : "rounded-[var(--radius-thumb)]";
@@ -148,87 +134,20 @@ export const MobileListRow = React.memo(function MobileListRow({
 
   return (
     <div
+      ref={rowRef}
       data-testid="mobile-list-row"
       data-base-ui-swipe-ignore={onAddToQueue ? "" : undefined}
-      onContextMenu={(e) => {
-        if (onLongPress) e.preventDefault();
-      }}
-      onTouchStart={(e) => {
-        if (!onAddToQueue || e.touches.length !== 1) return;
-        const touch = e.touches[0];
-        const vw = typeof window !== "undefined" ? window.innerWidth : 390;
-        if (touch.clientX < 24 || touch.clientX > vw - 24) return;
-        swipeStateRef.current = {
-          startX: touch.clientX,
-          startY: touch.clientY,
-          rowWidth: e.currentTarget.getBoundingClientRect().width || 360,
-          locked: "none",
-          thresholdHit: false,
-        };
-      }}
-      onTouchMove={(e) => {
-        const st = swipeStateRef.current;
-        if (!st || e.touches.length !== 1) return;
-        const touch = e.touches[0];
-        const dx = touch.clientX - st.startX;
-        const dy = touch.clientY - st.startY;
-        if (st.locked === "none") {
-          if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
-            st.locked = "vertical";
-            return;
-          }
-          if (dx > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-            st.locked = "horizontal";
-            clearLongPress();
-            setIsSwiping(true);
-          } else if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-            st.locked = "vertical";
-            return;
-          } else {
-            return;
-          }
-        }
-        if (st.locked === "horizontal") {
-          const clamped = Math.max(0, Math.min(dx, st.rowWidth * 0.55));
-          const threshold = Math.max(84, st.rowWidth / 3);
-          if (!st.thresholdHit && clamped >= threshold) {
-            st.thresholdHit = true;
-            haptic();
-          }
-          setSwipeX(clamped);
-        }
-      }}
-      onTouchEnd={() => {
-        const st = swipeStateRef.current;
-        swipeStateRef.current = null;
-        if (st?.locked === "horizontal" && st.thresholdHit) {
-          onAddToQueue?.();
-        }
-        setIsSwiping(false);
-        setSwipeX(0);
-      }}
-      onTouchCancel={() => {
-        swipeStateRef.current = null;
-        setIsSwiping(false);
-        setSwipeX(0);
-      }}
       className={`group relative w-full h-[68px] min-h-[64px] max-h-[72px] overflow-hidden rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] ${className}`}
     >
-      {swipeX > 8 && (
+      {onAddToQueue && (
         <div
           aria-hidden="true"
-          className="absolute inset-y-0 left-0 flex items-center pl-4 text-[var(--color-vibrant)] pointer-events-none"
+          className="mw-row-swipe-icon absolute inset-y-0 left-0 flex items-center pl-4 text-[var(--color-vibrant)] pointer-events-none opacity-0 transition-opacity duration-100"
         >
           <QueueIcon size={20} />
         </div>
       )}
-      <div
-        style={{
-          transform: swipeX > 0 ? `translate3d(${swipeX}px, 0, 0)` : undefined,
-          transition: isSwiping ? "none" : "transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1)",
-        }}
-        className="w-full h-full flex items-center gap-1.5 px-0 bg-transparent border-0 mw-row text-left shrink-0 motion-reduce:!transition-none"
-      >
+      <div className="mw-row w-full h-full flex items-center gap-1.5 px-0 bg-transparent border-0 text-left shrink-0 transition-transform duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:!transition-none">
       {onClick ? (
         <button
           type="button"
@@ -237,42 +156,8 @@ export const MobileListRow = React.memo(function MobileListRow({
               morphStore.setActive(morphId, morphKind, morphEntityId);
             }
             onPointerDown?.(e);
-            if (onLongPress) {
-              longPressTriggeredRef.current = false;
-              longPressOriginRef.current = { x: e.clientX, y: e.clientY };
-              longPressTimerRef.current = setTimeout(() => {
-                longPressTimerRef.current = null;
-                longPressTriggeredRef.current = true;
-                haptic();
-                onLongPress();
-              }, 500);
-            }
           }}
-          onPointerMove={(e) => {
-            if (longPressOriginRef.current && longPressTimerRef.current) {
-              const dx = e.clientX - longPressOriginRef.current.x;
-              const dy = e.clientY - longPressOriginRef.current.y;
-              if (Math.hypot(dx, dy) > 8) {
-                clearLongPress();
-              }
-            }
-          }}
-          onPointerUp={clearLongPress}
-          onPointerCancel={clearLongPress}
-          onKeyDown={(e) => {
-            if (onLongPress && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
-              e.preventDefault();
-              onLongPress();
-            }
-          }}
-          onClick={(e) => {
-            if (longPressTriggeredRef.current) {
-              longPressTriggeredRef.current = false;
-              e.preventDefault();
-              return;
-            }
-            onClick(e);
-          }}
+          onClick={onClick}
           className="mw-row-main flex-1 flex items-center gap-2.5 text-left min-w-0 min-h-[44px] outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         >
           <span className="sr-only">Play </span>

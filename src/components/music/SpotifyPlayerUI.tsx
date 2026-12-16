@@ -30,11 +30,13 @@ import { HomeTab } from "./home/HomeTab";
 import { PaletteBackground } from "./palette/PaletteBackground";
 import { FeedbackToast } from "./FeedbackToast";
 import { useConfettiStore } from "@/store/confettiStore";
+import { useDelegatedRowGestures } from "@/lib/motion/useDelegatedRowGestures";
 
 const LazyLikeConfetti = dynamic(() => import("./LikeConfetti"), { ssr: false });
 
 function ConfettiHost() {
   const burst = useConfettiStore((s) => s.burst);
+  useDelegatedRowGestures();
   if (!burst) return null;
   return <LazyLikeConfetti />;
 }
