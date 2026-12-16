@@ -8,6 +8,7 @@ import { PlusIcon } from "../icons";
 import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
+import { formatCount } from "@/lib/plural";
 
 export interface PlaylistsTabProps {
   onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
@@ -40,7 +41,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
 
   return (
     <>
-      <div className="flex gap-2 mb-2 shrink-0">
+      <div className="flex items-center gap-2 mb-2 shrink-0">
         <input
           id="playlist-filter"
           name="playlist-filter"
@@ -49,11 +50,11 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
           onChange={(e) => setPlaylistSearch(e.target.value)}
           placeholder="Filter playlists..."
           aria-label="Filter playlists"
-          className="flex-1 min-w-0 bg-white border-2 border-[var(--color-muted)] rounded-xl px-3 py-2 font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/80 focus:outline-none focus:border-[var(--color-vibrant)] focus:ring-2 focus:ring-[var(--color-vibrant)]/20"
+          className="flex-1 min-w-0 bg-white/95 border-2 border-[var(--color-muted)] rounded-full px-4 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75 focus:outline-none focus:border-[var(--color-vibrant)] focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]/20"
         />
         <button
           onClick={onCreatePlaylist}
-          className="bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] px-4 py-2 rounded-xl font-pixel text-caption font-bold hover:scale-105 active:scale-95 transition-transform shadow-xs flex items-center gap-1.5"
+          className="bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-2 border-transparent px-4 py-2 rounded-full font-pixel text-base sm:text-body font-bold hover:scale-105 active:scale-95 transition-transform shadow-xs flex items-center gap-1.5 shrink-0"
           title="Create Playlist"
         >
           <PlusIcon size={14} /> NEW
@@ -82,9 +83,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
                   ? p.tracks.length
                   : undefined);
 
-              const subtitle = `Playlist • ${p.owner?.display_name || 'Spotify'}${
-                trackCount !== undefined ? ` • ${trackCount} tracks` : ''
-              }`;
+              const subtitle = trackCount !== undefined ? formatCount(trackCount, 'song') : '';
 
               return (
                 <StaggerItem
