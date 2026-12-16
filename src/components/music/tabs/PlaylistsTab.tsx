@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { usePlaylists } from "@/hooks/useSpotify";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon } from "../icons";
 import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
+import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
 
 export interface PlaylistsTabProps {
   onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
@@ -20,6 +21,19 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
   rateLimitTimer,
 }: PlaylistsTabProps) {
   const queryClient = useOptionalQueryClient();
+  const listRef = useRef<HTMLDivElement>(null);
+  const { consumeClick: consumePlaylistClick } = useDelegatedTapRecovery<string>({
+    containerRef: listRef,
+    getKey: (target) => {
+      const row = target?.closest<HTMLElement>("[data-playlist-row-id]");
+      const pid = row?.dataset.playlistRowId;
+      const btn = row?.querySelector<HTMLElement>("button") ?? row;
+      return row && pid && btn ? { key: pid, element: btn } : null;
+    },
+    onRecover: (pid, element) => {
+      onOpenPlaylist(pid, element);
+    },
+  });
   const [playlistSearch, setPlaylistSearch] = useState("");
   const { data: playlists = [], isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError } = usePlaylists({ enabled: true });
   const staggerPlaylists = useFirstMountStagger(playlists.length);
@@ -54,7 +68,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
         if (filteredPlaylists.length === 0) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium">NO MATCHES FOUND</div>;
 
         return (
-          <div className="flex flex-col gap-1.5">
+          <div ref={listRef} className="flex flex-col gap-1.5">
             {filteredPlaylists.map((p: any, idx: number) => {
               const trackCount =
                 p.items?.total ??
@@ -78,6 +92,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
                   index={idx}
                   enabled={staggerPlaylists}
                 >
+                <div data-playlist-row-id={p.id}>
                 <MediaRow
                   title={p.name}
                   subtitle={subtitle}
@@ -92,8 +107,12 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
                     const firstUrl = p.images?.[0]?.url || (typeof p.images?.[0] === 'string' ? p.images[0] : null);
                     prefetchPlaylistDetail(queryClient, p.id, firstUrl);
                   }}
-                  onClick={(e) => onOpenPlaylist(p.id, e?.currentTarget)}
+                  onClick={(e) => {
+                    if (!consumePlaylistClick(p.id)) return;
+                    onOpenPlaylist(p.id, e?.currentTarget);
+                  }}
                 />
+                </div>
                 </StaggerItem>
               );
             })}

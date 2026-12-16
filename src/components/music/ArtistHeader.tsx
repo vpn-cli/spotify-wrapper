@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeftIcon, PersonIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
+import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 
 interface ArtistHeaderProps {
   artist: any;
@@ -8,12 +9,14 @@ interface ArtistHeaderProps {
 }
 
 export function ArtistHeader({ artist, onBack }: ArtistHeaderProps) {
+  const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
   if (!artist) return null;
   
   return (
     <div className="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 border-b-2 border-[var(--color-light)] shrink-0">
       <button 
-        onClick={onBack} 
+        ref={backButtonRef}
+        onClick={handleBackClick} 
         className="w-10 h-10 min-w-[40px] min-h-[40px] text-[var(--color-dark)] hover:text-[var(--color-dark)] transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
         aria-label="Go back"
       >

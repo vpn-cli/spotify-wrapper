@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useId } from 'react';
+import React, { useId, useRef } from 'react';
 import { m } from 'motion/react';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { spring } from '@/lib/motion/presets';
+import { useDelegatedTapRecovery } from '@/lib/motion/tapRecovery';
 
 export interface SegmentedControlOption<T extends string = string> {
   value: T;
@@ -33,9 +34,23 @@ export const SegmentedControl = React.memo(function SegmentedControl<T extends s
 }: SegmentedControlProps<T>) {
   const pillLayoutId = `segmented-pill-${useId()}`;
   const prefersReducedMotion = usePrefersReducedMotion();
+  const groupRef = useRef<HTMLDivElement>(null);
+
+  const { consumeClick } = useDelegatedTapRecovery<string>({
+    containerRef: groupRef,
+    getKey: (target) => {
+      const btn = target?.closest<HTMLButtonElement>('button[data-segment-value]');
+      const val = btn?.dataset.segmentValue;
+      return btn && val !== undefined ? { key: val, element: btn } : null;
+    },
+    onRecover: (val) => {
+      onChange(val as T);
+    },
+  });
 
   return (
     <div
+      ref={groupRef}
       role="radiogroup"
       aria-label={ariaLabel}
       className={`inline-flex items-center bg-[var(--color-light)] p-1 rounded-xl border border-[var(--color-light)] shrink-0 gap-1 ${className}`}
@@ -48,7 +63,11 @@ export const SegmentedControl = React.memo(function SegmentedControl<T extends s
             type="button"
             role="radio"
             aria-checked={isSelected}
-            onClick={() => onChange(option.value)}
+            data-segment-value={option.value}
+            onClick={() => {
+              if (!consumeClick(option.value)) return;
+              onChange(option.value);
+            }}
             className={`relative font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-lg font-bold transition-colors flex items-center justify-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] active:scale-95 ${
               isSelected
                 ? 'text-[var(--on-vibrant)]'

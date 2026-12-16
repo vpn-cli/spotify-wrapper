@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MobileBottomNav } from "../MobileBottomNav";
 import { MobileMiniPlayer } from "../../now-playing/MobileMiniPlayer";
 import { NowPlayingPanel } from "../../now-playing/NowPlayingPanel";
+import { SegmentedControl } from "../../SegmentedControl";
+import { AlbumHeader } from "../../AlbumHeader";
+import { AlbumCard } from "../../AlbumCard";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 
 vi.mock("@/hooks/useSpotify", async (importOriginal) => {
@@ -189,6 +192,58 @@ describe("Mobile Navigation & Mini Player", () => {
     await new Promise((r) => setTimeout(r, 80));
     expect(onNavigate).toHaveBeenCalledTimes(3);
     expect(onNavigate).toHaveBeenLastCalledWith("playlists");
+  });
+
+  it("recovers dropped taps without duplicate calls for SegmentedControl, Back buttons, and detail cards", async () => {
+    const onSegmentChange = vi.fn();
+    const onBack = vi.fn();
+    const onOpenAlbum = vi.fn();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SegmentedControl value="short_term" onChange={onSegmentChange} />
+        <AlbumHeader album={{ id: "alb-1", name: "OK Computer", artists: [{ name: "Radiohead" }], images: [] }} onBack={onBack} />
+        <AlbumCard album={{ id: "alb-2", name: "Kid A", artists: [{ name: "Radiohead" }], images: [] }} onClick={onOpenAlbum} />
+      </QueryClientProvider>
+    );
+
+    const mockRect = (el: HTMLElement) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+        left: 20, right: 140, top: 100, bottom: 148,
+        width: 120, height: 48, x: 20, y: 100, toJSON: () => ({}),
+      });
+
+    // 1. SegmentedControl: dropped click recovered once + delayed click suppressed
+    const sixMonthsBtn = screen.getByRole("radio", { name: "6 months" });
+    mockRect(sixMonthsBtn);
+    sixMonthsBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 60, clientY: 120 }));
+    await waitFor(() => expect(onSegmentChange).toHaveBeenCalledTimes(1));
+    expect(onSegmentChange).toHaveBeenLastCalledWith("medium_term");
+    fireEvent.click(sixMonthsBtn);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(onSegmentChange).toHaveBeenCalledTimes(1);
+
+    // 2. Back button: dropped click recovered once + delayed click suppressed
+    const backBtn = screen.getByRole("button", { name: "Go back" });
+    mockRect(backBtn);
+    backBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 40, clientY: 120 }));
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+    fireEvent.click(backBtn);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(onBack).toHaveBeenCalledTimes(1);
+
+    // 3. Detail card: dropped click recovered once + delayed click suppressed
+    const albumBtn = screen.getByRole("button", { name: "Open album Kid A" });
+    mockRect(albumBtn);
+    albumBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 80, clientY: 120 }));
+    await waitFor(() => expect(onOpenAlbum).toHaveBeenCalledTimes(1));
+    expect(onOpenAlbum.mock.calls[0][0]).toBe("alb-2");
+    fireEvent.click(albumBtn);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(onOpenAlbum).toHaveBeenCalledTimes(1);
   });
 
   it("expands mobile player from MobileMiniPlayer and triggers togglePlay", () => {

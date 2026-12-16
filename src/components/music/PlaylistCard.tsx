@@ -3,6 +3,7 @@ import { MusicNoteIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchPlaylistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
+import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 
 interface PlaylistCardProps {
   playlist: any;
@@ -26,18 +27,22 @@ export function PlaylistCard({
   const imgSize = isCompact ? 'w-9 h-9' : 'w-11 h-11';
   const morphId = makeMorphId('playlist', playlist.id, morphOrigin, morphIndex);
   const firstCoverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
+  const { buttonRef, handleClick } = useButtonTapRecovery((el) =>
+    onClick({ currentTarget: el } as React.MouseEvent<HTMLButtonElement>)
+  );
 
   return (
     <div
       className="group relative w-full flex items-center gap-3 p-2 rounded-xl mw-row text-left shrink-0 select-none"
     >
       <button
+        ref={buttonRef}
         type="button"
         onPointerDown={() => {
           morphStore.setActive(morphId, 'playlist', playlist.id);
           prefetchPlaylistDetail(queryClient, playlist.id, firstCoverUrl);
         }}
-        onClick={(e) => onClick(e)}
+        onClick={handleClick}
         className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open playlist ${playlist.name}`}
       >

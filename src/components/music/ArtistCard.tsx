@@ -2,6 +2,7 @@ import React from 'react';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
+import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 
 interface ArtistCardProps {
   artist: any;
@@ -25,18 +26,20 @@ export function ArtistCard({
   const imgSize = isCompact ? 'w-9 h-9' : 'w-11 h-11';
   const morphId = makeMorphId('artist', artist.id, morphOrigin, morphIndex);
   const avatarUrl = artist.images?.[0]?.url || null;
+  const { buttonRef, handleClick } = useButtonTapRecovery((el) => onClick(artist.id, el));
 
   return (
     <div
       className="group relative w-full flex items-center gap-3 p-2 rounded-xl mw-row text-left shrink-0 select-none"
     >
       <button 
+        ref={buttonRef}
         type="button"
         onPointerDown={() => {
           morphStore.setActive(morphId, 'artist', artist.id);
           prefetchArtistDetail(queryClient, artist.id, avatarUrl);
         }}
-        onClick={(e) => onClick(artist.id, e.currentTarget)}
+        onClick={handleClick}
         className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open artist ${artist.name}`}
       >

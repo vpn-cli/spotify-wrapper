@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useTopTracks, useTopArtists } from '@/hooks/useSpotify';
 import { TrackList } from './TrackList';
 import { MediaRow } from './MediaRow';
@@ -11,6 +11,7 @@ import { MorphArtwork } from './motion/MorphArtwork';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
+import { useButtonTapRecovery, useDelegatedTapRecovery } from '@/lib/motion/tapRecovery';
 
 interface VibesSectionProps {
   selectedVibeId?: string | null;
@@ -51,6 +52,20 @@ export function VibesSection({
     if (onBackFromVibe) onBackFromVibe();
     else setLocalSelectedVibeId(null);
   };
+  const { buttonRef: backVibeRef, handleClick: handleBackVibeClick } = useButtonTapRecovery(() => closeVibeDetail());
+  const vibesGridRef = useRef<HTMLDivElement>(null);
+  const { consumeClick: consumeVibeClick } = useDelegatedTapRecovery<string>({
+    containerRef: vibesGridRef,
+    getKey: (target) => {
+      if (target?.closest('button')) return null;
+      const card = target?.closest<HTMLElement>('[data-vibe-card-id]');
+      const vid = card?.dataset.vibeCardId;
+      return card && vid ? { key: vid, element: card } : null;
+    },
+    onRecover: (vid, element) => {
+      openVibeDetail(vid, element);
+    },
+  });
 
   // Use limit 50 to get a good dataset for deriving vibes
   const { data: topTracks, isLoading: isTopTracksLoading, isError: isTopTracksError, error: topTracksError } = useTopTracks(timeRange, { enabled: true, limit: 50 });
@@ -203,8 +218,9 @@ export function VibesSection({
       <div className="flex flex-col pb-6">
         <div className="flex items-center justify-between mb-4 shrink-0">
           <button 
+            ref={backVibeRef}
             type="button"
-            onClick={closeVibeDetail}
+            onClick={handleBackVibeClick}
             className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
           >
             <ChevronLeftIcon size={14} /> Back to Vibes
@@ -334,6 +350,7 @@ export function VibesSection({
          (isTopArtistsLoading || isTopTracksLoading) ? renderLoading('vibes') :
          vibeCategories.length > 0 ? (
            <div
+             ref={vibesGridRef}
              className="grid gap-4"
              style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}
            >
@@ -351,11 +368,15 @@ export function VibesSection({
                return (
                    <StaggerItem key={vibe.id} index={idx} enabled={staggerVibesGrid}>
                    <div
+                   data-vibe-card-id={vibe.id}
                    onPointerDown={() => {
                      const vibeMorphId = makeMorphId('vibe', vibe.id, 'vibes-grid');
                      morphStore.setActive(vibeMorphId, 'vibe', vibe.id);
                    }}
-                   onClick={(e) => openVibeDetail(vibe.id, e.currentTarget)}
+                   onClick={(e) => {
+                     if (!consumeVibeClick(vibe.id)) return;
+                     openVibeDetail(vibe.id, e.currentTarget);
+                   }}
                    data-cursor="music"
                    className="mw-card p-3 flex flex-col items-start text-left cursor-pointer select-none group rounded-[1rem] overflow-hidden"
                    style={{ backgroundColor: 'color-mix(in srgb, var(--color-vibrant) 8%, #ffffff)' }}

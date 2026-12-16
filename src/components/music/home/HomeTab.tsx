@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { usePlaylists, useBirthdayMix, useRecentlyPlayed } from "@/hooks/useSpotify";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
@@ -13,6 +13,7 @@ import { MorphArtwork } from "../motion/MorphArtwork";
 import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { makeMorphId, morphStore } from "@/lib/motion/morphStore";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
+import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
 
 export interface HomeTabProps {
   token?: string | null;
@@ -31,6 +32,18 @@ export const HomeTab = React.memo(function HomeTab({
   togglePlay,
 }: HomeTabProps) {
   const queryClient = useOptionalQueryClient();
+  const continueGridRef = useRef<HTMLDivElement>(null);
+  const { consumeClick: consumeContinueClick } = useDelegatedTapRecovery<string>({
+    containerRef: continueGridRef,
+    getKey: (target) => {
+      const btn = target?.closest<HTMLButtonElement>("button[data-home-playlist-id]");
+      const pid = btn?.dataset.homePlaylistId;
+      return btn && pid ? { key: pid, element: btn } : null;
+    },
+    onRecover: (pid, element) => {
+      onOpenPlaylist(pid, element);
+    },
+  });
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
 
@@ -106,7 +119,7 @@ export const HomeTab = React.memo(function HomeTab({
             </button>
           }
         />
-        <div className="flex gap-4 overflow-x-auto custom-scrollbar pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
@@ -118,11 +131,15 @@ export const HomeTab = React.memo(function HomeTab({
               className="shrink-0"
             >
             <button
+              data-home-playlist-id={playlist.id}
               onPointerDown={() => {
                 morphStore.setActive(morphId, 'playlist', playlist.id);
                 prefetchPlaylistDetail(queryClient, playlist.id, coverUrl);
               }}
-              onClick={(e) => onOpenPlaylist(playlist.id, e.currentTarget)}
+              onClick={(e) => {
+                if (!consumeContinueClick(playlist.id)) return;
+                onOpenPlaylist(playlist.id, e.currentTarget);
+              }}
               className="w-[160px] sm:w-[180px] shrink-0 group overflow-hidden rounded-2xl bg-[var(--color-bg)]/95 text-left mw-card"
             >
               <div className="relative aspect-[4/3] w-full">

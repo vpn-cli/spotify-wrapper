@@ -11,6 +11,7 @@ import { MusicNavTab } from "./PlayerSidebar";
 import { ResponsiveSheet, preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
+import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
 
 export interface MobileBottomNavProps {
   activeTab: string;
@@ -51,104 +52,22 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
   const navRef = useRef<HTMLElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const suppressReturnFocusRef = useRef(false);
-  const onNavigateRef = useRef(onNavigate);
-  onNavigateRef.current = onNavigate;
-  const pendingTapRef = useRef<{
-    id: MusicNavTab;
-    rect: DOMRect;
-    handled: boolean;
-    timerId: number | null;
-  } | null>(null);
-  const lastRecoveredTapRef = useRef<{ id: MusicNavTab; ts: number } | null>(null);
   const { data: playlists = [] } = usePlaylists({ enabled: true });
 
   useReportMobileBottomBarHeight("bottomNav", navRef, true);
 
-  // React 19 disables delegated events (_enabled = false) while waiting for an async
-  // document.startViewTransition() update callback, and WebKit can also retarget clicks
-  // during ::view-transition setup. Recover unhandled primary-tab taps if React misses them.
-  useEffect(() => {
-    const navEl = navRef.current;
-    if (!navEl) return;
-
-    const clearPendingTap = () => {
-      if (pendingTapRef.current?.timerId != null) {
-        window.clearTimeout(pendingTapRef.current.timerId);
-      }
-      pendingTapRef.current = null;
-    };
-
-    const flushUnhandledTap = () => {
-      const pending = pendingTapRef.current;
-      if (!pending || pending.handled) {
-        clearPendingTap();
-        return;
-      }
-      pending.handled = true;
-      const tabId = pending.id;
-      clearPendingTap();
-      lastRecoveredTapRef.current = { id: tabId, ts: performance.now() };
-      setIsMoreOpen(false);
-      onNavigateRef.current(tabId);
-    };
-
-    const handleNavPointerDown = (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      const target = event.target as HTMLElement | null;
+  const { consumeClick } = useDelegatedTapRecovery<MusicNavTab>({
+    containerRef: navRef,
+    getKey: (target) => {
       const btn = target?.closest<HTMLButtonElement>("button[data-nav-tab]");
       const tabId = btn?.dataset.navTab as MusicNavTab | undefined;
-      if (!btn || !tabId) return;
-      lastRecoveredTapRef.current = null;
-      clearPendingTap();
-      pendingTapRef.current = {
-        id: tabId,
-        rect: btn.getBoundingClientRect(),
-        handled: false,
-        timerId: null,
-      };
-    };
-
-    const handlePointerUp = (event: PointerEvent) => {
-      const pending = pendingTapRef.current;
-      if (!pending || pending.handled) return;
-      const { left, right, top, bottom } = pending.rect;
-      const insideButton =
-        event.clientX >= left &&
-        event.clientX <= right &&
-        event.clientY >= top &&
-        event.clientY <= bottom;
-      if (!insideButton) {
-        clearPendingTap();
-        return;
-      }
-      if (pending.timerId != null) {
-        window.clearTimeout(pending.timerId);
-      }
-      pending.timerId = window.setTimeout(flushUnhandledTap, 50);
-    };
-
-    const handleDocClick = () => {
-      const pending = pendingTapRef.current;
-      if (!pending) return;
-      if (pending.handled) {
-        clearPendingTap();
-        return;
-      }
-      flushUnhandledTap();
-    };
-
-    navEl.addEventListener("pointerdown", handleNavPointerDown, true);
-    document.addEventListener("pointerup", handlePointerUp, true);
-    document.addEventListener("pointercancel", clearPendingTap, true);
-    document.addEventListener("click", handleDocClick);
-    return () => {
-      navEl.removeEventListener("pointerdown", handleNavPointerDown, true);
-      document.removeEventListener("pointerup", handlePointerUp, true);
-      document.removeEventListener("pointercancel", clearPendingTap, true);
-      document.removeEventListener("click", handleDocClick);
-      clearPendingTap();
-    };
-  }, []);
+      return btn && tabId ? { key: tabId, element: btn } : null;
+    },
+    onRecover: (tabId) => {
+      setIsMoreOpen(false);
+      onNavigate(tabId);
+    },
+  });
 
   const isMoreActive = ["vibes", "library", "frequencies", "recent"].includes(activeTab);
   const highlightedKey = isMoreOpen || isMoreActive
@@ -332,20 +251,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 type="button"
                 data-nav-tab={item.id}
                 onClick={() => {
-                  if (pendingTapRef.current?.id === item.id) {
-                    pendingTapRef.current.handled = true;
-                    if (pendingTapRef.current.timerId != null) {
-                      window.clearTimeout(pendingTapRef.current.timerId);
-                    }
-                    pendingTapRef.current = null;
-                  } else if (
-                    lastRecoveredTapRef.current?.id === item.id &&
-                    performance.now() - lastRecoveredTapRef.current.ts < 250
-                  ) {
-                    lastRecoveredTapRef.current = null;
-                    return;
-                  }
-                  lastRecoveredTapRef.current = null;
+                  if (!consumeClick(item.id)) return;
                   setIsMoreOpen(false);
                   onNavigate(item.id);
                 }}

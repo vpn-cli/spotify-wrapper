@@ -226,4 +226,29 @@ test.describe('Phase 5b: View Transitions, Morphs, Indicators & Stagger', () => 
     await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Mix' }).click();
     await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
   });
+
+  test('Check 2: 0 dropped taps on WebKit while a card-to-detail morph runs', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'iphone', 'WebKit mobile tap recovery probe');
+    await loadMobileApp(page);
+
+    const contentCol = page.locator('.mw-content-column');
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+
+    // Trigger card-to-detail morph (Home -> PlaylistDetail) and immediately tap Back while morph runs
+    const homePlaylistCard = contentCol.getByRole('button', { name: /My Favorites/i }).first();
+    await homePlaylistCard.click();
+    const backBtn = page.getByRole('button', { name: 'Back to playlists' });
+    await expect(backBtn).toBeVisible({ timeout: 10_000 });
+    await backBtn.tap();
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
+
+    // Trigger Mix -> Artist morph and immediately tap Back while morph runs
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await contentCol.getByRole('button', { name: 'Open artist Radiohead' }).first().tap();
+    const goBackBtn = page.getByRole('button', { name: 'Go back' });
+    await expect(goBackBtn).toBeVisible({ timeout: 10_000 });
+    await goBackBtn.tap();
+    await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+  });
 });

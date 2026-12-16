@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeftIcon, MusicNoteIcon, PlayIcon, ShuffleIcon, EditIcon, TrashIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
+import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 
 interface PlaylistHeaderProps {
   playlist: any;
@@ -57,13 +58,15 @@ export function PlaylistHeader({
       : playlist.items?.items?.length ?? tracks.length);
 
   const coverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
+  const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
 
   return (
     <div className="flex flex-col shrink-0 p-4 pb-2">
       {/* Back control: SVG chevron button at the top left */}
       <div className="mb-3 shrink-0">
         <button
-          onClick={onBack}
+          ref={backButtonRef}
+          onClick={handleBackClick}
           className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
           aria-label="Back to playlists"
         >

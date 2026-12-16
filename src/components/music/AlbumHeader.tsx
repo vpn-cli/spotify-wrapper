@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeftIcon, MusicNoteIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
+import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 
 interface AlbumHeaderProps {
   album: any;
@@ -8,6 +9,7 @@ interface AlbumHeaderProps {
 }
 
 export function AlbumHeader({ album, onBack }: AlbumHeaderProps) {
+  const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
   if (!album) return null;
   
   const releaseYear = album.release_date ? album.release_date.substring(0, 4) : '';
@@ -16,7 +18,8 @@ export function AlbumHeader({ album, onBack }: AlbumHeaderProps) {
   return (
     <div className="mw-panel flex items-center gap-3 sm:gap-4 shrink-0 p-3.5 sm:p-5">
       <button 
-        onClick={onBack} 
+        ref={backButtonRef}
+        onClick={handleBackClick} 
         className="w-10 h-10 min-w-[40px] min-h-[40px] text-[var(--color-dark)] hover:text-[var(--color-dark)] transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
         aria-label="Go back"
       >
