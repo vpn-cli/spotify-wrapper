@@ -4,9 +4,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { logoutSpotify } from "@/lib/spotifyAuth";
 import { usePlaylists } from "@/hooks/useSpotify";
-import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
-import { PlusIcon, ChevronRightIcon } from "../icons";
+import { formatCount } from "@/lib/plural";
 import { MusicNavTab } from "./PlayerSidebar";
 import { ResponsiveSheet, preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
@@ -158,6 +157,9 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             <span className="font-pixel text-caption font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
               Your Playlists
             </span>
+          </div>
+
+          <div className="flex flex-col gap-2">
             <button
               type="button"
               onClick={() => {
@@ -165,14 +167,21 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 setIsMoreOpen(false);
                 onCreatePlaylist();
               }}
-              className="mw-btn inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-full bg-[var(--color-light)] border border-[var(--color-muted)] font-pixel text-caption font-bold text-[var(--color-dark)]"
+              className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] transition-colors bg-white/90"
             >
-              <PlusIcon size={14} />
-              <span>New Playlist</span>
+              <div className="w-9 h-9 rounded-[var(--radius-thumb)] bg-[var(--color-light)] border border-[var(--color-muted)] flex items-center justify-center shrink-0 text-[var(--color-dark)]">
+                <span aria-hidden="true" className="text-lg font-bold leading-none">+</span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-pixel text-meta font-bold text-[var(--color-dark)] leading-tight">
+                  + New Playlist
+                </div>
+                <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
+                  Create a new mix
+                </div>
+              </div>
             </button>
-          </div>
 
-          <div className="flex flex-col gap-1 bg-white/75 rounded-2xl border border-[var(--color-muted)]/60 p-1.5">
             {playlists.slice(0, 10).map((p: any, idx: number) => {
               const songCount =
                 p.items?.total ??
@@ -187,20 +196,28 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   : 0);
 
               return (
-                <MediaRow
+                <button
                   key={`${p.id || "playlist"}-${idx}`}
-                  title={p.name}
-                  subtitle={`${songCount} ${songCount === 1 ? "song" : "songs"}`}
-                  imageSlot={<PlaylistCover images={p.images} size={40} />}
-                  imageSize={40}
-                  imageShape="rounded"
+                  type="button"
+                  data-testid="more-playlist-tile"
                   onClick={() => {
                     onOpenPlaylist(p.id);
                     setIsMoreOpen(false);
                   }}
-                  actions={<ChevronRightIcon size={16} className="text-[var(--color-text-muted)]" />}
-                  actionsVisibility="always"
-                />
+                  className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] transition-colors bg-white/90"
+                >
+                  <div className="w-9 h-9 rounded-[var(--radius-thumb)] overflow-hidden shrink-0 border border-[var(--color-muted)]/30">
+                    <PlaylistCover images={p.images} size={36} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-pixel text-meta font-bold text-[var(--color-dark)] leading-tight truncate">
+                      {p.name}
+                    </div>
+                    <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
+                      {formatCount(songCount, "song")}
+                    </div>
+                  </div>
+                </button>
               );
             })}
             {playlists.length === 0 && (
@@ -258,7 +275,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 aria-current={isActive ? "page" : undefined}
                 className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
                   isActive
-                    ? "text-[var(--color-vibrant)] font-bold"
+                    ? "text-[var(--color-dark)] font-bold"
                     : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
                 }`}
               >
@@ -289,7 +306,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             aria-haspopup="dialog"
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
               highlightedKey === "more"
-                ? "text-[var(--color-vibrant)] font-bold"
+                ? "text-[var(--color-dark)] font-bold"
                 : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
             }`}
           >
