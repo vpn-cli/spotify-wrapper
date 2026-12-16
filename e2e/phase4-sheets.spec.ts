@@ -294,6 +294,13 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await loadMobileApp(page);
 
     // Check --mobile-bottom-offset matches MobileMiniPlayer + MobileBottomNav height
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const val = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mobile-bottom-offset'));
+        return Number.isFinite(val) ? val : 0;
+      });
+    }, { timeout: 3_000 }).toBeGreaterThan(100);
+
     const offsetCheck = await page.evaluate(() => {
       const varVal = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mobile-bottom-offset'));
       const mini = document.querySelector('[data-testid="mobile-mini-player"]')?.getBoundingClientRect().height || 0;
@@ -418,9 +425,15 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.locator('.mw-content-column').getByRole('button', { name: /My Favorites/i }).first().click();
     await expect(page.getByRole('button', { name: 'Back to playlists' })).toBeVisible({ timeout: 10_000 });
 
+    if (testInfo.project.name !== 'desktop') {
+      await page.getByRole('button', { name: 'Playlist actions' }).click();
+    }
     await page.getByRole('button', { name: 'Edit Playlist' }).click();
     const editDialog = page.getByRole('dialog', { name: 'EDIT PLAYLIST' });
     await expect(editDialog).toBeVisible();
+    if (testInfo.project.name !== 'desktop') {
+      await page.waitForTimeout(300);
+    }
     await expect.poll(() =>
       page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
     ).toBe(true);
@@ -429,9 +442,15 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.keyboard.press('Escape');
     await expect(editDialog).toBeHidden({ timeout: 5_000 });
 
+    if (testInfo.project.name !== 'desktop') {
+      await page.getByRole('button', { name: 'Playlist actions' }).click();
+    }
     await page.getByRole('button', { name: 'Delete Playlist' }).click();
     const removeDialog = page.getByRole('dialog', { name: 'REMOVE PLAYLIST?' });
     await expect(removeDialog).toBeVisible();
+    if (testInfo.project.name !== 'desktop') {
+      await page.waitForTimeout(300);
+    }
     await expect.poll(() =>
       page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
     ).toBe(true);
@@ -625,6 +644,11 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     // Navigate to My Favorites playlist so "Edit Playlist" button is in the upper viewport
     // where the bottom sheet backdrop (or dialog backdrop) sits directly over the trigger.
     await page.locator('.mw-content-column').getByRole('button', { name: /My Favorites/i }).first().click();
+    if (testInfo.project.name !== 'desktop') {
+      const actionsBtn = page.getByRole('button', { name: 'Playlist actions' });
+      await expect(actionsBtn).toBeVisible({ timeout: 10_000 });
+      await actionsBtn.click();
+    }
     const editBtn = page.getByRole('button', { name: 'Edit Playlist' });
     await expect(editBtn).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(350);
@@ -651,6 +675,9 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     // On mobile, also verify fast native dblclick on Edit Playlist does not close the drawer on the backdrop
     // (More button sits under the Logout item when reduced motion removes drawer slide-up delay)
     if (testInfo.project.name !== 'desktop') {
+      await page.getByRole('button', { name: 'Playlist actions' }).click();
+      await expect(editBtn).toBeVisible({ timeout: 3_000 });
+      await page.waitForTimeout(300);
       await editBtn.dblclick();
       await expect(editDialog).toBeVisible({ timeout: 3_000 });
       await page.waitForTimeout(300);
