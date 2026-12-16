@@ -118,6 +118,12 @@ html {
 [data-swiping="1"] .mw-row-swipe-icon {
   opacity: 1;
 }
+@media (max-width: 1023px) {
+  .mw-list-row-cv {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 68px;
+  }
+}
 .font-dot { font-family: 'DotGothic16', monospace; letter-spacing: 0.04em; }
 .font-baloo { font-family: 'Baloo 2', cursive, sans-serif; }
 .font-sniglet { font-family: 'Sniglet', cursive, sans-serif; }

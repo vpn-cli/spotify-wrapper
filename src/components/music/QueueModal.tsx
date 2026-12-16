@@ -519,7 +519,7 @@ function QueueModalContent({
                         if (isDraggingRef.current) return;
                         handlePlayQueueItem(storeIndex);
                       }}
-                      className={`group relative flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3.5 py-2.5 rounded-2xl mw-row cursor-pointer ${
+                      className={`mw-list-row-cv group relative flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3.5 py-2.5 rounded-2xl mw-row cursor-pointer ${
                         isCurrentlyActive
                           ? 'bg-[var(--color-light)] border-[var(--color-vibrant)] shadow-xs'
                           : 'bg-white border-[var(--color-muted)] hover:bg-[var(--color-bg)] hover:shadow-2xs'
@@ -695,7 +695,7 @@ function QueueModalContent({
                 return (
                   <div
                     key={`${track.id}-${item.played_at || idx}`}
-                    className="group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl mw-row bg-white border border-[var(--color-muted)] hover:bg-[var(--color-bg)] shadow-2xs"
+                    className="mw-list-row-cv group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl mw-row bg-white border border-[var(--color-muted)] hover:bg-[var(--color-bg)] shadow-2xs"
                   >
                     <span className="font-pixel text-caption font-bold text-[var(--color-dark)] w-7 text-center shrink-0">
                       {idx + 1}
