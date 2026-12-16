@@ -94,7 +94,7 @@ describe('MixSection playback', () => {
     renderComponent();
 
     // Tap the second song in the mix: "Track Two"
-    const trackTwoButton = screen.getByRole('button', { name: /Play Track Two by Artist B/i });
+    const trackTwoButton = screen.getByRole('button', { name: /Play Track Two.*Artist B/i });
     fireEvent.click(trackTwoButton);
 
     // Should call onPlayTracks with:
@@ -114,7 +114,7 @@ describe('MixSection playback', () => {
   it('plays whole mix starting at tapped first song (index 0)', () => {
     renderComponent();
 
-    const trackOneButton = screen.getByRole('button', { name: /Play Track One by Artist A/i });
+    const trackOneButton = screen.getByRole('button', { name: /Play Track One.*Artist A/i });
     fireEvent.click(trackOneButton);
 
     expect(defaultProps.onPlayTracks).toHaveBeenCalledWith(
