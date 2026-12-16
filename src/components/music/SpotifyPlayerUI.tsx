@@ -2,6 +2,7 @@
 "use client";
 
 import React, { ViewTransition, useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef } from "react";
+import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
 import {
   useSpotifySession,
@@ -11,20 +12,13 @@ import {
   useRecentlyPlayed,
 } from "@/hooks/useSpotify";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
-import { SearchResults } from "./SearchResults";
-import { PlaylistDetail } from "./PlaylistDetail";
-import { AlbumDetail } from "./AlbumDetail";
-import { ArtistDetail } from "./ArtistDetail";
-import { MixSection } from "./MixSection";
-import { FrequenciesSection } from "./FrequenciesSection";
-import { VibesSection } from "./VibesSection";
 import { MusicModalsHost, preloadMusicModals } from "./MusicModalsHost";
 import { usePlaylistMutations } from "@/hooks/usePlaylistMutations";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useMusicModalsStore } from "@/store/useMusicModalsStore";
-import { MemoriesSection } from "./MemoriesSection";
 import { isSpotifyMockMode } from "@/mocks/spotify/config";
-import { LyricsView, LyricsViewHandle, doesLyricsOverlayCoverContent } from "./lyrics/LyricsView";
+import type { LyricsViewHandle } from "./lyrics/LyricsView";
+import { doesLyricsOverlayCoverContent } from "./lyrics/lyricsOverlayLayout";
 import { prefetchLyrics } from "./lyrics/useLyrics";
 import { usePlaybackActions } from "./playback/usePlaybackActions";
 import { NowPlayingPanel, MobileMiniPlayer, ProgressBarHandle } from "./now-playing";
@@ -33,9 +27,6 @@ import { PlayerSidebar } from "./layout/PlayerSidebar";
 import { MobileBottomNav } from "./layout/MobileBottomNav";
 import { PlayerOverlays } from "./layout/PlayerOverlays";
 import { HomeTab } from "./home/HomeTab";
-import { PlaylistsTab } from "./tabs/PlaylistsTab";
-import { LibraryTab } from "./tabs/LibraryTab";
-import { RecentTab } from "./tabs/RecentTab";
 import { PaletteBackground } from "./palette/PaletteBackground";
 import { useRecoveryStatus } from "./hooks/useRecoveryStatus";
 import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
@@ -51,6 +42,84 @@ import {
   useOverlayActions,
 } from "@/context/OverlayStackContext";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+
+function TabLoadingSkeleton() {
+  return (
+    <div className="flex flex-col gap-4 py-2 animate-pulse" aria-busy="true" aria-label="Loading view">
+      <div className="h-8 w-44 rounded-xl bg-[var(--color-muted)]/25" />
+      <div className="h-24 w-full rounded-2xl bg-[var(--color-muted)]/20" />
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="h-28 rounded-2xl bg-[var(--color-muted)]/20" />
+        <div className="h-28 rounded-2xl bg-[var(--color-muted)]/20" />
+        <div className="h-28 rounded-2xl bg-[var(--color-muted)]/20 hidden sm:block" />
+      </div>
+    </div>
+  );
+}
+
+const SearchResults = dynamic(
+  () => import("./SearchResults").then((m) => m.SearchResults),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const PlaylistDetail = dynamic(
+  () => import("./PlaylistDetail").then((m) => m.PlaylistDetail),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const AlbumDetail = dynamic(
+  () => import("./AlbumDetail").then((m) => m.AlbumDetail),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const ArtistDetail = dynamic(
+  () => import("./ArtistDetail").then((m) => m.ArtistDetail),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const MixSection = dynamic(
+  () => import("./MixSection").then((m) => m.MixSection),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const FrequenciesSection = dynamic(
+  () => import("./FrequenciesSection").then((m) => m.FrequenciesSection),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const VibesSection = dynamic(
+  () => import("./VibesSection").then((m) => m.VibesSection),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const MemoriesSection = dynamic(
+  () => import("./MemoriesSection").then((m) => m.MemoriesSection),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const PlaylistsTab = dynamic(
+  () => import("./tabs/PlaylistsTab").then((m) => m.PlaylistsTab),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const LibraryTab = dynamic(
+  () => import("./tabs/LibraryTab").then((m) => m.LibraryTab),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const RecentTab = dynamic(
+  () => import("./tabs/RecentTab").then((m) => m.RecentTab),
+  { loading: () => <TabLoadingSkeleton /> }
+);
+const LyricsView = dynamic(
+  () => import("./lyrics/LyricsView").then((m) => m.LyricsView),
+  { ssr: false }
+);
+
+function preloadLazyViews() {
+  void import("./tabs/PlaylistsTab");
+  void import("./MixSection");
+  void import("./MemoriesSection");
+  void import("./VibesSection");
+  void import("./tabs/LibraryTab");
+  void import("./FrequenciesSection");
+  void import("./tabs/RecentTab");
+  void import("./PlaylistDetail");
+  void import("./AlbumDetail");
+  void import("./ArtistDetail");
+  void import("./SearchResults");
+  void import("./lyrics/LyricsView");
+}
 
 const LOCKED_CONTENT_STYLE: React.CSSProperties = {
   touchAction: "none",
@@ -175,11 +244,13 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (typeof process !== "undefined" && process.env.VITEST) return;
     let rafId: number | null = null;
     let timerId: number | null = null;
     const triggerPreload = () => {
       void preloadResponsiveSheet();
       void preloadMusicModals();
+      preloadLazyViews();
     };
     if (typeof window.requestAnimationFrame === "function") {
       rafId = window.requestAnimationFrame(() => {
