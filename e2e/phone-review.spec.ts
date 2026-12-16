@@ -781,6 +781,26 @@ test.describe('Phase 8b Phone Review Checks', () => {
 
     await undoBtn.click();
     await expect(status).toBeHidden({ timeout: 2000 });
+
+    // Case 2: No mini player visible -> message sits just above bottom nav
+    await page.locator('[data-testid="mobile-mini-player"]').evaluate((el) => {
+      (el as HTMLElement).style.display = 'none';
+    });
+    await page.waitForTimeout(150);
+    await firstRow.getByRole('button', { name: 'Add to queue', exact: true }).click();
+    await expect(status).toContainText('Added to queue');
+    const bottomNav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    await assertNoOverlap(status, bottomNav, 'status vs bottomNav (no mini player)');
+    const statusBox = await status.boundingBox();
+    const navBox = await bottomNav.boundingBox();
+    expect(statusBox).not.toBeNull();
+    expect(navBox).not.toBeNull();
+    if (statusBox && navBox) {
+      const gap = navBox.y - (statusBox.y + statusBox.height);
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(32);
+    }
+    await status.getByRole('button', { name: 'Undo' }).click();
   });
 
   test('PR-undo-queue deferred send @phone-review', async ({ page }) => {

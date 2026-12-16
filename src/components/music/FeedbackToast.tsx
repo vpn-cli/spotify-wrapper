@@ -31,7 +31,7 @@ export function FeedbackToast() {
   }, [toast, isPaused, dismissToast]);
 
   return (
-    <div className="fixed inset-x-4 bottom-[calc(152px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-6 lg:bottom-6 z-(--z-toast,90) pointer-events-none flex justify-center lg:justify-end">
+    <div className="fixed inset-x-4 bottom-[calc(var(--mobile-bottom-offset,138px)+16px)] lg:inset-x-auto lg:right-6 lg:bottom-6 z-(--z-toast,90) pointer-events-none flex justify-center lg:justify-end">
       <AnimatePresence mode="wait">
         {toast && (
           <m.div
