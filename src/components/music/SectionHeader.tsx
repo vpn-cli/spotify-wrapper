@@ -46,7 +46,7 @@ export const SectionHeader = React.memo(function SectionHeader({
             {title}
           </HeadingTag>
           {subtitle && (
-            <div className="font-pixel text-caption text-[var(--color-dark)] mt-1 font-medium opacity-80 leading-relaxed">
+            <div className="font-pixel text-caption text-[var(--color-text-muted)] mt-1 font-medium leading-relaxed">
               {subtitle}
             </div>
           )}

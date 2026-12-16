@@ -7,6 +7,7 @@ import { usePlaylists } from "@/hooks/useSpotify";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { StickerIcon } from "../StickerIcon";
+import { formatCount } from "@/lib/plural";
 import { SIDEBAR_CARD_TITLE, SIDEBAR_CARD_SUBTITLE } from "../textConfig";
 import {
   HomeIcon,
@@ -149,7 +150,7 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
               <MediaRow
                 key={`${p.id || 'playlist'}-${idx}`}
                 title={p.name}
-                subtitle={`${songCount} songs`}
+                subtitle={formatCount(songCount, 'song')}
                 imageSlot={<PlaylistCover images={p.images} size={44} />}
                 imageSize={44}
                 imageShape="rounded"

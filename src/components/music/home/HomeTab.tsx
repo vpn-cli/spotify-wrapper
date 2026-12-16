@@ -103,7 +103,7 @@ export const HomeTab = React.memo(function HomeTab({
   const isMobile = useIsBelowBreakpoint("lg");
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 min-w-0">
       <HeroSlideshow
         currentTrack={currentTrack}
         isPaused={isPaused}
@@ -126,7 +126,7 @@ export const HomeTab = React.memo(function HomeTab({
             </button>
           }
         />
-        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar pb-4 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;

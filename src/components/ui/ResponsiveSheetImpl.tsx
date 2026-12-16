@@ -254,7 +254,7 @@ export function ResponsiveSheetImpl({
                     <Drawer.Close
                       disabled={!dismissible}
                       aria-label={closeButtonAriaLabel}
-                      className="mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] disabled:opacity-50 shrink-0"
+                      className="mw-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] disabled:opacity-50 shrink-0"
                     >
                       <CloseIcon size={16} />
                     </Drawer.Close>

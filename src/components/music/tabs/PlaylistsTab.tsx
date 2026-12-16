@@ -40,8 +40,8 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
   const staggerPlaylists = useFirstMountStagger(playlists.length);
 
   return (
-    <>
-      <div className="flex items-center gap-2 mb-2 shrink-0">
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <input
           id="playlist-filter"
           name="playlist-filter"
@@ -118,6 +118,6 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
           </div>
         );
       })()}
-    </>
+    </div>
   );
 });

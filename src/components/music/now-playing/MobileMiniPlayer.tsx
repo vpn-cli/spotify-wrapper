@@ -116,11 +116,6 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
           type="button"
           onPointerDown={() => onPressStart?.()}
           onClick={onOpen}
-          aria-label={
-            currentTrack
-              ? `${currentTrack.name} by ${artistNames}, open Now Playing`
-              : "No track loaded, open Now Playing"
-          }
           className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2 min-h-[58px] text-left cursor-pointer rounded-l-2xl transition-[transform,background-color] duration-75 active:scale-[0.985] active:bg-[var(--color-light)]/50 motion-reduce:active:scale-100"
         >
           <div
@@ -150,6 +145,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
             <span className="font-pixel text-caption text-[var(--color-text-muted)] truncate leading-tight">
               {artistNames}
             </span>
+            <span className="sr-only">, open Now Playing</span>
           </div>
         </button>
 

@@ -13,6 +13,9 @@ import { pickImage } from '@/lib/spotify/images';
 import { PersonIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { makeMorphId } from '@/lib/motion/morphStore';
+import { MobileListRow } from './MobileListRow';
+import { PlaylistCover } from './PlaylistCover';
+import { formatCount } from '@/lib/plural';
 
 interface MixSectionProps {
   onPlayTrack: (uri: string, contextUri?: string, track?: any) => void;
@@ -281,7 +284,7 @@ export function MixSection({
          isTopArtistsLoading ? renderLoading('top artists') :
          topArtists && topArtists.length > 0 ? (
            isMobile ? (
-             <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory -mx-4 px-4 pb-2 custom-scrollbar">
+             <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory -mx-3.5 px-3.5 pb-2 custom-scrollbar">
                {topArtists.map((artist: any, idx: number) => {
                  const avatarUrl = pickImage(artist.images, 160);
                  const morphId = makeMorphId('artist', artist.id, 'mix-artists', idx);
@@ -341,6 +344,33 @@ export function MixSection({
         {isPlaylistsError ? renderError(playlistsError, 'PLAYLISTS') :
          isPlaylistsLoading ? renderLoading('playlists') :
          playlists && playlists.length > 0 ? (
+           isMobile ? (
+             <div className="flex flex-col">
+               {playlists.slice(0, 10).map((playlist: any, idx: number) => {
+                 const trackCount =
+                   playlist.items?.total ??
+                   playlist.tracks?.total ??
+                   playlist.total_tracks ??
+                   0;
+                 return (
+                   <StaggerItem key={playlist.id} index={idx} enabled={staggerPlaylists}>
+                     <MobileListRow
+                       title={playlist.name}
+                       subtitle={formatCount(trackCount, 'song')}
+                       imageSlot={<PlaylistCover images={playlist.images} size={52} />}
+                       morphKind="playlist"
+                       morphEntityId={playlist.id}
+                       morphOrigin="mix-playlists"
+                       morphIndex={idx}
+                       onClick={(e) => onClickPlaylist(playlist.id, e?.currentTarget)}
+                       onMoreClick={() => onAddMemory(playlist, 'playlist')}
+                       moreAriaLabel={`Add memory for playlist ${playlist.name}`}
+                     />
+                   </StaggerItem>
+                 );
+               })}
+             </div>
+           ) : (
            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
              {playlists.slice(0, 10).map((playlist: any, idx: number) => (
                <StaggerItem key={playlist.id} index={idx} enabled={staggerPlaylists}>
@@ -355,6 +385,7 @@ export function MixSection({
                </StaggerItem>
              ))}
            </div>
+           )
          ) : (
            <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">No playlists found.</div>
          )

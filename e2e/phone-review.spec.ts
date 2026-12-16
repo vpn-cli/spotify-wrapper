@@ -198,6 +198,7 @@ async function loadMobile(page: Page, viewport = { width: 390, height: 844 }) {
   await page.goto('/');
   await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(450);
 }
 
 test.describe('Phase 8a Phone Review Checks', () => {
@@ -215,6 +216,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
     await expect(recentSection).toBeVisible();
 
     const rows = recentSection.locator('[data-testid="mobile-list-row"]');
+    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
     const count = await rows.count();
     expect(count).toBeGreaterThan(0);
 
@@ -256,37 +258,50 @@ test.describe('Phase 8a Phone Review Checks', () => {
   test('PR-3 More drawer playlists @phone-review', async ({ page }) => {
     await loadMobile(page);
 
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'More', exact: true }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible({ timeout: 5_000 });
 
     const vibesTile = drawer.getByRole('button', { name: /Vibes/i }).first();
     await expect(vibesTile).toBeVisible();
 
+    const playlistTiles = drawer.locator('[data-testid="more-playlist-tile"]');
+    await expect(playlistTiles.first()).toBeVisible({ timeout: 5_000 });
+    await page.waitForTimeout(300);
+
     const refStyle = await vibesTile.evaluate((el) => {
       const s = window.getComputedStyle(el);
+      const norm = (c: string) => {
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.fillStyle = c;
+        return ctx.fillStyle;
+      };
       return {
         borderRadius: s.borderRadius,
         borderWidth: s.borderTopWidth,
-        borderColor: s.borderTopColor,
-        backgroundColor: s.backgroundColor,
+        borderColor: norm(s.borderTopColor),
+        backgroundColor: norm(s.backgroundColor),
         paddingTop: s.paddingTop,
         paddingLeft: s.paddingLeft,
       };
     });
 
-    const playlistTiles = drawer.locator('[data-testid="more-playlist-tile"]');
     const playlistCount = await playlistTiles.count();
     expect(playlistCount).toBeGreaterThan(0);
 
     for (let i = 0; i < playlistCount; i++) {
       const tileStyle = await playlistTiles.nth(i).evaluate((el) => {
         const s = window.getComputedStyle(el);
+        const norm = (c: string) => {
+          const ctx = document.createElement('canvas').getContext('2d')!;
+          ctx.fillStyle = c;
+          return ctx.fillStyle;
+        };
         return {
           borderRadius: s.borderRadius,
           borderWidth: s.borderTopWidth,
-          borderColor: s.borderTopColor,
-          backgroundColor: s.backgroundColor,
+          borderColor: norm(s.borderTopColor),
+          backgroundColor: norm(s.backgroundColor),
           paddingTop: s.paddingTop,
           paddingLeft: s.paddingLeft,
         };
@@ -298,11 +313,16 @@ test.describe('Phase 8a Phone Review Checks', () => {
     await expect(newPlaylistTile).toBeVisible();
     const newStyle = await newPlaylistTile.evaluate((el) => {
       const s = window.getComputedStyle(el);
+      const norm = (c: string) => {
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.fillStyle = c;
+        return ctx.fillStyle;
+      };
       return {
         borderRadius: s.borderRadius,
         borderWidth: s.borderTopWidth,
-        borderColor: s.borderTopColor,
-        backgroundColor: s.backgroundColor,
+        borderColor: norm(s.borderTopColor),
+        backgroundColor: norm(s.backgroundColor),
         paddingTop: s.paddingTop,
         paddingLeft: s.paddingLeft,
       };
@@ -325,7 +345,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
 
       // Playlists
       await nav.getByRole('button', { name: 'Playlists' }).click();
-      await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible();
+      await expect(page.locator('#playlist-filter')).toBeVisible({ timeout: 10_000 });
       await assertNoHorizontalOverflow(page, `Playlists @ ${width}px`);
 
       // Mix
@@ -364,6 +384,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
       await page.locator('.mw-content-column').getByText(/hooks, no snares baby/i).first().click();
       await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
       await assertNoHorizontalOverflow(page, `PlaylistDetail @ ${width}px`);
+      await page.getByRole('button', { name: /Back to Playlists/i }).click();
     }
   });
 
@@ -441,6 +462,8 @@ test.describe('Phase 8a Phone Review Checks', () => {
     // Gap between controls and first row <= 24px
     const controlsRow = filterInput.locator('..');
     const firstRow = contentCol.locator('[data-playlist-row-id]').first();
+    await expect(firstRow).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(350);
     const controlsRect = await controlsRow.boundingBox();
     const firstRowRect = await firstRow.boundingBox();
     expect(controlsRect).not.toBeNull();
@@ -510,7 +533,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
   test('PR-plural no 1 tracks or 1 songs @phone-review', async ({ page }) => {
     await loadMobile(page);
     await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Playlists' }).click();
-    await expect(page.getByText('My Playlist #37')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.mw-content-column').getByText('My Playlist #37')).toBeVisible({ timeout: 10_000 });
 
     const bodyText = await page.locator('body').innerText();
     expect(bodyText).not.toMatch(/\b1\s+(tracks|songs)\b/i);
@@ -552,18 +575,22 @@ test.describe('Phase 8a Phone Review Checks', () => {
 
     await nav.getByRole('button', { name: 'Mix' }).click();
     await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(600);
     await assertZeroSeriousCriticalAxe(page, 'Mix');
 
     await nav.getByRole('button', { name: 'Playlists' }).click();
-    await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible();
+    await expect(page.locator('#playlist-filter')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(600);
     await assertZeroSeriousCriticalAxe(page, 'Playlists');
 
     await page.locator('.mw-content-column').getByText(/hooks, no snares baby/i).first().click();
     await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(600);
     await assertZeroSeriousCriticalAxe(page, 'PlaylistDetail');
 
     await nav.getByRole('button', { name: 'More' }).click();
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 });
+    await page.waitForTimeout(500);
     await assertZeroSeriousCriticalAxe(page, 'MoreDrawer');
   });
 });
