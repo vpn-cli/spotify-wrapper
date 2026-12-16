@@ -249,7 +249,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
       expect(metrics.backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(metrics.height).toBeGreaterThanOrEqual(64);
       expect(metrics.height).toBeLessThanOrEqual(72);
-      expect(metrics.trailingCount).toBe(1);
+      expect(metrics.trailingCount).toBe(2);
       expect(metrics.trailingW).toBeGreaterThanOrEqual(44);
       expect(metrics.trailingH).toBeGreaterThanOrEqual(44);
     }
@@ -628,5 +628,217 @@ test.describe('Phase 8b PR-keep Baselines', () => {
     await expect(timeRangeBar).toHaveScreenshot('keep-time-range-buttons.png', {
       animations: 'disabled',
     });
+  });
+});
+
+test.describe('Phase 8b Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  test('PR-2 bar colors @phone-review', async ({ page, request }) => {
+    await loadMobile(page);
+    const res = await request.get('/manifest.webmanifest');
+    expect(res.ok()).toBe(true);
+    const manifest = await res.json();
+
+    expect(manifest.theme_color.toLowerCase()).not.toBe('#c2185b');
+    expect(manifest.theme_color.toLowerCase()).toBe(manifest.background_color.toLowerCase());
+
+    const metaTheme = page.locator('meta[name="theme-color"]');
+    await expect(metaTheme).toHaveCount(1);
+    const content = await metaTheme.getAttribute('content');
+    expect(content).toBeTruthy();
+    expect(content!.toLowerCase()).not.toBe('#c2185b');
+  });
+
+  test('PR-7 extended clipping and overflow @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const widths = [360, 390, 412];
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+
+    const assertNoTextClipping = async (label: string) => {
+      const clipped = await page.evaluate(() => {
+        const issues: string[] = [];
+        const vw = window.innerWidth;
+        const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder]'));
+        for (const input of inputs) {
+          const r = input.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const s = window.getComputedStyle(input);
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d')!;
+          ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+          const textW = ctx.measureText(input.placeholder).width;
+          const innerW = input.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+          if (textW > innerW + 1) {
+            issues.push(`input#${input.id} placeholder "${input.placeholder}" (${Math.round(textW)} > ${Math.round(innerW)})`);
+          }
+        }
+        const candidates = Array.from(document.querySelectorAll<HTMLElement>('.mw-content-column button, .mw-content-column h1, .mw-content-column h2'));
+        for (const el of candidates) {
+          if (el.closest('[inert]') || el.closest('[aria-hidden="true"]')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          if (r.right > vw + 1 || r.left < -1) {
+            issues.push(`offscreen ${el.tagName} "${(el.innerText || '').trim().slice(0, 30)}" (${Math.round(r.left)}..${Math.round(r.right)} vs ${vw})`);
+          }
+          const s = window.getComputedStyle(el);
+          if (s.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 2) {
+            issues.push(`clipped ${el.tagName} "${(el.innerText || '').trim().slice(0, 30)}" (${el.scrollWidth} > ${el.clientWidth})`);
+          }
+        }
+        return issues;
+      });
+      expect(clipped, `${label}: clipping issues: ${clipped.join('; ')}`).toEqual([]);
+    };
+
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      await nav.getByRole('button', { name: 'Home' }).click();
+      await expect(page.getByText('Continue Listening').first()).toBeVisible();
+      await assertNoHorizontalOverflow(page, `Home @ ${width}px`);
+      await assertNoTextClipping(`Home @ ${width}px`);
+
+      // Library (Liked Songs) via More
+      await nav.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('button', { name: /Library/i }).first().click();
+      await expect(page.getByText(/Liked Songs/i).first()).toBeVisible({ timeout: 10_000 });
+      await assertNoHorizontalOverflow(page, `Library @ ${width}px`);
+      await assertNoTextClipping(`Library @ ${width}px`);
+
+      // Also check header #global-search placeholder fit
+      const headerSearchFit = await page.locator('#global-search').evaluate((input: HTMLInputElement) => {
+        const s = window.getComputedStyle(input);
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d')!;
+        ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const textW = ctx.measureText(input.placeholder).width;
+        const innerW = input.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        return { textW, innerW, placeholder: input.placeholder };
+      });
+      expect(headerSearchFit.textW, `#global-search placeholder "${headerSearchFit.placeholder}" @ ${width}px`).toBeLessThan(headerSearchFit.innerW);
+    }
+  });
+
+  test('PR-12 song rows @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const recentSection = page.locator('section').filter({ hasText: 'Recently Played' }).first();
+    const firstRow = recentSection.locator('[data-testid="mobile-list-row"]').first();
+    await expect(firstRow).toBeVisible({ timeout: 10_000 });
+
+    const addToQueueBtn = firstRow.getByRole('button', { name: 'Add to queue', exact: true });
+    const addToPlaylistBtn = firstRow.getByRole('button', { name: 'Add to playlist', exact: true });
+    await expect(addToQueueBtn).toBeVisible();
+    await expect(addToPlaylistBtn).toBeVisible();
+    await expect(firstRow.getByRole('button', { name: /Track options/i })).toHaveCount(0);
+
+    const subStyle = await firstRow.locator('[data-testid="row-subtitle"]').evaluate((el) => {
+      const s = window.getComputedStyle(el);
+      return { bg: s.backgroundColor, border: parseFloat(s.borderTopWidth) };
+    });
+    expect(subStyle.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(subStyle.border).toBe(0);
+  });
+
+  test('PR-type row hierarchy @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const firstRow = page.locator('section').filter({ hasText: 'Recently Played' }).first().locator('[data-testid="mobile-list-row"]').first();
+    await expect(firstRow).toBeVisible({ timeout: 10_000 });
+
+    const typo = await firstRow.evaluate((el) => {
+      const title = el.querySelector<HTMLElement>('[data-testid="row-title"]')!;
+      const sub = el.querySelector<HTMLElement>('[data-testid="row-subtitle"]')!;
+      const ts = window.getComputedStyle(title);
+      const ss = window.getComputedStyle(sub);
+      return {
+        titleWeight: Number(ts.fontWeight),
+        subWeight: Number(ss.fontWeight),
+        titleSize: parseFloat(ts.fontSize),
+        subSize: parseFloat(ss.fontSize),
+        subColor: ss.color,
+      };
+    });
+    expect(typo.titleWeight).toBeGreaterThanOrEqual(600);
+    expect(typo.subWeight).toBeLessThanOrEqual(500);
+    expect(typo.subSize).toBeLessThan(typo.titleSize);
+  });
+
+  test('PR-20 messages with Undo @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const firstRow = page.locator('section').filter({ hasText: 'Recently Played' }).first().locator('[data-testid="mobile-list-row"]').first();
+    await firstRow.getByRole('button', { name: 'Add to queue', exact: true }).click();
+
+    const status = page.getByRole('status');
+    await expect(status).toContainText('Added to queue');
+    const undoBtn = status.getByRole('button', { name: 'Undo' });
+    await expect(undoBtn).toBeVisible();
+    await assertNoOverlap(status, page.locator('[data-testid="mobile-mini-player"]'), 'status vs mini-player');
+
+    await undoBtn.click();
+    await expect(status).toBeHidden({ timeout: 2000 });
+  });
+
+  test('PR-undo-queue deferred send @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    let queuePostCount = 0;
+    await page.route('**/api/spotify/proxy/me/player/queue*', async (route) => {
+      if (route.request().method() === 'POST') {
+        queuePostCount += 1;
+      }
+      await route.fulfill({ status: 204, body: '' });
+    });
+
+    const firstRow = page.locator('section').filter({ hasText: 'Recently Played' }).first().locator('[data-testid="mobile-list-row"]').first();
+    await firstRow.getByRole('button', { name: 'Add to queue', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Added to queue');
+    expect(queuePostCount).toBe(0);
+
+    await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+    await page.waitForTimeout(4500);
+    expect(queuePostCount).toBe(0);
+  });
+
+  test('PR-longpress long press menu @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const firstRow = page.locator('section').filter({ hasText: 'Recently Played' }).first().locator('[data-testid="mobile-list-row"]').first();
+    await expect(firstRow).toBeVisible({ timeout: 10_000 });
+
+    await firstRow.locator('.mw-row-main').focus();
+    await page.keyboard.press('Shift+F10');
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible({ timeout: 3000 });
+    await expect(sheet.getByRole('button', { name: 'Save Memory' })).toBeVisible();
+  });
+
+  test('PR-22 swipe on song rows @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const firstRow = page.locator('section').filter({ hasText: 'Recently Played' }).first().locator('[data-testid="mobile-list-row"]').first();
+    const box = await firstRow.boundingBox();
+    expect(box).not.toBeNull();
+
+    // Swipe right starting > 24px from left edge
+    await firstRow.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const startX = r.left + 60;
+      const y = r.top + r.height / 2;
+      const t1 = new Touch({ identifier: 1, target: el, clientX: startX, clientY: y });
+      el.dispatchEvent(new TouchEvent('touchstart', { touches: [t1], targetTouches: [t1], changedTouches: [t1], bubbles: true }));
+      const t2 = new Touch({ identifier: 1, target: el, clientX: startX + 160, clientY: y });
+      el.dispatchEvent(new TouchEvent('touchmove', { touches: [t2], targetTouches: [t2], changedTouches: [t2], bubbles: true }));
+      el.dispatchEvent(new TouchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t2], bubbles: true }));
+    });
+    await expect(page.getByRole('status')).toContainText('Added to queue', { timeout: 3000 });
+  });
+
+  test('PR-confetti save to Liked Songs confetti @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const miniStar = page.locator('[data-testid="mobile-mini-player"]').getByRole('button', { name: /Save|Like/i }).first();
+    await miniStar.click();
+    await expect(page.locator('[data-testid="like-confetti"]')).toBeVisible({ timeout: 2000 });
+    await expect(page.locator('[data-testid="like-confetti"]')).toBeHidden({ timeout: 1500 });
   });
 });
