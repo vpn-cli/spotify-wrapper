@@ -3,6 +3,7 @@ import { setupMockE2ERoutes } from './helpers/mockRoutes';
 import {
   assertNoHorizontalOverflow,
   assertNoNestedScroll,
+  assertNoOverlap,
   assertZeroSeriousCriticalAxe,
   findSmallTargets,
 } from './helpers/layout';
@@ -822,21 +823,49 @@ test.describe('Phase 8b Phone Review Checks', () => {
 
     // Swipe right starting > 24px from left edge
     await firstRow.evaluate((el) => {
+      const makeTouch = (x: number, cy: number) => {
+        try {
+          return new Touch({ identifier: 1, target: el, clientX: x, clientY: cy });
+        } catch {
+          return (document as any).createTouch(window, el, 1, x, cy, x, cy);
+        }
+      };
+      const fire = (type: string, touches: Touch[], changed: Touch[]) => {
+        try {
+          el.dispatchEvent(new TouchEvent(type, { touches, targetTouches: touches, changedTouches: changed, bubbles: true }));
+        } catch {
+          const ev = document.createEvent('Event') as any;
+          ev.initEvent(type, true, true);
+          ev.touches = touches;
+          ev.targetTouches = touches;
+          ev.changedTouches = changed;
+          el.dispatchEvent(ev);
+        }
+      };
       const r = el.getBoundingClientRect();
       const startX = r.left + 60;
       const y = r.top + r.height / 2;
-      const t1 = new Touch({ identifier: 1, target: el, clientX: startX, clientY: y });
-      el.dispatchEvent(new TouchEvent('touchstart', { touches: [t1], targetTouches: [t1], changedTouches: [t1], bubbles: true }));
-      const t2 = new Touch({ identifier: 1, target: el, clientX: startX + 160, clientY: y });
-      el.dispatchEvent(new TouchEvent('touchmove', { touches: [t2], targetTouches: [t2], changedTouches: [t2], bubbles: true }));
-      el.dispatchEvent(new TouchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t2], bubbles: true }));
+      const t1 = makeTouch(startX, y);
+      fire('touchstart', [t1], [t1]);
+      const t2 = makeTouch(startX + 160, y);
+      fire('touchmove', [t2], [t2]);
+      fire('touchend', [], [t2]);
     });
     await expect(page.getByRole('status')).toContainText('Added to queue', { timeout: 3000 });
   });
 
   test('PR-confetti save to Liked Songs confetti @phone-review', async ({ page }) => {
     await loadMobile(page);
-    const miniStar = page.locator('[data-testid="mobile-mini-player"]').getByRole('button', { name: /Save|Like/i }).first();
+    await page.route('**/api/spotify/proxy/me/library/contains*', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([false]) });
+    });
+    await page.route('**/api/spotify/proxy/me/library*', async (route) => {
+      await route.fulfill({ status: 200, body: '' });
+    });
+    await page.reload();
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+
+    const miniStar = page.locator('[data-testid="mobile-mini-player"]').getByRole('button', { name: /Save to Liked Songs/i }).first();
     await miniStar.click();
     await expect(page.locator('[data-testid="like-confetti"]')).toBeVisible({ timeout: 2000 });
     await expect(page.locator('[data-testid="like-confetti"]')).toBeHidden({ timeout: 1500 });

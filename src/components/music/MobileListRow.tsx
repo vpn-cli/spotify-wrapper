@@ -52,9 +52,18 @@ export const MobileListRow = React.memo(function MobileListRow({
   className = "",
 }: MobileListRowProps) {
   const [imgError, setImgError] = useState(false);
+  const [swipeX, setSwipeX] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
   const longPressTriggeredRef = useRef(false);
+  const swipeStateRef = useRef<{
+    startX: number;
+    startY: number;
+    rowWidth: number;
+    locked: 'none' | 'horizontal' | 'vertical';
+    thresholdHit: boolean;
+  } | null>(null);
 
   const clearLongPress = () => {
     if (longPressTimerRef.current) {
@@ -139,11 +148,86 @@ export const MobileListRow = React.memo(function MobileListRow({
   return (
     <div
       data-testid="mobile-list-row"
+      data-base-ui-swipe-ignore={onAddToQueue ? "" : undefined}
       onContextMenu={(e) => {
         if (onLongPress) e.preventDefault();
       }}
-      className={`group relative w-full h-[68px] min-h-[64px] max-h-[72px] flex items-center gap-2 px-1 bg-transparent border-0 rounded-[var(--radius-thumb)] mw-row text-left shrink-0 select-none [-webkit-touch-callout:none] ${className}`}
+      onTouchStart={(e) => {
+        if (!onAddToQueue || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const vw = typeof window !== "undefined" ? window.innerWidth : 390;
+        if (touch.clientX < 24 || touch.clientX > vw - 24) return;
+        swipeStateRef.current = {
+          startX: touch.clientX,
+          startY: touch.clientY,
+          rowWidth: e.currentTarget.getBoundingClientRect().width || 360,
+          locked: "none",
+          thresholdHit: false,
+        };
+      }}
+      onTouchMove={(e) => {
+        const st = swipeStateRef.current;
+        if (!st || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - st.startX;
+        const dy = touch.clientY - st.startY;
+        if (st.locked === "none") {
+          if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+            st.locked = "vertical";
+            return;
+          }
+          if (dx > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            st.locked = "horizontal";
+            clearLongPress();
+            setIsSwiping(true);
+          } else if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            st.locked = "vertical";
+            return;
+          } else {
+            return;
+          }
+        }
+        if (st.locked === "horizontal") {
+          const clamped = Math.max(0, Math.min(dx, st.rowWidth * 0.55));
+          const threshold = Math.max(84, st.rowWidth / 3);
+          if (!st.thresholdHit && clamped >= threshold) {
+            st.thresholdHit = true;
+            haptic();
+          }
+          setSwipeX(clamped);
+        }
+      }}
+      onTouchEnd={() => {
+        const st = swipeStateRef.current;
+        swipeStateRef.current = null;
+        if (st?.locked === "horizontal" && st.thresholdHit) {
+          onAddToQueue?.();
+        }
+        setIsSwiping(false);
+        setSwipeX(0);
+      }}
+      onTouchCancel={() => {
+        swipeStateRef.current = null;
+        setIsSwiping(false);
+        setSwipeX(0);
+      }}
+      className={`group relative w-full h-[68px] min-h-[64px] max-h-[72px] overflow-hidden rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] ${className}`}
     >
+      {swipeX > 8 && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 flex items-center pl-4 text-[var(--color-vibrant)] pointer-events-none"
+        >
+          <QueueIcon size={20} />
+        </div>
+      )}
+      <div
+        style={{
+          transform: swipeX > 0 ? `translate3d(${swipeX}px, 0, 0)` : undefined,
+          transition: isSwiping ? "none" : "transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+        }}
+        className="w-full h-full flex items-center gap-2 px-1 bg-transparent border-0 mw-row text-left shrink-0 motion-reduce:!transition-none"
+      >
       {onClick ? (
         <button
           type="button"
@@ -240,6 +324,7 @@ export const MobileListRow = React.memo(function MobileListRow({
           {trailingAction}
         </div>
       ) : null}
+      </div>
     </div>
   );
 });
