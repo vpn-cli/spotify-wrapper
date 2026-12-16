@@ -29,6 +29,7 @@ import { PlayerOverlays } from "./layout/PlayerOverlays";
 import { HomeTab } from "./home/HomeTab";
 import { PaletteBackground } from "./palette/PaletteBackground";
 import { FeedbackToast } from "./FeedbackToast";
+import { RowIconSprite } from "./icons/RowIconSprite";
 import { useConfettiStore } from "@/store/confettiStore";
 import { useDelegatedRowGestures } from "@/lib/motion/useDelegatedRowGestures";
 
@@ -673,6 +674,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           onPlaylistRemoved={handlePlaylistRemoved}
         />
 
+        <RowIconSprite />
         <FeedbackToast />
         <ConfettiHost />
       </div>

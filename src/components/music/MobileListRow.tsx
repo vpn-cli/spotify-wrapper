@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
-import { MusicNoteIcon, PersonIcon, PlusIcon, QueueIcon } from "./icons";
+import { MusicNoteIcon, PersonIcon } from "./icons";
 import { MorphArtwork } from "./motion/MorphArtwork";
 import { makeMorphId, morphStore, type MorphKind } from "@/lib/motion/morphStore";
 import { registerRowGestures } from "@/lib/motion/useDelegatedRowGestures";
@@ -144,7 +144,9 @@ export const MobileListRow = React.memo(function MobileListRow({
           aria-hidden="true"
           className="mw-row-swipe-icon absolute inset-y-0 left-0 flex items-center pl-4 text-[var(--color-vibrant)] pointer-events-none opacity-0 transition-opacity duration-100"
         >
-          <QueueIcon size={20} />
+          <svg width={20} height={20} aria-hidden="true">
+            <use href="#mw-icon-queue" />
+          </svg>
         </div>
       )}
       <div className="mw-row w-full h-full flex items-center gap-1.5 px-0 bg-transparent border-0 text-left shrink-0 transition-transform duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:!transition-none">
@@ -179,7 +181,9 @@ export const MobileListRow = React.memo(function MobileListRow({
               title="Add to queue"
               className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
             >
-              <QueueIcon size={20} />
+              <svg width={20} height={20} aria-hidden="true">
+                <use href="#mw-icon-queue" />
+              </svg>
             </button>
           )}
           {onAddToPlaylist && (
@@ -190,7 +194,9 @@ export const MobileListRow = React.memo(function MobileListRow({
               title="Add to playlist"
               className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
             >
-              <PlusIcon size={20} />
+              <svg width={20} height={20} aria-hidden="true">
+                <use href="#mw-icon-plus" />
+              </svg>
             </button>
           )}
         </div>
