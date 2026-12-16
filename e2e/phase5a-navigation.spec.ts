@@ -129,7 +129,7 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     expect(await contentCol.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(200);
 
     // 3. Mix -> Playlist -> active tab tap resets Mix to root scrolled to 0
-    await contentCol.getByRole('button', { name: 'Open playlist My Favorites' }).first().click();
+    await contentCol.getByRole('button', { name: /My Favorites/i }).first().click();
     await expect(page.getByRole('button', { name: 'Back to playlists' })).toBeVisible({ timeout: 10_000 });
     await expect(nav.getByRole('button', { name: 'Mix' })).toHaveAttribute('aria-current', 'page');
 
