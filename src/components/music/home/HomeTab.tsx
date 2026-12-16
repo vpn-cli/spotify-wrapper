@@ -121,7 +121,7 @@ export const HomeTab = React.memo(function HomeTab({
           sticker="continueListening"
           stickerSize={48}
           actions={
-            <button onClick={() => onNavigate('playlists')} className="mw-btn min-h-[44px] min-w-[44px] px-2 font-pixel text-meta sm:text-body font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] inline-flex items-center gap-1">
+            <button onClick={() => onNavigate('playlists')} className="mw-btn min-h-[44px] min-w-[44px] px-2 lg:min-h-0 lg:min-w-0 lg:px-0 font-pixel text-meta sm:text-body font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] inline-flex items-center gap-1">
               See all <ChevronRightIcon size={14} />
             </button>
           }
@@ -217,7 +217,7 @@ export const HomeTab = React.memo(function HomeTab({
           sticker="recentlyPlayed"
           stickerSize={48}
           actions={
-            <button onClick={() => onNavigate('recent')} className="mw-btn min-h-[44px] min-w-[44px] px-2 font-pixel text-meta sm:text-body font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] inline-flex items-center gap-1">
+            <button onClick={() => onNavigate('recent')} className="mw-btn min-h-[44px] min-w-[44px] px-2 lg:min-h-0 lg:min-w-0 lg:px-0 font-pixel text-meta sm:text-body font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] inline-flex items-center gap-1">
               See all <ChevronRightIcon size={14} />
             </button>
           }
