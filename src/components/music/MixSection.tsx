@@ -42,6 +42,7 @@ export function MixSection({
   const [timeRange, setTimeRange] = useState<'short_term' | 'medium_term' | 'long_term'>('short_term');
   const [mixSearch, setMixSearch] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isTopTracksExpanded, setIsTopTracksExpanded] = useState(false);
 
   const { data: mixTracks = [], isLoading: isMixLoading, isError: isMixError, error: mixError, refetch: refetchMix } = useBirthdayMix({ enabled: true });
   const { data: recentData, isLoading: isRecentLoading, isError: isRecentError, error: recentError } = useRecentlyPlayed({ enabled: true });
@@ -258,19 +259,30 @@ export function MixSection({
         {isTopTracksError ? renderError(topTracksError, 'TOP TRACKS') :
          isTopTracksLoading ? renderLoading('top tracks') :
          topTracks && topTracks.length > 0 ? (
-           <TrackList 
-             tracks={topTracks} 
-             onPlayTrack={(uri) => {
-               const trackObj = topTracks.find((t: any) => t.uri === uri);
-               onPlayTrack(uri, undefined, trackObj);
-             }} 
-             onAddToQueue={(uri) => {
-               const trackObj = topTracks.find((t: any) => t.uri === uri);
-               onAddToQueue(uri, trackObj);
-             }} 
-             onAddToPlaylist={onAddToPlaylist} 
-             onAddMemory={(track) => onAddMemory(track, 'track')}
-           />
+           <>
+             <TrackList 
+               tracks={isMobile && !isTopTracksExpanded ? topTracks.slice(0, 10) : topTracks} 
+               onPlayTrack={(uri) => {
+                 const trackObj = topTracks.find((t: any) => t.uri === uri);
+                 onPlayTrack(uri, undefined, trackObj);
+               }} 
+               onAddToQueue={(uri) => {
+                 const trackObj = topTracks.find((t: any) => t.uri === uri);
+                 onAddToQueue(uri, trackObj);
+               }} 
+               onAddToPlaylist={onAddToPlaylist} 
+               onAddMemory={(track) => onAddMemory(track, 'track')}
+             />
+             {isMobile && topTracks.length > 10 && (
+               <button
+                 type="button"
+                 onClick={() => setIsTopTracksExpanded((v) => !v)}
+                 className="mt-2 min-h-[44px] w-full rounded-[var(--radius-pill)] border border-[var(--color-muted)] font-pixel text-[var(--text-mobile-sm)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] transition-colors"
+               >
+                 {isTopTracksExpanded ? 'Show less' : `Show all ${topTracks.length}`}
+               </button>
+             )}
+           </>
          ) : (
            <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">No top tracks found.</div>
          )
