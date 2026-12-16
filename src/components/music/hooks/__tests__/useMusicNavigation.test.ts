@@ -356,6 +356,11 @@ describe('useMusicNavigation', () => {
     act(() => {
       result.current.navigate('mix');
     });
+    expect(result.current.skipTransition).toBe(true);
+
+    act(() => {
+      result.current.openAlbum('alb-next');
+    });
     expect(result.current.skipTransition).toBe(false);
 
     pushStateSpy.mockRestore();

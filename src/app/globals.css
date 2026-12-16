@@ -487,6 +487,13 @@ html.custom-cursor-active * {
   .mw-view-fade-fallback {
     animation: mw-view-enter-reduced 150ms linear;
   }
+  @keyframes mw-tab-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .mw-tab-fade {
+    animation: mw-tab-fade-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
 
   /* Keep persistent chrome above view transitions and prevent root crossfade flash */
   .mw-player-header {
@@ -656,6 +663,10 @@ html.custom-cursor-active * {
     }
     .mw-nav-icon, .mw-nav-item:hover .mw-nav-icon, .mw-nav-item:focus-visible .mw-nav-icon {
       transform: scale(var(--icon-scale, 1)) !important;
+    }
+    .mw-view-fade-fallback,
+    .mw-tab-fade {
+      animation: none !important;
     }
     ::view-transition-old(.mw-vt-exit) {
       animation: mw-vt-fade-out 100ms linear both !important;

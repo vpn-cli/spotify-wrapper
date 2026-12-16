@@ -6,7 +6,6 @@ import {
   useRef,
   useEffect,
   useLayoutEffect,
-  useTransition,
   startTransition,
   type RefObject,
 } from "react";
@@ -160,10 +159,6 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   const [navState, setNavState] = useState<NavState>(createInitialNavState);
   const navStateRef = useRef<NavState>(navState);
   navStateRef.current = navState;
-  const [isNavPending, startNavTransition] = useTransition();
-  const isNavPendingRef = useRef(false);
-  isNavPendingRef.current = isNavPending;
-  const pendingSyncRef = useRef(false);
 
   const [globalSearch, setGlobalSearch] = useState("");
 
@@ -355,17 +350,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
         trimTrailingHistoryForRoot("search");
       }
 
-      const activeVt =
-        typeof document !== "undefined"
-          ? (document as Document & {
-              activeViewTransition?: unknown;
-            }).activeViewTransition
-          : undefined;
-      const shouldSkipRunningTransition =
-        Boolean(activeVt) || isNavPendingRef.current || pendingSyncRef.current;
-
       const applyNavigate = (skipTransitionFlag: boolean) => {
-        pendingSyncRef.current = false;
         setNavState((prev) => {
           const targetRoot: StackRootKey = isRootTab(tab)
             ? tab
@@ -426,14 +411,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
         });
       };
 
-      if (shouldSkipRunningTransition) {
-        applyNavigate(true);
-      } else {
-        pendingSyncRef.current = true;
-        startNavTransition(() => {
-          applyNavigate(false);
-        });
-      }
+      applyNavigate(true);
       notifyNavigate();
     },
     [notifyNavigate, readScrollTop, trimTrailingHistoryForRoot]
@@ -610,28 +588,26 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
         trimTrailingHistoryForRoot("search", "detail");
       }
 
-      startTransition(() => {
-        setNavState((prev) => {
-          if (prev.activeRoot === "search" && prev.stacks.search.length === 1) {
-            return prev;
-          }
-          const savedCurrentStack =
-            prev.activeRoot !== "search"
-              ? withSavedScroll(prev.stacks[prev.activeRoot], currentScroll)
-              : prev.stacks[prev.activeRoot];
-          return {
-            ...prev,
-            activeRoot: "search",
-            stacks: {
-              ...prev.stacks,
-              [prev.activeRoot]: savedCurrentStack,
-              search: [createRootEntry("search")],
-            },
-            pendingScrollTop: 0,
-            version: prev.version + 1,
-            skipTransition: false,
-          };
-        });
+      setNavState((prev) => {
+        if (prev.activeRoot === "search" && prev.stacks.search.length === 1) {
+          return prev;
+        }
+        const savedCurrentStack =
+          prev.activeRoot !== "search"
+            ? withSavedScroll(prev.stacks[prev.activeRoot], currentScroll)
+            : prev.stacks[prev.activeRoot];
+        return {
+          ...prev,
+          activeRoot: "search",
+          stacks: {
+            ...prev.stacks,
+            [prev.activeRoot]: savedCurrentStack,
+            search: [createRootEntry("search")],
+          },
+          pendingScrollTop: 0,
+          version: prev.version + 1,
+          skipTransition: true,
+        };
       });
       notifyNavigate();
     },

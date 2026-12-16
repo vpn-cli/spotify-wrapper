@@ -403,13 +403,14 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
               navVersion={navVersion}
             />
             <ViewTransition
-              key={`${activeTab}-${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
+              key={`${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
               enter={skipTransition ? "none" : "mw-vt-enter"}
               exit={skipTransition ? "none" : "mw-vt-exit"}
               default="none"
             >
               <div
-                className={`${!supportsViewTransition && !skipTransition ? 'mw-view-fade-fallback ' : ''}flex flex-col gap-6 flex-1 min-h-0`}
+                key={activeTab}
+                className={`${skipTransition && navVersion > 0 ? 'mw-tab-fade ' : (!supportsViewTransition && !skipTransition ? 'mw-view-fade-fallback ' : '')}flex flex-col gap-6 flex-1 min-h-0`}
               >
               {activeTab === 'home' && (
               <HomeTab
