@@ -169,6 +169,7 @@ test.describe('Phase 5b: View Transitions, Morphs, Indicators & Stagger', () => 
     await contentCol.evaluate((el) => { el.scrollTop = 240; });
     const albumBtn = contentCol.getByRole('button', { name: 'Open album A Moon Shaped Pool' });
     await expect(albumBtn.locator('[data-morph-id^="album:"]')).toHaveCount(1);
+    await albumBtn.scrollIntoViewIfNeeded();
     await albumBtn.click();
     await expect(page.getByRole('heading', { name: 'OK Computer' }).or(page.getByRole('heading', { name: 'A Moon Shaped Pool' }))).toBeVisible({ timeout: 10_000 });
 
