@@ -110,7 +110,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
     (Boolean((itemsError as any)?.status === 403) || !itemsData);
 
   return (
-    <div className="flex flex-col h-full w-full">
+    <div className="flex flex-col w-full pb-6">
       <PlaylistHeader 
         playlist={{
           ...playlist,

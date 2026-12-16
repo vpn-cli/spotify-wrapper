@@ -361,7 +361,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
 
       // Playlist detail
       await nav.getByRole('button', { name: 'Playlists' }).click();
-      await page.getByText(/hooks, no snares baby/i).first().click();
+      await page.locator('.mw-content-column').getByText(/hooks, no snares baby/i).first().click();
       await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
       await assertNoHorizontalOverflow(page, `PlaylistDetail @ ${width}px`);
     }
@@ -456,7 +456,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
     const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
     await nav.getByRole('button', { name: 'Playlists' }).click();
 
-    await page.getByText(/hooks, no snares baby/i).first().click();
+    await page.locator('.mw-content-column').getByText(/hooks, no snares baby/i).first().click();
     await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
 
     const contentCol = page.locator('.mw-content-column');
@@ -535,7 +535,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
     await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible();
     await checkScreen('Playlists');
 
-    await page.getByText(/hooks, no snares baby/i).first().click();
+    await page.locator('.mw-content-column').getByText(/hooks, no snares baby/i).first().click();
     await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
     await checkScreen('PlaylistDetail');
 
@@ -558,7 +558,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
     await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible();
     await assertZeroSeriousCriticalAxe(page, 'Playlists');
 
-    await page.getByText(/hooks, no snares baby/i).first().click();
+    await page.locator('.mw-content-column').getByText(/hooks, no snares baby/i).first().click();
     await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
     await assertZeroSeriousCriticalAxe(page, 'PlaylistDetail');
 

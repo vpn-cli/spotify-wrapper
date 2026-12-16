@@ -96,7 +96,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
   };
 
   return (
-    <div className="flex flex-col h-full w-full">
+    <div className="flex flex-col w-full pb-6">
       <AlbumHeader 
         album={album} 
         onBack={onBack} 
