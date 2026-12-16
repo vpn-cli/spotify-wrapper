@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v12: adds ground rule 15: never use localhost for Spotify sign-in, the Web API or the Web Playback SDK. Nothing else changed since v11.
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v13: adds ground rule 16 (one session per repo; temporary A/B edits only in a separate worktree). Nothing else changed since v12.
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -32,6 +32,11 @@ Local work: anything that signs in to Spotify, calls the Web API or loads the We
 Any other address (a preview deploy, a tunnel, a phone on Wi-Fi) must use HTTPS, and its callback URL must be registered in the Spotify dashboard.
 Mock-mode Playwright (localhost:3100) makes no Spotify calls, so it can stay as it is. PlayerOverlays has behavior that applies only on localhost, so report before moving it.
 The same rule is in AGENTS.md (39c9587).
+One session per repo. Only one agent session works in d:\Projects\spotify-wrapper at a time.
+Before you start, check for other sessions: node or next processes you didn't start, and uncommitted changes you didn't make. If you find any, stop and ask me.
+Temporary A/B edits and builds of old commits happen in a separate git worktree, never in the shared working tree.
+Commits: stage only the files you changed. Never use git add -A or git commit -a.
+"Stale" processes: rule 10 applies to processes that look stale or orphaned too. If you didn't start a process, ask before you stop it.
 Decisions already made
 
 Don't swap these out. If one causes a real problem, flag it in your report.
