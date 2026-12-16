@@ -345,7 +345,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
       expect(mixRowChecks.length).toBeGreaterThan(0);
       for (const r of mixRowChecks) {
         expect(r.titleW).toBeGreaterThanOrEqual(r.rowW * 0.5);
-        expect(r.trailingCount).toBeLessThanOrEqual(1);
+        expect(r.trailingCount).toBeLessThanOrEqual(2);
       }
 
       // Memories

@@ -135,7 +135,8 @@ export const MobileListRow = React.memo(function MobileListRow({
         {subtitle && (
           <div
             data-testid="row-subtitle"
-            className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] truncate mt-0.5 leading-tight"
+            style={{ fontWeight: 400 }}
+            className="font-pixel text-[length:var(--text-mobile-sm)] text-[var(--color-text-muted)] truncate mt-0.5 leading-tight"
             title={typeof subtitle === "string" ? subtitle : undefined}
           >
             {subtitle}
@@ -226,7 +227,7 @@ export const MobileListRow = React.memo(function MobileListRow({
           transform: swipeX > 0 ? `translate3d(${swipeX}px, 0, 0)` : undefined,
           transition: isSwiping ? "none" : "transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1)",
         }}
-        className="w-full h-full flex items-center gap-2 px-1 bg-transparent border-0 mw-row text-left shrink-0 motion-reduce:!transition-none"
+        className="w-full h-full flex items-center gap-1.5 px-0 bg-transparent border-0 mw-row text-left shrink-0 motion-reduce:!transition-none"
       >
       {onClick ? (
         <button
@@ -272,7 +273,7 @@ export const MobileListRow = React.memo(function MobileListRow({
             }
             onClick(e);
           }}
-          className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 min-h-[44px] outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
+          className="mw-row-main flex-1 flex items-center gap-2.5 text-left min-w-0 min-h-[44px] outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         >
           <span className="sr-only">Play </span>
           {innerContent}

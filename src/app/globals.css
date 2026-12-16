@@ -109,13 +109,11 @@ html {
   background-color: #FFFFFF;
 }
 
-@layer components {
-  .font-pixel {
-    font-family: 'Fredoka', 'Quicksand', system-ui, sans-serif;
-    font-weight: 600;
-    font-optical-sizing: auto;
-    letter-spacing: 0.015em;
-  }
+.font-pixel {
+  font-family: 'Fredoka', 'Quicksand', system-ui, sans-serif;
+  font-weight: 600;
+  font-optical-sizing: auto;
+  letter-spacing: 0.015em;
 }
 .font-dot { font-family: 'DotGothic16', monospace; letter-spacing: 0.04em; }
 .font-baloo { font-family: 'Baloo 2', cursive, sans-serif; }
