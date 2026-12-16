@@ -7,6 +7,7 @@ import { useMusicView } from "../hooks/useMusicView";
 import { StickerIcon } from "../StickerIcon";
 import { HEADER_TITLE } from "../textConfig";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
+import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 
 export interface PlayerHeaderProps {
   onGoHome?: () => void;
@@ -26,6 +27,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
   const { switchToWidget } = useMusicView();
   const isChromeInert = useIsChromeInert();
   const isChromeHidden = useIsChromeHidden();
+  const isMobile = useIsBelowBreakpoint("lg");
   const resolvedInert = isInert || isChromeInert;
   const resolvedHidden = isInert || isChromeHidden;
   const [isStandalone, setIsStandalone] = React.useState(false);
@@ -75,7 +77,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search songs, artists..."
+          placeholder={isMobile ? "Search" : "Search songs, artists..."}
           aria-label="Search songs, artists, playlists"
           className="w-full bg-white/95 border-2 border-[var(--color-muted)] rounded-full pl-9 pr-10 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75 focus:outline-none focus:border-[var(--color-vibrant)] focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]/20 transition-colors"
         />
