@@ -118,8 +118,8 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
           onClick={onOpen}
           aria-label={
             currentTrack
-              ? `Open Now Playing for ${currentTrack.name}`
-              : "Open Now Playing player"
+              ? `${currentTrack.name} by ${artistNames}, open Now Playing`
+              : "No track loaded, open Now Playing"
           }
           className="flex-1 min-w-0 flex items-center gap-3 px-2.5 py-2 min-h-[58px] text-left cursor-pointer rounded-l-2xl transition-[transform,background-color] duration-75 active:scale-[0.985] active:bg-[var(--color-light)]/50 motion-reduce:active:scale-100"
         >

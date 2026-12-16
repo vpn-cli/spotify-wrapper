@@ -14,6 +14,12 @@ import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { makeMorphId, morphStore } from "@/lib/motion/morphStore";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
+import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
+import { MobileListRow } from "../MobileListRow";
+import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
+import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+import { formatCount } from "@/lib/plural";
+import { pickImage } from "@/lib/spotify/images";
 
 export interface HomeTabProps {
   token?: string | null;
@@ -94,6 +100,7 @@ export const HomeTab = React.memo(function HomeTab({
   const homeRecentOrLiked = recentHomeTracks.length ? recentHomeTracks : likedHomeTracks;
   const staggerContinue = useFirstMountStagger(homePlaylists.length);
   const staggerRecent = useFirstMountStagger(homeRecentOrLiked.length);
+  const isMobile = useIsBelowBreakpoint("lg");
 
   return (
     <div className="flex flex-col gap-6">
@@ -114,7 +121,7 @@ export const HomeTab = React.memo(function HomeTab({
           sticker="continueListening"
           stickerSize={48}
           actions={
-            <button onClick={() => onNavigate('playlists')} className="mw-btn font-pixel text-meta sm:text-body font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] inline-flex items-center gap-1">
+            <button onClick={() => onNavigate('playlists')} className="mw-btn min-h-[44px] min-w-[44px] px-2 font-pixel text-meta sm:text-body font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] inline-flex items-center gap-1">
               See all <ChevronRightIcon size={14} />
             </button>
           }
@@ -157,7 +164,33 @@ export const HomeTab = React.memo(function HomeTab({
                     </div>
                   ) : playlist.images?.[0] ? (
                     <img src={(playlist.images[1] || playlist.images[0]).url || playlist.images[0]} loading="lazy" alt={playlist.name} className="h-full w-full object-cover" />
-                  ) : (
+                  ) : isMobile ? (
+          <div className="flex flex-col">
+            {homeRecentOrLiked.map((track: any, idx: number) => {
+              const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
+              const coverUrl = pickImage(track.album?.images, 96);
+              return (
+                <StaggerItem
+                  key={`${track.id || track.uri || 'track'}-${idx}`}
+                  index={idx}
+                  enabled={staggerRecent}
+                >
+                  <MobileListRow
+                    title={track.name}
+                    subtitle={artistNames}
+                    imageUrl={coverUrl}
+                    onClick={() => playTrack(track.uri)}
+                    onMoreClick={() => {
+                      void preloadResponsiveSheet();
+                      useMobileTrackActionsStore.getState().openTrackActions({ track });
+                    }}
+                    moreAriaLabel={`More actions for ${track.name}`}
+                  />
+                </StaggerItem>
+              );
+            })}
+          </div>
+        ) : (
                     <div className="w-full h-full flex items-center justify-center font-bold text-heading text-[var(--color-muted)]">
                       <MusicNoteIcon size={28} className="text-[var(--color-muted)]" />
                     </div>
@@ -169,7 +202,7 @@ export const HomeTab = React.memo(function HomeTab({
               </div>
               <div className="p-3">
                 <div className="truncate font-pixel text-body font-bold text-[var(--color-dark)] mw-card-title">{playlist.name}</div>
-                <div className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80">{(playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0))))} songs</div>
+                <div className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80">{formatCount(playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0))), 'song')}</div>
               </div>
             </button>
             </StaggerItem>
@@ -184,7 +217,7 @@ export const HomeTab = React.memo(function HomeTab({
           sticker="recentlyPlayed"
           stickerSize={48}
           actions={
-            <button onClick={() => onNavigate('recent')} className="mw-btn font-pixel text-meta sm:text-body font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] inline-flex items-center gap-1">
+            <button onClick={() => onNavigate('recent')} className="mw-btn min-h-[44px] min-w-[44px] px-2 font-pixel text-meta sm:text-body font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] inline-flex items-center gap-1">
               See all <ChevronRightIcon size={14} />
             </button>
           }
@@ -192,6 +225,32 @@ export const HomeTab = React.memo(function HomeTab({
         {recentHomeTracks.length === 0 && likedHomeTracks.length === 0 ? (
           <div className="p-8 text-center rounded-2xl border-2 border-dashed border-[var(--color-muted)] bg-[var(--color-light)]/50">
             <p className="font-pixel text-body text-[var(--color-dark)] font-bold text-[var(--color-text-muted)]">Nothing here yet! Start playing some tunes ~</p>
+          </div>
+        ) : isMobile ? (
+          <div className="flex flex-col">
+            {homeRecentOrLiked.map((track: any, idx: number) => {
+              const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
+              const coverUrl = pickImage(track.album?.images, 96);
+              return (
+                <StaggerItem
+                  key={`${track.id || track.uri || 'track'}-${idx}`}
+                  index={idx}
+                  enabled={staggerRecent}
+                >
+                  <MobileListRow
+                    title={track.name}
+                    subtitle={artistNames}
+                    imageUrl={coverUrl}
+                    onClick={() => playTrack(track.uri)}
+                    onMoreClick={() => {
+                      void preloadResponsiveSheet();
+                      useMobileTrackActionsStore.getState().openTrackActions({ track });
+                    }}
+                    moreAriaLabel={`More actions for ${track.name}`}
+                  />
+                </StaggerItem>
+              );
+            })}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -214,7 +273,33 @@ export const HomeTab = React.memo(function HomeTab({
                       alt={track.name}
                       className="absolute inset-0 w-full h-full object-cover"
                     />
-                  ) : (
+                  ) : isMobile ? (
+          <div className="flex flex-col">
+            {homeRecentOrLiked.map((track: any, idx: number) => {
+              const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
+              const coverUrl = pickImage(track.album?.images, 96);
+              return (
+                <StaggerItem
+                  key={`${track.id || track.uri || 'track'}-${idx}`}
+                  index={idx}
+                  enabled={staggerRecent}
+                >
+                  <MobileListRow
+                    title={track.name}
+                    subtitle={artistNames}
+                    imageUrl={coverUrl}
+                    onClick={() => playTrack(track.uri)}
+                    onMoreClick={() => {
+                      void preloadResponsiveSheet();
+                      useMobileTrackActionsStore.getState().openTrackActions({ track });
+                    }}
+                    moreAriaLabel={`More actions for ${track.name}`}
+                  />
+                </StaggerItem>
+              );
+            })}
+          </div>
+        ) : (
                     <div className="absolute inset-0 bg-[var(--color-muted)] flex items-center justify-center">
                       <MusicNoteIcon size={20} className="text-[var(--color-text-muted)]" />
                     </div>
