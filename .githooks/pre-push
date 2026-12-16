@@ -11,4 +11,4 @@ echo "[pre-push] Running Vitest..."
 npm run test
 
 echo "[pre-push] Running Phase 8a @phone-review Playwright checks (iphone & pixel on port 3100)..."
-npx playwright test --project=iphone --project=pixel --grep @phone-review
+npx playwright test --project=iphone --project=pixel --grep @phone-review --workers=2
