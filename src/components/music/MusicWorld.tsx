@@ -67,9 +67,24 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
           isAmbientPaused ? "mw-ambient-paused" : ""
         }`}
       >
-        {/* Soft glowing orbs */}
-        <div className="absolute top-[20%] left-[20%] w-[400px] h-[400px] bg-[var(--color-muted)]/30 rounded-full blur-[100px] animate-pulse" style={{animationDuration: '8s'}} />
-        <div className="absolute bottom-[20%] right-[20%] w-[350px] h-[350px] bg-[var(--color-light)]/50 rounded-full blur-[100px] animate-pulse" style={{animationDuration: '12s', animationDelay: '2s'}} />
+        {/* Soft glowing orbs (radial gradients, no blur filter) */}
+        <div
+          className="absolute top-[calc(20%-100px)] left-[calc(20%-100px)] w-[600px] h-[600px] rounded-full animate-pulse"
+          style={{
+            animationDuration: '8s',
+            background:
+              'radial-gradient(circle, color-mix(in srgb, var(--color-muted) 26%, transparent) 0%, color-mix(in srgb, var(--color-muted) 12%, transparent) 38%, transparent 72%)',
+          }}
+        />
+        <div
+          className="absolute bottom-[calc(20%-100px)] right-[calc(20%-100px)] w-[550px] h-[550px] rounded-full animate-pulse"
+          style={{
+            animationDuration: '12s',
+            animationDelay: '2s',
+            background:
+              'radial-gradient(circle, color-mix(in srgb, var(--color-light) 42%, transparent) 0%, color-mix(in srgb, var(--color-light) 20%, transparent) 38%, transparent 72%)',
+          }}
+        />
         
         {/* Retro dot grid */}
         <div 
