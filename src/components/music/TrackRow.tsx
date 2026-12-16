@@ -1,7 +1,11 @@
 import React from 'react';
 import { MediaRow } from './MediaRow';
+import { MobileListRow } from './MobileListRow';
 import { pickImage } from '@/lib/spotify/images';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
+import { useMobileTrackActionsStore } from '@/store/mobileTrackActionsStore';
+import { preloadResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 
 export interface TrackRowProps {
   index?: number;
@@ -31,8 +35,36 @@ export const TrackRow = React.memo(function TrackRow({
 
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
   const isFree = accountTier === 'free';
+  const isMobile = useIsBelowBreakpoint('lg');
 
   const hasActions = Boolean(onAddToPlaylist || onRemoveFromPlaylist || (onAddToQueue && !isFree) || onAddMemory);
+
+  if (isMobile) {
+    return (
+      <MobileListRow
+        title={track.name}
+        subtitle={artistNames}
+        imageUrl={imageUrl}
+        imageShape="rounded"
+        onClick={() => onPlay(track.uri, undefined, track)}
+        onMoreClick={
+          hasActions
+            ? () => {
+                void preloadResponsiveSheet();
+                useMobileTrackActionsStore.getState().openTrackActions({
+                  track,
+                  onAddToQueue,
+                  onAddToPlaylist,
+                  onRemoveFromPlaylist,
+                  onAddMemory,
+                });
+              }
+            : undefined
+        }
+        moreAriaLabel={`More actions for ${track.name}`}
+      />
+    );
+  }
 
   const actions = hasActions ? (
     <>

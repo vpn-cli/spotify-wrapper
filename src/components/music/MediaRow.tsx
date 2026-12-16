@@ -5,6 +5,8 @@ import { formatTime } from './playback/playbackHelpers';
 import { PersonIcon, MusicNoteIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { makeMorphId, morphStore, type MorphKind } from '@/lib/motion/morphStore';
+import { MobileListRow } from './MobileListRow';
+import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 
 export interface MediaRowProps {
   /** Main title of the media item (e.g. track name, artist name, playlist name) */
@@ -65,7 +67,30 @@ export const MediaRow = React.memo(function MediaRow({
   fallbackIcon,
   className = '',
 }: MediaRowProps) {
+  const isMobile = useIsBelowBreakpoint('lg');
   const [imgError, setImgError] = useState(false);
+
+  if (isMobile) {
+    return (
+      <MobileListRow
+        title={title}
+        subtitle={subtitle}
+        imageUrl={imageUrl}
+        imageSlot={imageSlot}
+        imageShape={imageShape}
+        morphKind={morphKind}
+        morphEntityId={morphEntityId}
+        morphOrigin={morphOrigin}
+        morphIndex={morphIndex}
+        isActive={isActive}
+        onClick={onClick}
+        onPointerDown={onPointerDown}
+        trailingAction={actions}
+        fallbackIcon={fallbackIcon}
+        className={className}
+      />
+    );
+  }
   const showFallback = !imageUrl || imgError;
   const isCircle = imageShape === 'circle';
   const shapeClass = isCircle ? 'rounded-full' : 'rounded-xl';

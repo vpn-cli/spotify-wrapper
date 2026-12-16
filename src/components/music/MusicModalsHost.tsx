@@ -13,6 +13,7 @@ import {
   addToPlaylistReturnFocusRef,
   useMusicModalsStore,
 } from "@/store/useMusicModalsStore";
+import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import {
   SheetLoadingContext,
@@ -456,6 +457,24 @@ function RemovePlaylistSlot({
   );
 }
 
+const LazyTrackActionsSheet = React.lazy(() =>
+  import("./TrackActionsSheet").then((m) => ({ default: m.TrackActionsSheet }))
+);
+
+function TrackActionsSlot() {
+  const hasPayload = useMobileTrackActionsStore((s) => Boolean(s.payload));
+  const [mounted, setMounted] = useState(false);
+  if (hasPayload && !mounted) {
+    setMounted(true);
+  }
+  if (!mounted && !hasPayload) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyTrackActionsSheet />
+    </Suspense>
+  );
+}
+
 /**
  * Isolated host subscribing to modal/sheet open states via independent per-modal slots
  * so opening or closing any modal does not re-render SpotifyPlayerUIInner, HomeTab,
@@ -474,6 +493,7 @@ export const MusicModalsHost = React.memo(function MusicModalsHost({
       <CreatePlaylistSlot />
       <EditPlaylistSlot />
       <RemovePlaylistSlot onPlaylistRemoved={onPlaylistRemoved} />
+      <TrackActionsSlot />
     </>
   );
 });
