@@ -1,6 +1,6 @@
 MOTION_PLAN.md — Mobile motion & smoothness plan (spotify-wrapper / punkrose.fm)
 
-For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v13: adds ground rule 16 (one session per repo; temporary A/B edits only in a separate worktree). Nothing else changed since v12.
+For the coding agent. Read this file and UI_STRUCTURE.md before every phase. Do only the phase you are asked to do, then stop and report. v14: adds the Phase 6 findings and my decisions, plus Phase 7, which applies them. The real-phone test now comes after Phase 7.
 
 Ground rules (apply to every phase)
 Don't assume. If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
@@ -229,6 +229,26 @@ ArtistDetail's inner scroll container is gone, so Back restores the scroll posit
 Bundle: 333 kB gzip, up 8 kB in Phase 5b.
 Rapid tab switching does more work in total. Five rapid switches at 4× throttle: 3,136 ms of main-thread time, 10 long tasks, 656 ms of RecalcStyle and 202 ms of Paint. The longest single task is lower than before (106 ms vs 153 ms). The comparison was against an earlier session's baseline, though, so it isn't conclusive. → Phase 6, task 8 (a same-session A/B) and the real-phone test.
 Accepted edge case: closing the More drawer at the exact moment a view transition starts cancels that transition. This only shows a dev-mode console notice, and nothing breaks.
+Phase 6 findings & decisions
+Done: NumberFlow stats, the session-check fix, Android haptics, and the service worker fixes. The app is still installable, and /sw.js is served with no-cache. The suite is green (588 unit tests).
+Tab switches (task 8), five rapid switches at 4× throttle, same session:
+Version	Main thread	Dropped frames	Tap-to-draw
+Current (view transition on tabs)	3,015 ms	39	243–470 ms
+Without the tab view transition	2,008 ms	0	76–230 ms
+Also without pill glide and staggers	1,352 ms	0	45–159 ms
+
+The view transition is also why WebKit drops taps.
+
+Decision: remove the view transition from tab switches and use a cheap CSS fade. Keep the pill and the staggers, but rebuild them in CSS so they cost close to the third version. → Phase 7, tasks 1–2.
+Dropped taps (check 2): on WebKit, taps on Back buttons, cards and SegmentedControl are lost while any view transition runs. Card-to-detail morphs keep their view transition.
+Decision: put the bottom nav's tap recovery into one shared helper and use it everywhere. → Phase 7, task 3.
+Startup (task 7): the first load is 340 kB gzip, 48 kB more than at the end of Phase 2. The extra comes from Motion, NumberFlow and Base UI, plus every tab being imported up front. LCP is better (829 → 422 ms), but startup script and style time grew.
+Approved: lazy-load the non-Home tabs, the detail views and LyricsView, with preloading (this also moves NumberFlow out); make sure Motion's features really load asynchronously; and test mounting the closed Now Playing sheet after first content.
+Rejected: moving the Now Playing sheet behind the first tap, because opening it must stay instant. → Phase 7, tasks 4–5.
+Blur (task 3): removing blur changes nothing measurable on desktop. The real cost is on a phone's GPU, and headless Chromium can't show that.
+Approved now: replace the orbs' blur-[100px] with radial gradients that look the same. → Phase 7, task 6.
+Waits for the phone test: removing backdrop-blur from sheets and bars.
+Hosting: punkrose.fm doesn't resolve (NXDOMAIN), and there's no hosting config in the repo. The deploy-recovery decision waits until I know where the app is hosted.
 Phase 1 — Test harness + baseline (no app code changes)
 
 Goal: "before" screenshots and real performance numbers, with zero changes to app source.
@@ -614,7 +634,46 @@ Verify:
 Repeat all four baseline traces on a production build, and give me a side-by-side table (baseline vs. now).
 The full Playwright suite passes on all four projects.
 Chrome still reports the app as installable.
-Real-phone test (for me, alongside Phase 6)
+Phase 7 — Apply the Phase 6 decisions
+
+Read "Phase 6 findings & decisions" first. Follow ground rules 13 and 16, and commit each task separately.
+
+Reference numbers first (measure only). Before you change anything, use measure-detailed.mjs on the current commit to record traces a, b, c, d and 5b-fast-tabs (3-run medians): dropped frames, per-tap tap-to-draw and the longest task. Every later task compares against these numbers, measured in this same session.
+No view transition on tab switches.
+Remove <ViewTransition> from tab switches. Use a short CSS fade on the incoming view instead: opacity only, about 150 ms, on the compositor. Under reduced motion, there's no fade.
+Keep <ViewTransition> only for card-to-detail morphs and the matching Back.
+The header, mini-player and bottom nav still stay completely still.
+Cheaper pill and stagger (keep the look, cut the cost):
+MobileBottomNav pill: a single element that moves with a CSS transform transition, positioned by tab index (the bar is an equal-width grid). No layoutId and no measuring. Use an easing close to spring.snappy, for example a CSS linear() spring curve. The pill still fades out when nothing is highlighted.
+SegmentedControl: use the same CSS approach if its items have equal widths. Otherwise keep Motion's layoutId there, because it changes rarely. Report your choice.
+StaggerItem: replace the Motion components with one CSS keyframe animation (opacity plus a small rise), delayed with animation-delay: calc(var(--i) * 40ms). Keep the current rules: the first 8 items only, first mount only, and nothing under reduced motion.
+Goal: traces c and 5b-fast-tabs close to Phase 6's v3 numbers, with 0 dropped frames.
+No lost taps on WebKit.
+Turn MobileBottomNav's native pointerdown recovery into one shared helper. Use it for the bottom nav, every Back button, the cards that open a detail view, and SegmentedControl.
+One tap must always cause exactly one action. Extend the navigation-count tests from 24cac50 to cover the new users of the helper.
+Verify with the Check 2 probe: 0 dropped taps on WebKit while a card-to-detail morph runs.
+Smaller first load:
+Lazy-load the non-Home tabs, the detail views, SearchResults and LyricsView with next/dynamic.
+Preload their chunks after the first content renders, the same way as the sheets.
+If a tab is opened before its chunk arrives, show a light skeleton for that tab, never a blank screen.
+This also takes @number-flow/react out of the first load, because FrequenciesSection becomes lazy.
+Motion's features: check that LazyMotion's features really load asynchronously, as Phase 2 intended. If the Motion feature runtime is in the initial chunks, fix that.
+Not doing: don't move the Now Playing sheet behind the first tap (Phase 6, proposal 4). Opening it must stay instant.
+Mount the closed Now Playing sheet after first content (experiment):
+Mount the closed sheet right after the first content renders, instead of at startup, the same way the sheets preload.
+Keep the change only if trace (a) improves and opening Now Playing stays just as fast once the sheet is mounted (trace b and tap-to-first-frame).
+If the mini-player is tapped before the sheet is mounted, it must still open. Report the delay.
+Glow orbs without blur.
+Replace the blur-[100px] filter on the two orbs in MusicWorld.tsx with radial-gradient circles that look the same. Compare old and new screenshots side by side, and update the affected baselines (ground rule 12).
+Leave every backdrop-blur as it is until the phone test.
+Trace (d)'s longest task (report only): say which interaction in trace (d) produces the 230.8 ms task, and what it's made of.
+
+Verify:
+
+Same-session before/after table (task 0 numbers vs. the end of the phase) for traces a, b, c, d and 5b-fast-tabs: dropped frames, tap-to-draw, longest task and main-thread time.
+Bundle: initial JS for / vs. fbd3a11 and vs. Phase 6.
+Tests: typecheck, Vitest and the full Playwright suite are all green.
+Real-phone test (for me, after Phase 7)
 
 Test a production build with my real Spotify account on my iPhone (in Safari and as the installed PWA) and on an Android phone. Two ways to reach it:
 
@@ -629,8 +688,8 @@ Android back: back through the layers.
 Navigation: rapid tab switching (does it feel laggy?), card → detail and back, lists appearing, and scroll position kept on Back.
 Endurance: 10 minutes of normal use. Watch for heat, stutter and battery drain.
 
-The results decide Phase 6's open proposals: blur, tab-switch transitions, and bundle and startup cuts.
+The results decide whether to remove backdrop-blur from sheets and bars, and which springs or durations to retune in presets.ts.
 
-After Phase 6 and the phone test
+After Phase 7 and the phone test
 
-A short final phase applies the proposals I approve. Then feat/mobile-motion is merged into main and deployed.
+Any tuning from the phone test goes in as a small last commit. Then feat/mobile-motion is merged into main and deployed.
