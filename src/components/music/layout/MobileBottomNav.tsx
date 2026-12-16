@@ -64,6 +64,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
     handled: boolean;
     timerId: number | null;
   } | null>(null);
+  const lastRecoveredTapRef = useRef<{ id: MusicNavTab; ts: number } | null>(null);
   const { data: playlists = [] } = usePlaylists({ enabled: true });
 
   useReportMobileBottomBarHeight("bottomNav", navRef, true);
@@ -91,6 +92,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       pending.handled = true;
       const tabId = pending.id;
       clearPendingTap();
+      lastRecoveredTapRef.current = { id: tabId, ts: performance.now() };
       setIsMoreOpen(false);
       onNavigateRef.current(tabId);
     };
@@ -101,6 +103,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       const btn = target?.closest<HTMLButtonElement>("button[data-nav-tab]");
       const tabId = btn?.dataset.navTab as MusicNavTab | undefined;
       if (!btn || !tabId) return;
+      lastRecoveredTapRef.current = null;
       clearPendingTap();
       pendingTapRef.current = {
         id: tabId,
@@ -126,7 +129,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
       if (pending.timerId != null) {
         window.clearTimeout(pending.timerId);
       }
-      pending.timerId = window.setTimeout(flushUnhandledTap, 32);
+      pending.timerId = window.setTimeout(flushUnhandledTap, 50);
     };
 
     const handleDocClick = () => {
@@ -323,7 +326,14 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                       window.clearTimeout(pendingTapRef.current.timerId);
                     }
                     pendingTapRef.current = null;
+                  } else if (
+                    lastRecoveredTapRef.current?.id === item.id &&
+                    performance.now() - lastRecoveredTapRef.current.ts < 250
+                  ) {
+                    lastRecoveredTapRef.current = null;
+                    return;
                   }
+                  lastRecoveredTapRef.current = null;
                   setIsMoreOpen(false);
                   onNavigate(item.id);
                 }}

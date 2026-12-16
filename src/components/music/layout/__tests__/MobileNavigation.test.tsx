@@ -130,6 +130,67 @@ describe("Mobile Navigation & Mini Player", () => {
     });
   });
 
+  it("causes exactly one navigation for a normal tap, a tap during transition (even with late click), and a tap on the active tab", async () => {
+    const onNavigate = vi.fn();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MobileBottomNav
+          activeTab="playlists"
+          onNavigate={onNavigate}
+          onOpenPlaylist={vi.fn()}
+          onCreatePlaylist={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+
+    const mockRect = (el: HTMLElement, left: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+        left,
+        right: left + 80,
+        top: 700,
+        bottom: 760,
+        width: 80,
+        height: 60,
+        x: left,
+        y: 700,
+        toJSON: () => ({}),
+      });
+
+    // 1. Normal tap: pointerdown -> pointerup -> immediate click => exactly 1 navigation
+    const mixBtn = screen.getByRole("button", { name: /Mix/i });
+    mockRect(mixBtn, 160);
+    mixBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 190, clientY: 730 }));
+    fireEvent.click(mixBtn);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenLastCalledWith("mix");
+
+    // 2. Tap during a running transition (recovered by pointerup timer, followed by delayed click) => exactly 1 navigation
+    const memoriesBtn = screen.getByRole("button", { name: /Memories/i });
+    mockRect(memoriesBtn, 240);
+    memoriesBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 270, clientY: 730 }));
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledTimes(2);
+      expect(onNavigate).toHaveBeenLastCalledWith("memories");
+    });
+    // Delayed synthetic click arriving after recovery must not double-navigate
+    fireEvent.click(memoriesBtn);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(onNavigate).toHaveBeenCalledTimes(2);
+
+    // 3. Tap on the already-active tab ("Playlists") => exactly 1 navigation (no double-reset)
+    const playlistsBtn = screen.getByRole("button", { name: /Playlists/i });
+    mockRect(playlistsBtn, 80);
+    playlistsBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 110, clientY: 730 }));
+    fireEvent.click(playlistsBtn);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(onNavigate).toHaveBeenCalledTimes(3);
+    expect(onNavigate).toHaveBeenLastCalledWith("playlists");
+  });
+
   it("expands mobile player from MobileMiniPlayer and triggers togglePlay", () => {
     const onOpen = vi.fn();
     const togglePlay = vi.fn().mockResolvedValue(undefined);
