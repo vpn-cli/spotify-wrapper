@@ -566,3 +566,67 @@ test.describe('Phase 8a Phone Review Checks', () => {
     await assertZeroSeriousCriticalAxe(page, 'MoreDrawer');
   });
 });
+
+test.describe('Phase 8b PR-keep Baselines', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'PR-keep runs on iphone and pixel projects'
+    );
+  });
+
+  test('PR-keep preserved elements @phone-review', async ({ page }) => {
+    await loadMobile(page);
+
+    // 1. Mini player (mask the 1s progress hairline)
+    const miniPlayer = page.locator('[data-testid="mobile-mini-player"]');
+    await expect(miniPlayer).toBeVisible();
+    await expect(miniPlayer).toHaveScreenshot('keep-mini-player.png', {
+      animations: 'disabled',
+      mask: [miniPlayer.locator('[aria-hidden="true"]').first()],
+    });
+
+    // 2. Bottom navigation
+    const bottomNav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    await expect(bottomNav).toBeVisible();
+    await expect(bottomNav).toHaveScreenshot('keep-bottom-nav.png', {
+      animations: 'disabled',
+    });
+
+    // 3. Snoopy sticker on Home
+    const homeSticker = page.locator('.mw-content-column img[src*="snoopy"], .mw-content-column img[src*="stickers"]').first();
+    await expect(homeSticker).toBeVisible();
+    await expect(homeSticker).toHaveScreenshot('keep-snoopy-sticker.png', {
+      animations: 'disabled',
+    });
+
+    // 4. Daily Birthday Mix header and buttons
+    await bottomNav.getByRole('button', { name: 'Mix' }).click();
+    await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    const mixHeader = page.locator('.mw-content-column section').filter({ hasText: 'Daily Birthday Mix' }).locator('header').first();
+    await expect(mixHeader).toBeVisible();
+    await expect(mixHeader).toHaveScreenshot('keep-daily-mix-header.png', {
+      animations: 'disabled',
+    });
+
+    // 5. Four More drawer tiles
+    await bottomNav.getByRole('button', { name: 'More', exact: true }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer).toBeVisible({ timeout: 5_000 });
+    const vibesTile = drawer.getByRole('button', { name: /Vibes/i }).first();
+    await expect(vibesTile).toBeVisible();
+    const fourTilesGrid = vibesTile.locator('..');
+    await expect(fourTilesGrid).toHaveScreenshot('keep-more-tiles.png', {
+      animations: 'disabled',
+    });
+
+    // 6. Listening Profile time-range buttons (via Frequencies tile)
+    await drawer.getByRole('button', { name: /Frequencies/i }).first().click();
+    await expect(page.getByText('Listening Profile')).toBeVisible({ timeout: 10_000 });
+    const timeRangeBar = page.getByRole('button', { name: /Short Term/i }).locator('..');
+    await expect(timeRangeBar).toBeVisible();
+    await expect(timeRangeBar).toHaveScreenshot('keep-time-range-buttons.png', {
+      animations: 'disabled',
+    });
+  });
+});
