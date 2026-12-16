@@ -39,6 +39,22 @@ export const PaletteBackground = React.memo(function PaletteBackground({
     root.style.setProperty("--color-dark", computedDark);
     root.style.setProperty("--on-vibrant", computedOnVibrant);
     root.style.setProperty("--color-text-muted", computedTextMuted);
+
+    // Sync <meta name="theme-color"> with the resolved app background color
+    const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metaTheme) {
+      let resolvedBg = computedBg;
+      if (!/^#[0-9a-f]{3,8}$/i.test(resolvedBg) && !/^rgba?\(/i.test(resolvedBg)) {
+        const probe = document.createElement("span");
+        probe.style.color = computedBg;
+        probe.style.display = "none";
+        document.body.appendChild(probe);
+        const rgb = getComputedStyle(probe).color;
+        probe.remove();
+        if (rgb) resolvedBg = rgb;
+      }
+      metaTheme.setAttribute("content", resolvedBg);
+    }
   }, [palette]);
 
   useEffect(() => {

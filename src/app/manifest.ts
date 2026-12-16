@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest & { display_override?
     scope: '/',
     display: 'standalone',
     display_override: ['window-controls-overlay', 'standalone'],
-    theme_color: '#C2185B',
+    theme_color: '#FAEDF2',
     background_color: '#FAEDF2',
     icons: [
       {
