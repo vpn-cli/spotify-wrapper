@@ -503,7 +503,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
                 token={token} onNavigate={navigate} onOpenPlaylist={openPlaylist}
                 playTrack={playTrack} playTracks={playTracks} togglePlay={togglePlay}
                 onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
-                onAddMemory={handleAddMemory}
+                onAddMemory={(track) => handleAddMemory(track, 'track')}
               />
             )}
 
@@ -602,7 +602,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
                 artistId={selectedArtistId} onBack={handleBackFromArtist}
                 onClickAlbum={openAlbum} onPlayTrack={(uri, contextUri, track) => contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track)}
                 onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
-                onAddMemory={handleAddMemory}
+                onAddMemory={(track) => handleAddMemory(track, 'track')}
               />
             )}
               </div>

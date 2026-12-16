@@ -134,10 +134,10 @@ export async function queueTrackWithUndo(
       if (idx !== -1) pendingEntries.splice(idx, 1);
       removeStoreEntry(entry);
     },
-    onCommit: () => {
+    onCommit: async () => {
       const idx = pendingEntries.findIndex((e) => e.id === entry.id);
       if (idx !== -1) pendingEntries.splice(idx, 1);
-      return sendQueueEntry(entry, false);
+      await sendQueueEntry(entry, false);
     },
   });
 }

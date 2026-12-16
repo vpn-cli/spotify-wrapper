@@ -8,6 +8,20 @@ vi.mock("@/hooks/useSpotify", () => ({
     data: [{ id: "pl-1", name: "Roadtrip Jams", images: [] }],
     isLoading: false,
   }),
+  useSpotifySession: () => ({
+    isSuccess: true,
+    data: { accessToken: "mock-token" },
+  }),
+  useSpotifyMutations: () => ({
+    toggleSave: { mutateAsync: vi.fn(), isPending: false },
+  }),
+}));
+
+vi.mock("@/hooks/useLikedTracks", () => ({
+  useLikedTracks: () => ({
+    data: { tracks: [] },
+    isLoading: false,
+  }),
 }));
 
 vi.mock("@/hooks/usePlaylistMutations", () => ({
@@ -15,6 +29,7 @@ vi.mock("@/hooks/usePlaylistMutations", () => ({
     create: { mutate: vi.fn(), isPending: false },
     update: { mutate: vi.fn(), isPending: false },
     addItems: { mutate: vi.fn(), isPending: false },
+    removeItems: { mutate: vi.fn(), isPending: false },
     removePlaylist: { mutate: vi.fn(), isPending: false, isError: false, error: null },
   }),
 }));
