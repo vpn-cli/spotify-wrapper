@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import { MusicNoteIcon, PersonIcon } from "./icons";
+import React, { useRef, useState } from "react";
+import { MusicNoteIcon, PersonIcon, PlusIcon, QueueIcon } from "./icons";
 import { MorphArtwork } from "./motion/MorphArtwork";
 import { makeMorphId, morphStore, type MorphKind } from "@/lib/motion/morphStore";
+import { haptic } from "@/lib/haptics";
 
 export interface MobileListRowProps {
   title: string;
@@ -20,6 +21,9 @@ export interface MobileListRowProps {
   onPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   onMoreClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   moreAriaLabel?: string;
+  onAddToQueue?: () => void;
+  onAddToPlaylist?: () => void;
+  onLongPress?: () => void;
   trailingAction?: React.ReactNode;
   fallbackIcon?: React.ReactNode;
   className?: string;
@@ -40,11 +44,25 @@ export const MobileListRow = React.memo(function MobileListRow({
   onPointerDown,
   onMoreClick,
   moreAriaLabel,
+  onAddToQueue,
+  onAddToPlaylist,
+  onLongPress,
   trailingAction,
   fallbackIcon,
   className = "",
 }: MobileListRowProps) {
   const [imgError, setImgError] = useState(false);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+  };
   const showFallback = !imageUrl || imgError;
   const isCircle = imageShape === "circle";
   const shapeClass = isCircle ? "rounded-full" : "rounded-[var(--radius-thumb)]";
@@ -98,7 +116,7 @@ export const MobileListRow = React.memo(function MobileListRow({
       <div className="flex-1 min-w-0 flex flex-col justify-center">
         <div
           data-testid="row-title"
-          className={`font-pixel text-[var(--text-mobile-base)] font-bold truncate leading-snug ${
+          className={`font-pixel text-[length:var(--text-mobile-base)] font-semibold truncate leading-snug ${
             isActive ? "text-[var(--color-vibrant)]" : "text-[var(--color-dark)]"
           }`}
           title={typeof title === "string" ? title : undefined}
@@ -107,7 +125,8 @@ export const MobileListRow = React.memo(function MobileListRow({
         </div>
         {subtitle && (
           <div
-            className="font-pixel text-[var(--text-mobile-sm)] font-medium text-[var(--color-text-muted)] truncate mt-0.5 leading-tight"
+            data-testid="row-subtitle"
+            className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] truncate mt-0.5 leading-tight"
             title={typeof subtitle === "string" ? subtitle : undefined}
           >
             {subtitle}
@@ -120,7 +139,10 @@ export const MobileListRow = React.memo(function MobileListRow({
   return (
     <div
       data-testid="mobile-list-row"
-      className={`group relative w-full h-[68px] min-h-[64px] max-h-[72px] flex items-center gap-3 px-1 bg-transparent border-0 rounded-[var(--radius-thumb)] mw-row text-left shrink-0 select-none ${className}`}
+      onContextMenu={(e) => {
+        if (onLongPress) e.preventDefault();
+      }}
+      className={`group relative w-full h-[68px] min-h-[64px] max-h-[72px] flex items-center gap-2 px-1 bg-transparent border-0 rounded-[var(--radius-thumb)] mw-row text-left shrink-0 select-none [-webkit-touch-callout:none] ${className}`}
     >
       {onClick ? (
         <button
@@ -130,8 +152,42 @@ export const MobileListRow = React.memo(function MobileListRow({
               morphStore.setActive(morphId, morphKind, morphEntityId);
             }
             onPointerDown?.(e);
+            if (onLongPress) {
+              longPressTriggeredRef.current = false;
+              longPressOriginRef.current = { x: e.clientX, y: e.clientY };
+              longPressTimerRef.current = setTimeout(() => {
+                longPressTimerRef.current = null;
+                longPressTriggeredRef.current = true;
+                haptic();
+                onLongPress();
+              }, 500);
+            }
           }}
-          onClick={onClick}
+          onPointerMove={(e) => {
+            if (longPressOriginRef.current && longPressTimerRef.current) {
+              const dx = e.clientX - longPressOriginRef.current.x;
+              const dy = e.clientY - longPressOriginRef.current.y;
+              if (Math.hypot(dx, dy) > 8) {
+                clearLongPress();
+              }
+            }
+          }}
+          onPointerUp={clearLongPress}
+          onPointerCancel={clearLongPress}
+          onKeyDown={(e) => {
+            if (onLongPress && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+              e.preventDefault();
+              onLongPress();
+            }
+          }}
+          onClick={(e) => {
+            if (longPressTriggeredRef.current) {
+              longPressTriggeredRef.current = false;
+              e.preventDefault();
+              return;
+            }
+            onClick(e);
+          }}
           className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 min-h-[44px] outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         >
           <span className="sr-only">Play </span>
@@ -143,7 +199,32 @@ export const MobileListRow = React.memo(function MobileListRow({
         </div>
       )}
 
-      {onMoreClick ? (
+      {(onAddToQueue || onAddToPlaylist) ? (
+        <div className="relative z-10 shrink-0 flex items-center">
+          {onAddToQueue && (
+            <button
+              type="button"
+              onClick={onAddToQueue}
+              aria-label="Add to queue"
+              title="Add to queue"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+            >
+              <QueueIcon size={20} />
+            </button>
+          )}
+          {onAddToPlaylist && (
+            <button
+              type="button"
+              onClick={onAddToPlaylist}
+              aria-label="Add to playlist"
+              title="Add to playlist"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+            >
+              <PlusIcon size={20} />
+            </button>
+          )}
+        </div>
+      ) : onMoreClick ? (
         <button
           type="button"
           onClick={onMoreClick}

@@ -492,6 +492,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
               <HomeTab
                 token={token} onNavigate={navigate} onOpenPlaylist={openPlaylist}
                 playTrack={playTrack} playTracks={playTracks} togglePlay={togglePlay}
+                onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
+                onAddMemory={handleAddMemory}
               />
             )}
 

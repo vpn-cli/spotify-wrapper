@@ -13,6 +13,7 @@ export { ChevronUpIcon } from './ChevronUpIcon';
 export { ChevronDownIcon } from './ChevronDownIcon';
 export { CloseIcon } from './CloseIcon';
 export { PlusIcon } from './PlusIcon';
+export { QueueIcon } from './QueueIcon';
 export { MusicNoteIcon } from './MusicNoteIcon';
 export { PersonIcon } from './PersonIcon';
 export { WarningIcon } from './WarningIcon';

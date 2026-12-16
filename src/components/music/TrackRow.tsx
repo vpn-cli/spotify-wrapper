@@ -47,7 +47,9 @@ export const TrackRow = React.memo(function TrackRow({
         imageUrl={imageUrl}
         imageShape="rounded"
         onClick={() => onPlay(track.uri, undefined, track)}
-        onMoreClick={
+        onAddToQueue={onAddToQueue && !isFree ? () => onAddToQueue(track) : undefined}
+        onAddToPlaylist={onAddToPlaylist ? () => onAddToPlaylist(track.uri) : undefined}
+        onLongPress={
           hasActions
             ? () => {
                 void preloadResponsiveSheet();
@@ -61,7 +63,6 @@ export const TrackRow = React.memo(function TrackRow({
               }
             : undefined
         }
-        moreAriaLabel={`More actions for ${track.name}`}
       />
     );
   }

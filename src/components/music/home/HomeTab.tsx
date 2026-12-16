@@ -20,6 +20,7 @@ import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { formatCount } from "@/lib/plural";
 import { pickImage } from "@/lib/spotify/images";
+import { formatTime } from "../playback/playbackHelpers";
 
 export interface HomeTabProps {
   token?: string | null;
@@ -28,6 +29,24 @@ export interface HomeTabProps {
   playTrack: (uri: string, contextUri?: string, track?: any) => void;
   playTracks: (uris: string[], tracks?: any[]) => void;
   togglePlay: () => void;
+  onAddToQueue?: (track: any) => void;
+  onAddToPlaylist?: (uri: string) => void;
+  onAddMemory?: (track: any) => void;
+}
+
+function formatRelativeAgo(iso?: string): string {
+  if (!iso) return "";
+  try {
+    const diffMins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays}d ago`;
+  } catch {
+    return "";
+  }
 }
 
 export const HomeTab = React.memo(function HomeTab({
@@ -36,6 +55,9 @@ export const HomeTab = React.memo(function HomeTab({
   playTrack,
   playTracks,
   togglePlay,
+  onAddToQueue,
+  onAddToPlaylist,
+  onAddMemory,
 }: HomeTabProps) {
   const queryClient = useOptionalQueryClient();
   const continueGridRef = useRef<HTMLDivElement>(null);
@@ -88,7 +110,7 @@ export const HomeTab = React.memo(function HomeTab({
       const key = track.id || track.uri;
       if (key && !seen.has(key)) {
         seen.add(key);
-        result.push(track);
+        result.push(item.played_at ? { ...track, _playedAt: item.played_at } : track);
       }
       if (result.length >= 6) break;
     }
@@ -168,6 +190,9 @@ export const HomeTab = React.memo(function HomeTab({
           <div className="flex flex-col">
             {homeRecentOrLiked.map((track: any, idx: number) => {
               const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
+              const dur = formatTime(track.duration_ms);
+              const ago = formatRelativeAgo(track._playedAt);
+              const subtitle = [artistNames, dur, ago].filter(Boolean).join(' · ');
               const coverUrl = pickImage(track.album?.images, 96);
               return (
                 <StaggerItem
@@ -177,14 +202,20 @@ export const HomeTab = React.memo(function HomeTab({
                 >
                   <MobileListRow
                     title={track.name}
-                    subtitle={artistNames}
+                    subtitle={subtitle}
                     imageUrl={coverUrl}
                     onClick={() => playTrack(track.uri)}
-                    onMoreClick={() => {
+                    onAddToQueue={onAddToQueue ? () => onAddToQueue(track) : undefined}
+                    onAddToPlaylist={onAddToPlaylist ? () => onAddToPlaylist(track.uri) : undefined}
+                    onLongPress={() => {
                       void preloadResponsiveSheet();
-                      useMobileTrackActionsStore.getState().openTrackActions({ track });
+                      useMobileTrackActionsStore.getState().openTrackActions({
+                        track,
+                        onAddToQueue,
+                        onAddToPlaylist,
+                        onAddMemory,
+                      });
                     }}
-                    moreAriaLabel={`More actions for ${track.name}`}
                   />
                 </StaggerItem>
               );
@@ -230,6 +261,9 @@ export const HomeTab = React.memo(function HomeTab({
           <div className="flex flex-col">
             {homeRecentOrLiked.map((track: any, idx: number) => {
               const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
+              const dur = formatTime(track.duration_ms);
+              const ago = formatRelativeAgo(track._playedAt);
+              const subtitle = [artistNames, dur, ago].filter(Boolean).join(' · ');
               const coverUrl = pickImage(track.album?.images, 96);
               return (
                 <StaggerItem
@@ -239,14 +273,20 @@ export const HomeTab = React.memo(function HomeTab({
                 >
                   <MobileListRow
                     title={track.name}
-                    subtitle={artistNames}
+                    subtitle={subtitle}
                     imageUrl={coverUrl}
                     onClick={() => playTrack(track.uri)}
-                    onMoreClick={() => {
+                    onAddToQueue={onAddToQueue ? () => onAddToQueue(track) : undefined}
+                    onAddToPlaylist={onAddToPlaylist ? () => onAddToPlaylist(track.uri) : undefined}
+                    onLongPress={() => {
                       void preloadResponsiveSheet();
-                      useMobileTrackActionsStore.getState().openTrackActions({ track });
+                      useMobileTrackActionsStore.getState().openTrackActions({
+                        track,
+                        onAddToQueue,
+                        onAddToPlaylist,
+                        onAddMemory,
+                      });
                     }}
-                    moreAriaLabel={`More actions for ${track.name}`}
                   />
                 </StaggerItem>
               );
@@ -277,6 +317,9 @@ export const HomeTab = React.memo(function HomeTab({
           <div className="flex flex-col">
             {homeRecentOrLiked.map((track: any, idx: number) => {
               const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
+              const dur = formatTime(track.duration_ms);
+              const ago = formatRelativeAgo(track._playedAt);
+              const subtitle = [artistNames, dur, ago].filter(Boolean).join(' · ');
               const coverUrl = pickImage(track.album?.images, 96);
               return (
                 <StaggerItem
@@ -286,14 +329,20 @@ export const HomeTab = React.memo(function HomeTab({
                 >
                   <MobileListRow
                     title={track.name}
-                    subtitle={artistNames}
+                    subtitle={subtitle}
                     imageUrl={coverUrl}
                     onClick={() => playTrack(track.uri)}
-                    onMoreClick={() => {
+                    onAddToQueue={onAddToQueue ? () => onAddToQueue(track) : undefined}
+                    onAddToPlaylist={onAddToPlaylist ? () => onAddToPlaylist(track.uri) : undefined}
+                    onLongPress={() => {
                       void preloadResponsiveSheet();
-                      useMobileTrackActionsStore.getState().openTrackActions({ track });
+                      useMobileTrackActionsStore.getState().openTrackActions({
+                        track,
+                        onAddToQueue,
+                        onAddToPlaylist,
+                        onAddMemory,
+                      });
                     }}
-                    moreAriaLabel={`More actions for ${track.name}`}
                   />
                 </StaggerItem>
               );
