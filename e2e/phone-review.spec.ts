@@ -267,30 +267,9 @@ test.describe('Phase 8a Phone Review Checks', () => {
 
     const playlistTiles = drawer.locator('[data-testid="more-playlist-tile"]');
     await expect(playlistTiles.first()).toBeVisible({ timeout: 5_000 });
-    await page.waitForTimeout(300);
 
-    const refStyle = await vibesTile.evaluate((el) => {
-      const s = window.getComputedStyle(el);
-      const norm = (c: string) => {
-        const ctx = document.createElement('canvas').getContext('2d')!;
-        ctx.fillStyle = c;
-        return ctx.fillStyle;
-      };
-      return {
-        borderRadius: s.borderRadius,
-        borderWidth: s.borderTopWidth,
-        borderColor: norm(s.borderTopColor),
-        backgroundColor: norm(s.backgroundColor),
-        paddingTop: s.paddingTop,
-        paddingLeft: s.paddingLeft,
-      };
-    });
-
-    const playlistCount = await playlistTiles.count();
-    expect(playlistCount).toBeGreaterThan(0);
-
-    for (let i = 0; i < playlistCount; i++) {
-      const tileStyle = await playlistTiles.nth(i).evaluate((el) => {
+    const getTileStyle = (loc: typeof vibesTile) =>
+      loc.evaluate((el) => {
         const s = window.getComputedStyle(el);
         const norm = (c: string) => {
           const ctx = document.createElement('canvas').getContext('2d')!;
@@ -306,28 +285,21 @@ test.describe('Phase 8a Phone Review Checks', () => {
           paddingLeft: s.paddingLeft,
         };
       });
-      expect(tileStyle).toEqual(refStyle);
-    }
 
-    const newPlaylistTile = drawer.getByRole('button', { name: /New Playlist/i }).first();
-    await expect(newPlaylistTile).toBeVisible();
-    const newStyle = await newPlaylistTile.evaluate((el) => {
-      const s = window.getComputedStyle(el);
-      const norm = (c: string) => {
-        const ctx = document.createElement('canvas').getContext('2d')!;
-        ctx.fillStyle = c;
-        return ctx.fillStyle;
-      };
-      return {
-        borderRadius: s.borderRadius,
-        borderWidth: s.borderTopWidth,
-        borderColor: norm(s.borderTopColor),
-        backgroundColor: norm(s.backgroundColor),
-        paddingTop: s.paddingTop,
-        paddingLeft: s.paddingLeft,
-      };
-    });
-    expect(newStyle).toEqual(refStyle);
+    const playlistCount = await playlistTiles.count();
+    expect(playlistCount).toBeGreaterThan(0);
+
+    await expect(async () => {
+      const refStyle = await getTileStyle(vibesTile);
+      for (let i = 0; i < playlistCount; i++) {
+        const tileStyle = await getTileStyle(playlistTiles.nth(i));
+        expect(tileStyle).toEqual(refStyle);
+      }
+      const newPlaylistTile = drawer.getByRole('button', { name: /New Playlist/i }).first();
+      await expect(newPlaylistTile).toBeVisible();
+      const newStyle = await getTileStyle(newPlaylistTile);
+      expect(newStyle).toEqual(refStyle);
+    }).toPass({ timeout: 3000 });
   });
 
   test('PR-7 Mix overflow @phone-review', async ({ page }) => {
