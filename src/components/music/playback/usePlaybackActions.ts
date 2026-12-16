@@ -341,10 +341,21 @@ export function usePlaybackActions({
     const currentTrack = useSpotifyPlayerStore.getState().currentTrack;
     if (!tokenRef.current || !currentTrack) return;
     sfx.select();
+    const wasSaved = optionsRef.current.isSaved;
     try {
       await mutationsRef.current.toggleSave.mutateAsync({
         trackId: currentTrack.id,
-        isSaved: optionsRef.current.isSaved,
+        isSaved: wasSaved,
+      });
+      const { useToastStore } = await import('@/store/toastStore');
+      useToastStore.getState().showToast({
+        message: wasSaved ? 'Removed from Liked Songs' : 'Saved to Liked Songs',
+        onUndo: async () => {
+          await mutationsRef.current.toggleSave.mutateAsync({
+            trackId: currentTrack.id,
+            isSaved: !wasSaved,
+          });
+        },
       });
     } catch {}
   }, []);
@@ -352,7 +363,8 @@ export function usePlaybackActions({
   const handleAddToQueue = useCallback(async (trackOrUri: any, contextUri?: any) => {
     const store = useSpotifyPlayerStore.getState();
     const targetDevice = optionsRef.current.selectedDevice || providerRef.current.deviceIdRef.current || store.deviceId;
-    await executeQueueTrackAddition(trackOrUri, contextUri, targetDevice, store.addToQueue);
+    const { queueTrackWithUndo } = await import('@/lib/spotify/deferredQueue');
+    await queueTrackWithUndo(trackOrUri, contextUri, targetDevice);
   }, []);
 
   useEffect(() => {
