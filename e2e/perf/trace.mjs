@@ -735,7 +735,7 @@ async function runSingleScenario(browser, baseUrl, scenarioId) {
 
     if (scenarioId === 'd') {
       return await runWithTracing(page, cdp, async () => {
-        await page.getByRole('button', { name: 'More' }).click();
+        await page.getByRole('button', { name: 'More', exact: true }).click();
         const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
         await moreDialog.waitFor({ state: 'visible', timeout: 10_000 });
         await page.waitForTimeout(100);
@@ -824,7 +824,7 @@ async function runSingleScenario(browser, baseUrl, scenarioId) {
 
     if (scenarioId === '5b-vibe') {
       const contentCol = page.locator('.mw-content-column');
-      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('button', { name: 'Vibes Genres & moods' }).click();
       await page.getByText('Your top vibes').waitFor({ state: 'visible', timeout: 10_000 });
       await page.waitForTimeout(350);

@@ -93,7 +93,7 @@ test.describe('Phase 1 Baseline Screenshots', () => {
       .locator('[data-testid="mobile-mini-player"] [aria-hidden="true"]')
       .first();
 
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
     await expect(moreDialog).toBeVisible();
     await expect(moreDialog.getByText('My Favorites')).toBeVisible({ timeout: 10_000 });

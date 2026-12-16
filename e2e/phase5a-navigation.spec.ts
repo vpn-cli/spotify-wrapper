@@ -138,7 +138,7 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     expect(await contentCol.evaluate((el) => el.scrollTop)).toBe(0);
 
     // 4. Vibes -> Vibe detail -> Artist -> Back to Vibe -> Back to Vibes grid
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Vibes Genres & moods' }).click();
     await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
     await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
@@ -160,7 +160,7 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     const contentCol = page.locator('.mw-content-column');
 
     // 4b. Frequencies -> Artist -> Back returns to Frequencies
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Frequencies Top stats' }).click();
     await expect(page.getByText('Listening Profile')).toBeVisible({ timeout: 10_000 });
     await contentCol.getByRole('button', { name: /Play Radiohead/i }).first().click();
@@ -218,7 +218,7 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     const initialHistoryLength = await page.evaluate(() => window.history.length);
 
     // Open More -> must not push history
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
     await expect(moreDialog).toBeVisible();
     expect(await page.evaluate(() => window.history.length)).toBe(initialHistoryLength);

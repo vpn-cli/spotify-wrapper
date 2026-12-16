@@ -14,7 +14,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only sheet check');
     await loadMobileApp(page);
 
-    const moreBtn = page.getByRole('button', { name: 'More' });
+    const moreBtn = page.getByRole('button', { name: 'More', exact: true });
     await moreBtn.click();
 
     const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
@@ -272,7 +272,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       await route.fallback();
     });
 
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: /New Playlist/i }).click();
     const createDialog = page.getByRole('dialog', { name: 'CREATE PLAYLIST' });
     await expect(createDialog).toBeVisible();
@@ -389,7 +389,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     const npPanel = page.locator('.mw-now-playing-panel');
 
     // 1. More drawer (portal sheet -> AppShellFrame gets inert once settled)
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     const moreDialog = page.getByRole('dialog', { name: 'Explore & Library' });
     await expect(moreDialog).toBeVisible();
     await expect.poll(() =>
@@ -579,7 +579,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Karma Police').first()).toBeVisible({ timeout: 15_000 });
 
-    const moreBtn = page.getByRole('button', { name: 'More' });
+    const moreBtn = page.getByRole('button', { name: 'More', exact: true });
     const moreBox = await moreBtn.boundingBox();
     expect(moreBox).not.toBeNull();
 

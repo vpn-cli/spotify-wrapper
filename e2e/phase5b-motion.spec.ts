@@ -181,7 +181,7 @@ test.describe('Phase 5b: View Transitions, Morphs, Indicators & Stagger', () => 
     await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
 
     // 3. Vibes -> Vibe card has data-morph-id -> Vibe detail -> Back
-    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Vibes Genres & moods' }).click();
     await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
     const vibeCard = contentCol.getByRole('button', { name: /Open vibe/i }).first();
