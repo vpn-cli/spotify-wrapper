@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronLeftIcon, MusicNoteIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
+import { formatCount } from '@/lib/plural';
 
 interface AlbumHeaderProps {
   album: any;
@@ -16,11 +17,11 @@ export function AlbumHeader({ album, onBack }: AlbumHeaderProps) {
   const artistName = album.artists?.map((a: any) => a.name).join(', ') || '';
   
   return (
-    <div className="mw-panel flex items-center gap-3 sm:gap-4 shrink-0 p-3.5 sm:p-5">
+    <div className="flex items-center gap-3 sm:gap-4 shrink-0 py-3 lg:mw-panel lg:p-5">
       <button 
         ref={backButtonRef}
         onClick={handleBackClick} 
-        className="w-10 h-10 min-w-[40px] min-h-[40px] text-[var(--color-dark)] hover:text-[var(--color-dark)] transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
+        className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] text-[var(--color-dark)] hover:text-[var(--color-dark)] transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
         aria-label="Go back"
       >
         <ChevronLeftIcon size={20} />
@@ -47,7 +48,7 @@ export function AlbumHeader({ album, onBack }: AlbumHeaderProps) {
         <div className="font-pixel text-caption text-[var(--color-dark)] mt-2 font-bold tracking-wide">
           {album.album_type && `${album.album_type} • `}
           {releaseYear && `${releaseYear} • `}
-          {album.total_tracks || 0} tracks
+          {formatCount(album.total_tracks || 0, 'track')}
         </div>
       </div>
     </div>
