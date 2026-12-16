@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { haptic } from "@/lib/haptics";
+import { useConfettiStore } from "@/store/confettiStore";
 
 export interface LikeButtonProps {
   isSaved?: boolean;
@@ -52,6 +53,11 @@ export const LikeButton = React.memo(function LikeButton({
       haptic();
 
       if (!isSaved) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        useConfettiStore.getState().triggerConfetti({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        });
         if (!reducedMotion) {
           setIsAnimating(true);
           if (timerRef.current) clearTimeout(timerRef.current);

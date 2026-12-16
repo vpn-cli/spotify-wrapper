@@ -28,6 +28,16 @@ import { MobileBottomNav } from "./layout/MobileBottomNav";
 import { PlayerOverlays } from "./layout/PlayerOverlays";
 import { HomeTab } from "./home/HomeTab";
 import { PaletteBackground } from "./palette/PaletteBackground";
+import { FeedbackToast } from "./FeedbackToast";
+import { useConfettiStore } from "@/store/confettiStore";
+
+const LazyLikeConfetti = dynamic(() => import("./LikeConfetti"), { ssr: false });
+
+function ConfettiHost() {
+  const burst = useConfettiStore((s) => s.burst);
+  if (!burst) return null;
+  return <LazyLikeConfetti />;
+}
 import { useRecoveryStatus } from "./hooks/useRecoveryStatus";
 import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
 import { usePlayerStateSync } from "./hooks/usePlayerStateSync";
@@ -660,6 +670,9 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           playQueueItem={playQueueItem}
           onPlaylistRemoved={handlePlaylistRemoved}
         />
+
+        <FeedbackToast />
+        <ConfettiHost />
       </div>
     </>
   );
