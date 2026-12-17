@@ -432,7 +432,18 @@ async function handleReq(
 
       if (pathString === 'search') {
         console.info('[Spotify Proxy] Mock served:', pathString);
-        const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+        // Spotify field filters (artist:"X", album:X, track:"X") narrow by field;
+        // whatever text remains matches any field, as before.
+        const filters: Record<string, string> = {};
+        const q = (url.searchParams.get('q') || '')
+          .replace(/\b(artist|album|track):(?:"([^"]*)"|(\S+))/gi, (_m, field: string, quoted?: string, bare?: string) => {
+            filters[field.toLowerCase()] = (quoted ?? bare ?? '').toLowerCase();
+            return ' ';
+          })
+          .trim()
+          .toLowerCase();
+        const has = (value: unknown, needle?: string) =>
+          needle === undefined || (typeof value === 'string' && value.toLowerCase().includes(needle));
         const types = (url.searchParams.get('type') || 'track')
           .split(',')
           .map((s) => s.trim());
@@ -454,23 +465,28 @@ async function handleReq(
         const matchedTracks = types.includes('track')
           ? (tracksFixture as any[]).filter(
               (t) =>
-                !q ||
-                t.name?.toLowerCase().includes(q) ||
-                t.album?.name?.toLowerCase().includes(q) ||
-                t.artists?.some((a: any) => a.name?.toLowerCase().includes(q)),
+                has(t.name, filters.track) &&
+                has(t.album?.name, filters.album) &&
+                (filters.artist === undefined || t.artists?.some((a: any) => has(a.name, filters.artist))) &&
+                (!q ||
+                  t.name?.toLowerCase().includes(q) ||
+                  t.album?.name?.toLowerCase().includes(q) ||
+                  t.artists?.some((a: any) => a.name?.toLowerCase().includes(q))),
             )
           : [];
         const matchedArtists = types.includes('artist')
           ? (artistsFixture as any[]).filter(
-              (a) => !q || a.name?.toLowerCase().includes(q),
+              (a) => has(a.name, filters.artist) && (!q || a.name?.toLowerCase().includes(q)),
             )
           : [];
         const matchedAlbums = types.includes('album')
           ? albumsList.filter(
               (al) =>
-                !q ||
-                al.name?.toLowerCase().includes(q) ||
-                al.artists?.some((a: any) => a.name?.toLowerCase().includes(q)),
+                has(al.name, filters.album) &&
+                (filters.artist === undefined || al.artists?.some((a: any) => has(a.name, filters.artist))) &&
+                (!q ||
+                  al.name?.toLowerCase().includes(q) ||
+                  al.artists?.some((a: any) => a.name?.toLowerCase().includes(q))),
             )
           : [];
         const matchedPlaylists = types.includes('playlist')
