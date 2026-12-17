@@ -2048,4 +2048,36 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
     const issues = await weightIssues(page, 'DesktopHome');
     expect(issues, `weight problems:\n${issues.join('\n')}`).toEqual([]);
   });
+
+  test('PR-27 Home card play badge inside the cushion @phone-review', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
+    await loadMobile(page, { width: 390, height: 844 });
+    const homeCards = page.locator('.mw-content-column [data-testid="home-playlist-card"]');
+    await expect(homeCards.first()).toBeVisible();
+    // The play badge must sit fully inside the cushion, with at least 2px of cover around it.
+    // Points on the badge circle (radius + 2px) are tested against |x|^2.9 + |y|^2.9 <= 1 (CUSHION_PATH).
+    const cards = await homeCards.all();
+    expect(cards.length, 'Home must show Continue Listening cards').toBeGreaterThan(0);
+    for (const card of cards) {
+      const worst = await card.evaluate((root) => {
+        const cover = root.querySelector<HTMLElement>('[data-cushion]');
+        const badge = root.querySelector<HTMLElement>('[data-testid="home-card-play"]');
+        if (!cover || !badge) return null;
+        const c = cover.getBoundingClientRect();
+        const b = badge.getBoundingClientRect();
+        const ax = c.width / 2, ay = c.height / 2, cx = c.left + ax, cy = c.top + ay;
+        const r = b.width / 2 + 2, bx = b.left + b.width / 2, by = b.top + b.height / 2;
+        let max = 0;
+        for (let i = 0; i < 72; i++) {
+          const t = (i * Math.PI) / 36;
+          const x = (bx + r * Math.cos(t) - cx) / ax;
+          const y = (by + r * Math.sin(t) - cy) / ay;
+          max = Math.max(max, Math.abs(x) ** 2.9 + Math.abs(y) ** 2.9);
+        }
+        return max;
+      });
+      expect(worst, 'Home card: missing [data-cushion] or the play badge').not.toBeNull();
+      expect(worst!, 'Home card: the play badge must sit inside the cushion with 2px to spare').toBeLessThanOrEqual(1);
+    }
+  });
 });

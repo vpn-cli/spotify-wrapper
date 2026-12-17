@@ -197,8 +197,9 @@ export const HomeTab = React.memo(function HomeTab({
                     homeCover
                   )}
                 </MorphArtwork>
-                <div className="absolute bottom-1 right-1 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center pointer-events-none">
-                  <div className="w-10 h-10 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-md flex items-center justify-center">
+                {/* The cushion curves in at the corners, so on phones the badge sits further in to stay inside it. */}
+                <div className={`absolute ${isMobile ? 'bottom-3 right-3' : 'bottom-1 right-1'} w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center pointer-events-none`}>
+                  <div data-testid="home-card-play" className="w-10 h-10 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-md flex items-center justify-center">
                     <PlayIcon size={16} className="ml-0.5" />
                   </div>
                 </div>
