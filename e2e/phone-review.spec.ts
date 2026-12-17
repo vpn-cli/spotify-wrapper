@@ -1142,8 +1142,9 @@ test.describe('Phase 8c Phone Review Checks', () => {
       // Centered within 2px of detail header
       const centerDelta = Math.abs((coverBox!.x + coverBox!.width / 2) - (headerBox!.x + headerBox!.width / 2));
       expect(centerDelta, `${label}: cover not centered`).toBeLessThanOrEqual(2);
-      // At least 45% of screen width (390 * 0.45 = 175.5)
-      expect(coverBox!.width, `${label}: cover width < 45%`).toBeGreaterThanOrEqual(175);
+      // 8c.3 (v26): about 42% of the screen width, at most 160px. Approved minimum: 40% of the width or 150px.
+      expect(coverBox!.width, `${label}: cover width < min(40%, 150px)`).toBeGreaterThanOrEqual(Math.min(390 * 0.4, 150));
+      expect(coverBox!.width, `${label}: cover wider than 160px`).toBeLessThanOrEqual(160.5);
 
       if (opts.isArtist) {
         const br = await cover.evaluate((el) => parseFloat(window.getComputedStyle(el).borderTopLeftRadius));
@@ -1641,6 +1642,133 @@ test.describe('Phase 8c.2 Phone Review Checks', () => {
       expect(s.color, `${name}: dark text, not the pink label`).toBe(pageDark);
       expect(Math.abs(s.left - home.left), `${name}: same indentation as Home sections (${s.left} vs ${home.left})`).toBeLessThanOrEqual(1);
       expect(Math.abs(s.left - firstRowLeft), `${name}: lines up with the song rows (${s.left} vs ${firstRowLeft})`).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+test.describe('Phase 8c.3 Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  /** Song rows fully visible between the top of the content column and the top of the mini player. */
+  async function wholeRowsAboveMiniPlayer(page: Page): Promise<number> {
+    return page.evaluate(() => {
+      const col = document.querySelector('.mw-content-column')!.getBoundingClientRect();
+      const mini = document.querySelector('[data-testid="mobile-mini-player"]')!.getBoundingClientRect();
+      return Array.from(document.querySelectorAll('.mw-content-column [data-testid="mobile-list-row"]')).filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.height > 0 && r.top >= col.top - 0.5 && r.bottom <= mini.top + 0.5;
+      }).length;
+    });
+  }
+
+  /** Detail header from the back row to the end of the action row, and the text lines between title and actions. */
+  async function detailHeaderMetrics(page: Page) {
+    return page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('.mw-content-column [data-testid="detail-header"]')!;
+      const back = header.querySelector('button')!.getBoundingClientRect();
+      const buttons = Array.from(header.querySelectorAll('button'));
+      const actionsBottom = Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom));
+      const h1 = header.querySelector('h1')!;
+      const textLines: { text: string; px: number; weight: number }[] = [];
+      let el = h1.nextElementSibling as HTMLElement | null;
+      while (el && !el.querySelector('button[aria-label^="Play"], button[aria-label="Shuffle"]')) {
+        const target = (el.querySelector('p') as HTMLElement | null) ?? el;
+        const cs = getComputedStyle(target);
+        textLines.push({ text: (target.textContent || '').trim().slice(0, 40), px: parseFloat(cs.fontSize), weight: Number(cs.fontWeight) });
+        el = el.nextElementSibling as HTMLElement | null;
+      }
+      const firstRow = document.querySelector('.mw-content-column [data-testid="mobile-list-row"]')?.getBoundingClientRect();
+      return {
+        height: actionsBottom - back.top,
+        actionsToFirstRow: firstRow ? firstRow.top - actionsBottom : null,
+        textLines,
+      };
+    });
+  }
+
+  async function openPlaylist(page: Page, name: RegExp) {
+    await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Playlists' }).click();
+    await page.locator('.mw-content-column').getByText(name).first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.mw-content-column [data-testid="mobile-list-row"]').first()).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(400);
+  }
+
+  test('PR-25 density: rows visible, header height, secondary text @phone-review', async ({ page }) => {
+    // 390×844: >= 4 whole rows, header <= 55% of the viewport (47-song playlist with a 2-line title).
+    await loadMobile(page, { width: 390, height: 844 });
+    await openPlaylist(page, /hooks, no snares baby/i);
+    expect(await wholeRowsAboveMiniPlayer(page), '390×844: whole song rows above the mini player').toBeGreaterThanOrEqual(4);
+    const m390 = await detailHeaderMetrics(page);
+    expect(m390.height, `390×844: detail header ${Math.round(m390.height)}px`).toBeLessThanOrEqual(844 * 0.55);
+    expect(m390.actionsToFirstRow!, 'action row to first song').toBeLessThanOrEqual(8.5);
+    for (const line of m390.textLines) {
+      expect(line.px, `"${line.text}" size`).toBeLessThanOrEqual(14);
+      expect(line.weight, `"${line.text}" weight`).toBeLessThanOrEqual(500);
+    }
+    // One meta line: owner joins it, no type word.
+    const metaTexts = m390.textLines.map((l) => l.text);
+    expect(metaTexts.some((t) => /^Midori\(VPN\) · 47 songs/.test(t)), `meta line: ${JSON.stringify(metaTexts)}`).toBe(true);
+    expect(metaTexts.some((t) => /^Playlist\b/.test(t)), 'no "Playlist" type word').toBe(false);
+    const small = await findSmallTargets(page);
+    expect(small, `controls smaller than 44x44: ${JSON.stringify(small)}`).toEqual([]);
+
+    // 360×740: >= 3 whole rows, on the long playlist and on My Favorites (the reported screen).
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.waitForTimeout(400);
+    await page.locator('.mw-content-column').evaluate((el) => { el.scrollTop = 0; });
+    expect(await wholeRowsAboveMiniPlayer(page), '360×740 long playlist: whole song rows').toBeGreaterThanOrEqual(3);
+
+    await page.getByRole('button', { name: /Back to Playlists/i }).click();
+    await openPlaylist(page, /^My Favorites$/);
+    expect(await wholeRowsAboveMiniPlayer(page), '360×740 My Favorites: whole song rows').toBeGreaterThanOrEqual(3);
+  });
+
+  test('PR-25 density: section spacing on Home and Mix @phone-review', async ({ page }) => {
+    await loadMobile(page, { width: 390, height: 844 });
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+
+    const spacing = () =>
+      page.evaluate(() => {
+        const col = document.querySelector<HTMLElement>('.mw-content-column')!;
+        col.scrollTop = 0;
+        const sections = Array.from(col.querySelectorAll<HTMLElement>('section')).filter((s) => {
+          const r = s.getBoundingClientRect();
+          return r.height > 0 && !s.parentElement?.closest('section');
+        });
+        const gaps = sections.slice(1).map((s, i) => Math.round(s.getBoundingClientRect().top - sections[i].getBoundingClientRect().bottom));
+        const headerToContent = sections
+          .map((s) => {
+            const h = s.querySelector(':scope > header');
+            const next = h?.nextElementSibling;
+            return h && next ? Math.round(next.getBoundingClientRect().top - h.getBoundingClientRect().bottom) : null;
+          })
+          .filter((v): v is number => v !== null);
+        const firstTop = sections[0] ? Math.round(sections[0].getBoundingClientRect().top - col.getBoundingClientRect().top) : null;
+        return { count: sections.length, gaps, headerToContent, firstTop };
+      });
+
+    for (const tab of ['Home', 'Mix'] as const) {
+      if (tab === 'Mix') {
+        await nav.getByRole('button', { name: 'Mix' }).click();
+        await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+        await page.waitForTimeout(300);
+      }
+      const s = await spacing();
+      expect(s.count, `${tab}: sections found`).toBeGreaterThanOrEqual(2);
+      for (const g of s.gaps) {
+        expect(g, `${tab}: gap between sections ${JSON.stringify(s.gaps)}`).toBeGreaterThanOrEqual(16);
+        expect(g, `${tab}: gap between sections ${JSON.stringify(s.gaps)}`).toBeLessThanOrEqual(24);
+      }
+      for (const g of s.headerToContent) {
+        expect(g, `${tab}: section header to content ${JSON.stringify(s.headerToContent)}`).toBeLessThanOrEqual(8);
+      }
+      expect(s.firstTop!, `${tab}: page top padding`).toBeLessThanOrEqual(8);
     }
   });
 });
