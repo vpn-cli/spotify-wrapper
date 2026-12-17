@@ -148,8 +148,8 @@ async function setupPhoneReviewRoutes(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        items: [playlist47, playlist1, playlist3Albums, playlist4Albums],
-        total: 4,
+        items: [playlist47, playlist1],
+        total: 2,
         limit: 50,
         offset: 0,
       }),
@@ -1252,7 +1252,47 @@ test.describe('Phase 8c Phone Review Checks', () => {
   });
 
   test('PR-19 Home @phone-review', async ({ page }) => {
-    await loadMobile(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setupPhoneReviewRoutes(page);
+    await page.route('**/api/spotify/proxy/me/playlists*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: PLAYLIST_3_ALBUMS_ID,
+              name: 'Three Albums Mix',
+              description: 'Playlist with 3 distinct albums',
+              collaborative: false,
+              public: true,
+              uri: `spotify:playlist:${PLAYLIST_3_ALBUMS_ID}`,
+              owner: { id: 'mock-user', display_name: 'Midori(VPN)' },
+              images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
+              tracks: { href: `https://api.spotify.com/v1/playlists/${PLAYLIST_3_ALBUMS_ID}/tracks`, total: 3 },
+            },
+            {
+              id: PLAYLIST_4_ALBUMS_ID,
+              name: 'Four Albums Mix',
+              description: 'Playlist with 4 distinct albums',
+              collaborative: false,
+              public: true,
+              uri: `spotify:playlist:${PLAYLIST_4_ALBUMS_ID}`,
+              owner: { id: 'mock-user', display_name: 'Midori(VPN)' },
+              images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
+              tracks: { href: `https://api.spotify.com/v1/playlists/${PLAYLIST_4_ALBUMS_ID}/tracks`, total: 4 },
+            },
+          ],
+          total: 2,
+          limit: 50,
+          offset: 0,
+        }),
+      });
+    });
+    await page.goto('/');
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(450);
     const contentCol = page.locator('.mw-content-column');
 
     const heroCard = contentCol.locator('[data-testid="home-hero-card"]');
