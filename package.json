@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "perf:trace": "node e2e/perf/trace.mjs --warmup=1 --runs=5 --only=np-open,b,c,d,morph",
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
