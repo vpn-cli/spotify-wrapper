@@ -40,7 +40,7 @@ export const SectionHeader = React.memo(function SectionHeader({
   }, [sticker, stickerSize]);
 
   return (
-    <header className={`flex ${subtitle ? 'flex-col sm:flex-row sm:items-center' : 'flex-row flex-wrap sm:flex-nowrap items-center'} justify-between gap-2 sm:gap-3 mb-4 shrink-0 ${className}`}>
+    <header className={`flex ${subtitle ? 'flex-col sm:flex-row sm:items-center' : 'flex-row flex-wrap sm:flex-nowrap items-center'} justify-between gap-2 sm:gap-3 mb-[var(--mobile-section-header-gap)] lg:mb-4 shrink-0 ${className}`}>
       <div className="flex items-center gap-2 min-w-0">
         {renderedSticker}
         <div className="flex flex-col min-w-0">

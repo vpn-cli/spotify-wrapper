@@ -293,7 +293,7 @@ export function VibesSection({
           </>
         )}
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6">
           {selectedVibe.artists.length > 0 && (
             <section>
               <h3 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] mb-3 px-1">Vibe Artists</h3>
@@ -357,7 +357,7 @@ export function VibesSection({
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-6">
+    <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6 pb-6">
       <section className="flex flex-col">
         <SectionHeader
           title="Your top vibes"

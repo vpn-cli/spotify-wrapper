@@ -86,7 +86,7 @@ export function MixSection({
   const displayedMix = isExpanded ? filteredMix : filteredMix.slice(0, initialLimit);
 
   return (
-    <div className="flex flex-col gap-6 pb-6">
+    <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6 pb-6">
       
       {/* ✦ DYNAMIC BIRTHDAY / DAILY MIX ✦ */}
       <section className={isMobile ? "flex flex-col" : "mw-panel flex flex-col"}>

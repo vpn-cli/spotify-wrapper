@@ -122,7 +122,7 @@ export function FrequenciesSection({
   );
 
   return (
-    <div className="flex flex-col gap-6 pb-6">
+    <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6 pb-6">
       
       {/* Time Range Segmented Control (3 equal pills) */}
       <div className="grid grid-cols-3 gap-1 bg-[var(--color-light)] p-1 rounded-xl shrink-0 border border-[var(--color-muted)]/40">

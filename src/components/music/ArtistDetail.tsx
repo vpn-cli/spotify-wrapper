@@ -124,7 +124,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
         playDisabled={featuredTracks.length === 0}
       />
       
-      <div className="py-4 lg:px-4 flex flex-col gap-6">
+      <div className="pb-4 lg:p-4 flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6">
         {isAlbumsError && (albumsError as Record<string, unknown>)?.status === 429 ? (
           <div className="flex items-center justify-center text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4 h-20">
             RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((albumsError as Record<string, unknown>)?.retryAfter as number ?? 60)} SECONDS.
