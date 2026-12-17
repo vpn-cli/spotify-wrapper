@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { waitForHydration } from './helpers/layout';
 
 async function setupNavMockRoutes(page: Page) {
   await setupMockE2ERoutes(page);
@@ -79,6 +80,7 @@ async function setupNavMockRoutes(page: Page) {
 async function loadMobileApp(page: Page) {
   await setupNavMockRoutes(page);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
   await expect(page.getByText('Karma Police').first()).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(700);
 }
@@ -101,7 +103,8 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     // In-app back button returns to Home and restores scrollTop
     await page.getByRole('button', { name: 'Back to playlists' }).click();
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
-    expect(await contentCol.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(150);
+    // Restoration lands after the page's content has laid out, so poll instead of reading once.
+    await expect.poll(() => contentCol.evaluate((el) => el.scrollTop), { timeout: 2_000 }).toBeGreaterThanOrEqual(150);
 
     // 2. Mix -> Artist -> Album -> browser back to Artist -> browser back to Mix
     await nav.getByRole('button', { name: 'Mix' }).click();
@@ -126,7 +129,7 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     // Browser back -> Mix (with scroll restored)
     await page.goBack();
     await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
-    expect(await contentCol.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(200);
+    await expect.poll(() => contentCol.evaluate((el) => el.scrollTop), { timeout: 2_000 }).toBeGreaterThanOrEqual(200);
 
     // 3. Mix -> Playlist -> active tab tap resets Mix to root scrolled to 0
     await contentCol.getByRole('button', { name: /My Favorites/i }).first().click();
@@ -189,7 +192,8 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     await expect(page.getByText('My memories')).toBeVisible({ timeout: 10_000 });
 
     // 5. Search highlights nothing; opening Album & Playlist from Search highlights nothing & returns to Search
-    const searchInput = page.getByPlaceholder('Search songs, artists...');
+    // By accessible name: PR-13 (9cf9fe5) shortened the phone placeholder to "Search".
+    const searchInput = page.getByRole('textbox', { name: 'Search songs, artists, playlists' });
     await searchInput.fill('favorites');
     await expect(contentCol.getByRole('button', { name: 'Open album OK Computer' })).toBeVisible({ timeout: 10_000 });
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
