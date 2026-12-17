@@ -370,6 +370,27 @@ describe('Spotify Mock Mode & MSW Integration', () => {
       },
     );
 
+    it('mock search understands Spotify field filters (artist:"…", album:"…") used by the artist page', async () => {
+      const search = async (q: string) => {
+        const req = new Request(
+          `http://localhost:3000/api/spotify/proxy/search?q=${encodeURIComponent(q)}&type=track&limit=10`,
+        );
+        const res = await GET(req, { params: Promise.resolve({ path: ['search'] }) });
+        expect(res.status).toBe(200);
+        return (await res.json()).tracks.items as any[];
+      };
+
+      const byArtist = await search('artist:"Radiohead"');
+      expect(byArtist.length).toBeGreaterThan(0);
+      expect(byArtist.every((t) => t.artists.some((a: any) => a.name === 'Radiohead'))).toBe(true);
+
+      const byAlbum = await search('album:"OK Computer"');
+      expect(byAlbum.length).toBeGreaterThan(0);
+      expect(byAlbum.every((t) => t.album.name === 'OK Computer')).toBe(true);
+
+      expect(await search('artist:"Nobody By This Name"')).toHaveLength(0);
+    });
+
     it('PUT /api/spotify/proxy/me/player/pause returns 501 in mock mode', async () => {
       const req = new Request(
         'http://localhost:3000/api/spotify/proxy/me/player/pause',
