@@ -1,9 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { waitForHydration } from './helpers/layout';
 
 async function loadMobileApp(page: Page) {
   await setupMockE2ERoutes(page);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
   await expect(page.getByText('Karma Police').first()).toBeVisible({ timeout: 15_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(850);
