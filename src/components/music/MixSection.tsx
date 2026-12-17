@@ -291,7 +291,7 @@ export function MixSection({
 
       {/* Top Artists */}
       <section>
-        <h2 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-3 px-1">Top Artists</h2>
+        <h2 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-[var(--mobile-section-header-gap)] lg:mb-3 px-1">Top Artists</h2>
         {isTopArtistsError ? renderError(topArtistsError, 'TOP ARTISTS') :
          isTopArtistsLoading ? renderLoading('top artists') :
          topArtists && topArtists.length > 0 ? (
@@ -352,7 +352,7 @@ export function MixSection({
 
       {/* Your Playlists */}
       <section>
-        <h2 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-3 px-1">Your Playlists</h2>
+        <h2 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-[var(--mobile-section-header-gap)] lg:mb-3 px-1">Your Playlists</h2>
         {isPlaylistsError ? renderError(playlistsError, 'PLAYLISTS') :
          isPlaylistsLoading ? renderLoading('playlists') :
          playlists && playlists.length > 0 ? (

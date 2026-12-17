@@ -149,7 +149,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
                 <span className="text-[var(--color-dark)] opacity-80">FEATURED TRACKS UNAVAILABLE</span>
               </div>
             ) : (featuredTracksData?.tracks?.items && featuredTracksData.tracks.items.length > 0) ? (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col lg:gap-3">
                 <ArtistSectionHeading title="Featured Tracks" desktopLabel="FEATURED TRACKS" />
                 <TrackList 
                   tracks={featuredTracksData.tracks.items.slice(0, 5)} 
@@ -174,9 +174,9 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
             ) : null}
 
             {albums.length > 0 && (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col lg:gap-3">
                 <ArtistSectionHeading title="Albums" desktopLabel="ALBUMS" />
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col lg:gap-2">
                   {albums.map((album: any, idx: number) => (
                     <AlbumCard key={album.id} album={album} onClick={onClickAlbum} variant="default" morphOrigin="artist-albums" morphIndex={idx} />
                   ))}
@@ -185,9 +185,9 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
             )}
             
             {singles.length > 0 && (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col lg:gap-3">
                 <ArtistSectionHeading title="Singles & EPs" desktopLabel="SINGLES & EPS" />
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col lg:gap-2">
                   {singles.map((single: any, idx: number) => (
                     <AlbumCard key={single.id} album={single} onClick={onClickAlbum} variant="default" morphOrigin="artist-singles" morphIndex={idx} />
                   ))}
