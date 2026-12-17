@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 
 const barHeights = new Map<string, number>();
-let lastWrittenPx: string | null = null;
+let lastWrittenPx = "138px";
 let syncRafId: number | null = null;
+const listeners = new Set<(px: string) => void>();
 
 function flushMobileBottomOffset() {
   syncRafId = null;
-  if (typeof document === "undefined") return;
   let total = 0;
   for (const h of barHeights.values()) {
     total += h;
@@ -16,8 +16,22 @@ function flushMobileBottomOffset() {
   const nextPx = `${Math.round(total)}px`;
   if (nextPx !== lastWrittenPx) {
     lastWrittenPx = nextPx;
-    document.documentElement.style.setProperty("--mobile-bottom-offset", nextPx);
+    for (const cb of listeners) {
+      cb(nextPx);
+    }
   }
+}
+
+export function useMobileBottomOffset(): string {
+  const [offset, setOffset] = useState(lastWrittenPx);
+  useEffect(() => {
+    setOffset(lastWrittenPx);
+    listeners.add(setOffset);
+    return () => {
+      listeners.delete(setOffset);
+    };
+  }, []);
+  return offset;
 }
 
 function scheduleSyncMobileBottomOffset() {

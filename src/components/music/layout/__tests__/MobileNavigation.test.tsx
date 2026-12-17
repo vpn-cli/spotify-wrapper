@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MobileBottomNav } from "../MobileBottomNav";
 import { MobileMiniPlayer } from "../../now-playing/MobileMiniPlayer";
+import { useMobileBottomOffset } from "@/hooks/useMobileBottomBarHeight";
 import { NowPlayingPanel } from "../../now-playing/NowPlayingPanel";
 import { SegmentedControl } from "../../SegmentedControl";
 import { AlbumHeader } from "../../AlbumHeader";
@@ -316,9 +317,15 @@ describe("Mobile Navigation & Mini Player", () => {
       return origGetBoundingClientRect.call(this);
     };
 
+    function OffsetProbe() {
+      const offset = useMobileBottomOffset();
+      return <div data-testid="offset-probe" style={{ "--mobile-bottom-offset": offset } as React.CSSProperties} />;
+    }
+
     try {
       const { rerender } = render(
         <QueryClientProvider client={queryClient}>
+          <OffsetProbe />
           <MobileMiniPlayer
             onOpen={vi.fn()}
             togglePlay={vi.fn().mockResolvedValue(undefined)}
@@ -335,10 +342,11 @@ describe("Mobile Navigation & Mini Player", () => {
         </QueryClientProvider>
       );
 
-      expect(document.documentElement.style.getPropertyValue("--mobile-bottom-offset")).toBe("136px");
+      expect(screen.getByTestId("offset-probe").style.getPropertyValue("--mobile-bottom-offset")).toBe("136px");
 
       rerender(
         <QueryClientProvider client={queryClient}>
+          <OffsetProbe />
           <MobileBottomNav
             activeTab="home"
             onNavigate={vi.fn()}
@@ -348,7 +356,7 @@ describe("Mobile Navigation & Mini Player", () => {
         </QueryClientProvider>
       );
 
-      expect(document.documentElement.style.getPropertyValue("--mobile-bottom-offset")).toBe("62px");
+      expect(screen.getByTestId("offset-probe").style.getPropertyValue("--mobile-bottom-offset")).toBe("62px");
     } finally {
       proto.getBoundingClientRect = origGetBoundingClientRect;
     }

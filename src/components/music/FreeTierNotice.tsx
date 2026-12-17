@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { useMobileBottomOffset } from '@/hooks/useMobileBottomBarHeight';
 import { CloseIcon } from './icons';
 
 const STORAGE_KEY = 'spotify_free_tier_dismissed';
@@ -14,6 +15,7 @@ export function FreeTierNotice({
   isHidden?: boolean;
 } = {}) {
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
+  const bottomOffset = useMobileBottomOffset();
   const [dismissed, setDismissed] = useState(true);
 
   useEffect(() => {
@@ -41,6 +43,7 @@ export function FreeTierNotice({
       data-testid="free-tier-notice"
       inert={isInert ? true : undefined}
       aria-hidden={isHidden ? true : undefined}
+      style={{ "--mobile-bottom-offset": bottomOffset } as React.CSSProperties}
       className="fixed bottom-[calc(var(--mobile-bottom-offset,140px)+0.5rem)] lg:bottom-14 left-1/2 -translate-x-1/2 z-(--z-banner) max-w-md w-full px-4 pointer-events-none transition-all duration-300"
     >
       <div className="pointer-events-auto bg-[var(--color-bg)]/95 border-2 border-[var(--color-muted)] text-[var(--color-dark)] px-4 py-2.5 rounded-2xl font-pixel text-caption flex items-center justify-between gap-3 shadow-md backdrop-blur-md">

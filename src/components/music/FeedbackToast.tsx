@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useToastStore } from "@/store/toastStore";
 import { reducedFade, spring } from "@/lib/motion/presets";
+import { useMobileBottomOffset } from "@/hooks/useMobileBottomBarHeight";
 
 const AUTO_DISMISS_MS = 4000;
 
@@ -12,6 +13,7 @@ export function FeedbackToast() {
   const dismissToast = useToastStore((s) => s.dismissToast);
   const undoToast = useToastStore((s) => s.undoToast);
   const prefersReducedMotion = useReducedMotion();
+  const bottomOffset = useMobileBottomOffset();
 
   const [isPaused, setIsPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -31,7 +33,10 @@ export function FeedbackToast() {
   }, [toast, isPaused, dismissToast]);
 
   return (
-    <div className="fixed inset-x-4 bottom-[calc(var(--mobile-bottom-offset,138px)+16px)] lg:inset-x-auto lg:right-6 lg:bottom-6 z-(--z-toast,90) pointer-events-none flex justify-center lg:justify-end">
+    <div
+      style={{ "--mobile-bottom-offset": bottomOffset } as React.CSSProperties}
+      className="fixed inset-x-4 bottom-[calc(var(--mobile-bottom-offset,138px)+16px)] lg:inset-x-auto lg:right-6 lg:bottom-6 z-(--z-toast,90) pointer-events-none flex justify-center lg:justify-end"
+    >
       <AnimatePresence mode="wait">
         {toast && (
           <m.div
