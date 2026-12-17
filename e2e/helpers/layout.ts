@@ -137,6 +137,18 @@ export async function assertNoNestedScroll(container: Locator, label: string): P
 }
 
 export async function assertZeroSeriousCriticalAxe(page: Page, contextLabel: string): Promise<void> {
+  // Contrast is measured on the settled page: text caught mid fade-in (stagger, page enter) reads as
+  // low contrast. Infinite animations (spinners, EQ bars) never settle and are left alone.
+  await page.waitForFunction(
+    () =>
+      document.getAnimations().every((a) => {
+        if (a.playState !== 'running') return true;
+        const timing = a.effect?.getComputedTiming();
+        return timing?.iterations === Infinity;
+      }),
+    null,
+    { timeout: 5_000 }
+  );
   const results = await new AxeBuilder({ page }).analyze();
   const severe = results.violations.filter(
     (v) => v.impact === 'serious' || v.impact === 'critical'
