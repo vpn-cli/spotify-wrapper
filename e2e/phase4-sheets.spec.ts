@@ -293,16 +293,20 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
 
-    // Check --mobile-bottom-offset matches MobileMiniPlayer + MobileBottomNav height
-    await expect.poll(async () => {
-      return page.evaluate(() => {
-        const val = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mobile-bottom-offset'));
+    // Check --mobile-bottom-offset matches MobileMiniPlayer + MobileBottomNav height.
+    // Since 8fa76e7 (8b perf) the variable is set on the bottom-anchored banners (the always-mounted
+    // FeedbackToast container), not on <html>, so read it where it is used.
+    const readOffset = () =>
+      page.evaluate(() => {
+        const host = document.querySelector<HTMLElement>('[style*="--mobile-bottom-offset"]');
+        const val = host ? parseFloat(host.style.getPropertyValue('--mobile-bottom-offset')) : NaN;
         return Number.isFinite(val) ? val : 0;
       });
-    }, { timeout: 3_000 }).toBeGreaterThan(100);
+    await expect.poll(readOffset, { timeout: 3_000 }).toBeGreaterThan(100);
 
     const offsetCheck = await page.evaluate(() => {
-      const varVal = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mobile-bottom-offset'));
+      const host = document.querySelector<HTMLElement>('[style*="--mobile-bottom-offset"]');
+      const varVal = host ? parseFloat(host.style.getPropertyValue('--mobile-bottom-offset')) : 0;
       const mini = document.querySelector('[data-testid="mobile-mini-player"]')?.getBoundingClientRect().height || 0;
       const nav = document.querySelector('nav[aria-label="Mobile Navigation"]')?.getBoundingClientRect().height || 0;
       return { varVal, sum: Math.round(mini + nav) };
@@ -310,20 +314,60 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     expect(offsetCheck.varVal).toBeGreaterThan(100);
     expect(Math.abs(offsetCheck.varVal - offsetCheck.sum)).toBeLessThanOrEqual(2);
 
-    // Global search fontSize >= 16px
+    // Every visible text field on the screen (not only the named ones) must be >= 16px, or iOS zooms
+    // on focus. Returns the offenders so a failure names them.
+    const textFieldsUnder16 = () =>
+      page.evaluate(() => {
+        const nonText = new Set(['range', 'checkbox', 'radio', 'hidden', 'button', 'submit', 'reset', 'file', 'color', 'image']);
+        const fields = Array.from(document.querySelectorAll<HTMLElement>('input, textarea, select')).filter((el) => {
+          if (el instanceof HTMLInputElement && nonText.has(el.type)) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+        });
+        return {
+          count: fields.length,
+          under16: fields
+            .map((el) => ({ field: el.id || el.getAttribute('aria-label') || el.getAttribute('name') || el.tagName, px: parseFloat(getComputedStyle(el).fontSize) }))
+            .filter((f) => f.px < 16),
+        };
+      });
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+
+    // Home: the header search (its placeholder was shortened in PR-13; the size must not drop with it)
     const headerFont = await page.locator('#global-search').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(headerFont).toBeGreaterThanOrEqual(16);
+    expect((await textFieldsUnder16()).under16).toEqual([]);
+
+    // Mix: the mix search
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(page.getByRole('textbox', { name: 'Search tracks or artists in your mix' })).toBeVisible();
+    const onMix = await textFieldsUnder16();
+    expect(onMix.count).toBeGreaterThanOrEqual(2);
+    expect(onMix.under16).toEqual([]);
 
     // Playlists filter fontSize >= 16px
-    await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Playlists' }).click();
+    await nav.getByRole('button', { name: 'Playlists' }).click();
     const playlistFilterFont = await page.locator('#playlist-filter').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(playlistFilterFont).toBeGreaterThanOrEqual(16);
+    expect((await textFieldsUnder16()).under16).toEqual([]);
+
+    // Create playlist modal (More > + New Playlist): name and description
+    await nav.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /New Playlist/ }).click();
+    const modal = page.getByRole('dialog').filter({ hasText: /create playlist/i });
+    await expect(modal).toBeVisible();
+    const inModal = await textFieldsUnder16();
+    expect(inModal.count).toBeGreaterThanOrEqual(3);
+    expect(inModal.under16).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
 
     // Queue search fontSize >= 16px
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     await page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Open Queue' }).click();
     const queueSearchFont = await page.locator('#queue-search').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(queueSearchFont).toBeGreaterThanOrEqual(16);
+    expect((await textFieldsUnder16()).under16).toEqual([]);
   });
 
   test('Keyboard containment (check 1): 0 background Tab stops and clean ARIA snapshot across all overlays + Now Playing focus lifecycle', async ({ page }, testInfo) => {
