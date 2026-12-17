@@ -22,3 +22,20 @@ export { ShuffleIcon } from './ShuffleIcon';
 export { EditIcon } from './EditIcon';
 export { TrashIcon } from './TrashIcon';
 export { SpeakerIcon, type SpeakerIconProps } from './SpeakerIcon';
+export {
+  ClockIcon,
+  CheckIcon,
+  SparkleIcon,
+  HeartIcon,
+  QuoteIcon,
+  GripIcon,
+  ExpandIcon,
+  LockIcon,
+  InfoIcon,
+  BoltIcon,
+  ArrowDownIcon,
+  ArrowUpRightIcon,
+  JournalIcon,
+  KeyIcon,
+  FlowerIcon,
+} from './GlyphIcons';

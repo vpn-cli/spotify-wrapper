@@ -4,7 +4,7 @@ import { useLikedTracks } from '@/hooks/useLikedTracks';
 import { usePlaylistMutations } from '@/hooks/usePlaylistMutations';
 import { useRetainedValue } from '@/hooks/useRetainedValue';
 import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
-import { PlusIcon } from './icons';
+import { PlusIcon, CheckIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
 import { useToastStore } from '@/store/toastStore';
 import { useConfettiStore } from '@/store/confettiStore';
@@ -149,8 +149,8 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
               Liked Songs
             </div>
             {isLiked && (
-              <span aria-label="Saved" className="text-[var(--color-vibrant)] font-bold text-lg px-1">
-                ✓
+              <span aria-label="Saved" className="text-[var(--color-vibrant)] px-1 flex items-center">
+                <CheckIcon size={18} />
               </span>
             )}
           </button>

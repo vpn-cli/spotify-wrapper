@@ -6,6 +6,7 @@ import { TrackList } from './TrackList';
 import { MediaRow } from './MediaRow';
 import { pickImage } from '@/lib/spotify/images';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
+import { SparkleIcon, MusicNoteIcon } from './icons';
 
 interface FrequenciesSectionProps {
   onPlayTrack: (uri: string) => void;
@@ -148,7 +149,7 @@ export function FrequenciesSection({
       <section>
         <div className="flex items-center justify-between mb-3 px-1">
           <h2 className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] flex items-center gap-2">
-            <span className="text-[var(--color-vibrant)]">✦</span> Listening Profile
+            <span className="text-[var(--color-vibrant)] inline-flex items-center"><SparkleIcon size={16} /></span> Listening Profile
           </h2>
         </div>
         {isTopTracksLoading ? (
@@ -268,7 +269,7 @@ export function FrequenciesSection({
       <section>
         <div className="flex justify-between items-center mb-3 px-1">
           <h2 className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] flex items-center gap-2">
-            <span className="text-[var(--color-vibrant)]">♪</span> Top Tracks
+            <span className="text-[var(--color-vibrant)] inline-flex items-center"><MusicNoteIcon size={16} /></span> Top Tracks
           </h2>
           <button 
             onClick={() => topTracks && onPlayTracks(topTracks.map((t: any) => t.uri))}

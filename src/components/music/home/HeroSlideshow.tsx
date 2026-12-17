@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { slideshowSlides, type SlideItem } from "@/config/slideshow";
 import { CurrentlyPlayingHero } from "./CurrentlyPlayingHero";
 import { SlideLayer } from "./SlideLayer";
-import { PlayIcon, PauseIcon } from "../icons";
+import { PlayIcon, PauseIcon, HeartIcon } from "../icons";
 
 // Timing constants: each slide stays for 60s by default
 export const STILL_MS = 60000;
@@ -404,7 +404,11 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
             {props.currentTrack ? "CURRENTLY PLAYING" : "GOOD EVENING"}
           </p>
           <h2 className="mt-1.5 sm:mt-2 font-pixel text-heading sm:text-display font-extrabold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
-            {props.currentTrack ? props.currentTrack.name : "Let's listen together ♡"}
+            {props.currentTrack ? props.currentTrack.name : (
+              <>
+                Let&apos;s listen together <HeartIcon size={18} filled={false} className="inline-block ml-1 align-middle" />
+              </>
+            )}
           </h2>
           <p className="mt-1.5 sm:mt-3 font-pixel text-body sm:text-title font-medium text-[var(--color-dark)] opacity-90 truncate">
             {props.currentTrack ? props.currentTrack.artists?.map((a: any) => a.name).join(", ") : "What are we listening to today?"}

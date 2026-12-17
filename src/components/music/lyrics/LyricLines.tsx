@@ -1,5 +1,6 @@
 import React from 'react';
 import { LyricLine } from '@/lib/lyrics';
+import { MusicNoteIcon } from '../icons';
 
 export interface LyricLinesProps {
   lines: LyricLine[];
@@ -160,7 +161,7 @@ export function LyricLines({
                   );
                 })
               ) : (
-                line.text || '♪'
+                line.text || <MusicNoteIcon size={18} className="inline-block opacity-70" />
               )}
             </div>
           </React.Fragment>

@@ -3,6 +3,7 @@ import { MorphArtwork } from './motion/MorphArtwork';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
+import { PersonIcon } from './icons';
 
 interface ArtistCardProps {
   artist: any;
@@ -52,8 +53,8 @@ export function ArtistCard({
           {avatarUrl ? (
             <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] font-bold text-caption flex items-center justify-center">
-              👤
+            <div className="w-full h-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] flex items-center justify-center">
+              <PersonIcon size={20} />
             </div>
           )}
         </MorphArtwork>

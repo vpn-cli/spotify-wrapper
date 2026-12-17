@@ -5,6 +5,7 @@ import {
   SNOOPY_STICKER_MAP,
   StickerSlot,
 } from './stickerConfig';
+import { ClockIcon, FlowerIcon, HeartIcon } from './icons';
 
 export interface StickerIconProps {
   name: StickerSlot;
@@ -65,37 +66,37 @@ export const StickerIcon = React.memo(function StickerIcon({
         return (
           <span
             aria-hidden="true"
-            className={className || 'text-[var(--color-vibrant)]'}
+            className={className || 'text-[var(--color-vibrant)] inline-flex items-center'}
             style={combinedStyle}
           >
-            ♥
+            <HeartIcon size={14} />
           </span>
         );
       case 'recentlyPlayed':
         return (
           <span
             aria-hidden="true"
-            className={className || 'text-[var(--color-vibrant)]'}
+            className={className || 'text-[var(--color-vibrant)] inline-flex items-center'}
             style={combinedStyle}
           >
-            ◷
+            <ClockIcon size={14} />
           </span>
         );
       case 'queueTab':
         return (
           <span
             aria-hidden="true"
-            className={className || 'text-body px-2 select-none'}
+            className={className || 'px-2 select-none inline-flex items-center text-[var(--color-vibrant)]'}
             title="Hello Kitty"
             style={combinedStyle}
           >
-            🎀
+            <FlowerIcon size={16} />
           </span>
         );
       case 'queueModal':
         return (
-          <span aria-hidden="true" className={className} style={combinedStyle}>
-            🎀
+          <span aria-hidden="true" className={className || 'inline-flex items-center text-[var(--color-vibrant)]'} style={combinedStyle}>
+            <FlowerIcon size={16} />
           </span>
         );
       case 'progressThumb':

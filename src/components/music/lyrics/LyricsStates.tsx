@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { hasRangeTimestamps, attachEstimatedWordTimings } from '@/lib/lyrics';
 import { LyricsData, setCachedLyrics } from './useLyrics';
 import { MomentSticker } from '../MomentSticker';
+import { MusicNoteIcon, SparkleIcon, BoltIcon } from '../icons';
 
 export function LyricsLoadingView() {
   return (
@@ -22,8 +23,8 @@ export function LyricsInstrumentalView({
 }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center py-16 px-4 select-none min-h-[300px]">
-      <div className="w-20 h-20 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-display shadow-inner mb-4 text-[var(--color-vibrant)]">
-        ♫
+      <div className="w-20 h-20 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center shadow-inner mb-4 text-[var(--color-vibrant)]">
+        <MusicNoteIcon size={32} />
       </div>
       <div className="font-pixel text-caption font-bold text-[var(--color-vibrant)] bg-[var(--color-light)] px-3 py-1 rounded-full border border-[var(--color-muted)] mb-3 shadow-xs">
         INSTRUMENTAL
@@ -31,8 +32,8 @@ export function LyricsInstrumentalView({
       <h4 className="font-pixel text-title sm:text-title font-bold text-[var(--color-dark)] mb-1">
         This track is an instrumental
       </h4>
-      <p className="font-pixel text-caption text-[var(--color-text-muted)] max-w-xs">
-        No lyrics needed — just enjoy the melody ✨
+      <p className="font-pixel text-caption text-[var(--color-text-muted)] max-w-xs inline-flex items-center justify-center gap-1">
+        No lyrics needed — just enjoy the melody <SparkleIcon size={14} className="text-[var(--color-vibrant)] shrink-0" />
       </p>
       {editMode && (
         <button
@@ -130,9 +131,9 @@ export function LyricsPlainView({
             <button
               onClick={handleConvertTimestamps}
               disabled={isConverting}
-              className="font-pixel text-caption px-4 py-2 rounded-full border-2 border-[var(--color-dark)] bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-50"
+              className="font-pixel text-caption px-4 py-2 rounded-full border-2 border-[var(--color-dark)] bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
             >
-              {isConverting ? 'CONVERTING...' : '⚡ Convert timestamps'}
+              {isConverting ? 'CONVERTING...' : (<><BoltIcon size={13} /> Convert timestamps</>)}
             </button>
           )}
           <button
@@ -191,7 +192,7 @@ export function LyricsNotFoundView({
         <MomentSticker
           moment="lyricsMissing"
           size={64}
-          fallback={<div className="text-heading text-[var(--color-dark)]">ʕ•́ᴥ•̀ʔっ</div>}
+          fallback={<div className="text-[var(--color-dark)]"><MusicNoteIcon size={28} /></div>}
         />
         <span className="font-pixel text-caption text-[var(--color-text-muted)] font-bold">
           No lyrics found for this track
@@ -253,7 +254,7 @@ export function LyricsErrorView({
         <MomentSticker
           moment="lyricsNap"
           size={64}
-          fallback={<div className="text-heading text-[var(--color-dark)]">(ᴗ˳ᴗ) zzZ</div>}
+          fallback={<div className="text-heading text-[var(--color-dark)] font-pixel font-bold">zzZ</div>}
         />
         <span className="font-pixel text-body text-[var(--color-dark)] font-bold">
           Lyrics are taking a nap

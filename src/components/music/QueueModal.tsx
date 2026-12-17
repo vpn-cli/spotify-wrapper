@@ -18,6 +18,9 @@ import {
   ChevronDownIcon,
   PlayIcon,
   PlusIcon,
+  ClockIcon,
+  FlowerIcon,
+  GripIcon,
   ChevronRightIcon,
 } from './icons';
 import { StickerIcon } from './StickerIcon';
@@ -329,7 +332,7 @@ function QueueModalContent({
                 : 'text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-[var(--color-muted)]/40'
             }`}
           >
-            <span className="text-caption">🕒</span> Recently Played ({recentTracks.length})
+            <ClockIcon size={14} /> Recently Played ({recentTracks.length})
           </button>
         </div>
 
@@ -435,8 +438,8 @@ function QueueModalContent({
                   size={64}
                   className="mb-2"
                   fallback={
-                    <div className="w-12 h-12 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-title mb-2 animate-bounce">
-                      🎵
+                    <div className="w-12 h-12 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-[var(--color-vibrant)] mb-2 animate-bounce">
+                      <MusicNoteIcon size={22} />
                     </div>
                   }
                 />
@@ -450,8 +453,8 @@ function QueueModalContent({
                   size={64}
                   className="mb-2"
                   fallback={
-                    <div className="w-16 h-16 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-heading mb-2 shadow-inner">
-                      🌸
+                    <div className="w-16 h-16 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-[var(--color-vibrant)] mb-2 shadow-inner">
+                      <FlowerIcon size={28} />
                     </div>
                   }
                 />
@@ -537,10 +540,10 @@ function QueueModalContent({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <span
-                          className="cursor-grab active:cursor-grabbing hover:opacity-100 p-0.5 font-bold text-body select-none transition-opacity"
+                          className="cursor-grab active:cursor-grabbing hover:opacity-100 p-0.5 font-bold text-body select-none transition-opacity inline-flex items-center"
                           title="Drag to reorder"
                         >
-                          ⋮⋮
+                          <GripIcon size={16} />
                         </span>
                         <span className="font-pixel text-caption font-bold w-7 text-center text-[var(--color-dark)]">
                           {idx + 1}
@@ -677,8 +680,8 @@ function QueueModalContent({
               </div>
             ) : filteredRecent.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="w-16 h-16 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-heading mb-2 shadow-inner">
-                  🕰️
+                <div className="w-16 h-16 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] mb-2 shadow-inner">
+                  <ClockIcon size={28} />
                 </div>
                 <h3 className="font-pixel text-body font-bold text-[var(--color-dark)]">
                   {searchFilter ? 'No Matches Found' : 'No History Yet'}

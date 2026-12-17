@@ -3,6 +3,7 @@ import { MorphArtwork } from './motion/MorphArtwork';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchAlbumDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
+import { MusicNoteIcon } from './icons';
 
 interface AlbumCardProps {
   album: any;
@@ -50,8 +51,8 @@ export function AlbumCard({
           {coverUrl ? (
             <img src={coverUrl} alt="" className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] font-bold text-caption flex items-center justify-center">
-              ♪
+            <div className="w-full h-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] flex items-center justify-center">
+              <MusicNoteIcon size={20} />
             </div>
           )}
         </MorphArtwork>

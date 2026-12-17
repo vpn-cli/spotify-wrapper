@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useCallback } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useSpotifySession, useTrackSavedStatus, useSpotifyMutations } from "@/hooks/useSpotify";
 import { getSharedPositionMs } from "../playback/playbackClock";
+import { ArrowUpRightIcon } from "../icons";
 import {
   togglePlayGlobal,
   nextTrackGlobal,
@@ -251,7 +252,7 @@ export function WidgetPlayer() {
                 onClick={expandToFull}
                 className="mw-btn app-region-no-drag inline-flex items-center gap-2 rounded-full bg-[var(--color-vibrant)] px-4 py-1.5 font-pixel text-body font-bold text-[var(--on-vibrant)] shadow-sm hover:scale-105 active:scale-95 transition-all cursor-pointer"
               >
-                <span className="text-meta">↗</span>
+                <ArrowUpRightIcon size={14} />
                 <span>Open Full App</span>
               </button>
             </div>

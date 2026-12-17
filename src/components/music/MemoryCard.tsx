@@ -1,7 +1,7 @@
 import React from 'react';
 import { Memory } from '@/store/useMemoriesStore';
 import { StickerIcon } from './StickerIcon';
-import { PlayIcon } from './icons';
+import { PlayIcon, MusicNoteIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import {
@@ -270,8 +270,8 @@ export function MemoryCard({
           const artwork = coverImage ? (
             <img src={coverImage} alt="" className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-[var(--color-dark)] font-bold text-caption">
-              ♪
+            <div className="w-full h-full flex items-center justify-center text-[var(--color-dark)]">
+              <MusicNoteIcon size={18} />
             </div>
           );
 

@@ -10,6 +10,7 @@ import SpotifyPlayerUI from "./SpotifyPlayerUI";
 import { useMusicView } from "./hooks/useMusicView";
 import { WidgetPlayer } from "./widget/WidgetPlayer";
 import { useMusicWorldMemories } from "./hooks/useMusicWorldMemories";
+import { MusicNoteIcon } from "./icons";
 
 export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   useMusicWorldMemories();
@@ -25,9 +26,8 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
     delay: string;
     duration: string;
     color: string;
-    size: string;
+    sizePx: number;
     rotation: string;
-    symbol: string;
   }
   const [notes, setNotes] = useState<FloatingNote[]>([]);
 
@@ -40,9 +40,8 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
       delay: `${Math.random() * 5}s`,
       duration: `${10 + Math.random() * 20}s`,
       color: ['var(--color-vibrant)', 'var(--color-muted)', 'var(--color-dark)', 'var(--color-vibrant)', 'var(--color-muted)'][Math.floor(Math.random() * 5)],
-      size: `${1 + Math.random() * 3}rem`,
+      sizePx: Math.round(16 + Math.random() * 32),
       rotation: `${Math.random() * 60 - 30}deg`, // slight tilt
-      symbol: ['♪', '♫', '♬', '♩', '♭', '♮', '♯'][Math.floor(Math.random() * 7)]
     }));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Generate ambient music notes on mount
     setNotes(generatedNotes);
@@ -99,18 +98,17 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
         {visibleNotes.map((note) => (
           <div 
             key={note.id}
-            className="absolute animate-float font-pixel opacity-40 drop-shadow-md select-none pointer-events-none"
+            className="absolute animate-float opacity-40 drop-shadow-md select-none pointer-events-none"
             style={{
               top: note.top,
               left: note.left,
               animationDelay: note.delay,
               animationDuration: note.duration,
               color: note.color,
-              fontSize: note.size,
               rotate: note.rotation,
             }}
           >
-            {note.symbol}
+            <MusicNoteIcon size={note.sizePx} />
           </div>
         ))}
       </div>

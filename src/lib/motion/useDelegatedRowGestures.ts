@@ -28,7 +28,7 @@ export function useDelegatedRowGestures(): void {
 
     let swipe: {
       row: HTMLElement;
-      inner: HTMLElement | null;
+      targets: HTMLElement[];
       startX: number;
       startY: number;
       rowWidth: number;
@@ -54,14 +54,26 @@ export function useDelegatedRowGestures(): void {
 
     const resetSwipe = () => {
       if (!swipe) return;
-      delete swipe.row.dataset.swiping;
-      const icon = swipe.row.querySelector(".mw-row-swipe-icon");
-      icon?.remove();
-      if (swipe.inner) {
-        swipe.inner.style.transition = "";
-        swipe.inner.style.transform = "";
-      }
+      const currentSwipe = swipe;
       swipe = null;
+      delete currentSwipe.row.dataset.swiping;
+      const icon = currentSwipe.row.querySelector(".mw-row-swipe-icon");
+      icon?.remove();
+      const shouldSpring = currentSwipe.locked === "horizontal";
+      for (const el of currentSwipe.targets) {
+        if (shouldSpring) {
+          el.classList.add("mw-row-spring-back");
+          el.style.transform = "";
+          const cleanup = () => {
+            el.classList.remove("mw-row-spring-back");
+          };
+          el.addEventListener("transitionend", cleanup, { once: true });
+          setTimeout(cleanup, 220);
+        } else {
+          el.style.transition = "";
+          el.style.transform = "";
+        }
+      }
     };
 
     const onTouchStart = (e: TouchEvent) => {
@@ -76,9 +88,13 @@ export function useDelegatedRowGestures(): void {
       const vw = window.innerWidth || 390;
       if (touch.clientX < 24 || touch.clientX > vw - 24) return;
 
+      const targets = Array.from(row.children).filter(
+        (el): el is HTMLElement => el instanceof HTMLElement && !el.classList.contains("mw-row-swipe-icon")
+      );
+
       swipe = {
         row,
-        inner: row.querySelector<HTMLElement>(".mw-row"),
+        targets,
         startX: touch.clientX,
         startY: touch.clientY,
         rowWidth: row.getBoundingClientRect().width || 360,
@@ -102,8 +118,8 @@ export function useDelegatedRowGestures(): void {
         if (dx > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           swipe.locked = "horizontal";
           clearLongPress();
-          if (swipe.inner) {
-            swipe.inner.style.transition = "none";
+          for (const el of swipe.targets) {
+            el.classList.remove("mw-row-spring-back");
           }
         } else if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           swipe.locked = "vertical";
@@ -130,8 +146,8 @@ export function useDelegatedRowGestures(): void {
             swipe.row.prepend(badge);
           }
         }
-        if (swipe.inner) {
-          swipe.inner.style.transform = `translate3d(${clamped}px, 0, 0)`;
+        for (const el of swipe.targets) {
+          el.style.transform = `translate3d(${clamped}px, 0, 0)`;
         }
       }
     };

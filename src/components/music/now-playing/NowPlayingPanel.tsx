@@ -33,7 +33,7 @@ import { ProgressBar, ProgressBarHandle } from './ProgressBar';
 import { PlaybackControls } from './PlaybackControls';
 import { VolumeButton } from './VolumeButton';
 import { QueuePanel } from './QueuePanel';
-import { ChevronDownIcon, MusicNoteIcon } from '../icons';
+import { ChevronDownIcon, MusicNoteIcon, QuoteIcon } from '../icons';
 import { TrackActionsMenu } from '../TrackActionsMenu';
 import { LikeButton } from '../LikeButton';
 import { VinylRecord } from './VinylRecord';
@@ -718,7 +718,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     title="Toggle Lyrics"
                     aria-label="Toggle Lyrics"
                   >
-                    {showLyrics ? <ChevronDownIcon size={12} /> : <span>❝</span>} Lyrics
+                    {showLyrics ? <ChevronDownIcon size={12} /> : <QuoteIcon size={12} />} Lyrics
                   </button>
                 )}
                 <button

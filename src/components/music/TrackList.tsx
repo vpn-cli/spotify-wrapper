@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TrackRow } from './TrackRow';
+import { GripIcon } from './icons';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 
 interface TrackListProps {
@@ -71,7 +72,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
         >
           {onReorder && (
             <div className="px-1 text-[var(--color-muted)] hover:text-[var(--color-muted)] cursor-grab active:cursor-grabbing opacity-50 group-hover:opacity-100 shrink-0">
-              ⠿
+              <GripIcon size={16} />
             </div>
           )}
           <div className="flex-1 min-w-0">

@@ -4,7 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { attachEstimatedWordTimings, detectLyrics } from '@/lib/lyrics';
 import { LyricsData, setCachedLyrics } from './useLyrics';
 import { ResponsiveSheet, type ResponsiveSheetHeaderProps } from '@/components/ui/ResponsiveSheet';
-import { CloseIcon } from '../icons';
+import { CloseIcon, EditIcon, InfoIcon, WarningIcon, CheckIcon } from '../icons';
 
 export interface AddLyricsModalProps {
   isOpen: boolean;
@@ -38,7 +38,7 @@ export function AddLyricsModal({
     <div className="flex items-center justify-between gap-2">
       <div className="min-w-0">
         <Title className="font-pixel text-body font-bold text-[var(--color-dark)] flex items-center gap-2">
-          <span>✍</span> ADD LYRICS (EDIT MODE)
+          <EditIcon size={16} /> ADD LYRICS (EDIT MODE)
         </Title>
         <p className="font-pixel text-caption text-[var(--color-text-muted)] truncate mt-0.5">
           {trackName} — {artistName}
@@ -204,7 +204,7 @@ function AddLyricsBody({
       {manualLyricsInput.trim() && (
         <div className="font-pixel text-caption px-3 py-2 rounded-xl bg-[var(--color-light)] border-2 border-[var(--color-dark)] text-[var(--color-dark)] flex items-center justify-between gap-2">
           <span className="font-bold flex items-center gap-1.5 truncate">
-            <span className="text-[var(--color-vibrant)]">ℹ</span>
+            <span className="text-[var(--color-vibrant)] inline-flex items-center"><InfoIcon size={14} /></span>
             {detection.previewText}
           </span>
           {detection.isValid && detection.type !== 'plain' && (
@@ -217,7 +217,7 @@ function AddLyricsBody({
 
       {detection.validationError && manualLyricsInput.trim() && (
         <div className="font-pixel text-caption text-amber-900 bg-amber-100 border border-amber-300 p-2.5 rounded-xl">
-          ⚠ {detection.validationError}
+          <span className="inline-flex items-center gap-1"><WarningIcon size={14} /> {detection.validationError}</span>
           <br />
           Saving will preserve this text as plain lyrics.
         </div>
@@ -274,9 +274,9 @@ function AddLyricsBody({
             type="button"
             onClick={() => handleSaveManualLyrics({ forcePlain: false })}
             disabled={isSavingLyrics}
-            className="font-pixel text-caption px-5 py-2 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50"
+            className="font-pixel text-caption px-5 py-2 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 inline-flex items-center gap-1.5"
           >
-            {isSavingLyrics ? 'SAVING...' : '✓ SAVE LYRICS'}
+            {isSavingLyrics ? 'SAVING...' : (<><CheckIcon size={14} /> SAVE LYRICS</>)}
           </button>
         </div>
       </div>

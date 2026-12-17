@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { ArrowDownIcon } from "../icons";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -74,8 +75,8 @@ export const InstallAppButton = React.memo(function InstallAppButton() {
       aria-label="Install app"
       title="Install Music World as Desktop App"
     >
-      <span className="text-[var(--color-vibrant)] group-hover:text-[var(--on-vibrant)] transition-colors leading-none text-caption font-bold">
-        ↓
+      <span className="text-[var(--color-vibrant)] group-hover:text-[var(--on-vibrant)] transition-colors leading-none inline-flex items-center">
+        <ArrowDownIcon size={12} />
       </span>
       <span className="font-pixel text-caption font-bold tracking-wider uppercase transition-colors">
         Install app

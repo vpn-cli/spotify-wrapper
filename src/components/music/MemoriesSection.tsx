@@ -3,7 +3,7 @@ import { useMemoriesStore } from '@/store/useMemoriesStore';
 import { useQueries } from '@tanstack/react-query';
 import { proxyFetch } from '@/lib/spotifyClient';
 import { SectionHeader } from './SectionHeader';
-import { WarningIcon, CloseIcon } from './icons';
+import { WarningIcon, CloseIcon, JournalIcon } from './icons';
 import { MemoryCard } from './MemoryCard';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 import { getMemoryDecor, MemoryDecor } from './memoryDecor';
@@ -124,7 +124,7 @@ export function MemoriesSection({
           }
         />
         <div className="flex flex-col items-center justify-center flex-1 opacity-80 min-h-[200px]">
-          <div className="text-display mb-4">📓</div>
+          <div className="mb-4 text-[var(--color-dark)]"><JournalIcon size={40} /></div>
           <div className="text-[var(--color-dark)] font-pixel text-caption font-bold text-center">NO MEMORIES YET</div>
           <div className="text-[var(--color-dark)] font-pixel text-caption mt-2 text-center max-w-[240px] font-medium">
             Save a song, artist, or playlist here when it means something special to you.

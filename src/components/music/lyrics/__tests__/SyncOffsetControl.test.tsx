@@ -190,7 +190,7 @@ describe('Lyrics Sync Offset Subsystem', () => {
       const secretInput = screen.getByPlaceholderText('Enter admin secret...');
       fireEvent.change(secretInput, { target: { value: 'my-admin-key' } });
 
-      fireEvent.click(screen.getByText('✓ SAVE'));
+      fireEvent.click(screen.getByRole('button', { name: /SAVE/i }));
 
       await waitFor(() => {
         expect(fetchMock).toHaveBeenCalledWith('/api/lyrics', {

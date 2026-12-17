@@ -12,7 +12,7 @@ import { AddLyricsModal } from './AddLyricsModal';
 import { SyncOffsetControl } from './SyncOffsetControl';
 import { useOverlayLayer } from '@/context/OverlayStackContext';
 import { trapTabWithinContainer } from '@/lib/focusTrap';
-import { CloseIcon, ChevronDownIcon } from '../icons';
+import { CloseIcon, ChevronDownIcon, QuoteIcon } from '../icons';
 
 export interface LyricsTrackDisplay {
   name?: string;
@@ -336,7 +336,7 @@ export const LyricsView = React.memo(
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 sm:p-4 shrink-0 border-b-2 border-[var(--color-muted)] bg-[var(--color-light)]/50">
           <span className="font-pixel text-body font-bold text-[var(--color-dark)] flex items-center gap-2">
-            <span className="text-[var(--color-vibrant)] text-title">❝</span> Lyrics
+            <span className="text-[var(--color-vibrant)] inline-flex items-center"><QuoteIcon size={18} /></span> Lyrics
           </span>
           <div className="flex items-center gap-2 flex-wrap">
             {editMode && isSynced && (

@@ -91,21 +91,21 @@ describe('Snoopy Stickers & StickerIcon', () => {
     const cardImg = cardRender.container.querySelector('img');
     expect(cardImg?.getAttribute('src')).toBe('/hampter/hello_kitty_pin.png');
 
-    // ContinueListening restores heart
+    // ContinueListening restores heart SVG
     const heartRender = render(<FallbackStickerIcon name="continueListening" size={48} />);
-    expect(heartRender.container.textContent).toContain('♥');
+    expect(heartRender.container.querySelector('svg')).not.toBeNull();
 
-    // RecentlyPlayed restores clock symbol
+    // RecentlyPlayed restores clock SVG
     const recentRender = render(<FallbackStickerIcon name="recentlyPlayed" size={48} />);
-    expect(recentRender.container.textContent).toContain('◷');
+    expect(recentRender.container.querySelector('svg')).not.toBeNull();
 
-    // QueueTab restores ribbon
+    // QueueTab restores flower SVG
     const tabRender = render(<FallbackStickerIcon name="queueTab" size={28} />);
-    expect(tabRender.container.textContent).toContain('🎀');
+    expect(tabRender.container.querySelector('svg')).not.toBeNull();
 
-    // QueueModal restores ribbon
+    // QueueModal restores flower SVG
     const modalRender = render(<FallbackStickerIcon name="queueModal" size={48} />);
-    expect(modalRender.container.textContent).toContain('🎀');
+    expect(modalRender.container.querySelector('svg')).not.toBeNull();
 
     // ProgressThumb restores hello_kitty_pin at 40px whatever size is passed
     const thumbRender = render(<FallbackStickerIcon name="progressThumb" size={28} />);

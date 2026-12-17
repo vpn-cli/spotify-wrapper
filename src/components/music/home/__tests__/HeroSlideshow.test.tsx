@@ -63,7 +63,7 @@ describe('HeroSlideshow render', () => {
   it('renders hero content and backdrop', () => {
     render(<HeroSlideshow {...mockProps} />);
     expect(screen.getByText("GOOD EVENING")).toBeDefined();
-    expect(screen.getByText("Let's listen together ♡")).toBeDefined();
+    expect(screen.getByText(/Let's listen together/)).toBeDefined();
   });
 });
 

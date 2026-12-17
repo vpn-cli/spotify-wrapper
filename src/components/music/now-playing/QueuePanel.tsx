@@ -5,7 +5,7 @@ import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice';
 import { formatTime } from '../playback/playbackHelpers';
-import { ChevronRightIcon, MusicNoteIcon, CloseIcon, PlusIcon } from '../icons';
+import { ChevronRightIcon, MusicNoteIcon, CloseIcon, PlusIcon, ClockIcon, ExpandIcon, FlowerIcon } from '../icons';
 import { StickerIcon } from '../StickerIcon';
 import { MomentSticker } from '../MomentSticker';
 
@@ -128,7 +128,7 @@ export const QueuePanel = memo(function QueuePanel({
                 : 'text-[var(--color-dark)] hover:text-[var(--color-dark)]'
               }`}
           >
-            <span>🕒</span> Recent
+            <ClockIcon size={12} /> Recent
           </button>
         </div>
         <StickerIcon name="queueTab" size={28} className="mx-2 object-contain select-none shrink-0" />
@@ -136,8 +136,8 @@ export const QueuePanel = memo(function QueuePanel({
 
       {/* Header with Title and Clear / Expand */}
       <div className="flex items-center justify-between mb-1.5 shrink-0 px-1">
-        <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wide">
-          {rightPanelTab === 'queue' ? '+ Up Next' : '🕒 Recently Played'}
+        <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wide inline-flex items-center gap-1">
+          {rightPanelTab === 'queue' ? '+ Up Next' : (<><ClockIcon size={12} /> Recently Played</>)}
         </span>
         <div className="flex items-center gap-2">
           {rightPanelTab === 'queue' && upcomingQueue.length > 0 && (
@@ -153,7 +153,7 @@ export const QueuePanel = memo(function QueuePanel({
             className="kitty-interactive-btn font-pixel text-meta min-h-[28px] text-[var(--color-dark)] hover:text-[var(--on-vibrant)] bg-white hover:bg-[var(--color-vibrant)] border border-[var(--color-muted)] px-2.5 py-1 rounded-full flex items-center gap-1 shadow-xs font-bold"
             title="Open large pop-up screen to tune queue & history"
           >
-            <span>⤢</span> Expand
+            <ExpandIcon size={12} /> Expand
           </button>
         </div>
       </div>
@@ -167,7 +167,7 @@ export const QueuePanel = memo(function QueuePanel({
                 moment="queueEmpty"
                 size={64}
                 className="mb-1"
-                fallback={<div className="text-title mb-1">🌸</div>}
+                fallback={<div className="mb-1 text-[var(--color-vibrant)]"><FlowerIcon size={24} /></div>}
               />
               <div className="text-[var(--color-dark)] font-pixel text-meta font-bold">QUEUE IS EMPTY</div>
               <p className="text-[var(--color-dark)] font-pixel text-caption mt-0.5 font-medium">
@@ -289,7 +289,7 @@ export const QueuePanel = memo(function QueuePanel({
           )
         ) : recentTracks.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-32 text-center px-2 py-4">
-            <div className="text-title mb-1">🕒</div>
+            <div className="mb-1 text-[var(--color-dark)]"><ClockIcon size={22} /></div>
             <div className="text-[var(--color-dark)] font-pixel text-caption font-bold">NO RECENT TRACKS</div>
             <p className="text-[var(--color-dark)] font-pixel text-caption mt-0.5 font-medium">
               Play some tunes to see them here

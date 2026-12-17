@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { WarningIcon, CloseIcon, ChevronLeftIcon } from "../icons";
+import { WarningIcon, CloseIcon, ChevronLeftIcon, KeyIcon } from "../icons";
 import { redirectToSpotifyAuth, logoutSpotify } from "@/lib/spotifyAuth";
 import { HEADER_TITLE } from "../textConfig";
 import { SpotifyRestingBanner } from "../SpotifyRestingBanner";
@@ -104,7 +104,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
           )}
 
           <div className="bg-white/95 rounded-3xl border-2 border-[var(--color-muted)] shadow-[0_18px_45px_var(--color-muted)] shadow-opacity-20 p-8 flex flex-col items-center gap-4 max-w-sm text-center w-full">
-            <div className="text-display animate-bounce">🔑</div>
+            <div className="animate-bounce text-[var(--color-vibrant)]"><KeyIcon size={36} /></div>
             <h3 className="font-pixel text-title font-bold text-[var(--color-dark)] leading-snug">SESSION EXPIRED</h3>
             <p className="font-pixel text-caption text-[var(--color-dark)] leading-relaxed">
               Your music is still playing! But the controls need a fresh login to keep working.
