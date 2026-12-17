@@ -1292,6 +1292,7 @@ test.describe('Phase 8c Phone Review Checks', () => {
       });
     });
     await page.goto('/');
+    await waitForHydration(page);
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(450);
@@ -1299,9 +1300,15 @@ test.describe('Phase 8c Phone Review Checks', () => {
 
     const heroCard = contentCol.locator('[data-testid="home-hero-card"]');
     await expect(heroCard).toBeVisible();
-    const heroBox = await heroCard.boundingBox();
-    const sectionHeader = contentCol.locator('header').first();
-    const headerBox = await sectionHeader.boundingBox();
+    // Both boxes from one frame: read separately, the content column's scrollbar (8px) could
+    // appear between the reads while Home is still filling in.
+    const { heroBox, headerBox } = await contentCol.evaluate((col) => {
+      const box = (el: Element | null) => {
+        const r = el!.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      };
+      return { heroBox: box(col.querySelector('[data-testid="home-hero-card"]')), headerBox: box(col.querySelector('header')) };
+    });
     expect(Math.abs(heroBox!.x - headerBox!.x)).toBeLessThanOrEqual(1.5);
     expect(Math.abs((heroBox!.x + heroBox!.width) - (headerBox!.x + headerBox!.width))).toBeLessThanOrEqual(1.5);
 
