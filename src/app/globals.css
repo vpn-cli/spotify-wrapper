@@ -87,6 +87,7 @@
   --text-mobile-sm: 0.875rem;   /* 14px */
   --text-mobile-base: 1rem;     /* 16px */
   --text-mobile-lg: 1.125rem;   /* 18px */
+  --text-mobile-label: 0.9375rem; /* 15px: back labels */
   --text-mobile-xl: 1.375rem;   /* 22px */
   --text-mobile-2xl: 1.75rem;   /* 28px */
 
@@ -94,8 +95,21 @@
   --space-2: 0.5rem;  /* 8px */
   --space-3: 0.75rem; /* 12px */
   --space-4: 1rem;    /* 16px */
+  --space-5: 1.25rem; /* 20px */
   --space-6: 1.5rem;  /* 24px */
   --space-8: 2rem;    /* 32px */
+
+  /* Mobile density (8c.3, below lg) */
+  --mobile-page-top: var(--space-2);              /* content column top padding */
+  --mobile-section-gap: var(--space-5);           /* between sections */
+  --mobile-section-header-gap: var(--space-2);    /* section header to its content */
+  --mobile-detail-actions-gap: var(--space-1);    /* detail action row to the first song */
+  --mobile-row-height: 4rem;                      /* song rows (64px) */
+  /* Detail cover: 42% of the width, at most 160px. On short screens the artwork
+     shrinks first so three whole rows still fit above the mini player: 620px is
+     the app header, mini player and nav, the header text and actions at their
+     tallest (2-line title, description), and three rows. */
+  --mobile-detail-cover: min(42vw, 160px, calc(100svh - 620px));
 }
 
 @media (min-width: 1280px) {
@@ -129,7 +143,7 @@ html {
 @media (max-width: 1023px) {
   .mw-list-row-cv {
     content-visibility: auto;
-    contain-intrinsic-size: auto 68px;
+    contain-intrinsic-size: auto var(--mobile-row-height);
   }
 }
 .font-dot { font-family: 'DotGothic16', monospace; letter-spacing: 0.04em; }

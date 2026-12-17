@@ -70,14 +70,14 @@ export function PlaylistHeader({
       : playlist.items?.items?.length ?? tracks.length);
 
   const coverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
+  // The page already says it is a playlist, so no type word.
   const mobileMetaParts = [
-    'Playlist',
     isRestricted ? (trackCount ? formatCount(trackCount, 'song') : 'Tracks unavailable') : formatCount(trackCount, 'song'),
     durationText || null,
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col shrink-0 px-0 lg:p-4 pb-2">
+    <div className="flex flex-col shrink-0 px-0 lg:p-4">
       {isMobile ? (
         <MobileDetailHeader
           backLabel="Back to Playlists"

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeftIcon, HeartIcon, MusicNoteIcon, PersonIcon, PlayIcon, ShuffleIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { CushionCover } from './CushionShape';
@@ -60,6 +60,18 @@ export function MobileDetailHeader({
 }: MobileDetailHeaderProps) {
   const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
   const [descExpanded, setDescExpanded] = useState(false);
+  const [descOverflows, setDescOverflows] = useState(false);
+  const descRef = useRef<HTMLParagraphElement>(null);
+
+  // "more" shows only when the 2-line clamp actually hides text.
+  useLayoutEffect(() => {
+    const el = descRef.current;
+    if (!el || descExpanded) return;
+    setDescOverflows(el.scrollHeight > el.clientHeight + 1);
+  }, [description, descExpanded]);
+
+  // One meta line: the owner (or artist) joins the counts.
+  const meta = [subtitle, metaLine].filter(Boolean).join(' · ');
 
   const coverShapeClass = isRoundCover ? 'rounded-full' : 'rounded-[var(--radius-card)]';
   const coverContent = coverSlot ? (
@@ -73,14 +85,14 @@ export function MobileDetailHeader({
   );
 
   return (
-    <div data-testid="detail-header" className="flex flex-col shrink-0 px-0 pb-3">
-      {/* Back row (44px) */}
-      <div className="mb-2 shrink-0 flex items-center">
+    <div data-testid="detail-header" className="flex flex-col shrink-0 px-0 pb-[var(--mobile-detail-actions-gap)]">
+      {/* Back row: 40px tall, 44px touch area */}
+      <div className="h-10 shrink-0 flex items-center">
         <button
           ref={backButtonRef}
           type="button"
           onClick={handleBackClick}
-          className="text-[var(--text-mobile-sm)] text-[var(--color-dark)] cursor-pointer font-pixel font-semibold tracking-wide flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1"
+          className="-my-0.5 text-[length:var(--text-mobile-label)] text-[var(--color-dark)] cursor-pointer font-pixel font-medium! flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1"
           aria-label={backAriaLabel ?? backLabel}
         >
           <ChevronLeftIcon size={18} />
@@ -88,15 +100,15 @@ export function MobileDetailHeader({
         </button>
       </div>
 
-      {/* Centered cover (~50% screen width). Artists stay round; everything else gets the PR-24 cushion,
+      {/* Centered cover (--mobile-detail-cover: ~42% of the width, at most 160px, smaller on short screens). Artists stay round; everything else gets the PR-24 cushion,
           with its shadow as a drop-shadow on this wrapper so it follows the shape. */}
       <div className="flex flex-col items-center">
         <div
           data-testid="detail-cover"
           className={
             isRoundCover
-              ? `w-[50vw] max-w-[210px] aspect-square ${coverShapeClass} overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]`
-              : 'w-[50vw] max-w-[210px] aspect-square min-h-0 shrink-0 mw-cushion-shadow'
+              ? `w-[var(--mobile-detail-cover)] aspect-square ${coverShapeClass} overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]`
+              : 'w-[var(--mobile-detail-cover)] aspect-square min-h-0 shrink-0 mw-cushion-shadow'
           }
         >
           <MorphArtwork
@@ -115,46 +127,41 @@ export function MobileDetailHeader({
 
         {/* Title (22px bold, up to 2 lines) */}
         <h1
-          className="mt-4 w-full text-center font-pixel text-[length:var(--text-mobile-xl)] font-bold text-[var(--color-dark)] line-clamp-2 leading-tight"
+          className="mt-3 w-full text-center font-pixel text-[length:var(--text-mobile-xl)] font-bold! text-[var(--color-dark)] line-clamp-2 leading-[1.2]"
           title={title}
         >
           {title}
         </h1>
 
-        {/* Under title: artist or owner (14px secondary) */}
-        {subtitle && (
-          <div className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-medium text-[var(--color-text-muted)] truncate">
-            {subtitle}
+        {/* Meta line: owner or artist · counts (14px, 500, secondary) */}
+        {meta && (
+          <div data-testid="detail-meta" className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-medium! leading-snug text-[var(--color-text-muted)] truncate">
+            {meta}
           </div>
         )}
 
-        {/* Meta line */}
-        {metaLine && (
-          <div className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-medium text-[var(--color-text-muted)]">
-            {metaLine}
-          </div>
-        )}
-
-        {/* Description (14px, at most 3 lines with "more") */}
+        {/* Description (14px, 400, at most 2 lines with "more") */}
         {description && (
-          <div className="mt-2 w-full text-center">
+          <div data-testid="detail-description" className="mt-1 w-full text-center">
             {descriptionIsHtml ? (
               <p
-                className={`font-pixel text-[length:var(--text-mobile-sm)] text-[var(--color-text-muted)] leading-relaxed ${
-                  descExpanded ? '' : 'line-clamp-3'
+                ref={descRef}
+                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal! text-[var(--color-text-muted)] leading-snug ${
+                  descExpanded ? '' : 'line-clamp-2'
                 }`}
                 dangerouslySetInnerHTML={{ __html: description }}
               />
             ) : (
               <p
-                className={`font-pixel text-[length:var(--text-mobile-sm)] text-[var(--color-text-muted)] leading-relaxed ${
-                  descExpanded ? '' : 'line-clamp-3'
+                ref={descRef}
+                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal! text-[var(--color-text-muted)] leading-snug ${
+                  descExpanded ? '' : 'line-clamp-2'
                 }`}
               >
                 {description}
               </p>
             )}
-            {description.length > 90 && (
+            {(descOverflows || descExpanded) && (
               <button
                 type="button"
                 onClick={() => setDescExpanded((v) => !v)}
@@ -167,7 +174,7 @@ export function MobileDetailHeader({
         )}
 
         {/* Action row: secondary actions left, Shuffle + Play right */}
-        <div className="w-full flex items-center justify-between gap-3 mt-4">
+        <div className="w-full flex items-center justify-between gap-3 mt-3">
           <div className="flex items-center gap-2">
             {onToggleSave && (
               <button

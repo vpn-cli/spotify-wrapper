@@ -227,7 +227,7 @@ export function VibesSection({
             morphEntityId={selectedVibe.id}
             coverSlot={<PlaylistCover images={selectedVibeCoverUrls} size={200} />}
             title={selectedVibe.label}
-            metaLine={`Vibe · ${selectedVibe.artists.length} ${selectedVibe.artists.length === 1 ? 'artist' : 'artists'} · ${selectedVibe.tracks.length} ${selectedVibe.tracks.length === 1 ? 'song' : 'songs'}`}
+            metaLine={`${selectedVibe.artists.length} ${selectedVibe.artists.length === 1 ? 'artist' : 'artists'} · ${selectedVibe.tracks.length} ${selectedVibe.tracks.length === 1 ? 'song' : 'songs'}`}
             onPlay={() => selectedVibe.tracks.length > 0 && onPlayTracks(selectedVibe.tracks.map(t => t.uri), selectedVibe.tracks)}
             playDisabled={selectedVibe.tracks.length === 0}
             playAriaLabel="Play vibe"

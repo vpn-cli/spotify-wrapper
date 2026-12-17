@@ -27,7 +27,8 @@ export function ArtistHeader({
   if (isMobile) {
     const followers = artist.followers?.total ? `${artist.followers.total.toLocaleString()} followers` : null;
     const genres = artist.genres?.slice(0, 2).join(', ') || null;
-    const metaParts = ['Artist', followers, genres].filter(Boolean);
+    // The round photo and the page say it is an artist, so no type word.
+    const metaParts = [followers, genres].filter(Boolean);
     return (
       <MobileDetailHeader
         backLabel="Back"

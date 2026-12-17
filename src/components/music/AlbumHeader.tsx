@@ -31,11 +31,8 @@ export function AlbumHeader({
 
   const releaseYear = album.release_date ? album.release_date.substring(0, 4) : '';
   const artistName = album.artists?.map((a: any) => a.name).join(', ') || '';
-  const albumTypeLabel = album.album_type
-    ? album.album_type.charAt(0).toUpperCase() + album.album_type.slice(1)
-    : 'Album';
+  // Mobile meta: artist · year · songs. The page already says it is an album, so no type word.
   const metaParts = [
-    albumTypeLabel,
     releaseYear || null,
     formatCount(album.total_tracks || 0, 'song'),
   ].filter(Boolean);
