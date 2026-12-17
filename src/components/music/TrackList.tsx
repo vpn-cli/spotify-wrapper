@@ -33,7 +33,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0 lg:gap-1">
       {tracks.map((t, i) => (
         <StaggerItem key={`${t.id || t.uri || 'track'}-${i}`} index={i} enabled={staggerEntrance && shouldStagger}>
         <div

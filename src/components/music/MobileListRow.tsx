@@ -139,7 +139,7 @@ export const MobileListRow = React.memo(function MobileListRow({
       ref={rowRef}
       data-testid="mobile-list-row"
       data-base-ui-swipe-ignore={onAddToQueue ? "" : undefined}
-      className={`mw-row group relative w-full h-[68px] min-h-[64px] max-h-[72px] overflow-x-clip rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] flex items-center gap-1.5 px-0 bg-transparent !border-0 text-left shrink-0 ${className}`}
+      className={`mw-row group relative w-full h-[var(--mobile-row-height)] overflow-x-clip rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] flex items-center gap-1.5 px-0 bg-transparent !border-0 text-left shrink-0 ${className}`}
     >
       {onClick ? (
         <button
