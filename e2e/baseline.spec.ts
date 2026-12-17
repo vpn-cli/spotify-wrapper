@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
 
@@ -194,6 +195,7 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await waitForImages(page);
 
     await expect(page).toHaveScreenshot('desktop-home.png', {
+      stylePath: path.join(__dirname, 'screenshot.css'),
       mask: [
         page.locator('.mw-content-column section').first(),
         nowPlayingPanel.locator('.aspect-square'),
