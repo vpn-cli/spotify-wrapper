@@ -15,7 +15,7 @@ export async function GET(request: Request) {
 
   // We can cache aggressively in Next.js using Response headers
   try {
-    const imageRes = await fetch(url);
+    const imageRes = await fetch(new URL(url, request.url));
     if (!imageRes.ok) throw new Error('Failed to fetch image');
     const arrayBuffer = await imageRes.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);

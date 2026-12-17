@@ -46,4 +46,18 @@ describe('/api/album-palette', () => {
     );
     expect(errorSpy).not.toHaveBeenCalled();
   });
+
+  it('fetches a same-origin relative image path from the request origin', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 } as Response);
+    global.fetch = fetchMock;
+
+    const req = new Request(
+      `http://127.0.0.1:3000/api/album-palette?url=${encodeURIComponent('/soundscape_ref/finalui.png')}`
+    );
+    await GET(req);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toBe('http://127.0.0.1:3000/soundscape_ref/finalui.png');
+  });
 });
