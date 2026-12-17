@@ -2,7 +2,7 @@
 
 > **For the coding agent.** Read this file and `UI_STRUCTURE.md` before every phase.
 > Do **only** the phase you are asked to do, then stop and report.
-> **v24:** adds **rule 20, the browser loop**: after each task, Claude Code tests in a real browser, compares the result with the target, and fixes and repeats until it matches. v23 added the UI skills (rule 19).
+> **v25:** adds my answers to the 8c.1 report: the exact cushion path, the frame decision, a security fix for the palette route, the PR-keep hydration fix, a green full suite, and plan corrections (hallmark verbs, harness names). Also new: Phase 8c.2. v24 added the browser loop.
 
 ---
 
@@ -53,7 +53,7 @@
     - **Install these four skills at user level** (`-g`, not committed to the repo). Read each `SKILL.md` and any scripts before you install it, because they are third-party code.
       - `web-design-guidelines` (vercel-labs/agent-skills): audits UI code against the Web Interface Guidelines and reports file:line findings.
       - `react-best-practices` (vercel-labs/agent-skills): React and Next.js performance rules.
-      - `hallmark` (nutlope/hallmark): **use only `hallmark audit`** (a punch list, no edits) and `hallmark study` (reading a reference screenshot). **Never** use its default build verb or `hallmark redesign` on this app.
+      - `hallmark` (nutlope/hallmark): **use only `hallmark audit`** (a punch list, no edits). The installed version has no `study` verb. **Never** use its default build verb or `hallmark redesign` on this app.
       - `frontend-design` (anthropics/skills): use it only for new elements (the Snoopy menu, the Now Playing layout, the More morph), inside the app's existing style.
     - **Not used:** `stageshow`. It builds fake product UI for landing pages and docs demos, not app screens. It may be useful later for a demo of the app.
     - **When to use them:**
@@ -1194,7 +1194,8 @@ Do this after the 8c review fixes (search, screenshots, small fixes).
 **Checks first:** write PR-24 and show it red.
 
 1. **One shape definition.**
-   - Make one closed path of **smooth cubic Bézier curves** (not a polyline) in 0–1 units: a cushion, with corners about as round as `--radius-card` at 200px and the middle of each side bulging outward by about 3% of the side length. It must stay clearly different from a circle.
+   - **The exact shape (v25, this replaces the earlier numbers):** the superellipse `|x|^2.9 + |y|^2.9 = 1` that I chose from the comparison sketch. As 4 cubic Bézier curves in 0–1 units (at most 0.6% off the true curve):
+     `M1,0.5 C1,0.883 0.883,1 0.5,1 C0.117,1 0,0.883 0,0.5 C0,0.117 0.117,0 0.5,0 C0.883,0 1,0.117 1,0.5 Z`
    - Put it in one place, for example a `CushionShape` component or a CSS custom property, so every use is the same.
 2. **Apply it to:**
    - the big cover in the detail header (playlist, album, vibe)
@@ -1218,6 +1219,45 @@ Do this after the 8c review fixes (search, screenshots, small fixes).
 - **Doesn't have it:** the artist photo stays round, the row thumbnails and the More tiles are unchanged, and PR-keep stays green.
 - **Baselines:** new element screenshots of the cushion cover on iphone and pixel (approved as new baselines).
 - **Performance:** traces c and d are within ±3% of 8c, and the morph has no extra dropped frames.
+
+---
+
+## Phase 8c.1 results and Phase 8c.2 (fixes before 8d)
+
+**8c.1 results (Claude Code):**
+- **PR-24:** green on iphone and pixel. `clip-path: url(#mw-cushion)` was kept (it renders crisp edges on both engines).
+- **Clip cost:** the clip costs nothing. The frame's `vector-effect: non-scaling-stroke` costs about +11% on trace c.
+- **Fixed in 8c.1:** the detail cover stretched to 195×200 (fixed with `min-h-0`), and the mock search ignored `artist:` filters (fixed).
+- **Found:** 21 Phase 1 `baseline.spec` mobile screenshots are out of date since 8c, and the phase4 "iOS zoom guard" and phase5a "back navigation" tests fail on 3 projects. Phase 8c left the full suite red, because the hook runs only `@phone-review` (a rule 12 gap).
+- **Found:** the album-palette route fetches **any absolute URL** it receives. The app is public through a tunnel, so that's a server-side request forgery risk.
+- **Found:** on WebKit, the flying cover passes behind the Home hero card during the morph (since 8c).
+- **Found:** artist page headings ("FEATURED TRACKS", "ALBUMS") are uppercase pink with different indentation.
+- **Blocked:** the live test needs `http://127.0.0.1:3001/api/spotify/callback` in the Spotify dashboard and my sign-in.
+
+**Phase 8c.2 — do all of these before 8d, in this order:**
+1. **Palette route security.**
+   - The route may fetch only: same-origin relative paths, and HTTPS image URLs whose host is on an allowlist of Spotify image hosts. Find the hosts the app really uses (for example `i.scdn.co`, `mosaic.scdn.co`, `image-cdn-*.spotifycdn.com`), and list them in the report.
+   - Reject everything else with 400. That includes other hosts, `http:`, IP addresses, `localhost` and redirects to a host that isn't allowed.
+   - Add a timeout, a size limit and an `image/*` content-type check.
+   - Vitest cases for each rejection, red then green.
+2. **PR-keep flake (approved check change).** `loadMobile` waits until the app has hydrated (for example a `data-hydrated` attribute set in a root effect) before any screenshot. Also find why the volume input gets a hydration warning, and fix it in the app if it's an app problem.
+3. **Cushion frame.**
+   - First try a frame with **no stroke**: a pink layer clipped by the same cushion shape behind the cover, with the cover 1px smaller and clipped by the same shape, so a ring of about 1px shows.
+   - **If trace c is within +3% of 8c (e56e831),** keep it.
+   - **If not,** use a fixed stroke width (approved, 0.9–1.1px is OK).
+   - Update PR-24 to the method you keep (approved).
+4. **Exact shape:** use the path in Phase 8c.1 task 1. Make a new comparison sheet against my sketch, and update the PR-24 baselines (approved).
+5. **Home cards:** removing the rectangular card border below `lg` is approved.
+6. **Full suite green (rule 12).**
+   - **The 21 stale `baseline.spec` mobile screenshots:** look at each old/new pair (rule 18). Update a baseline only if every difference comes from an intended 8b–8c.1 change, and list any that don't.
+   - **"iOS zoom guard" and "back navigation":** these are probably real regressions. Fix the app first: for example, an input below 16px makes iOS zoom when it gets focus, so check the header search after the PR-13 placeholder fix. Change a test only if it's wrong, and tell me why.
+   - **From now on, the full Playwright suite must be green at the end of every phase.** Add it to the pre-push hook if the hook stays under about 6 minutes; otherwise run it at the end of each phase and report it.
+7. **Morph layer (WebKit):** the flying cover must stay above every page element during the morph. Use the z-index scale, add a test, and check it on both engines.
+8. **Artist page headings:** the same title-case section heading component as the other pages, with the same indentation.
+9. **Harness:** commit the dropped-frames morph scenario and a `nowPlayingOpen` control trace into `e2e/perf/`, with one command to run them. Rule 13's `measure-detailed.mjs` and the `nowPlayingOpen` control were never committed.
+10. **Live test.** After I add the callback URL, open a **visible** browser at `http://127.0.0.1:3001` and let me sign in there myself. Never ask for or type my password. Then do the live search, queue and playback checks in that session.
+
+**Verify (8c.2):** the full suite is green, PR-keep is stable (run it 10 times on iphone), and traces b, c and d are measured against e56e831 (1 warm-up + 5 runs, median and lowest run). Push through the hook. Then stop and report.
 
 ---
 
