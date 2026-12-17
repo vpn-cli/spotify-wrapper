@@ -82,6 +82,9 @@ npx playwright test e2e/baseline.spec.ts --project=desktop  # e2e: starts its ow
   Spotify. Don't copy it for anything live.
 - The iPhone profile defaults to WebKit. The driver forces Chromium so only one browser install
   is needed.
+- Next's "N" dev-indicator badge shows in the bottom-left corner on `.next-run` builds and covers
+  the More drawer's Logout button. `next.config.ts` hides it only for `.next-e2e`. Don't click
+  that corner, and don't mistake the badge for app UI.
 - `text=More` matches more than one element. Scope selectors to the bottom nav: `nav >> text=More`.
 - **Already failing, not your change:** as of 2026-12-17, `desktop: Home with docked panel` in
   `e2e/baseline.spec.ts` fails by 49,034 px (4%) even with no other server running. Its stored
