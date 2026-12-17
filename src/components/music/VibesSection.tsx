@@ -296,7 +296,7 @@ export function VibesSection({
         <div className="flex flex-col gap-6">
           {selectedVibe.artists.length > 0 && (
             <section>
-              <h3 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-3 px-1">Vibe Artists</h3>
+              <h3 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] mb-3 px-1">Vibe Artists</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {selectedVibe.artists.map((artist, idx) => (
                   <MediaRow 
@@ -335,7 +335,7 @@ export function VibesSection({
 
           {selectedVibe.tracks.length > 0 && (
             <section>
-              <h3 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-3 px-1">Vibe Tracks</h3>
+              <h3 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] mb-3 px-1">Vibe Tracks</h3>
               <TrackList 
                 tracks={selectedVibe.tracks} 
                 onPlayTrack={(uri, contextUri, trackObj) => {
