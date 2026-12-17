@@ -182,9 +182,11 @@ export function SheetLoadingShell({
 
   const handleSurfaceClickCapture = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
+      // Only while the shell slides in: once settled, a tap at the trigger point is a real tap.
+      if (isSettledOpen) return;
       swallowRepeatTriggerTap(e, tapOriginRef.current, openedAtRef.current);
     },
-    []
+    [isSettledOpen]
   );
 
   const handleSurfaceAnimationEnd = useCallback(

@@ -124,9 +124,12 @@ export function ResponsiveSheetImpl({
     onClose: () => onOpenChangeRef.current(false),
   });
 
+  // A repeat tap can only land on something that slid under the finger while the sheet opens.
+  // Once it has settled open, a tap at the trigger point is a real tap (e.g. Cancel).
   const handlePopupClickCapture = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    if (isSettledOpen) return;
     swallowRepeatTriggerTap(e, tapOriginRef.current, openedAtWallRef.current);
-  }, []);
+  }, [isSettledOpen]);
 
   const shouldCancelOpenChange = useCallback(
     (nextOpen: boolean, reason: string, event: Event) => {

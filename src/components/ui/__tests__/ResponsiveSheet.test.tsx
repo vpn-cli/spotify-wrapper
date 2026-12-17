@@ -504,4 +504,69 @@ describe("ResponsiveSheet, useRetainedValue, and OverlayStackContext", () => {
       unmount();
     }
   });
+
+  it("does not ignore a tap at the trigger point once the loaded Drawer/Dialog has settled open (a real tap, e.g. Cancel)", async () => {
+    await preloadResponsiveSheet();
+
+    for (const isDesktop of [false, true]) {
+      mockMatchMedia(isDesktop);
+      const onOpenChange = vi.fn();
+
+      function InertProbe() {
+        const isAppShellInert = useIsAppShellInert();
+        return <div data-testid={`settled-${isDesktop}`} inert={isAppShellInert ? true : undefined} />;
+      }
+
+      function SettledSheetHarness() {
+        const [open, setOpen] = useState(false);
+        return (
+          <OverlayStackProvider>
+            <InertProbe />
+            <button
+              data-testid={`settled-trigger-${isDesktop}`}
+              ref={(el) => {
+                if (el) {
+                  el.getBoundingClientRect = () =>
+                    ({ left: 330, top: 780, right: 400, bottom: 830, width: 70, height: 50, x: 330, y: 780, toJSON: () => {} } as DOMRect);
+                }
+              }}
+              onClick={() => setOpen(true)}
+            >
+              Open
+            </button>
+            <ResponsiveSheet
+              open={open}
+              onOpenChange={(next) => {
+                setOpen(next);
+                onOpenChange(next);
+              }}
+              title={isDesktop ? "Settled Dialog" : "Settled Drawer"}
+              closeButtonAriaLabel="Close menu"
+            >
+              <p>Body</p>
+            </ResponsiveSheet>
+          </OverlayStackProvider>
+        );
+      }
+
+      const { unmount } = render(<SettledSheetHarness />);
+      const trigger = screen.getByTestId(`settled-trigger-${isDesktop}`);
+      trigger.focus();
+      fireEvent.pointerDown(trigger, { clientX: 365, clientY: 805 });
+      fireEvent.click(trigger, { detail: 1, clientX: 365, clientY: 805 });
+      await screen.findByRole("dialog", { name: isDesktop ? "Settled Dialog" : "Settled Drawer" });
+      // Settled open: the app shell turns inert only after the opening transition ends.
+      await waitFor(() => {
+        expect(screen.getByTestId(`settled-${isDesktop}`).hasAttribute("inert")).toBe(true);
+      });
+      onOpenChange.mockClear();
+
+      // Still inside the 500 ms repeat-tap window, at the trigger point: a real tap closes.
+      const close = screen.getByLabelText("Close menu");
+      fireEvent.pointerDown(close, { clientX: 365, clientY: 805 });
+      fireEvent.click(close, { detail: 1, clientX: 365, clientY: 805 });
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      unmount();
+    }
+  });
 });
