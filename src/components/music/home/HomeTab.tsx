@@ -22,6 +22,7 @@ import { formatCount } from "@/lib/plural";
 import { pickImage } from "@/lib/spotify/images";
 import { formatTime } from "../playback/playbackHelpers";
 import { PlaylistCover } from "../PlaylistCover";
+import { CushionCover } from "../CushionShape";
 
 export interface HomeTabProps {
   token?: string | null;
@@ -154,6 +155,15 @@ export const HomeTab = React.memo(function HomeTab({
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
+            const homeCover = (
+              <PlaylistCover
+                images={playlist.images}
+                playlistId={playlist.id}
+                size={isMobile ? 156 : 180}
+                className="w-full h-full"
+                fallbackIcon={<MusicNoteIcon size={28} className="text-[var(--color-muted)]" />}
+              />
+            );
             return (
             <StaggerItem
               key={`${playlist.id || 'playlist'}-${idx}`}
@@ -172,22 +182,20 @@ export const HomeTab = React.memo(function HomeTab({
                 if (!consumeContinueClick(playlist.id)) return;
                 onOpenPlaylist(playlist.id, e.currentTarget);
               }}
-              className="w-[156px] lg:w-[180px] shrink-0 group overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-bg)]/95 lg:border lg:border-[var(--color-muted)]/30 text-left mw-card"
+              className="w-[156px] lg:w-[180px] shrink-0 group overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-bg)]/95 lg:border lg:border-[var(--color-muted)]/30 text-left mw-card max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible"
             >
-              <div className="relative aspect-square w-full overflow-hidden rounded-[var(--radius-card)]">
+              <div className="relative aspect-square w-full lg:overflow-hidden lg:rounded-[var(--radius-card)]">
                 <MorphArtwork
                   kind="playlist"
                   entityId={playlist.id}
                   morphId={morphId}
-                  className="w-full h-full overflow-hidden bg-[var(--color-light)]"
+                  className={isMobile ? "w-full h-full" : "w-full h-full overflow-hidden bg-[var(--color-light)]"}
                 >
-                  <PlaylistCover
-                    images={playlist.images}
-                    playlistId={playlist.id}
-                    size={isMobile ? 156 : 180}
-                    className="w-full h-full"
-                    fallbackIcon={<MusicNoteIcon size={28} className="text-[var(--color-muted)]" />}
-                  />
+                  {isMobile ? (
+                    <CushionCover className="bg-[var(--color-light)]">{homeCover}</CushionCover>
+                  ) : (
+                    homeCover
+                  )}
                 </MorphArtwork>
                 <div className="absolute bottom-1 right-1 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center pointer-events-none">
                   <div className="w-10 h-10 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-md flex items-center justify-center">

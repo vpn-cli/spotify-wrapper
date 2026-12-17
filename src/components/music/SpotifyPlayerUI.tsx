@@ -55,6 +55,7 @@ import {
   useOverlayActions,
 } from "@/context/OverlayStackContext";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+import { CushionClipDefs } from "./CushionShape";
 
 function TabLoadingSkeleton() {
   return (
@@ -462,6 +463,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   return (
     <>
+      <CushionClipDefs />
       <PaletteBackground currentTrack={currentTrack} effectiveQueue={effectiveQueue} queueIndex={queueIndex} />
 
       <div className="relative z-(--z-content) flex flex-col h-full w-full flex-1 min-h-0">
