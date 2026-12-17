@@ -15,6 +15,7 @@
 /.next/
 /.next-e2e/
 /.next-run/
+/.next-perf/
 /out/
 
 # production
