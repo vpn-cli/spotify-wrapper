@@ -432,28 +432,106 @@ async function handleReq(
 
       if (pathString === 'search') {
         console.info('[Spotify Proxy] Mock served:', pathString);
+        const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+        const types = (url.searchParams.get('type') || 'track')
+          .split(',')
+          .map((s) => s.trim());
+
+        const seenAlbums = new Map<string, any>();
+        for (const t of tracksFixture as any[]) {
+          if (t?.album?.id && !seenAlbums.has(t.album.id)) {
+            seenAlbums.set(t.album.id, {
+              ...t.album,
+              album_type: 'album',
+              release_date: '1997-05-21',
+              total_tracks: (tracksFixture as any[]).filter((x) => x?.album?.id === t.album.id).length,
+              artists: t.artists || [],
+            });
+          }
+        }
+        const albumsList = Array.from(seenAlbums.values());
+
+        const matchedTracks = types.includes('track')
+          ? (tracksFixture as any[]).filter(
+              (t) =>
+                !q ||
+                t.name?.toLowerCase().includes(q) ||
+                t.album?.name?.toLowerCase().includes(q) ||
+                t.artists?.some((a: any) => a.name?.toLowerCase().includes(q)),
+            )
+          : [];
+        const matchedArtists = types.includes('artist')
+          ? (artistsFixture as any[]).filter(
+              (a) => !q || a.name?.toLowerCase().includes(q),
+            )
+          : [];
+        const matchedAlbums = types.includes('album')
+          ? albumsList.filter(
+              (al) =>
+                !q ||
+                al.name?.toLowerCase().includes(q) ||
+                al.artists?.some((a: any) => a.name?.toLowerCase().includes(q)),
+            )
+          : [];
+        const matchedPlaylists = types.includes('playlist')
+          ? (playlistsFixture as any[]).filter(
+              (p) => !q || p.name?.toLowerCase().includes(q),
+            )
+          : [];
+
         return NextResponse.json({
-          tracks: { items: [], total: 0, limit: 20, offset: 0 },
+          tracks: { items: matchedTracks, total: matchedTracks.length, limit: 10, offset: 0 },
+          artists: { items: matchedArtists, total: matchedArtists.length, limit: 10, offset: 0 },
+          albums: { items: matchedAlbums, total: matchedAlbums.length, limit: 10, offset: 0 },
+          playlists: { items: matchedPlaylists, total: matchedPlaylists.length, limit: 10, offset: 0 },
         });
       }
 
       if (pathString.startsWith('albums/') && pathString.endsWith('/tracks')) {
         console.info('[Spotify Proxy] Mock served:', pathString);
-        return NextResponse.json({ items: [], total: 0, limit: 50, offset: 0 });
+        const albumId = pathString.slice('albums/'.length, -'/tracks'.length);
+        const matched = (tracksFixture as any[]).filter((t) => t?.album?.id === albumId);
+        const items = matched.length > 0 ? matched : (tracksFixture as any[]).slice(0, 5);
+        return NextResponse.json({ items, total: items.length, limit: 50, offset: 0 });
       }
 
       if (pathString.startsWith('albums/')) {
         console.info('[Spotify Proxy] Mock served:', pathString);
+        const albumId = pathString.slice('albums/'.length);
+        const matched = (tracksFixture as any[]).filter((t) => t?.album?.id === albumId);
+        const first = matched[0] || (tracksFixture as any[])[0];
+        const albumTracks = matched.length > 0 ? matched : (tracksFixture as any[]).slice(0, 5);
         return NextResponse.json({
-          id: null,
-          name: '',
-          tracks: { items: [], total: 0, limit: 50, offset: 0 },
+          id: first?.album?.id || albumId,
+          name: first?.album?.name || 'OK Computer',
+          uri: first?.album?.uri || `spotify:album:${albumId}`,
+          album_type: 'album',
+          release_date: '1997-05-21',
+          total_tracks: albumTracks.length,
+          artists: first?.artists || [],
+          images: first?.album?.images || [],
+          tracks: { items: albumTracks, total: albumTracks.length, limit: 50, offset: 0 },
         });
       }
 
       if (pathString.startsWith('artists/') && pathString.endsWith('/albums')) {
         console.info('[Spotify Proxy] Mock served:', pathString);
-        return NextResponse.json({ items: [], total: 0, limit: 10, offset: 0 });
+        const artistId = pathString.slice('artists/'.length, -'/albums'.length);
+        const seenAlbums = new Map<string, any>();
+        for (const t of tracksFixture as any[]) {
+          const hasArtist = t?.artists?.some((a: any) => a.id === artistId);
+          if (hasArtist && t?.album?.id && !seenAlbums.has(t.album.id)) {
+            seenAlbums.set(t.album.id, {
+              ...t.album,
+              album_group: 'album',
+              album_type: 'album',
+              release_date: '1997-05-21',
+              artists: t.artists || [],
+            });
+          }
+        }
+        const items = Array.from(seenAlbums.values());
+        return NextResponse.json({ items, total: items.length, limit: 10, offset: 0 });
       }
 
       if (pathString.startsWith('artists/')) {

@@ -273,8 +273,21 @@ class SpotifyMockState {
           uri: 'spotify:artist:artist_mock_1',
           images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
         },
-      ];
+      ].filter((a) => !query || a.name.toLowerCase().includes(query));
       result.artists = paginate(matched, offset, safeLimit, 'https://api.spotify.com/v1/search');
+    }
+
+    if (types.includes('album')) {
+      const seen = new Map<string, any>();
+      for (const t of this.tracks) {
+        if (t.album && !seen.has(t.album.id)) {
+          seen.set(t.album.id, { ...t.album, album_type: 'album', artists: t.artists });
+        }
+      }
+      const matched = Array.from(seen.values()).filter(
+        (al) => !query || al.name.toLowerCase().includes(query) || al.artists?.some((a: any) => a.name.toLowerCase().includes(query))
+      );
+      result.albums = paginate(matched, offset, safeLimit, 'https://api.spotify.com/v1/search');
     }
 
     return result;
