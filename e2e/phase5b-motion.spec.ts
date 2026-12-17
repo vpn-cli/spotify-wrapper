@@ -228,6 +228,24 @@ test.describe('Phase 5b: View Transitions, Morphs, Indicators & Stagger', () => 
     await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
   });
 
+  test('iphone-reduced: the ambient orbs and floating notes do not animate', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'iphone-reduced', 'Reduced motion verification');
+    await loadMobileApp(page);
+    // 8c.4 task 1: endless decorative motion must stop under reduced motion (rule 6).
+    const running = await page.evaluate(() => {
+      const layer = document.querySelector('[data-testid="music-world"] > div[aria-hidden="true"]');
+      if (!layer) return null;
+      return document
+        .getAnimations()
+        .filter((a) => a.playState === 'running')
+        .map((a) => (a.effect as KeyframeEffect | null)?.target)
+        .filter((t): t is Element => !!t && layer.contains(t))
+        .map((t) => `${t.tagName.toLowerCase()}.${String(t.className).split(' ').find((c) => c.startsWith('animate-')) ?? ''}`);
+    });
+    expect(running, 'missing the ambient layer').not.toBeNull();
+    expect(running, 'ambient animations still running under reduced motion').toEqual([]);
+  });
+
   test('Check 2: 0 dropped taps on WebKit while a card-to-detail morph runs', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'iphone', 'WebKit mobile tap recovery probe');
     await loadMobileApp(page);

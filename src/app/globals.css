@@ -254,6 +254,13 @@ html.custom-cursor-active * {
 .mw-ambient-paused .animate-pulse {
   animation-play-state: paused !important;
 }
+/* Reduced motion (rule 6): the ambient orbs and notes stay still. */
+@media (prefers-reduced-motion: reduce) {
+  .mw-ambient .animate-float,
+  .mw-ambient .animate-pulse {
+    animation: none;
+  }
+}
 
 /* Interactive Controls & Micro-Interactions */
 .kitty-interactive-btn,

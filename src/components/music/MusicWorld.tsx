@@ -62,7 +62,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
       {/* Background Ambience */}
       <div
         aria-hidden="true"
-        className={`absolute inset-0 pointer-events-none z-0 ${
+        className={`mw-ambient absolute inset-0 pointer-events-none z-0 ${
           isAmbientPaused ? "mw-ambient-paused" : ""
         }`}
       >
