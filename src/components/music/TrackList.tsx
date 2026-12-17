@@ -72,7 +72,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
           className={`${dragOverIndex === i ? (draggedIndex !== null && draggedIndex < i ? 'border-b-[var(--color-vibrant)] border-b-2' : 'border-t-[var(--color-vibrant)] border-t-2') : ''} ${draggedIndex === i ? 'opacity-50' : 'opacity-100'} transition-all flex items-center group`}
         >
           {onReorder && (
-            <div className="px-1 text-[var(--color-muted)] hover:text-[var(--color-muted)] cursor-grab active:cursor-grabbing opacity-50 group-hover:opacity-100 shrink-0">
+            <div className="hidden lg:block px-1 text-[var(--color-muted)] hover:text-[var(--color-muted)] cursor-grab active:cursor-grabbing opacity-50 group-hover:opacity-100 shrink-0">
               <GripIcon size={16} />
             </div>
           )}
