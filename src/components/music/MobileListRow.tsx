@@ -137,7 +137,7 @@ export const MobileListRow = React.memo(function MobileListRow({
       ref={rowRef}
       data-testid="mobile-list-row"
       data-base-ui-swipe-ignore={onAddToQueue ? "" : undefined}
-      className={`mw-list-row-cv group relative w-full h-[68px] min-h-[64px] max-h-[72px] overflow-hidden rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] ${className}`}
+      className={`group relative w-full h-[68px] min-h-[64px] max-h-[72px] overflow-hidden rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] ${className}`}
     >
       {onAddToQueue && (
         <div

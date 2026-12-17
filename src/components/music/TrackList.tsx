@@ -20,6 +20,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const shouldStagger = useFirstMountStagger(staggerEntrance ? tracks.length : 0);
+  const rowClassName = tracks.length > 20 ? 'mw-list-row-cv' : '';
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-20 text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING...</div>;
@@ -74,7 +75,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <TrackRow index={i} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={onAddToPlaylist} onRemoveFromPlaylist={onRemoveFromPlaylist} onAddMemory={onAddMemory} variant={variant} />
+            <TrackRow index={i} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={onAddToPlaylist} onRemoveFromPlaylist={onRemoveFromPlaylist} onAddMemory={onAddMemory} variant={variant} className={rowClassName} />
           </div>
         </div>
         </StaggerItem>

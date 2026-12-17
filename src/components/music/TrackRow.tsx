@@ -16,6 +16,7 @@ export interface TrackRowProps {
   onRemoveFromPlaylist?: (uri: string) => void;
   onAddMemory?: (track: any) => void;
   variant?: 'default' | 'compact';
+  className?: string;
 }
 
 export const TrackRow = React.memo(function TrackRow({
@@ -27,6 +28,7 @@ export const TrackRow = React.memo(function TrackRow({
   onRemoveFromPlaylist,
   onAddMemory,
   variant = 'default',
+  className = '',
 }: TrackRowProps) {
   const isCompact = variant === 'compact';
   const imageSize = isCompact ? 36 : 48;
@@ -49,6 +51,7 @@ export const TrackRow = React.memo(function TrackRow({
         onClick={() => onPlay(track.uri, undefined, track)}
         onAddToQueue={onAddToQueue && !isFree ? () => onAddToQueue(track) : undefined}
         onAddToPlaylist={onAddToPlaylist ? () => onAddToPlaylist(track.uri) : undefined}
+        className={className}
         onLongPress={
           hasActions
             ? () => {
