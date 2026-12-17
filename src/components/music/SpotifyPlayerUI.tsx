@@ -586,7 +586,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
             {activeTab === 'search' && (
               <div className="flex flex-col h-full">
                 <SearchResults
-                  query={debouncedSearch} onPlayTrack={playTrack} onAddToQueue={handleAddToQueue}
+                  query={debouncedSearch} isPending={globalSearch.trim() !== debouncedSearch.trim()} onPlayTrack={playTrack} onAddToQueue={handleAddToQueue}
                   onAddToPlaylist={handleAddToPlaylist} onClickPlaylist={openPlaylist} onClickAlbum={openAlbum}
                   onClickArtist={openArtist} onAddMemory={handleAddMemory}
                 />

@@ -9,6 +9,8 @@ import { MomentSticker } from './MomentSticker';
 
 interface SearchResultsProps {
   query: string;
+  /** True while the typed text differs from `query` (the debounce has not fired yet). */
+  isPending?: boolean;
   onPlayTrack: (uri: string, contextUri?: string, trackObj?: any) => void;
   onAddToQueue?: (track: any) => void;
   onAddToPlaylist?: (uri: string) => void;
@@ -19,8 +21,9 @@ interface SearchResultsProps {
   onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
 }
 
-export const SearchResults = React.memo(function SearchResults({ query, onPlayTrack, onPlayPlaylist, onAddToQueue, onAddToPlaylist, onClickPlaylist, onClickAlbum, onClickArtist, onAddMemory }: SearchResultsProps) {
-  const { data, isLoading, isError, hasNextPage, fetchNextPage, isFetchingNextPage } = useSearch(query);
+export const SearchResults = React.memo(function SearchResults({ query, isPending = false, onPlayTrack, onPlayPlaylist, onAddToQueue, onAddToPlaylist, onClickPlaylist, onClickAlbum, onClickArtist, onAddMemory }: SearchResultsProps) {
+  const { data, isLoading, isError, isPlaceholderData, hasNextPage, fetchNextPage, isFetchingNextPage } = useSearch(query);
+  const isBusy = isPending || isPlaceholderData;
   const { data: libraryPlaylists = [] } = usePlaylists({ enabled: true });
 
   const trimmedQuery = query.trim();
@@ -100,7 +103,7 @@ export const SearchResults = React.memo(function SearchResults({ query, onPlayTr
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" data-testid="search-results" aria-busy={isBusy}>
       {tracks.length > 0 && (
         <div className="flex flex-col gap-1">
           <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Tracks</h4>

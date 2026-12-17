@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { searchSpotify } from '@/lib/spotify/search';
 import { useSpotifySession } from './useSpotify';
 
@@ -40,5 +40,8 @@ export function useSearch(query: string, types: ('track' | 'artist' | 'album' | 
     },
     enabled: isAuthenticated && !!query.trim(),
     staleTime: 5 * 60 * 1000,
+    // Keep the last results on screen while the next query loads, so the list is never
+    // swapped for the loading view under a tap (8c.4 task 1, F1).
+    placeholderData: keepPreviousData,
   });
 }
