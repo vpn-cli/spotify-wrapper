@@ -7,6 +7,8 @@ import { MusicNoteIcon } from './icons';
 export interface PlaylistCoverProps {
   /** Array of Spotify image objects or image URL strings */
   images?: Array<SpotifyImage | string> | null;
+  /** Optional playlist tracks to derive Rule C album-cover mosaic */
+  tracks?: any[] | null;
   /** Size in pixels (e.g. 40, 56) */
   size?: number;
   /** Additional class names */
@@ -16,14 +18,14 @@ export interface PlaylistCoverProps {
 }
 
 /**
- * Renders a playlist cover:
- * - 2x2 grid of the first four images when there are 4 or more entries.
- *   Each grid cell uses pickImage at half the size.
- * - Single image via pickImage when there are 1 to 3 images.
- * - Fallback icon when no images or URLs exist.
+ * Renders a playlist cover (Rule C):
+ * - When tracks are provided: 2x2 mosaic of first 4 distinct album covers if >= 4 distinct albums;
+ *   otherwise the first album cover (or fallback to playlist images).
+ * - When only images are provided: 2x2 grid if >= 4 images, else single image.
  */
 export const PlaylistCover = React.memo(function PlaylistCover({
   images,
+  tracks,
   size = 40,
   className = '',
   fallbackIcon,
@@ -31,13 +33,36 @@ export const PlaylistCover = React.memo(function PlaylistCover({
   const [failedIndices, setFailedIndices] = useState<Record<number, boolean>>({});
   const [singleFailed, setSingleFailed] = useState(false);
 
+  const ruleCImages = React.useMemo(() => {
+    if (!tracks || tracks.length === 0) return null;
+    const seenAlbums = new Set<string>();
+    const covers: string[] = [];
+    for (const item of tracks) {
+      const t = item?.track || item;
+      const album = t?.album;
+      const url = pickImage(album?.images, size);
+      if (!url) continue;
+      const key = album?.id || album?.uri || album?.name || url;
+      if (seenAlbums.has(key)) continue;
+      seenAlbums.add(key);
+      covers.push(url);
+      if (covers.length === 4) break;
+    }
+    if (covers.length >= 4) return covers;
+    if (covers.length > 0) return [covers[0]];
+    return null;
+  }, [tracks, size]);
+
+  const effectiveImages = ruleCImages ?? images;
+
   // 1. Collage: 4 or more images
-  if (images && images.length >= 4) {
+  if (effectiveImages && effectiveImages.length >= 4) {
     const halfSize = Math.max(1, Math.floor(size / 2));
-    const firstFour = images.slice(0, 4);
+    const firstFour = effectiveImages.slice(0, 4);
 
     return (
       <div
+        data-testid="playlist-cover"
         className={`w-full h-full grid grid-cols-2 grid-rows-2 bg-[var(--color-muted)]/20 ${className}`}
         style={{ width: `${size}px`, height: `${size}px` }}
       >
@@ -87,26 +112,32 @@ export const PlaylistCover = React.memo(function PlaylistCover({
   }
 
   // 2. Single image via pickImage
-  const singleUrl = pickImage(images, size);
+  const singleUrl = pickImage(effectiveImages, size);
   if (singleUrl && !singleFailed) {
     return (
-      <img
-        src={singleUrl}
-        alt=""
-        width={size}
-        height={size}
-        loading="lazy"
-        decoding="async"
-        onError={() => setSingleFailed(true)}
+      <div
+        data-testid="playlist-cover"
         style={{ width: `${size}px`, height: `${size}px` }}
-        className={`w-full h-full object-cover ${className}`}
-      />
+        className={`w-full h-full overflow-hidden ${className}`}
+      >
+        <img
+          src={singleUrl}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          onError={() => setSingleFailed(true)}
+          className="w-full h-full object-cover"
+        />
+      </div>
     );
   }
 
   // 3. Fallback
   return (
     <div
+      data-testid="playlist-cover"
       style={{ width: `${size}px`, height: `${size}px` }}
       className={`w-full h-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] font-bold flex items-center justify-center text-body ${className}`}
     >

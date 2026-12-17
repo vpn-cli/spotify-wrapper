@@ -1,6 +1,7 @@
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useToastStore } from '@/store/toastStore';
 import { getSharedPositionMs } from '@/components/music/playback/playbackClock';
+import { formatCount } from '@/lib/plural';
 import {
   isValidContextUri,
   resolveQueueTrack,
@@ -138,6 +139,79 @@ export async function queueTrackWithUndo(
       const idx = pendingEntries.findIndex((e) => e.id === entry.id);
       if (idx !== -1) pendingEntries.splice(idx, 1);
       await sendQueueEntry(entry, false);
+    },
+  });
+}
+
+export async function queueTracksBatchWithUndo(
+  tracks: any[],
+  contextUri?: string,
+  targetDevice?: string | null
+): Promise<void> {
+  ensureLifecycleListeners();
+  const validContext = isValidContextUri(contextUri) ? contextUri : undefined;
+  const entries: PendingQueueEntry[] = [];
+  for (const t of tracks) {
+    const resolved = resolveQueueTrack(t, validContext);
+    if (!resolved) continue;
+    entries.push({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      uri: resolved.uri,
+      track: resolved.track,
+      contextUri: validContext,
+      deviceId: targetDevice,
+      sent: false,
+    });
+  }
+  if (entries.length === 0) return;
+
+  await flushPendingQueue(false);
+
+  const store = useSpotifyPlayerStore.getState();
+  for (const entry of entries) {
+    store.addToQueue(entry.track, validContext);
+  }
+
+  const removeAll = () => {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      removeStoreEntry(entries[i]);
+    }
+  };
+
+  const message = `Added ${formatCount(entries.length, 'song')} to queue`;
+
+  if (shouldSendImmediately()) {
+    for (const entry of entries) {
+      const ok = await sendQueueEntry(entry, false);
+      if (!ok) {
+        removeAll();
+        return;
+      }
+    }
+    useToastStore.getState().showToast({
+      message,
+      onUndo: removeAll,
+    });
+    return;
+  }
+
+  pendingEntries.push(...entries);
+
+  useToastStore.getState().showToast({
+    message,
+    onUndo: () => {
+      for (const entry of entries) {
+        const idx = pendingEntries.findIndex((e) => e.id === entry.id);
+        if (idx !== -1) pendingEntries.splice(idx, 1);
+      }
+      removeAll();
+    },
+    onCommit: async () => {
+      for (const entry of entries) {
+        const idx = pendingEntries.findIndex((e) => e.id === entry.id);
+        if (idx !== -1) pendingEntries.splice(idx, 1);
+        await sendQueueEntry(entry, false);
+      }
     },
   });
 }

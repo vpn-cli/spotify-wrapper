@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { ChevronLeftIcon, MusicNoteIcon, PlayIcon, ShuffleIcon, EditIcon, TrashIcon } from './icons';
+import { ChevronLeftIcon, MusicNoteIcon, PlayIcon, ShuffleIcon, EditIcon, TrashIcon, QueueIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { ResponsiveSheet, preloadResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 import { formatCount } from '@/lib/plural';
 import { MobileDetailHeader } from './MobileDetailHeader';
+import { PlaylistCover } from './PlaylistCover';
+import { queueTracksBatchWithUndo } from '@/lib/spotify/deferredQueue';
+import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
 interface PlaylistHeaderProps {
   playlist: any;
@@ -92,7 +95,7 @@ export function PlaylistHeader({
           playAriaLabel="Play playlist"
           onShuffle={onShuffle}
           shuffleDisabled={shuffleDisabled}
-          onMore={(onEdit || onRemove) ? () => setIsActionsOpen(true) : undefined}
+          onMore={(tracks.length > 0 || onEdit || onRemove) ? () => setIsActionsOpen(true) : undefined}
           moreAriaLabel="Playlist actions"
           onMorePointerDown={() => void preloadResponsiveSheet()}
         />
@@ -220,14 +223,45 @@ export function PlaylistHeader({
         <ResponsiveSheet
           open={isActionsOpen}
           onOpenChange={setIsActionsOpen}
-          title={playlist.name}
+          title={
+            <div className="flex items-center gap-3 min-w-0">
+              <PlaylistCover
+                images={coverUrl ? [coverUrl] : []}
+                tracks={tracks}
+                size={40}
+                className="w-10 h-10 rounded-[var(--radius-thumb)] overflow-hidden shrink-0 border border-[var(--color-muted)]/40"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="font-pixel text-[length:var(--text-mobile-base)] font-semibold text-[var(--color-dark)] truncate">
+                  {playlist.name}
+                </div>
+                <div className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)]">
+                  {formatCount(trackCount, 'song')}
+                </div>
+              </div>
+            </div>
+          }
           breakpoint="lg"
           backdropClassName="lg:hidden bg-black/45 backdrop-blur-xs"
           popupClassName="lg:hidden rounded-t-3xl border-t-2 border-x-2 border-b-0 border-[var(--color-muted)] bg-[var(--color-bg)] shadow-[0_-12px_36px_rgba(32,35,63,0.2)]"
-          headerClassName="pt-2.5 pb-2 px-4 border-b border-[var(--color-muted)]/40 bg-white/75"
-          titleClassName="font-pixel text-title font-bold text-[var(--color-dark)] truncate"
-          bodyClassName="p-4 flex flex-col gap-2"
+          headerClassName="pt-2.5 pb-2.5 px-4 border-b border-[var(--color-muted)]/40 bg-white/75"
+          titleClassName="min-w-0 flex-1"
+          bodyClassName="p-3 flex flex-col gap-1"
         >
+          {tracks.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsActionsOpen(false);
+                const deviceId = useSpotifyPlayerStore.getState().deviceId;
+                void queueTracksBatchWithUndo(tracks, playlist.uri, deviceId);
+              }}
+              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[length:var(--text-mobile-base)] font-medium text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+            >
+              <QueueIcon size={18} />
+              <span>Add to queue</span>
+            </button>
+          )}
           {onEdit && (
             <button
               ref={editButtonRef}
@@ -236,24 +270,27 @@ export function PlaylistHeader({
                 setIsActionsOpen(false);
                 handleEditClick(e);
               }}
-              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[length:var(--text-mobile-base)] font-medium text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
             >
               <EditIcon size={18} />
-              <span>Edit Playlist</span>
+              <span>Edit playlist</span>
             </button>
           )}
           {onRemove && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsActionsOpen(false);
-                onRemove();
-              }}
-              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-vibrant)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
-            >
-              <TrashIcon size={18} />
-              <span>Delete Playlist</span>
-            </button>
+            <>
+              <div className="my-1 border-t border-[var(--color-muted)]/40" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => {
+                  setIsActionsOpen(false);
+                  onRemove();
+                }}
+                className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[length:var(--text-mobile-base)] font-medium text-red-600 hover:bg-red-50 active:bg-red-50 transition-colors"
+              >
+                <TrashIcon size={18} />
+                <span>Delete playlist</span>
+              </button>
+            </>
           )}
         </ResponsiveSheet>
       )}
