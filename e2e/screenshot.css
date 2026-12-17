@@ -1,0 +1,4 @@
+/* Dev-only mock-mode badge: not part of the shipped UI. */
+[data-testid="spotify-mode-badge"] {
+  visibility: hidden !important;
+}
