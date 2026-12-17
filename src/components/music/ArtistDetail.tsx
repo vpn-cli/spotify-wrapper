@@ -3,6 +3,21 @@ import { useArtist, useArtistAlbums, useArtistFeaturedTracks } from '@/hooks/use
 import { ArtistHeader } from './ArtistHeader';
 import { AlbumCard } from './AlbumCard';
 import { TrackList } from './TrackList';
+import { SectionHeader } from './SectionHeader';
+
+/** Mobile: the shared section heading (title case, Home's size). Desktop keeps its small pink label. */
+function ArtistSectionHeading({ title, desktopLabel }: { title: string; desktopLabel: string }) {
+  return (
+    <>
+      <SectionHeader
+        title={title}
+        className="lg:hidden"
+        titleClassName="text-[length:var(--text-mobile-lg)]"
+      />
+      <h3 className="hidden lg:block font-pixel text-meta text-[var(--color-vibrant)]">{desktopLabel}</h3>
+    </>
+  );
+}
 
 interface ArtistDetailProps {
   artistId: string;
@@ -109,7 +124,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
         playDisabled={featuredTracks.length === 0}
       />
       
-      <div className="p-4 flex flex-col gap-6">
+      <div className="py-4 lg:px-4 flex flex-col gap-6">
         {isAlbumsError && (albumsError as Record<string, unknown>)?.status === 429 ? (
           <div className="flex items-center justify-center text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4 h-20">
             RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((albumsError as Record<string, unknown>)?.retryAfter as number ?? 60)} SECONDS.
@@ -135,7 +150,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
               </div>
             ) : (featuredTracksData?.tracks?.items && featuredTracksData.tracks.items.length > 0) ? (
               <div className="flex flex-col gap-3">
-                <h3 className="font-pixel text-meta text-[var(--color-vibrant)]">FEATURED TRACKS</h3>
+                <ArtistSectionHeading title="Featured Tracks" desktopLabel="FEATURED TRACKS" />
                 <TrackList 
                   tracks={featuredTracksData.tracks.items.slice(0, 5)} 
                   isLoading={isLoadingFeaturedTracks} 
@@ -160,7 +175,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
 
             {albums.length > 0 && (
               <div className="flex flex-col gap-3">
-                <h3 className="font-pixel text-meta text-[var(--color-vibrant)]">ALBUMS</h3>
+                <ArtistSectionHeading title="Albums" desktopLabel="ALBUMS" />
                 <div className="flex flex-col gap-2">
                   {albums.map((album: any, idx: number) => (
                     <AlbumCard key={album.id} album={album} onClick={onClickAlbum} variant="default" morphOrigin="artist-albums" morphIndex={idx} />
@@ -171,7 +186,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
             
             {singles.length > 0 && (
               <div className="flex flex-col gap-3">
-                <h3 className="font-pixel text-meta text-[var(--color-vibrant)]">SINGLES & EPS</h3>
+                <ArtistSectionHeading title="Singles & EPs" desktopLabel="SINGLES & EPS" />
                 <div className="flex flex-col gap-2">
                   {singles.map((single: any, idx: number) => (
                     <AlbumCard key={single.id} album={single} onClick={onClickAlbum} variant="default" morphOrigin="artist-singles" morphIndex={idx} />

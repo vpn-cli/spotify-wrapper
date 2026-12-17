@@ -1620,16 +1620,18 @@ test.describe('Phase 8c.2 Phone Review Checks', () => {
     await expect(page.getByRole('heading', { name: 'Radiohead' })).toBeVisible({ timeout: 10_000 });
 
     const firstRowLeft = await contentCol.locator('.mw-row').first().evaluate((el) => Math.round(el.getBoundingClientRect().left));
+    // The palette sets --color-dark per page, so compare the colour with the artist name on the same page.
+    const pageDark = await page.getByRole('heading', { name: 'Radiohead' }).evaluate((el) => getComputedStyle(el).color);
     for (const name of ['Featured Tracks', 'Albums']) {
       const heading = contentCol.getByRole('heading', { name, exact: true });
       await expect(heading, `${name}: title-case heading`).toBeVisible({ timeout: 10_000 });
       const s = await headingStyle(heading);
       expect(s.textTransform, `${name}: not uppercased`).not.toBe('uppercase');
-      expect({ fontSize: s.fontSize, fontWeight: s.fontWeight, color: s.color }, `${name}: same style as Home section headings`).toEqual({
+      expect({ fontSize: s.fontSize, fontWeight: s.fontWeight }, `${name}: same size and weight as Home section headings`).toEqual({
         fontSize: home.fontSize,
         fontWeight: home.fontWeight,
-        color: home.color,
       });
+      expect(s.color, `${name}: dark text, not the pink label`).toBe(pageDark);
       expect(Math.abs(s.left - home.left), `${name}: same indentation as Home sections (${s.left} vs ${home.left})`).toBeLessThanOrEqual(1);
       expect(Math.abs(s.left - firstRowLeft), `${name}: lines up with the song rows (${s.left} vs ${firstRowLeft})`).toBeLessThanOrEqual(1);
     }
