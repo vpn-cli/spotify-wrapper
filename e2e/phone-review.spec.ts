@@ -8,6 +8,7 @@ import {
   assertNoOverlap,
   assertZeroSeriousCriticalAxe,
   findSmallTargets,
+  waitForHydration,
 } from './helpers/layout';
 
 function makeTrack(idx: number, name?: string) {
@@ -321,6 +322,7 @@ async function loadMobile(page: Page, viewport = { width: 390, height: 844 }) {
   await page.setViewportSize(viewport);
   await setupPhoneReviewRoutes(page);
   await page.goto('/');
+  await waitForHydration(page);
   await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(450);
@@ -1432,6 +1434,7 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
       });
     });
     await page.goto('/');
+    await waitForHydration(page);
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(450);
