@@ -1,5 +1,7 @@
 "use client";
 
+import type { MouseEvent as ReactMouseEvent } from "react";
+
 export interface TapOrigin {
   rect: DOMRect | null;
   point: { x: number; y: number } | null;
@@ -127,4 +129,22 @@ export function isBackdropDoubleTap(
   }
 
   return false;
+}
+
+/**
+ * Capture-phase click guard for a sheet's surface (8c.4 task 1, F2). A drawer slides up from the
+ * bottom, so a repeat tap on a bottom trigger (More) can land on its Close button or content right
+ * after opening. Such a tap is swallowed by the same rule as a backdrop double tap.
+ * Keyboard clicks (detail 0) always pass.
+ */
+export function swallowRepeatTriggerTap(
+  event: ReactMouseEvent<HTMLElement>,
+  origin: TapOrigin | null,
+  openedAt: number
+): void {
+  if (event.detail === 0) return;
+  if (isBackdropDoubleTap(event.nativeEvent, origin, openedAt)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
 }

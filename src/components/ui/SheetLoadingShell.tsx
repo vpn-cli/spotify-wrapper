@@ -19,6 +19,7 @@ import { trapTabWithinContainer } from "@/lib/focusTrap";
 import {
   captureTapOrigin,
   isBackdropDoubleTap,
+  swallowRepeatTriggerTap,
   type TapOrigin,
 } from "./tapOrigin";
 
@@ -179,6 +180,13 @@ export function SheetLoadingShell({
     [requestClose]
   );
 
+  const handleSurfaceClickCapture = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      swallowRepeatTriggerTap(e, tapOriginRef.current, openedAtRef.current);
+    },
+    []
+  );
+
   const handleSurfaceAnimationEnd = useCallback(
     (e: React.AnimationEvent<HTMLDivElement>) => {
       if (e.target !== e.currentTarget) return;
@@ -229,6 +237,7 @@ export function SheetLoadingShell({
           data-testid="sheet-loading-shell"
           data-sheet-loading="true"
           onKeyDown={handleSurfaceKeyDown}
+          onClickCapture={handleSurfaceClickCapture}
           onAnimationEnd={handleSurfaceAnimationEnd}
           className={
             isDrawer

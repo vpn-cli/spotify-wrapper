@@ -8,7 +8,7 @@ import { useIsLayerCovered, useOverlayLayer } from "@/context/OverlayStackContex
 import { CloseIcon } from "@/components/music/icons";
 import { haptic } from "@/lib/haptics";
 import type { ResponsiveSheetInternalProps } from "./ResponsiveSheet";
-import { captureTapOrigin, isBackdropDoubleTap, type TapOrigin } from "./tapOrigin";
+import { captureTapOrigin, isBackdropDoubleTap, swallowRepeatTriggerTap, type TapOrigin } from "./tapOrigin";
 
 const SHEET_EASE = "ease-(--ease-sheet)";
 
@@ -124,6 +124,10 @@ export function ResponsiveSheetImpl({
     onClose: () => onOpenChangeRef.current(false),
   });
 
+  const handlePopupClickCapture = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    swallowRepeatTriggerTap(e, tapOriginRef.current, openedAtWallRef.current);
+  }, []);
+
   const shouldCancelOpenChange = useCallback(
     (nextOpen: boolean, reason: string, event: Event) => {
       if (!nextOpen && !dismissible) return true;
@@ -225,6 +229,7 @@ export function ResponsiveSheetImpl({
         >
           <Drawer.Popup
             ref={popupRef}
+            onClickCapture={handlePopupClickCapture}
             initialFocus={resolvedInitialFocus}
             finalFocus={finalFocus}
             aria-label={ariaLabel}
@@ -339,6 +344,7 @@ export function ResponsiveSheetImpl({
         >
           <Dialog.Popup
             ref={popupRef}
+            onClickCapture={handlePopupClickCapture}
             initialFocus={resolvedInitialFocus as DialogPopup.Props["initialFocus"]}
             finalFocus={finalFocus as DialogPopup.Props["finalFocus"]}
             aria-label={ariaLabel}

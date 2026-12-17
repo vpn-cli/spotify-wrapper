@@ -401,4 +401,107 @@ describe("ResponsiveSheet, useRetainedValue, and OverlayStackContext", () => {
       unmount();
     }
   });
+
+  // 8c.4 task 1, F2: the drawer slides up from the bottom, so its Close button passes over a
+  // bottom trigger (More). A repeat tap that lands on Close (or any sheet content) at the trigger
+  // right after opening must be ignored, the same as on the backdrop.
+  it("ignores a repeat trigger tap that lands on the SheetLoadingShell Close button right after opening", () => {
+    mockMatchMedia(false);
+    const onClose = vi.fn();
+
+    function TriggerHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <OverlayStackProvider>
+          <button
+            data-testid="trigger-btn"
+            ref={(el) => {
+              if (el) {
+                el.getBoundingClientRect = () =>
+                  ({ left: 330, top: 780, right: 400, bottom: 830, width: 70, height: 50, x: 330, y: 780, toJSON: () => {} } as DOMRect);
+              }
+            }}
+            onClick={() => setOpen(true)}
+          >
+            More
+          </button>
+          <SheetLoadingShell open={open} onClose={() => { setOpen(false); onClose(); }} title="Explore & Library" closeButtonAriaLabel="Close menu" />
+        </OverlayStackProvider>
+      );
+    }
+
+    render(<TriggerHarness />);
+    const trigger = screen.getByTestId("trigger-btn");
+    trigger.focus();
+    fireEvent.pointerDown(trigger, { clientX: 365, clientY: 805 });
+    fireEvent.click(trigger, { detail: 1, clientX: 365, clientY: 805 });
+
+    // Repeat tap at the trigger point lands on the sliding Close button: stays open
+    fireEvent.click(screen.getByLabelText("Close menu"), { detail: 1, clientX: 365, clientY: 805 });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId("sheet-loading-shell")).toBeTruthy();
+
+    // Keyboard activation of Close (detail 0) still closes at once
+    fireEvent.click(screen.getByLabelText("Close menu"), { detail: 0 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a repeat trigger tap that lands on the loaded Drawer/Dialog Close button right after opening, but closes on a tap elsewhere", async () => {
+    await preloadResponsiveSheet();
+
+    for (const isDesktop of [false, true]) {
+      mockMatchMedia(isDesktop);
+      const onOpenChange = vi.fn();
+
+      function RealSheetHarness() {
+        const [open, setOpen] = useState(false);
+        return (
+          <OverlayStackProvider>
+            <button
+              data-testid={`close-trigger-${isDesktop}`}
+              ref={(el) => {
+                if (el) {
+                  el.getBoundingClientRect = () =>
+                    ({ left: 330, top: 780, right: 400, bottom: 830, width: 70, height: 50, x: 330, y: 780, toJSON: () => {} } as DOMRect);
+                }
+              }}
+              onClick={() => setOpen(true)}
+            >
+              Open
+            </button>
+            <ResponsiveSheet
+              open={open}
+              onOpenChange={(next) => {
+                setOpen(next);
+                onOpenChange(next);
+              }}
+              title={isDesktop ? "Close Dialog" : "Close Drawer"}
+              closeButtonAriaLabel="Close menu"
+            >
+              <p>Body</p>
+            </ResponsiveSheet>
+          </OverlayStackProvider>
+        );
+      }
+
+      const { unmount } = render(<RealSheetHarness />);
+      const trigger = screen.getByTestId(`close-trigger-${isDesktop}`);
+      trigger.focus();
+      fireEvent.pointerDown(trigger, { clientX: 365, clientY: 805 });
+      fireEvent.click(trigger, { detail: 1, clientX: 365, clientY: 805 });
+      await screen.findByRole("dialog", { name: isDesktop ? "Close Dialog" : "Close Drawer" });
+      onOpenChange.mockClear();
+
+      const close = screen.getByLabelText("Close menu");
+      fireEvent.pointerDown(close, { clientX: 365, clientY: 805 });
+      fireEvent.click(close, { detail: 1, clientX: 365, clientY: 805 });
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      // A Close tap away from the trigger point closes
+      fireEvent.pointerDown(close, { clientX: 200, clientY: 120 });
+      fireEvent.click(close, { detail: 1, clientX: 200, clientY: 120 });
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      unmount();
+    }
+  });
 });
