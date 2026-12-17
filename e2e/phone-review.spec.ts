@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { generatePalette } from '../src/lib/palette';
 import {
   assertNoHorizontalOverflow,
   assertNoNestedScroll,
@@ -326,6 +327,11 @@ async function loadMobile(page: Page, viewport = { width: 390, height: 844 }) {
   await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(450);
+}
+
+/** 8c.4 task 5: the detail header cover is clamp(96px, min(42vw, 100svh − 620px), 160px). */
+function expectedDetailCover(width: number, height: number): number {
+  return Math.min(160, Math.max(96, Math.min(width * 0.42, height - 620)));
 }
 
 test.describe('Phase 8a Phone Review Checks', () => {
@@ -889,6 +895,32 @@ test.describe('Phase 8b Phone Review Checks', () => {
     });
     expect(subStyle.bg).toBe('rgba(0, 0, 0, 0)');
     expect(subStyle.border).toBe(0);
+
+    // v27 (8c.4 task 2): "every song list" includes the album and artist pages.
+    const contentCol = page.locator('.mw-content-column');
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    async function checkEveryRowHasBothIcons(label: string) {
+      const rows = contentCol.locator('[data-testid="mobile-list-row"]');
+      await expect(rows.first(), `${label}: no song rows`).toBeVisible({ timeout: 10_000 });
+      const labels = await rows.evaluateAll((els) =>
+        els.map((row) => Array.from(row.querySelectorAll('button[aria-label]')).map((b) => b.getAttribute('aria-label')))
+      );
+      for (const [i, l] of labels.entries()) {
+        expect(l, `${label} row ${i + 1}: trailing icons`).toEqual(['Add to queue', 'Add to playlist']);
+      }
+    }
+
+    await searchInput.fill('OK Computer');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /OK Computer/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play album' })).toBeVisible({ timeout: 10_000 });
+    await checkEveryRowHasBothIcons('Album');
+
+    await searchInput.fill('Radiohead');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play artist' })).toBeVisible({ timeout: 10_000 });
+    await checkEveryRowHasBothIcons('Artist');
   });
 
   test('PR-type row hierarchy @phone-review', async ({ page }) => {
@@ -1145,9 +1177,8 @@ test.describe('Phase 8c Phone Review Checks', () => {
       // Centered within 2px of detail header
       const centerDelta = Math.abs((coverBox!.x + coverBox!.width / 2) - (headerBox!.x + headerBox!.width / 2));
       expect(centerDelta, `${label}: cover not centered`).toBeLessThanOrEqual(2);
-      // 8c.3 (v26): about 42% of the screen width, at most 160px. Approved minimum: 40% of the width or 150px.
-      expect(coverBox!.width, `${label}: cover width < min(40%, 150px)`).toBeGreaterThanOrEqual(Math.min(390 * 0.4, 150));
-      expect(coverBox!.width, `${label}: cover wider than 160px`).toBeLessThanOrEqual(160.5);
+      // v27 (Review 3): the size follows the 8c.4 formula, clamp(96px, min(42vw, 100svh − 620px), 160px).
+      expect(coverBox!.width, `${label}: cover size`).toBeCloseTo(expectedDetailCover(390, 844), 0);
 
       if (opts.isArtist) {
         const br = await cover.evaluate((el) => parseFloat(window.getComputedStyle(el).borderTopLeftRadius));
@@ -1714,9 +1745,9 @@ test.describe('Phase 8c.3 Phone Review Checks', () => {
       expect(line.px, `"${line.text}" size`).toBeLessThanOrEqual(14);
       expect(line.weight, `"${line.text}" weight`).toBeLessThanOrEqual(500);
     }
-    // One meta line: owner joins it, no type word.
+    // One meta line: owner joins it, no type word. (v27: PR-26 replaces the " · " with a 12px space.)
     const metaTexts = m390.textLines.map((l) => l.text);
-    expect(metaTexts.some((t) => /^Midori\(VPN\) · 47 songs/.test(t)), `meta line: ${JSON.stringify(metaTexts)}`).toBe(true);
+    expect(metaTexts.some((t) => /^Midori\(VPN\)\s*47 songs/.test(t)), `meta line: ${JSON.stringify(metaTexts)}`).toBe(true);
     expect(metaTexts.some((t) => /^Playlist\b/.test(t)), 'no "Playlist" type word').toBe(false);
     const small = await findSmallTargets(page);
     expect(small, `controls smaller than 44x44: ${JSON.stringify(small)}`).toEqual([]);
@@ -1776,5 +1807,245 @@ test.describe('Phase 8c.3 Phone Review Checks', () => {
       }
       expect(s.firstTop!, `${tab}: page top padding`).toBeLessThanOrEqual(8);
     }
+  });
+});
+
+test.describe('Phase 8c.4 Phone Review Checks', () => {
+  const isPhone = (name: string) => name === 'iphone' || name === 'pixel';
+
+  async function openPlaylist47(page: Page) {
+    await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Playlists' }).click();
+    await page.locator('.mw-content-column').getByText(/hooks, no snares baby/i).first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.mw-content-column [data-testid="mobile-list-row"]').first()).toBeVisible({ timeout: 10_000 });
+  }
+
+  test('PR-25 cover minimum @phone-review', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
+    await loadMobile(page, { width: 390, height: 844 });
+    await openPlaylist47(page);
+    // 160px at 390×844, 120px at 360×740, 96px at 360×640 and in landscape.
+    const sizes = [
+      { width: 390, height: 844, px: 160 },
+      { width: 360, height: 740, px: 120 },
+      { width: 360, height: 640, px: 96 },
+      { width: 740, height: 360, px: 96 },
+    ];
+    for (const s of sizes) {
+      await page.setViewportSize({ width: s.width, height: s.height });
+      await page.waitForTimeout(300);
+      const box = await page.locator('.mw-content-column [data-testid="detail-cover"]').boundingBox();
+      expect(box, `${s.width}×${s.height}: cover box`).not.toBeNull();
+      expect(expectedDetailCover(s.width, s.height)).toBe(s.px);
+      expect(box!.width, `${s.width}×${s.height}: cover width`).toBeCloseTo(s.px, 0);
+      expect(box!.height, `${s.width}×${s.height}: cover height`).toBeCloseTo(s.px, 0);
+    }
+  });
+
+  test('PR-26 meta line without dots @phone-review', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const contentCol = page.locator('.mw-content-column');
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    const palettes = [
+      { name: 'pink', base: '#C2185B' },
+      { name: 'yellow', base: '#FFEB3B' },
+      { name: 'blue-gray', base: '#607D8B' },
+      { name: 'dark', base: '#121212' },
+    ];
+
+    async function checkMeta(label: string, expected: { name: string | null; numbers: RegExp }) {
+      const meta = contentCol.locator('[data-testid="detail-header"] [data-testid="detail-meta"]');
+      await expect(meta, `${label}: meta line`).toBeVisible();
+      const text = (await meta.innerText()).trim();
+      expect(text, `${label}: meta line has no dot separators`).not.toMatch(/[·•]/);
+
+      const parts = await meta.evaluate((m) => {
+        const read = (el: Element | null) => {
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          return { text: (el.textContent || '').trim(), left: r.left, right: r.right, weight: Number(cs.fontWeight) };
+        };
+        return {
+          name: read(m.querySelector('[data-testid="detail-meta-name"]')),
+          numbers: read(m.querySelector('[data-testid="detail-meta-numbers"]')),
+        };
+      });
+      expect(parts.numbers, `${label}: numbers part`).not.toBeNull();
+      expect(parts.numbers!.text, `${label}: numbers text`).toMatch(expected.numbers);
+      expect(parts.numbers!.weight, `${label}: numbers weight`).toBe(400);
+      if (expected.name === null) {
+        expect(parts.name, `${label}: no name part`).toBeNull();
+      } else {
+        expect(parts.name, `${label}: name part`).not.toBeNull();
+        expect(parts.name!.text).toBe(expected.name);
+        expect(parts.name!.weight, `${label}: name weight`).toBe(500);
+        const gap = parts.numbers!.left - parts.name!.right;
+        expect(Math.abs(gap - 12), `${label}: gap between name and numbers is ${gap}px`).toBeLessThanOrEqual(1);
+      }
+
+      // Contrast of both parts on the four palettes, against --color-bg and --color-light.
+      for (const p of palettes) {
+        const pal = generatePalette(p.base);
+        const ratios = await meta.evaluate((m, vars) => {
+          const root = document.documentElement;
+          for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+          const toRgb = (color: string) => {
+            const c = document.createElement('canvas');
+            c.width = c.height = 1;
+            const ctx = c.getContext('2d', { willReadFrequently: true })!;
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const d = ctx.getImageData(0, 0, 1, 1).data;
+            return [d[0], d[1], d[2], d[3] / 255];
+          };
+          const lum = ([r, g, b]: number[]) => {
+            const f = (v: number) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+          };
+          const contrast = (fg: number[], bg: number[]) => {
+            const a = fg[3];
+            const mixed = [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a));
+            const l1 = lum(mixed); const l2 = lum(bg);
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+          };
+          const bgs = [vars['--color-bg'], vars['--color-light']].map(toRgb);
+          const out: Record<string, number> = {};
+          for (const id of ['detail-meta-name', 'detail-meta-numbers']) {
+            const el = m.querySelector(`[data-testid="${id}"]`);
+            if (!el) continue;
+            const fg = toRgb(getComputedStyle(el).color);
+            out[id] = Math.min(...bgs.map((bg) => contrast(fg, bg)));
+          }
+          return out;
+        }, {
+          '--color-bg': pal.bg, '--color-light': pal.light, '--color-muted': pal.muted, '--color-dark': pal.dark,
+          '--color-vibrant': pal.vibrant, '--on-vibrant': pal.onVibrant, '--color-text-muted': pal.textMuted,
+        });
+        for (const [id, ratio] of Object.entries(ratios)) {
+          expect(ratio, `${label}, ${p.name} palette: ${id} contrast ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+
+    // Playlist: "Midori(VPN)   47 songs, N min"
+    await openPlaylist47(page);
+    await checkMeta('Playlist', { name: 'Midori(VPN)', numbers: /^47 songs, \d/ });
+
+    // Album: "Radiohead   1997, 12 songs"
+    await searchInput.fill('OK Computer');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /OK Computer/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play album' })).toBeVisible({ timeout: 10_000 });
+    await checkMeta('Album', { name: 'Radiohead', numbers: /^1997, 12 songs$/ });
+
+    // Artist: numbers part only (the title is the name).
+    await searchInput.fill('Radiohead');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play artist' })).toBeVisible({ timeout: 10_000 });
+    await checkMeta('Artist', { name: null, numbers: /^1,234,567 followers/ });
+
+    // Vibe: numbers part only.
+    await nav.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /Vibes Genres/i }).click();
+    await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
+    await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
+    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
+    await checkMeta('Vibe', { name: null, numbers: /^\d+ (song|songs|artist|artists)\b/ });
+  });
+
+  /**
+   * PR-weight: every element with a Tailwind weight class renders that weight, and every
+   * Fredoka text renders a loaded face (400, 500, 600 or 700).
+   */
+  async function weightIssues(page: Page, screen: string): Promise<string[]> {
+    return page.evaluate((screenName) => {
+      const BP: Record<string, number> = { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 };
+      const W: Record<string, number> = {
+        thin: 100, extralight: 200, light: 300, normal: 400, medium: 500, semibold: 600, bold: 700, extrabold: 800, black: 900,
+      };
+      const LOADED = new Set([400, 500, 600, 700]);
+      const vw = window.innerWidth;
+      const issues: string[] = [];
+      const describe = (el: Element) =>
+        `${el.tagName.toLowerCase()} "${(el.textContent || '').trim().slice(0, 30)}"`;
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden') continue;
+        const cls = el.getAttribute('class') || '';
+        let expected: number | null = null;
+        let bestBp = -1;
+        for (const tok of cls.split(/\s+/)) {
+          const m = tok.match(/^(?:(sm|md|lg|xl|2xl):)?!?font-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black|\[(\d+)\])!?$/);
+          if (!m) continue;
+          const bp = m[1] ? BP[m[1]] : 0;
+          if (vw < bp || bp < bestBp) continue;
+          bestBp = bp;
+          expected = m[3] ? Number(m[3]) : W[m[2]];
+        }
+        const weight = Number(cs.fontWeight);
+        if (expected !== null && weight !== expected) {
+          issues.push(`${screenName}: ${describe(el)} class ${expected}, renders ${weight}`);
+        }
+        const ownText = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent || '').trim());
+        if (ownText && /Fredoka/i.test(cs.fontFamily) && !LOADED.has(weight)) {
+          issues.push(`${screenName}: ${describe(el)} renders ${weight}, no Fredoka face`);
+        }
+      }
+      return issues;
+    }, screen);
+  }
+
+  test('PR-weight font weights on phone screens @phone-review', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name), 'Phone screens run on iphone and pixel projects');
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const issues: string[] = [];
+
+    issues.push(...await weightIssues(page, 'Home'));
+
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    issues.push(...await weightIssues(page, 'Mix'));
+
+    await openPlaylist47(page);
+    issues.push(...await weightIssues(page, 'PlaylistDetail'));
+
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible({ timeout: 10_000 });
+    issues.push(...await weightIssues(page, 'Playlists'));
+
+    await nav.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 });
+    issues.push(...await weightIssues(page, 'More'));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 5_000 });
+
+    await page.locator('[data-testid="mobile-mini-player"]').click();
+    const npDialog = page.getByRole('dialog', { name: 'Now Playing' });
+    await expect(npDialog.getByRole('button', { name: /Minimize/i })).toBeVisible({ timeout: 10_000 });
+    issues.push(...await weightIssues(page, 'NowPlaying'));
+    await npDialog.getByRole('button', { name: /Open Queue/i }).click();
+    await expect(page.getByRole('dialog', { name: /Queue/i })).toBeVisible({ timeout: 10_000 });
+    issues.push(...await weightIssues(page, 'Queue'));
+
+    expect(issues, `weight problems:\n${issues.join('\n')}`).toEqual([]);
+  });
+
+  test('PR-weight font weights on desktop Home @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Desktop Home runs on the desktop project');
+    await setupPhoneReviewRoutes(page);
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    const issues = await weightIssues(page, 'DesktopHome');
+    expect(issues, `weight problems:\n${issues.join('\n')}`).toEqual([]);
   });
 });
