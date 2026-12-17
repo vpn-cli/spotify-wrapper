@@ -1449,8 +1449,9 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     expect(clipD, 'cushion path must be cubic Béziers only (no polyline)').toMatch(/^M[\d.,\s-]+(C[\d.,\s-]+)+Z$/);
 
     /**
-     * Has the shape: the clipped element uses the shared clip, the frame path is the same outline with a
-     * non-scaling stroke, and hit-testing follows a cushion (not a rounded rect, not a circle):
+     * Has the shape: the clipped element uses the shared clip; the frame is a pink layer clipped by the same
+     * shape with the cover 1px inside it (a ring, no stroke); and hit-testing follows a cushion
+     * (not a rounded rect, not a circle):
      * inside at the middle of the top side and at (0.15w, 0.05h); outside at the corner and at (0.12w, 0.008h),
      * where a 16px rounded square would still be inside.
      */
@@ -1460,10 +1461,33 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
       const clipPath = await clipped.evaluate((el) => getComputedStyle(el).clipPath);
       expect(clipPath, `${label}: not clipped by #mw-cushion`).toContain('mw-cushion');
 
-      const frame = host.locator('[data-cushion-frame] path').first();
-      expect(await frame.getAttribute('d'), `${label}: frame path differs from the clip path`).toBe(clipD);
-      const ve = await frame.evaluate((el) => getComputedStyle(el).getPropertyValue('vector-effect') || el.getAttribute('vector-effect'));
-      expect(ve, `${label}: frame stroke must not scale`).toBe('non-scaling-stroke');
+      // The frame (8c.2 task 3): a filled layer behind the cover, clipped by the same shape, no stroke.
+      const ring = await host.evaluate((root) => {
+        const frame = root.querySelector<HTMLElement>('[data-cushion-frame]');
+        const cover = root.querySelector<HTMLElement>('[data-cushion]');
+        if (!frame || !cover) return null;
+        const f = frame.getBoundingClientRect();
+        const c = cover.getBoundingClientRect();
+        const fs = getComputedStyle(frame);
+        return {
+          tag: frame.tagName.toLowerCase(),
+          strokes: frame.querySelectorAll('path, [stroke]').length,
+          clipPath: fs.clipPath,
+          background: fs.backgroundColor,
+          behindCover: !!(frame.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING),
+          insets: [c.left - f.left, c.top - f.top, f.right - c.right, f.bottom - c.bottom],
+        };
+      });
+      expect(ring, `${label}: missing [data-cushion-frame] or [data-cushion]`).not.toBeNull();
+      expect(ring!.tag, `${label}: the frame must be a layer, not an SVG stroke`).not.toBe('svg');
+      expect(ring!.strokes, `${label}: the frame must have no stroked path`).toBe(0);
+      expect(ring!.clipPath, `${label}: frame not clipped by #mw-cushion`).toContain('mw-cushion');
+      expect(ring!.background, `${label}: frame layer has no fill`).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+      expect(ring!.behindCover, `${label}: frame must sit behind the cover`).toBe(true);
+      for (const inset of ring!.insets) {
+        expect(inset, `${label}: the ring must be about 1px on every side (${ring!.insets.join(', ')})`).toBeGreaterThanOrEqual(0.5);
+        expect(inset, `${label}: the ring must be about 1px on every side (${ring!.insets.join(', ')})`).toBeLessThanOrEqual(1.5);
+      }
 
       await clipped.scrollIntoViewIfNeeded();
       // While the card-to-detail morph runs, hit-testing lands on the view-transition overlay, not the page.
@@ -1496,7 +1520,8 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     const mosaicCard = homeCards.filter({ hasText: 'Four Albums Mix' });
     await expect(mosaicCard.locator('[data-testid="playlist-cover"] img')).toHaveCount(4, { timeout: 5000 });
     await expectCushion('Home mosaic card', mosaicCard);
-    await expect(homeCards.first().locator('[data-cushion]')).toHaveScreenshot('cushion-home-card.png', { animations: 'disabled' });
+    // The cover's wrapper: the ring and the clipped cover together.
+    await expect(homeCards.first().locator('[data-cushion]').locator('..')).toHaveScreenshot('cushion-home-card.png', { animations: 'disabled' });
 
     // Playlist detail header
     await nav.getByRole('button', { name: 'Playlists' }).click();
