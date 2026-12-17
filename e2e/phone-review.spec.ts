@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
 import {
   assertNoHorizontalOverflow,
@@ -29,6 +31,8 @@ function makeTrack(idx: number, name?: string) {
 
 const PLAYLIST_47_ID = 'playlist_mock_47';
 const PLAYLIST_1_ID = 'playlist_mock_1_song';
+const PLAYLIST_3_ALBUMS_ID = 'playlist_mock_3_albums';
+const PLAYLIST_4_ALBUMS_ID = 'playlist_mock_4_albums';
 
 async function setupPhoneReviewRoutes(page: Page) {
   await setupMockE2ERoutes(page);
@@ -88,14 +92,121 @@ async function setupPhoneReviewRoutes(page: Page) {
     images: [{ url: '/soundscape_ref/finalui.png', height: 640, width: 640 }],
   };
 
+  const playlist3Albums = {
+    id: PLAYLIST_3_ALBUMS_ID,
+    name: 'Three Albums Mix',
+    description: 'Playlist with 3 distinct albums',
+    collaborative: false,
+    public: true,
+    uri: `spotify:playlist:${PLAYLIST_3_ALBUMS_ID}`,
+    owner: { id: 'mock-user', display_name: 'Midori(VPN)' },
+    images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
+    tracks: {
+      href: `https://api.spotify.com/v1/playlists/${PLAYLIST_3_ALBUMS_ID}/tracks`,
+      total: 3,
+    },
+  };
+
+  const playlist4Albums = {
+    id: PLAYLIST_4_ALBUMS_ID,
+    name: 'Four Albums Mix',
+    description: 'Playlist with 4 distinct albums',
+    collaborative: false,
+    public: true,
+    uri: `spotify:playlist:${PLAYLIST_4_ALBUMS_ID}`,
+    owner: { id: 'mock-user', display_name: 'Midori(VPN)' },
+    images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
+    tracks: {
+      href: `https://api.spotify.com/v1/playlists/${PLAYLIST_4_ALBUMS_ID}/tracks`,
+      total: 4,
+    },
+  };
+
+  function makeAlbumTrack(idx: number, img: string) {
+    return {
+      ...makeTrack(idx, `Album Track ${idx + 1}`),
+      id: `track_alb_${idx + 1}`,
+      uri: `spotify:track:track_alb_${idx + 1}`,
+      album: {
+        id: `album_distinct_${idx + 1}`,
+        name: `Distinct Album ${idx + 1}`,
+        uri: `spotify:album:album_distinct_${idx + 1}`,
+        images: [{ url: img, height: 640, width: 640 }],
+      },
+    };
+  }
+
+  const distinctImgs = [
+    '/soundscape_ref/finalui.png',
+    '/icons/nav/home.png',
+    '/icons/nav/playlists.png',
+    '/icons/nav/mix.png',
+  ];
+
   await page.route('**/api/spotify/proxy/me/playlists*', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        items: [playlist47, playlist1],
-        total: 2,
+        items: [playlist47, playlist1, playlist3Albums, playlist4Albums],
+        total: 4,
         limit: 50,
+        offset: 0,
+      }),
+    });
+  });
+
+  await page.route(`**/api/spotify/proxy/playlists/${PLAYLIST_3_ALBUMS_ID}`, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(playlist3Albums) });
+  });
+  await page.route(`**/api/spotify/proxy/playlists/${PLAYLIST_3_ALBUMS_ID}/items*`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [0, 1, 2].map((i) => ({ track: makeAlbumTrack(i, distinctImgs[i]) })),
+        total: 3,
+        limit: 100,
+        offset: 0,
+      }),
+    });
+  });
+  await page.route(`**/api/spotify/proxy/playlists/${PLAYLIST_3_ALBUMS_ID}/tracks*`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [0, 1, 2].map((i) => ({ track: makeAlbumTrack(i, distinctImgs[i]) })),
+        total: 3,
+        limit: 100,
+        offset: 0,
+      }),
+    });
+  });
+
+  await page.route(`**/api/spotify/proxy/playlists/${PLAYLIST_4_ALBUMS_ID}`, async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(playlist4Albums) });
+  });
+  await page.route(`**/api/spotify/proxy/playlists/${PLAYLIST_4_ALBUMS_ID}/items*`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [0, 1, 2, 3].map((i) => ({ track: makeAlbumTrack(i, distinctImgs[i]) })),
+        total: 4,
+        limit: 100,
+        offset: 0,
+      }),
+    });
+  });
+  await page.route(`**/api/spotify/proxy/playlists/${PLAYLIST_4_ALBUMS_ID}/tracks*`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [0, 1, 2, 3].map((i) => ({ track: makeAlbumTrack(i, distinctImgs[i]) })),
+        total: 4,
+        limit: 100,
         offset: 0,
       }),
     });
@@ -189,6 +300,19 @@ async function setupPhoneReviewRoutes(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ items: tracks47.slice(0, 12), total: 12 }),
+    });
+  });
+
+  await page.route('**/api/spotify/proxy/search*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        tracks: { items: tracks47.slice(0, 3), total: 3 },
+        albums: { items: [mockAlbum], total: 1 },
+        artists: { items: [mockArtist], total: 1 },
+        playlists: { items: [playlist47], total: 1 },
+      }),
     });
   });
 }
@@ -495,8 +619,28 @@ test.describe('Phase 8a Phone Review Checks', () => {
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     // Check Album, Artist, Vibe detail pages for visible songs & no nested scroll
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    await searchInput.fill('OK Computer');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /OK Computer/i }).first().click();
+    await expect(page.getByRole('button', { name: /Back/i }).first()).toBeVisible({ timeout: 10_000 });
+    await assertNoNestedScroll(contentCol, 'AlbumDetail');
+    const albumTrack1 = contentCol.getByText('Track Number 1').first();
+    await expect(albumTrack1).toBeVisible();
+    expect((await albumTrack1.boundingBox())!.y).toBeLessThan(844);
+    const albumH1 = await contentCol.locator('h1').evaluate((el) => window.getComputedStyle(el).whiteSpace);
+    expect(albumH1).not.toBe('nowrap');
+
+    await searchInput.fill('Radiohead');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
+    await expect(page.getByRole('button', { name: /Back/i }).first()).toBeVisible({ timeout: 10_000 });
+    await assertNoNestedScroll(contentCol, 'ArtistDetail');
+    const artistH1 = await contentCol.locator('h1').evaluate((el) => window.getComputedStyle(el).whiteSpace);
+    expect(artistH1).not.toBe('nowrap');
+
     await nav.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('button', { name: /Vibes/i }).click();
+    await page.getByRole('button', { name: /Vibes Genres/i }).click();
     await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
     await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
     await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
@@ -889,5 +1033,332 @@ test.describe('Phase 8b Phone Review Checks', () => {
     await miniStar.click();
     await expect(page.locator('[data-testid="like-confetti"]')).toBeVisible({ timeout: 2000 });
     await expect(page.locator('[data-testid="like-confetti"]')).toBeHidden({ timeout: 1500 });
+  });
+});
+
+const FREDOKA_CODEPOINTS = new Set<number>(
+  (JSON.parse(
+    fs.readFileSync(path.join(__dirname, 'helpers', 'fredoka-codepoints.json'), 'utf8')
+  ) as { codepoints: number[] }).codepoints
+);
+
+function findDisallowedChars(text: string): Array<{ char: string; cp: string }> {
+  const bad: Array<{ char: string; cp: string }> = [];
+  const seen = new Set<number>();
+  for (const ch of text) {
+    const cp = ch.codePointAt(0)!;
+    if (cp <= 0x20 || cp === 0x00A0 || cp === 0x200B || cp === 0xFE0F) continue;
+    if (!FREDOKA_CODEPOINTS.has(cp) && !seen.has(cp)) {
+      seen.add(cp);
+      bad.push({ char: ch, cp: `U+${cp.toString(16).toUpperCase().padStart(4, '0')}` });
+    }
+  }
+  return bad;
+}
+
+test.describe('Phase 8c Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  test('PR-15 playlist menu @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await page.locator('.mw-content-column').getByText('My Playlist #37').first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+
+    const menuBtn = page.locator('.mw-content-column').getByRole('button', { name: /Playlist actions|More options/i });
+    await menuBtn.click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+
+    // Header shows cover, name, and "N songs"
+    await expect(dialog.locator('img').first()).toBeVisible();
+    await expect(dialog.getByText('My Playlist #37')).toBeVisible();
+    await expect(dialog.getByText('1 song')).toBeVisible();
+
+    // Actions in order: Add to queue, Edit, divider, Delete (in red)
+    const addQueueBtn = dialog.getByRole('button', { name: /Add to queue/i });
+    const editBtn = dialog.getByRole('button', { name: /Edit playlist/i });
+    const deleteBtn = dialog.getByRole('button', { name: /Delete playlist/i });
+    await expect(addQueueBtn).toBeVisible();
+    await expect(editBtn).toBeVisible();
+    await expect(deleteBtn).toBeVisible();
+
+    const [qBox, eBox, dBox] = await Promise.all([
+      addQueueBtn.boundingBox(),
+      editBtn.boundingBox(),
+      deleteBtn.boundingBox(),
+    ]);
+    expect(qBox!.y).toBeLessThan(eBox!.y);
+    expect(eBox!.y).toBeLessThan(dBox!.y);
+    expect(qBox!.height).toBeGreaterThanOrEqual(48);
+    expect(eBox!.height).toBeGreaterThanOrEqual(48);
+    expect(dBox!.height).toBeGreaterThanOrEqual(48);
+
+    // Delete is red
+    const deleteRgb = await deleteBtn.evaluate((el) => {
+      const color = window.getComputedStyle(el).color;
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return { r, g, b };
+    });
+    expect(deleteRgb.r).toBeGreaterThan(deleteRgb.g + 40);
+
+    // Add to queue grows queue and shows Undo status
+    await addQueueBtn.click();
+    const status = page.getByRole('status');
+    await expect(status).toContainText(/Added 1 song to queue/i, { timeout: 3000 });
+    await expect(status.getByRole('button', { name: 'Undo' })).toBeVisible();
+  });
+
+  test('PR-16/18 detail headers and album rows @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const contentCol = page.locator('.mw-content-column');
+
+    async function checkDetailHeader(label: string, opts: { isArtist?: boolean; isAlbum?: boolean } = {}) {
+      const header = contentCol.locator('[data-testid="detail-header"]');
+      await expect(header, `${label}: missing detail-header`).toBeVisible();
+
+      const cover = header.locator('[data-testid="detail-cover"]');
+      await expect(cover, `${label}: missing detail-cover`).toBeVisible();
+      const coverBox = await cover.boundingBox();
+      const headerBox = await header.boundingBox();
+      expect(coverBox).not.toBeNull();
+      expect(headerBox).not.toBeNull();
+      // Centered within 2px of detail header
+      const centerDelta = Math.abs((coverBox!.x + coverBox!.width / 2) - (headerBox!.x + headerBox!.width / 2));
+      expect(centerDelta, `${label}: cover not centered`).toBeLessThanOrEqual(2);
+      // At least 45% of screen width (390 * 0.45 = 175.5)
+      expect(coverBox!.width, `${label}: cover width < 45%`).toBeGreaterThanOrEqual(175);
+
+      if (opts.isArtist) {
+        const br = await cover.evaluate((el) => parseFloat(window.getComputedStyle(el).borderTopLeftRadius));
+        expect(br, `${label}: artist photo not round`).toBeGreaterThanOrEqual(coverBox!.width / 2 - 2);
+      }
+
+      // Title up to 2 lines (not nowrap)
+      const h1Style = await header.locator('h1').evaluate((el) => window.getComputedStyle(el).whiteSpace);
+      expect(h1Style).not.toBe('nowrap');
+
+      // Action row: Play (round, >= 56px) rightmost, Shuffle next to it
+      const playBtn = header.getByRole('button', { name: /Play/i }).last();
+      const shuffleBtn = header.getByRole('button', { name: /Shuffle/i });
+      await expect(playBtn).toBeVisible();
+      await expect(shuffleBtn).toBeVisible();
+      const playBox = await playBtn.boundingBox();
+      const shuffleBox = await shuffleBtn.boundingBox();
+      expect(playBox!.width).toBeGreaterThanOrEqual(56);
+      expect(playBox!.height).toBeGreaterThanOrEqual(56);
+      expect(shuffleBox!.x + shuffleBox!.width).toBeLessThanOrEqual(playBox!.x + 1);
+
+      if (opts.isAlbum) {
+        const rowImgs = await contentCol.locator('[data-testid="mobile-list-row"] img').count();
+        expect(rowImgs, 'Album rows should have no cover images').toBe(0);
+      }
+    }
+
+    // 1. Playlist
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await contentCol.getByText('hooks, no snares baby').first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await checkDetailHeader('Playlist');
+
+    // 2. Album
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    await searchInput.fill('OK Computer');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /OK Computer/i }).first().click();
+    await expect(page.getByRole('button', { name: /Back/i }).first()).toBeVisible({ timeout: 10_000 });
+    await checkDetailHeader('Album', { isAlbum: true });
+
+    // 3. Artist
+    await searchInput.fill('Radiohead');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
+    await expect(page.getByRole('button', { name: /Back/i }).first()).toBeVisible({ timeout: 10_000 });
+    await checkDetailHeader('Artist', { isArtist: true });
+
+    // 4. Vibe
+    await nav.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /Vibes Genres/i }).click();
+    await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
+    await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
+    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
+    await checkDetailHeader('Vibe');
+  });
+
+  test('PR-17 Listening Profile @phone-review', async ({ page }) => {
+    await loadMobile(page, { width: 360, height: 844 });
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    await nav.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /Frequencies/i }).click();
+    await expect(page.getByText('Listening Profile')).toBeVisible({ timeout: 10_000 });
+
+    const contentCol = page.locator('.mw-content-column');
+    const shortBtn = contentCol.getByRole('button', { name: /Short term/i });
+    await expect(shortBtn).toBeVisible();
+
+    // Two lines inside time-range button, neither wraps
+    const lineCheck = await shortBtn.evaluate((btn) => {
+      const spans = Array.from(btn.querySelectorAll('span')).filter((s) => s.textContent?.trim());
+      return spans.map((s) => ({
+        text: s.textContent?.trim(),
+        rects: s.getClientRects().length,
+        top: Math.round(s.getBoundingClientRect().top),
+      }));
+    });
+    expect(lineCheck.length).toBeGreaterThanOrEqual(2);
+    expect(lineCheck[0].top).toBeLessThan(lineCheck[1].top);
+    for (const l of lineCheck) {
+      expect(l.rects, `Line "${l.text}" wrapped`).toBe(1);
+    }
+
+    // Three stat tiles share one row at 360px, corners 12px, no outer box
+    const tiles = contentCol.locator('[data-testid="stat-tile"]');
+    await expect(tiles).toHaveCount(3);
+    const tileInfo = await tiles.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const s = window.getComputedStyle(el);
+        const parent = el.parentElement!;
+        const ps = window.getComputedStyle(parent);
+        return {
+          y: Math.round(r.y),
+          radius: s.borderTopLeftRadius,
+          parentBg: ps.backgroundColor,
+          parentBorder: parseFloat(ps.borderTopWidth),
+        };
+      })
+    );
+    expect(Math.abs(tileInfo[0].y - tileInfo[1].y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(tileInfo[1].y - tileInfo[2].y)).toBeLessThanOrEqual(2);
+    for (const t of tileInfo) {
+      expect(t.radius).toBe('12px');
+      expect(t.parentBorder).toBe(0);
+      expect(t.parentBg).toBe('rgba(0, 0, 0, 0)');
+    }
+  });
+
+  test('PR-19 Home @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const contentCol = page.locator('.mw-content-column');
+
+    const heroCard = contentCol.locator('[data-testid="home-hero-card"]');
+    await expect(heroCard).toBeVisible();
+    const heroBox = await heroCard.boundingBox();
+    const sectionHeader = contentCol.locator('header').first();
+    const headerBox = await sectionHeader.boundingBox();
+    expect(Math.abs(heroBox!.x - headerBox!.x)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs((heroBox!.x + heroBox!.width) - (headerBox!.x + headerBox!.width))).toBeLessThanOrEqual(1.5);
+
+    const heroStyle = await heroCard.evaluate((el) => {
+      const s = window.getComputedStyle(el);
+      const h = el.querySelector('h1, h2, h3');
+      return {
+        radius: parseFloat(s.borderTopLeftRadius),
+        titleSize: h ? parseFloat(window.getComputedStyle(h).fontSize) : 0,
+      };
+    });
+    expect(heroStyle.radius).toBe(16);
+    expect(heroStyle.titleSize).toBeLessThanOrEqual(22);
+
+    // Section headers share one font size
+    const h2Sizes = await contentCol.locator('header h2').evaluateAll((els) =>
+      els.map((el) => window.getComputedStyle(el).fontSize)
+    );
+    expect(new Set(h2Sizes).size).toBe(1);
+
+    // Playlist covers follow rule C: 3-album playlist = 1 img, 4-album playlist = 4 distinct imgs
+    const card3 = contentCol.locator('[data-testid="home-playlist-card"]').filter({ hasText: 'Three Albums Mix' });
+    const card4 = contentCol.locator('[data-testid="home-playlist-card"]').filter({ hasText: 'Four Albums Mix' });
+    await expect(card3).toBeVisible();
+    await expect(card4).toBeVisible();
+    await expect(card3.locator('[data-testid="playlist-cover"] img')).toHaveCount(1);
+    await expect(card4.locator('[data-testid="playlist-cover"] img')).toHaveCount(4, { timeout: 5000 });
+    const imgs4 = await card4.locator('[data-testid="playlist-cover"] img').evaluateAll((els) =>
+      els.map((el) => (el as HTMLImageElement).getAttribute('src'))
+    );
+    expect(new Set(imgs4).size).toBe(4);
+
+    // Every playlist card has the same cover size
+    const coverSizes = await contentCol
+      .locator('[data-testid="home-playlist-card"] [data-testid="playlist-cover"]')
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
+    expect(new Set(coverSizes).size).toBe(1);
+  });
+
+  test('PR-glyphs glyphs in Fredoka @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const issues: Array<{ screen: string; bad: Array<{ char: string; cp: string }> }> = [];
+
+    async function scanScreen(name: string) {
+      const text = await page.evaluate(() => document.body.innerText || '');
+      const bad = findDisallowedChars(text);
+      if (bad.length > 0) issues.push({ screen: name, bad });
+    }
+
+    // 1. Home + ellipsis glyph check
+    expect(FREDOKA_CODEPOINTS.has(0x2026)).toBe(true);
+    await scanScreen('Home');
+
+    // 2. Mix
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await scanScreen('Mix');
+
+    // 3. Playlists
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await expect(page.locator('.mw-content-column').getByText('My Playlist #37')).toBeVisible({ timeout: 10_000 });
+    await scanScreen('Playlists');
+
+    // 4. Playlist detail
+    await page.locator('.mw-content-column').getByText('My Playlist #37').first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await scanScreen('PlaylistDetail');
+
+    // 5. Liked Songs (Library)
+    await nav.getByRole('button', { name: 'More' }).click();
+    await scanScreen('More');
+    await page.getByRole('button', { name: /Library/i }).click();
+    await expect(page.getByText('Liked Songs').first()).toBeVisible({ timeout: 10_000 });
+    await scanScreen('LikedSongs');
+
+    // 6. Now Playing + Queue
+    await page.locator('[data-testid="mobile-mini-player"]').click();
+    const npDialog = page.getByRole('dialog', { name: 'Now Playing' });
+    await expect(npDialog.getByRole('button', { name: /Minimize/i })).toBeVisible({ timeout: 10_000 });
+    await scanScreen('NowPlaying');
+    await npDialog.getByRole('button', { name: /Open Queue/i }).click();
+    await expect(page.getByRole('dialog', { name: /Queue/i })).toBeVisible({ timeout: 10_000 });
+    await scanScreen('Queue');
+    await page.keyboard.press('Escape');
+
+    // 7. Lyrics
+    await npDialog.getByRole('button', { name: /Toggle Lyrics/i }).click();
+    await expect(page.getByText('Karma police, arrest this man')).toBeVisible({ timeout: 10_000 });
+    await scanScreen('Lyrics');
+    await page.keyboard.press('Escape');
+    await npDialog.getByRole('button', { name: /Minimize/i }).click();
+
+    // 8. Message
+    const firstRowQueueBtn = page.locator('.mw-content-column [data-testid="mobile-list-row"]').first().getByRole('button', { name: /Add to queue/i });
+    await firstRowQueueBtn.click();
+    await expect(page.getByRole('status')).toBeVisible({ timeout: 3000 });
+    await scanScreen('Message');
+
+    expect(issues, `Found non-Fredoka glyphs: ${JSON.stringify(issues, null, 2)}`).toEqual([]);
   });
 });
