@@ -31,33 +31,19 @@ export const CushionClipDefs = React.memo(function CushionClipDefs() {
   );
 });
 
-/** The pink frame: the same outline drawn over the clipped cover, with a stroke that doesn't scale. */
-export const CushionFrame = React.memo(function CushionFrame() {
-  return (
-    <svg
-      data-cushion-frame=""
-      viewBox="0 0 1 1"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-      className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-    >
-      <path d={CUSHION_PATH} fill="none" stroke="var(--color-muted)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-});
-
 /**
- * Clips its children to the cushion and draws the frame on top. Fills its parent.
- * `className` goes on the clipped element, so backgrounds stay inside the shape.
+ * Clips its children to the cushion and frames them, without a stroke. Fills its parent.
+ * The frame is a pink layer clipped by the same shape; the cover sits 1px inside it, clipped by the
+ * same shape, so a ring of about 1px shows. `className` goes on the clipped cover, so backgrounds
+ * stay inside the shape.
  */
 export function CushionCover({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
     <div className="relative h-full w-full">
-      <div data-cushion="" className={`mw-cushion h-full w-full overflow-hidden ${className}`}>
+      <div data-cushion-frame="" aria-hidden="true" className="mw-cushion mw-cushion-ring absolute inset-0" />
+      <div data-cushion="" className={`mw-cushion absolute inset-px overflow-hidden ${className}`}>
         {children}
       </div>
-      <CushionFrame />
     </div>
   );
 }

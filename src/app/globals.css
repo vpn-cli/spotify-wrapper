@@ -304,6 +304,11 @@ html.custom-cursor-active * {
     clip-path: url(#mw-cushion);
   }
 
+  /* The frame behind a cushion cover: the cover sits 1px inside it, so a ~1px ring shows. */
+  .mw-cushion-ring {
+    background: var(--color-muted);
+  }
+
   /* Detail header cover only: a static drop-shadow on the wrapper follows the cushion outline. */
   .mw-cushion-shadow {
     filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.12));
