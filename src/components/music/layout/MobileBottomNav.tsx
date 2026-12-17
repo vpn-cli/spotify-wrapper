@@ -141,7 +141,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   className="w-8 h-8 object-contain shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="font-pixel text-meta font-bold text-[var(--color-dark)] leading-tight">
+                  <div className="font-pixel text-meta font-semibold text-[var(--color-dark)] leading-tight">
                     {item.label}
                   </div>
                   <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
@@ -175,7 +175,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 <span aria-hidden="true" className="text-lg font-bold leading-none">+</span>
               </div>
               <div className="min-w-0 flex-1">
-                <div className="font-pixel text-meta font-bold text-[var(--color-dark)] leading-tight">
+                <div className="font-pixel text-meta font-semibold text-[var(--color-dark)] leading-tight">
                   + New Playlist
                 </div>
                 <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
@@ -212,7 +212,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                     <PlaylistCover images={p.images} playlistId={p.id} size={52} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-pixel text-meta font-bold text-[var(--color-dark)] leading-tight truncate">
+                    <div className="font-pixel text-meta font-semibold text-[var(--color-dark)] leading-tight truncate">
                       {p.name}
                     </div>
                     <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
@@ -277,7 +277,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 aria-current={isActive ? "page" : undefined}
                 className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
                   isActive
-                    ? "text-[var(--color-dark)] font-bold"
+                    ? "text-[var(--color-dark)] font-semibold"
                     : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
                 }`}
               >
@@ -308,7 +308,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             aria-haspopup="dialog"
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
               highlightedKey === "more"
-                ? "text-[var(--color-dark)] font-bold"
+                ? "text-[var(--color-dark)] font-semibold"
                 : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
             }`}
           >

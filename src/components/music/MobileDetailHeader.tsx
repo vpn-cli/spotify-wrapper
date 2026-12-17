@@ -92,7 +92,7 @@ export function MobileDetailHeader({
           ref={backButtonRef}
           type="button"
           onClick={handleBackClick}
-          className="-my-0.5 text-[length:var(--text-mobile-label)] text-[var(--color-dark)] cursor-pointer font-pixel font-medium! flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1"
+          className="-my-0.5 text-[length:var(--text-mobile-label)] text-[var(--color-dark)] cursor-pointer font-pixel font-medium flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1"
           aria-label={backAriaLabel ?? backLabel}
         >
           <ChevronLeftIcon size={18} />
@@ -127,7 +127,7 @@ export function MobileDetailHeader({
 
         {/* Title (22px bold, up to 2 lines) */}
         <h1
-          className="mt-3 w-full text-center font-pixel text-[length:var(--text-mobile-xl)] font-bold! text-[var(--color-dark)] line-clamp-2 leading-[1.2]"
+          className="mt-3 w-full text-center font-pixel text-[length:var(--text-mobile-xl)] font-bold text-[var(--color-dark)] line-clamp-2 leading-[1.2]"
           title={title}
         >
           {title}
@@ -135,7 +135,7 @@ export function MobileDetailHeader({
 
         {/* Meta line: owner or artist · counts (14px, 500, secondary) */}
         {meta && (
-          <div data-testid="detail-meta" className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-medium! leading-snug text-[var(--color-text-muted)] truncate">
+          <div data-testid="detail-meta" className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-medium leading-snug text-[var(--color-text-muted)] truncate">
             {meta}
           </div>
         )}
@@ -146,7 +146,7 @@ export function MobileDetailHeader({
             {descriptionIsHtml ? (
               <p
                 ref={descRef}
-                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal! text-[var(--color-text-muted)] leading-snug ${
+                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] leading-snug ${
                   descExpanded ? '' : 'line-clamp-2'
                 }`}
                 dangerouslySetInnerHTML={{ __html: description }}
@@ -154,7 +154,7 @@ export function MobileDetailHeader({
             ) : (
               <p
                 ref={descRef}
-                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal! text-[var(--color-text-muted)] leading-snug ${
+                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] leading-snug ${
                   descExpanded ? '' : 'line-clamp-2'
                 }`}
               >

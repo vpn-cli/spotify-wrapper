@@ -267,7 +267,7 @@ export function VibesSection({
                   VIBE
                 </span>
                 <h2
-                  className="font-pixel text-heading sm:text-display font-extrabold text-[var(--color-dark)] truncate mb-1.5"
+                  className="font-pixel text-heading sm:text-display font-bold text-[var(--color-dark)] truncate mb-1.5"
                   title={selectedVibe.label}
                 >
                   {selectedVibe.label}

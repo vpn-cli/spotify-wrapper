@@ -404,7 +404,7 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
           <p className="font-pixel text-[length:var(--text-mobile-xs)] lg:text-body font-semibold lg:font-bold tracking-widest text-[var(--color-dark)] uppercase">
             {props.currentTrack ? "CURRENTLY PLAYING" : "GOOD EVENING"}
           </p>
-          <h2 className="mt-1.5 sm:mt-2 font-pixel text-[length:var(--text-mobile-xl)] lg:text-display font-bold lg:font-extrabold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
+          <h2 className="mt-1.5 sm:mt-2 font-pixel text-[length:var(--text-mobile-xl)] lg:text-display font-bold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
             {props.currentTrack ? props.currentTrack.name : (
               <>
                 Let&apos;s listen together <HeartIcon size={18} filled={false} className="inline-block ml-1 align-middle" />

@@ -43,7 +43,7 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
           <p className="font-pixel text-caption sm:text-body font-bold tracking-widest text-[var(--color-dark)] uppercase">
             {currentTrack ? "CURRENTLY PLAYING" : "GOOD EVENING"}
           </p>
-          <h2 className="mt-1.5 sm:mt-2 font-pixel text-heading sm:text-display font-extrabold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
+          <h2 className="mt-1.5 sm:mt-2 font-pixel text-heading sm:text-display font-bold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
             {currentTrack ? currentTrack.name : "Let's listen together"}
           </h2>
           <p className="mt-1.5 sm:mt-3 font-pixel text-body sm:text-title font-medium text-[var(--color-dark)] opacity-90 truncate">

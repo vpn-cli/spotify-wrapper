@@ -12,6 +12,9 @@ export interface SectionHeaderProps {
   actions?: React.ReactNode;
   className?: string;
   titleClassName?: string;
+  /** Weight classes. PR-keep headers pass the weight they render today. */
+  titleWeightClass?: string;
+  subtitleWeightClass?: string;
   headingTag?: 'h1' | 'h2' | 'h3';
 }
 
@@ -23,6 +26,8 @@ export const SectionHeader = React.memo(function SectionHeader({
   actions,
   className = '',
   titleClassName = 'text-title sm:text-heading',
+  titleWeightClass = 'font-bold',
+  subtitleWeightClass = 'font-medium',
   headingTag: HeadingTag = 'h2',
 }: SectionHeaderProps) {
   const renderedSticker = React.useMemo(() => {
@@ -44,11 +49,11 @@ export const SectionHeader = React.memo(function SectionHeader({
       <div className="flex items-center gap-2 min-w-0">
         {renderedSticker}
         <div className="flex flex-col min-w-0">
-          <HeadingTag className={`font-pixel ${titleClassName} font-bold text-[var(--color-dark)] tracking-wide truncate`}>
+          <HeadingTag className={`font-pixel ${titleClassName} ${titleWeightClass} text-[var(--color-dark)] tracking-wide truncate`}>
             {title}
           </HeadingTag>
           {subtitle && (
-            <div className="font-pixel text-caption text-[var(--color-text-muted)] mt-1 font-medium leading-relaxed">
+            <div className={`font-pixel text-caption text-[var(--color-text-muted)] mt-1 ${subtitleWeightClass} leading-relaxed`}>
               {subtitle}
             </div>
           )}

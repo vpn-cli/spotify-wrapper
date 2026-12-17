@@ -123,11 +123,19 @@ html {
   background-color: #FFFFFF;
 }
 
+/* Fredoka. Family, optical sizing and letter-spacing stay unlayered, as before.
+   Only the weight sits in the components layer, below utilities: an element
+   without a weight class renders 600, and a weight class (font-bold...) wins.
+   Unlayered, the 600 beat every weight class (8c.4). */
 .font-pixel {
   font-family: 'Fredoka', 'Quicksand', system-ui, sans-serif;
-  font-weight: 600;
   font-optical-sizing: auto;
   letter-spacing: 0.015em;
+}
+@layer components {
+  .font-pixel {
+    font-weight: 600;
+  }
 }
 [data-swiping="1"] .mw-row-swipe-icon {
   opacity: 1;

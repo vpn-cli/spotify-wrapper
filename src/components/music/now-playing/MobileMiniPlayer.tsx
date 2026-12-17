@@ -139,7 +139,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col justify-center">
-            <span className="font-pixel text-body font-bold text-[var(--color-dark)] truncate leading-snug">
+            <span className="font-pixel text-body font-semibold text-[var(--color-dark)] truncate leading-snug">
               {currentTrack ? currentTrack.name : "No track loaded"}
             </span>
             <span className="font-pixel text-caption text-[var(--color-text-muted)] truncate leading-tight">

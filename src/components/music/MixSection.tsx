@@ -93,6 +93,9 @@ export function MixSection({
         <SectionHeader
           title="Daily Birthday Mix"
           sticker="r4c4"
+          // PR-keep: the weight this header has rendered since 8a (600).
+          titleWeightClass="font-semibold"
+          subtitleWeightClass="font-semibold"
           subtitle="Dynamic blend of your recent listens, top tracks, and personal favorites"
           actions={
             <>
