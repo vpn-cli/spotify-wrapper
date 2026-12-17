@@ -208,7 +208,7 @@ export function FrequenciesSection({
                     className="font-pixel text-[12px] sm:text-[13px] font-semibold text-[var(--color-text-muted)] mt-1.5 leading-tight line-clamp-2 max-w-full"
                     title={metrics.mostTracksArtist.tooltip}
                   >
-                    {metrics.mostTracksArtist.name}
+                    {metrics.mostTracksArtist.name === 'None' ? 'Top artist' : `by ${metrics.mostTracksArtist.name}`}
                   </span>
                 </div>
               </div>
