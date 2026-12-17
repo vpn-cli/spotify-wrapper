@@ -42,7 +42,7 @@ export const SectionHeader = React.memo(function SectionHeader({
       <div className="flex items-center gap-2 min-w-0">
         {renderedSticker}
         <div className="flex flex-col min-w-0">
-          <HeadingTag className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] tracking-wide truncate">
+          <HeadingTag className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-heading font-bold text-[var(--color-dark)] tracking-wide truncate">
             {title}
           </HeadingTag>
           {subtitle && (

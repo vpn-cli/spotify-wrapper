@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { pickImage, SpotifyImage } from '@/lib/spotify/images';
 import { MusicNoteIcon } from './icons';
+import { useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
+import { getPlaylistItems } from '@/lib/spotify/playlists';
 
 export interface PlaylistCoverProps {
   /** Array of Spotify image objects or image URL strings */
   images?: Array<SpotifyImage | string> | null;
   /** Optional playlist tracks to derive Rule C album-cover mosaic */
   tracks?: any[] | null;
+  /** Optional playlist ID to resolve Rule C covers from cached/fetched playlist items */
+  playlistId?: string;
   /** Size in pixels (e.g. 40, 56) */
   size?: number;
   /** Additional class names */
@@ -26,18 +30,52 @@ export interface PlaylistCoverProps {
 export const PlaylistCover = React.memo(function PlaylistCover({
   images,
   tracks,
+  playlistId,
   size = 40,
   className = '',
   fallbackIcon,
 }: PlaylistCoverProps) {
   const [failedIndices, setFailedIndices] = useState<Record<number, boolean>>({});
   const [singleFailed, setSingleFailed] = useState(false);
+  const queryClient = useOptionalQueryClient();
+  const [fetchedTracks, setFetchedTracks] = useState<any[] | null>(() => {
+    if (!playlistId || !queryClient) return null;
+    const cached = queryClient.getQueryData<{ items?: any[] }>(['spotify', 'playlistItems', playlistId]);
+    return cached?.items ?? null;
+  });
+
+  useEffect(() => {
+    if (!playlistId || tracks || !queryClient) return;
+    let cancelled = false;
+    const cached = queryClient.getQueryData<{ items?: any[] }>(['spotify', 'playlistItems', playlistId]);
+    if (cached?.items) {
+      setFetchedTracks(cached.items);
+      return;
+    }
+    queryClient
+      .fetchQuery({
+        queryKey: ['spotify', 'playlistItems', playlistId],
+        queryFn: () => getPlaylistItems(playlistId),
+        staleTime: 5 * 60 * 1000,
+      })
+      .then((res: any) => {
+        if (!cancelled && res?.items) {
+          setFetchedTracks(res.items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [playlistId, tracks, queryClient]);
+
+  const resolvedTracks = tracks ?? fetchedTracks;
 
   const ruleCImages = React.useMemo(() => {
-    if (!tracks || tracks.length === 0) return null;
+    if (!resolvedTracks || resolvedTracks.length === 0) return null;
     const seenAlbums = new Set<string>();
     const covers: string[] = [];
-    for (const item of tracks) {
+    for (const item of resolvedTracks) {
       const t = item?.track || item;
       const album = t?.album;
       const url = pickImage(album?.images, size);
@@ -51,7 +89,7 @@ export const PlaylistCover = React.memo(function PlaylistCover({
     if (covers.length >= 4) return covers;
     if (covers.length > 0) return [covers[0]];
     return null;
-  }, [tracks, size]);
+  }, [resolvedTracks, size]);
 
   const effectiveImages = ruleCImages ?? images;
 

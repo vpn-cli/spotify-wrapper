@@ -84,7 +84,7 @@ export function PlaylistHeader({
           onBack={onBack}
           morphKind="playlist"
           morphEntityId={playlist.id}
-          coverUrl={coverUrl}
+          coverSlot={<PlaylistCover images={coverUrl ? [coverUrl] : []} tracks={tracks} size={200} className="w-full h-full" />}
           title={playlist.name}
           subtitle={ownerName}
           metaLine={mobileMetaParts.join(' · ')}

@@ -209,7 +209,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] transition-colors bg-white/90"
                 >
                   <div className="w-[52px] h-[52px] rounded-[var(--radius-thumb)] overflow-hidden shrink-0 border border-[var(--color-muted)]/30">
-                    <PlaylistCover images={p.images} size={52} />
+                    <PlaylistCover images={p.images} playlistId={p.id} size={52} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-pixel text-meta font-bold text-[var(--color-dark)] leading-tight truncate">

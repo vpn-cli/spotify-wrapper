@@ -21,6 +21,7 @@ import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { formatCount } from "@/lib/plural";
 import { pickImage } from "@/lib/spotify/images";
 import { formatTime } from "../playback/playbackHelpers";
+import { PlaylistCover } from "../PlaylistCover";
 
 export interface HomeTabProps {
   token?: string | null;
@@ -161,6 +162,7 @@ export const HomeTab = React.memo(function HomeTab({
             >
             <button
               data-home-playlist-id={playlist.id}
+              data-testid="home-playlist-card"
               onPointerDown={() => {
                 morphStore.setActive(morphId, 'playlist', playlist.id);
                 prefetchPlaylistDetail(queryClient, playlist.id, coverUrl);
@@ -169,71 +171,32 @@ export const HomeTab = React.memo(function HomeTab({
                 if (!consumeContinueClick(playlist.id)) return;
                 onOpenPlaylist(playlist.id, e.currentTarget);
               }}
-              className="w-[160px] sm:w-[180px] shrink-0 group overflow-hidden rounded-2xl bg-[var(--color-bg)]/95 text-left mw-card"
+              className="w-[156px] lg:w-[180px] shrink-0 group overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-bg)]/95 lg:border lg:border-[var(--color-muted)]/30 text-left mw-card"
             >
-              <div className="relative aspect-[4/3] w-full">
+              <div className="relative aspect-square w-full overflow-hidden rounded-[var(--radius-card)]">
                 <MorphArtwork
                   kind="playlist"
                   entityId={playlist.id}
                   morphId={morphId}
                   className="w-full h-full overflow-hidden bg-[var(--color-light)]"
                 >
-                  {playlist.images && playlist.images.length >= 4 ? (
-                    <div className="w-full h-full grid grid-cols-2 grid-rows-2">
-                      {playlist.images.slice(0, 4).map((img: any, i: number) => (
-                        <img key={i} src={img.url || img} alt="" className="w-full h-full object-cover" />
-                      ))}
-                    </div>
-                  ) : playlist.images?.[0] ? (
-                    <img src={(playlist.images[1] || playlist.images[0]).url || playlist.images[0]} loading="lazy" alt={playlist.name} className="h-full w-full object-cover" />
-                  ) : isMobile ? (
-          <div className="flex flex-col">
-            {homeRecentOrLiked.map((track: any, idx: number) => {
-              const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
-              const dur = formatTime(track.duration_ms);
-              const ago = formatRelativeAgo(track._playedAt);
-              const subtitle = [artistNames, dur, ago].filter(Boolean).join(' · ');
-              const coverUrl = pickImage(track.album?.images, 96);
-              return (
-                <StaggerItem
-                  key={`${track.id || track.uri || 'track'}-${idx}`}
-                  index={idx}
-                  enabled={staggerRecent}
-                >
-                  <MobileListRow
-                    title={track.name}
-                    subtitle={subtitle}
-                    imageUrl={coverUrl}
-                    onClick={() => playTrack(track.uri)}
-                    onAddToQueue={onAddToQueue ? () => onAddToQueue(track) : undefined}
-                    onAddToPlaylist={onAddToPlaylist ? () => onAddToPlaylist(track.uri) : undefined}
-                    onLongPress={() => {
-                      void preloadResponsiveSheet();
-                      useMobileTrackActionsStore.getState().openTrackActions({
-                        track,
-                        onAddToQueue,
-                        onAddToPlaylist,
-                        onAddMemory,
-                      });
-                    }}
+                  <PlaylistCover
+                    images={playlist.images}
+                    playlistId={playlist.id}
+                    size={isMobile ? 156 : 180}
+                    className="w-full h-full"
+                    fallbackIcon={<MusicNoteIcon size={28} className="text-[var(--color-muted)]" />}
                   />
-                </StaggerItem>
-              );
-            })}
-          </div>
-        ) : (
-                    <div className="w-full h-full flex items-center justify-center font-bold text-heading text-[var(--color-muted)]">
-                      <MusicNoteIcon size={28} className="text-[var(--color-muted)]" />
-                    </div>
-                  )}
                 </MorphArtwork>
-                <div className="absolute bottom-2 right-2 mw-card-play pointer-events-none">
-                  <PlayIcon size={18} className="text-white ml-0.5" />
+                <div className="absolute bottom-1 right-1 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center pointer-events-none">
+                  <div className="w-10 h-10 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-md flex items-center justify-center">
+                    <PlayIcon size={16} className="ml-0.5" />
+                  </div>
                 </div>
               </div>
-              <div className="p-3">
-                <div className="truncate font-pixel text-body font-bold text-[var(--color-dark)] mw-card-title">{playlist.name}</div>
-                <div className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80">{formatCount(playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0))), 'song')}</div>
+              <div className="pt-2.5 pb-1 px-1 lg:p-3">
+                <div className="line-clamp-2 font-pixel text-[length:var(--text-mobile-base)] lg:text-body font-semibold lg:font-bold text-[var(--color-dark)] leading-snug mw-card-title">{playlist.name}</div>
+                <div className="mt-0.5 font-pixel text-[length:var(--text-mobile-sm)] lg:text-caption text-[var(--color-text-muted)] font-normal lg:font-medium">{formatCount(playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0))), 'song')}</div>
               </div>
             </button>
             </StaggerItem>

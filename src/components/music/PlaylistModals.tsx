@@ -166,7 +166,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
                 className="w-full p-2 min-h-[48px] flex items-center gap-3 hover:bg-white rounded-xl transition-colors text-left border border-transparent hover:border-[var(--color-muted)]"
               >
                 <div className="w-10 h-10 rounded-[var(--radius-thumb)] overflow-hidden shrink-0">
-                  <PlaylistCover images={playlist.images} size={40} />
+                  <PlaylistCover images={playlist.images} playlistId={playlist.id} size={40} />
                 </div>
                 <div className="flex-1 truncate font-pixel text-body font-semibold text-[var(--color-dark)]">
                   {playlist.name}

@@ -374,7 +374,8 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
   return (
     <section
       ref={sectionRef}
-      className="relative min-h-[196px] sm:h-[260px] overflow-hidden rounded-[24px] border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-sm"
+      data-testid="home-hero-card"
+      className="relative min-h-[196px] sm:h-[260px] overflow-hidden rounded-[var(--radius-card)] lg:rounded-[24px] border border-[var(--color-muted)] lg:border-2 bg-[var(--color-light)] shadow-sm"
     >
       {/* Background Slideshow Layer: softened with opacity and blur */}
       <div
@@ -400,23 +401,23 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
       {/* Foreground Hero Content: restored from CurrentlyPlayingHero */}
       <div className="relative z-10 flex h-full items-center px-5 sm:px-8 py-5 sm:py-8">
         <div className="max-w-lg min-w-0">
-          <p className="font-pixel text-caption sm:text-body font-bold tracking-widest text-[var(--color-dark)] uppercase">
+          <p className="font-pixel text-[length:var(--text-mobile-xs)] lg:text-body font-semibold lg:font-bold tracking-widest text-[var(--color-dark)] uppercase">
             {props.currentTrack ? "CURRENTLY PLAYING" : "GOOD EVENING"}
           </p>
-          <h2 className="mt-1.5 sm:mt-2 font-pixel text-heading sm:text-display font-extrabold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
+          <h2 className="mt-1.5 sm:mt-2 font-pixel text-[length:var(--text-mobile-xl)] lg:text-display font-bold lg:font-extrabold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
             {props.currentTrack ? props.currentTrack.name : (
               <>
                 Let&apos;s listen together <HeartIcon size={18} filled={false} className="inline-block ml-1 align-middle" />
               </>
             )}
           </h2>
-          <p className="mt-1.5 sm:mt-3 font-pixel text-body sm:text-title font-medium text-[var(--color-dark)] opacity-90 truncate">
+          <p className="mt-1.5 sm:mt-3 font-pixel text-[length:var(--text-mobile-sm)] lg:text-title font-medium text-[var(--color-dark)] opacity-90 truncate">
             {props.currentTrack ? props.currentTrack.artists?.map((a: any) => a.name).join(", ") : "What are we listening to today?"}
           </p>
           <button
             type="button"
             onClick={handlePlayClick}
-            className="mt-4 sm:mt-6 inline-flex items-center gap-2 rounded-full bg-[var(--color-vibrant)] px-5 sm:px-6 py-2.5 min-h-[42px] font-pixel text-body font-bold text-[var(--on-vibrant)] shadow-md mw-btn group cursor-pointer"
+            className="mt-4 sm:mt-6 inline-flex items-center gap-2 rounded-[var(--radius-pill)] bg-[var(--color-vibrant)] px-5 sm:px-6 py-2.5 min-h-[44px] font-pixel text-[length:var(--text-mobile-sm)] lg:text-body font-semibold lg:font-bold text-[var(--on-vibrant)] shadow-md mw-btn group cursor-pointer"
           >
             <span>{props.currentTrack ? (props.isPaused ? <PlayIcon size={16} /> : <PauseIcon size={16} />) : <PlayIcon size={16} />}</span>
             {props.currentTrack ? (props.isPaused ? "Resume" : "Playing") : "Play Mix"}

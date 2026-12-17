@@ -95,7 +95,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
                 <MediaRow
                   title={p.name}
                   subtitle={subtitle}
-                  imageSlot={<PlaylistCover images={p.images} size={56} />}
+                  imageSlot={<PlaylistCover images={p.images} playlistId={p.id} size={56} />}
                   imageSize={56}
                   imageShape="rounded"
                   morphKind="playlist"
