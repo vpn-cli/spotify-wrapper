@@ -62,9 +62,9 @@ describe('FrequenciesSection', () => {
       />
     );
 
-    expect(screen.getByText('Unique Artists')).toBeDefined();
-    expect(screen.getByText('Collab Tracks')).toBeDefined();
-    expect(screen.getByText('Most tracks in your top 20')).toBeDefined();
+    expect(screen.getByText('Unique artists')).toBeDefined();
+    expect(screen.getByText('Collab tracks')).toBeDefined();
+    expect(screen.getByText(/From your top 2 tracks/i)).toBeDefined();
 
     const flows = Array.from(container.querySelectorAll('number-flow-react')) as Array<HTMLElement & { animated?: boolean; data?: { value: number } }>;
     expect(flows).toHaveLength(3);

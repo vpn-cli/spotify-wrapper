@@ -8,6 +8,7 @@ import type { MorphKind } from '@/lib/motion/morphStore';
 
 export interface MobileDetailHeaderProps {
   backLabel: string;
+  backAriaLabel?: string;
   onBack: () => void;
   morphKind: MorphKind;
   morphEntityId: string;
@@ -33,6 +34,7 @@ export interface MobileDetailHeaderProps {
 
 export function MobileDetailHeader({
   backLabel,
+  backAriaLabel,
   onBack,
   morphKind,
   morphEntityId,
@@ -69,7 +71,7 @@ export function MobileDetailHeader({
           type="button"
           onClick={handleBackClick}
           className="text-[var(--text-mobile-sm)] text-[var(--color-dark)] cursor-pointer font-pixel font-semibold tracking-wide flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1"
-          aria-label={backLabel}
+          aria-label={backAriaLabel ?? backLabel}
         >
           <ChevronLeftIcon size={18} />
           <span>{backLabel}</span>

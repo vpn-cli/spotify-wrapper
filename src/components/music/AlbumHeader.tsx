@@ -44,6 +44,7 @@ export function AlbumHeader({
     return (
       <MobileDetailHeader
         backLabel="Back"
+        backAriaLabel="Go back"
         onBack={onBack}
         morphKind="album"
         morphEntityId={album.id}

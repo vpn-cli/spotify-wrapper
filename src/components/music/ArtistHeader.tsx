@@ -31,6 +31,7 @@ export function ArtistHeader({
     return (
       <MobileDetailHeader
         backLabel="Back"
+        backAriaLabel="Go back"
         onBack={onBack}
         morphKind="artist"
         morphEntityId={artist.id}
