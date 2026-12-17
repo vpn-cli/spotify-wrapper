@@ -192,7 +192,11 @@ export function PlaylistHeader({
                   aria-label="Playlist actions"
                   className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs active:scale-95 transition-transform"
                 >
-                  <span aria-hidden="true" className="text-lg leading-none tracking-widest font-bold">⋯</span>
+                  <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="5" cy="12" r="1.75" />
+                    <circle cx="12" cy="12" r="1.75" />
+                    <circle cx="19" cy="12" r="1.75" />
+                  </svg>
                 </button>
               )
             ) : (

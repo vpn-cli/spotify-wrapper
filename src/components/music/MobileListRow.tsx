@@ -197,9 +197,11 @@ export const MobileListRow = React.memo(function MobileListRow({
           aria-label={moreAriaLabel || `More actions for ${title}`}
           className="relative z-10 w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
         >
-          <span aria-hidden="true" className="text-lg leading-none tracking-widest font-bold">
-            ⋯
-          </span>
+          <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.75" />
+            <circle cx="12" cy="12" r="1.75" />
+            <circle cx="19" cy="12" r="1.75" />
+          </svg>
         </button>
       ) : trailingAction ? (
         <div className="relative z-10 shrink-0 flex items-center justify-center">
