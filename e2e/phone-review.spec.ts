@@ -1402,3 +1402,121 @@ test.describe('Phase 8c Phone Review Checks', () => {
     expect(issues, `Found non-Fredoka glyphs: ${JSON.stringify(issues, null, 2)}`).toEqual([]);
   });
 });
+
+test.describe('Phase 8c.1 Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  test('PR-24 cushion cover shape @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const contentCol = page.locator('.mw-content-column');
+
+    // One shape definition: a single objectBoundingBox clipPath made only of cubic Béziers.
+    const clipDef = page.locator('clipPath#mw-cushion');
+    await expect(clipDef, 'missing the shared <clipPath id="mw-cushion">').toHaveCount(1);
+    expect(await clipDef.getAttribute('clipPathUnits')).toBe('objectBoundingBox');
+    const clipD = (await clipDef.locator('path').getAttribute('d')) ?? '';
+    expect(clipD, 'cushion path must be cubic Béziers only (no polyline)').toMatch(/^M[\d.,\s-]+(C[\d.,\s-]+)+Z$/);
+
+    /**
+     * Has the shape: the clipped element uses the shared clip, the frame path is the same outline with a
+     * non-scaling stroke, and hit-testing follows a cushion (not a rounded rect, not a circle):
+     * inside at the middle of the top side and at (0.15w, 0.05h); outside at the corner and at (0.12w, 0.008h),
+     * where a 16px rounded square would still be inside.
+     */
+    async function expectCushion(label: string, host: import('@playwright/test').Locator) {
+      const clipped = host.locator('[data-cushion]').first();
+      await expect(clipped, `${label}: no [data-cushion] element`).toBeVisible();
+      const clipPath = await clipped.evaluate((el) => getComputedStyle(el).clipPath);
+      expect(clipPath, `${label}: not clipped by #mw-cushion`).toContain('mw-cushion');
+
+      const frame = host.locator('[data-cushion-frame] path').first();
+      expect(await frame.getAttribute('d'), `${label}: frame path differs from the clip path`).toBe(clipD);
+      const ve = await frame.evaluate((el) => getComputedStyle(el).getPropertyValue('vector-effect') || el.getAttribute('vector-effect'));
+      expect(ve, `${label}: frame stroke must not scale`).toBe('non-scaling-stroke');
+
+      await clipped.scrollIntoViewIfNeeded();
+      const hits = await clipped.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const at = (fx: number, fy: number) => {
+          const hit = document.elementFromPoint(r.left + fx * r.width, r.top + fy * r.height);
+          return !!hit && el.contains(hit);
+        };
+        return {
+          topMiddle: at(0.5, 0.01),
+          nearSideEnd: at(0.15, 0.05),
+          corner: at(0.012, 0.012),
+          sideEndEdge: at(0.12, 0.008),
+        };
+      });
+      expect(hits.topMiddle, `${label}: middle of the top side should be inside`).toBe(true);
+      expect(hits.nearSideEnd, `${label}: (0.15w, 0.05h) should be inside (a circle would not be)`).toBe(true);
+      expect(hits.corner, `${label}: the corner should be clipped`).toBe(false);
+      expect(hits.sideEndEdge, `${label}: (0.12w, 0.008h) should be clipped (a 16px rounded square would not be)`).toBe(false);
+    }
+
+    // Home playlist cards (Continue Listening), including the rule-C mosaic
+    const homeCards = contentCol.locator('[data-testid="home-playlist-card"]');
+    await expect(homeCards.first()).toBeVisible();
+    await expectCushion('Home card', homeCards.first());
+    const mosaicCard = homeCards.filter({ hasText: 'Four Albums Mix' });
+    await expect(mosaicCard.locator('[data-testid="playlist-cover"] img')).toHaveCount(4, { timeout: 5000 });
+    await expectCushion('Home mosaic card', mosaicCard);
+    await expect(homeCards.first().locator('[data-cushion]')).toHaveScreenshot('cushion-home-card.png', { animations: 'disabled' });
+
+    // Playlist detail header
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await contentCol.getByText('hooks, no snares baby').first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    const detailCover = contentCol.locator('[data-testid="detail-cover"]');
+    await expectCushion('Playlist header', detailCover);
+    await page.waitForTimeout(400);
+    await expect(detailCover).toHaveScreenshot('cushion-detail-cover.png', { animations: 'disabled' });
+
+    // Row thumbnails stay rounded squares; the small cover in the playlist menu stays as it is.
+    expect(await contentCol.locator('[data-testid="mobile-list-row"] [data-cushion]').count(), 'rows must not use the cushion').toBe(0);
+    await contentCol.getByRole('button', { name: /Playlist actions|More options/i }).click();
+    const menu = page.getByRole('dialog');
+    await expect(menu).toBeVisible();
+    expect(await menu.locator('[data-cushion]').count(), 'playlist menu cover must not use the cushion').toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    // Album header
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    await searchInput.fill('OK Computer');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /OK Computer/i }).first().click();
+    await expect(contentCol.locator('[data-testid="detail-header"]')).toBeVisible({ timeout: 10_000 });
+    await expectCushion('Album header', contentCol.locator('[data-testid="detail-cover"]'));
+
+    // Artist photo stays round and has no cushion
+    await searchInput.fill('Radiohead');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
+    const artistCover = contentCol.locator('[data-testid="detail-cover"]');
+    await expect(artistCover).toBeVisible({ timeout: 10_000 });
+    expect(await artistCover.locator('[data-cushion]').count(), 'artist photo must stay round').toBe(0);
+    const artistRound = await artistCover.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return parseFloat(getComputedStyle(el).borderTopLeftRadius) >= r.width / 2 - 2;
+    });
+    expect(artistRound, 'artist photo must stay round').toBe(true);
+
+    // Vibe header
+    await nav.getByRole('button', { name: 'More' }).click();
+    const more = page.getByRole('dialog');
+    await expect(more).toBeVisible();
+    expect(await more.locator('[data-cushion]').count(), 'More drawer tiles must not use the cushion').toBe(0);
+    await more.getByRole('button', { name: /Vibes Genres/i }).click();
+    await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
+    await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
+    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
+    await expectCushion('Vibe header', contentCol.locator('[data-testid="detail-cover"]'));
+  });
+});
