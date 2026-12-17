@@ -1585,3 +1585,53 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     await expectCushion('Vibe header', contentCol.locator('[data-testid="detail-cover"]'));
   });
 });
+
+test.describe('Phase 8c.2 Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  test('PR-artist-headings artist sections use the shared section heading @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const contentCol = page.locator('.mw-content-column');
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+
+    const headingStyle = (loc: import('@playwright/test').Locator) =>
+      loc.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const header = el.closest('header') ?? el;
+        return {
+          fontSize: cs.fontSize,
+          fontWeight: cs.fontWeight,
+          color: cs.color,
+          textTransform: cs.textTransform,
+          left: Math.round(header.getBoundingClientRect().left),
+        };
+      });
+
+    const home = await headingStyle(contentCol.getByRole('heading', { name: 'Continue Listening', exact: true }));
+
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await contentCol.getByRole('button', { name: 'Open artist Radiohead' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Radiohead' })).toBeVisible({ timeout: 10_000 });
+
+    const firstRowLeft = await contentCol.locator('.mw-row').first().evaluate((el) => Math.round(el.getBoundingClientRect().left));
+    for (const name of ['Featured Tracks', 'Albums']) {
+      const heading = contentCol.getByRole('heading', { name, exact: true });
+      await expect(heading, `${name}: title-case heading`).toBeVisible({ timeout: 10_000 });
+      const s = await headingStyle(heading);
+      expect(s.textTransform, `${name}: not uppercased`).not.toBe('uppercase');
+      expect({ fontSize: s.fontSize, fontWeight: s.fontWeight, color: s.color }, `${name}: same style as Home section headings`).toEqual({
+        fontSize: home.fontSize,
+        fontWeight: home.fontWeight,
+        color: home.color,
+      });
+      expect(Math.abs(s.left - home.left), `${name}: same indentation as Home sections (${s.left} vs ${home.left})`).toBeLessThanOrEqual(1);
+      expect(Math.abs(s.left - firstRowLeft), `${name}: lines up with the song rows (${s.left} vs ${firstRowLeft})`).toBeLessThanOrEqual(1);
+    }
+  });
+});
