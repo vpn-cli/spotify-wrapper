@@ -1521,6 +1521,12 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     // Home playlist cards (Continue Listening), including the rule-C mosaic
     const homeCards = contentCol.locator('[data-testid="home-playlist-card"]');
     await expect(homeCards.first()).toBeVisible();
+    // 8c.2 task 5 (approved): no rectangular card border below lg; the cushion ring is the only frame.
+    const cardBorder = await homeCards.first().evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].map(parseFloat);
+    });
+    expect(cardBorder, 'Home card must have no rectangular border below lg').toEqual([0, 0, 0, 0]);
     await expectCushion('Home card', homeCards.first());
     const mosaicCard = homeCards.filter({ hasText: 'Four Albums Mix' });
     await expect(mosaicCard.locator('[data-testid="playlist-cover"] img')).toHaveCount(4, { timeout: 5000 });
