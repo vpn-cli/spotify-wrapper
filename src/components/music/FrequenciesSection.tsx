@@ -127,28 +127,29 @@ export function FrequenciesSection({
       {/* Time Range Segmented Control (3 equal pills) */}
       <div className="grid grid-cols-3 gap-1 bg-[var(--color-light)] p-1 rounded-xl shrink-0 border border-[var(--color-muted)]/40">
         {[
-          { id: 'short_term', label: 'Short Term (~4 wks)' },
-          { id: 'medium_term', label: 'Medium Term (~6 mos)' },
-          { id: 'long_term', label: 'Long Term (~1 year)' }
+          { id: 'short_term', label: 'Short term', range: '~4 weeks' },
+          { id: 'medium_term', label: 'Medium term', range: '~6 months' },
+          { id: 'long_term', label: 'Long term', range: '~1 year' }
         ].map((range) => (
           <button
             key={range.id}
             onClick={() => setTimeRange(range.id as TimeRange)}
-            className={`w-full font-pixel text-caption py-2 rounded-lg transition-all font-bold text-center ${
+            className={`w-full font-pixel py-2 px-1 rounded-lg transition-all flex flex-col items-center justify-center text-center min-h-[44px] ${
               timeRange === range.id 
                 ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs' 
                 : 'text-[var(--color-dark)] hover:bg-white/50 active:scale-95'
             }`}
           >
-            {range.label}
+            <span className="text-[12px] font-bold leading-tight whitespace-nowrap">{range.label}</span>
+            <span className="text-[10px] font-normal leading-tight opacity-85 whitespace-nowrap mt-0.5">{range.range}</span>
           </button>
         ))}
       </div>
 
-      {/* Listening Patterns / Summary (3 stat tiles on palette-tinted surface) */}
+      {/* Listening Patterns / Summary (3 stat tiles, no outer box) */}
       <section>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] flex items-center gap-2">
+        <div className="flex items-center justify-between mb-1 px-1">
+          <h2 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-heading font-bold text-[var(--color-dark)] flex items-center gap-2">
             <span className="text-[var(--color-vibrant)] inline-flex items-center"><SparkleIcon size={16} /></span> Listening Profile
           </h2>
         </div>
@@ -157,51 +158,54 @@ export function FrequenciesSection({
         ) : isTopTracksError ? (
           renderError(topTracksError, 'profile')
         ) : metrics ? (
-          <div className="bg-[var(--color-light)]/70 border-2 border-[var(--color-muted)] rounded-2xl p-4 shadow-xs">
+          <div>
+            <p className="font-pixel text-[length:var(--text-mobile-sm)] text-[var(--color-text-muted)] mb-2.5 px-1">
+              From your top {metrics.totalTracks} tracks
+            </p>
             <NumberFlowGroup>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div
+                  data-testid="stat-tile"
+                  className="bg-white/90 border border-[var(--color-muted)]/40 rounded-[12px] p-2.5 sm:p-4 flex flex-col items-center justify-center text-center shadow-2xs"
+                >
                   <NumberFlow
                     value={metrics.uniqueArtists}
                     animated={!prefersReducedMotion}
                     respectMotionPreference
-                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
+                    className="font-pixel text-[28px] leading-none font-bold text-[var(--color-dark)]"
                   />
-                  <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
-                    Unique Artists
-                  </span>
-                  <span className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5">
-                    in top {metrics.totalTracks} tracks
+                  <span className="font-pixel text-[12px] sm:text-[13px] font-semibold text-[var(--color-text-muted)] mt-1.5 leading-tight line-clamp-2">
+                    Unique artists
                   </span>
                 </div>
 
-                <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
+                <div
+                  data-testid="stat-tile"
+                  className="bg-white/90 border border-[var(--color-muted)]/40 rounded-[12px] p-2.5 sm:p-4 flex flex-col items-center justify-center text-center shadow-2xs"
+                >
                   <NumberFlow
                     value={metrics.multiArtistTrackCount}
                     animated={!prefersReducedMotion}
                     respectMotionPreference
-                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
+                    className="font-pixel text-[28px] leading-none font-bold text-[var(--color-dark)]"
                   />
-                  <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
-                    Collab Tracks
-                  </span>
-                  <span className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5">
-                    multiple artists
+                  <span className="font-pixel text-[12px] sm:text-[13px] font-semibold text-[var(--color-text-muted)] mt-1.5 leading-tight line-clamp-2">
+                    Collab tracks
                   </span>
                 </div>
 
-                <div className="bg-white/90 border border-[var(--color-muted)]/40 rounded-xl p-4 flex flex-col items-center justify-center text-center shadow-2xs">
+                <div
+                  data-testid="stat-tile"
+                  className="bg-white/90 border border-[var(--color-muted)]/40 rounded-[12px] p-2.5 sm:p-4 flex flex-col items-center justify-center text-center shadow-2xs"
+                >
                   <NumberFlow
                     value={metrics.mostTracksArtist.count > 0 ? metrics.mostTracksArtist.count : 0}
                     animated={!prefersReducedMotion}
                     respectMotionPreference
-                    className="font-pixel text-display font-extrabold text-[var(--color-dark)]"
+                    className="font-pixel text-[28px] leading-none font-bold text-[var(--color-dark)]"
                   />
-                  <span className="font-pixel text-caption font-bold text-[var(--color-text-muted)] mt-1">
-                    Most tracks in your top 20
-                  </span>
                   <span
-                    className="font-pixel text-caption text-[var(--color-text-muted)] mt-0.5 truncate max-w-full"
+                    className="font-pixel text-[12px] sm:text-[13px] font-semibold text-[var(--color-text-muted)] mt-1.5 leading-tight line-clamp-2 max-w-full"
                     title={metrics.mostTracksArtist.tooltip}
                   >
                     {metrics.mostTracksArtist.name}
