@@ -55,6 +55,8 @@ export function useDelegatedRowGestures(): void {
     const resetSwipe = () => {
       if (!swipe) return;
       delete swipe.row.dataset.swiping;
+      const icon = swipe.row.querySelector(".mw-row-swipe-icon");
+      icon?.remove();
       if (swipe.inner) {
         swipe.inner.style.transition = "";
         swipe.inner.style.transform = "";
@@ -119,7 +121,14 @@ export function useDelegatedRowGestures(): void {
           haptic();
         }
         if (clamped > 8) {
-          swipe.row.dataset.swiping = "1";
+          if (!swipe.row.dataset.swiping) {
+            swipe.row.dataset.swiping = "1";
+            const badge = document.createElement("div");
+            badge.setAttribute("aria-hidden", "true");
+            badge.className = "mw-row-swipe-icon absolute inset-y-0 left-0 flex items-center pl-4 text-[var(--color-vibrant)] pointer-events-none";
+            badge.innerHTML = '<svg width="20" height="20" aria-hidden="true"><use href="#mw-icon-queue"></use></svg>';
+            swipe.row.prepend(badge);
+          }
         }
         if (swipe.inner) {
           swipe.inner.style.transform = `translate3d(${clamped}px, 0, 0)`;

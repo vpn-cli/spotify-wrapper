@@ -139,16 +139,6 @@ export const MobileListRow = React.memo(function MobileListRow({
       data-base-ui-swipe-ignore={onAddToQueue ? "" : undefined}
       className={`group relative w-full h-[68px] min-h-[64px] max-h-[72px] overflow-hidden rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] ${className}`}
     >
-      {onAddToQueue && (
-        <div
-          aria-hidden="true"
-          className="mw-row-swipe-icon absolute inset-y-0 left-0 flex items-center pl-4 text-[var(--color-vibrant)] pointer-events-none opacity-0 transition-opacity duration-100"
-        >
-          <svg width={20} height={20} aria-hidden="true">
-            <use href="#mw-icon-queue" />
-          </svg>
-        </div>
-      )}
       <div className="mw-row w-full h-full flex items-center gap-1.5 px-0 bg-transparent border-0 text-left shrink-0 transition-transform duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:!transition-none">
       {onClick ? (
         <button
@@ -172,14 +162,14 @@ export const MobileListRow = React.memo(function MobileListRow({
       )}
 
       {(onAddToQueue || onAddToPlaylist) ? (
-        <div className="relative z-10 shrink-0 flex items-center">
+        <>
           {onAddToQueue && (
             <button
               type="button"
               onClick={onAddToQueue}
               aria-label="Add to queue"
               title="Add to queue"
-              className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+              className="relative z-10 w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
             >
               <svg width={20} height={20} aria-hidden="true">
                 <use href="#mw-icon-queue" />
@@ -192,14 +182,14 @@ export const MobileListRow = React.memo(function MobileListRow({
               onClick={onAddToPlaylist}
               aria-label="Add to playlist"
               title="Add to playlist"
-              className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+              className="relative z-10 w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
             >
               <svg width={20} height={20} aria-hidden="true">
                 <use href="#mw-icon-plus" />
               </svg>
             </button>
           )}
-        </div>
+        </>
       ) : onMoreClick ? (
         <button
           type="button"
