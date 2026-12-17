@@ -2,14 +2,14 @@
 
 > **For the coding agent.** Read this file and `UI_STRUCTURE.md` before every phase.
 > Do **only** the phase you are asked to do, then stop and report.
-> **v27:** records the 8c.2 and 8c.3 results and adds **Phase 8c.4** (flaky tests, the Fredoka weight bug, PR-26 meta line without dots, the cover minimum, the missing + button on album and artist rows, three audit items, then CI). New ground rules 21 (report format) and 22 (question dialogs). Rules 8, 9, 12, 13 and 17 are updated. 8d gets the iPhone volume decision, 8e the z-index gap, and the real-phone test now uses cloud iPhones. v26 added Phase 8c.3.
+> **v27:** records the 8c.2 and 8c.3 results and adds **Phase 8c.4** (flaky tests, the Fredoka weight bug, PR-26 meta line without dots, the cover minimum, the missing + button on album and artist rows, three audit items, then CI). New ground rules 21 (report format), 22 (question dialogs) and 23 (small commits, pushed as you go). Rules 2, 8, 9, 12, 13 and 17 are updated. 8d gets the iPhone volume decision, 8e the z-index gap, and the real-phone test now uses cloud iPhones. v26 added Phase 8c.3.
 
 ---
 
 ## Ground rules (apply to every phase)
 
 1. **Don't assume.** If the code doesn't match what this plan describes, stop and report it instead of guessing. When a decision isn't covered here, ask in your phase report rather than picking a direction yourself.
-2. **One phase at a time** on branch `feat/mobile-motion` (create it from `main` at the start of Phase 1, and commit this file there). Commit at the end of each phase as `motion: phase N – <summary>`. Don't merge into main or push unless told to.
+2. **One phase at a time** on branch `feat/mobile-motion` (create it from `main` at the start of Phase 1, and commit this file there). Commit at the end of each phase as `motion: phase N – <summary>`. Never merge into `main`. **Pushing follows rule 23 (v27).**
 3. **Mobile first, desktop untouched.** Everything targets `< lg` (1024px) unless a phase says otherwise. Desktop layouts and the docked `NowPlayingPanel` must look and behave exactly as before.
 4. **Keep what already works.** Don't change existing CSS animations (vinyl spin, flip and sleeve; SoundWaves EQ bars; lyrics word-wipe; LikeButton star, sparkles and Snoopy; `.mw-card` and `.mw-row` micro-interactions; HelloKittyCursor) unless a phase says so. New motion wraps these elements and doesn't replace them.
 5. **New animations use only `transform` and `opacity`.** Don't animate `height`, `width`, `top`/`left`, `filter`, `box-shadow` or `backdrop-filter`.
@@ -106,6 +106,18 @@
     - **Never use a dialog** for a change to a check, a PR-keep item, a number or rule in this file, or anything that a phase says to report. Put these in the report as "Decisions needed".
     - **List every dialog answer** in the report under "Decisions taken in dialogs", with the question and my answer. The reviewer then adds it to this file.
     - In 8c.3, two dialog answers changed a check and a cover size without the reviewer. This rule prevents that.
+23. **Small commits, pushed as you go (v27).** Commit and push small pieces of work as soon as they are right. Don't wait for the end of the phase.
+    - **One commit = one small change:** one task, one fix or one check. Stage only your own files (rule 16).
+    - **Push a commit when all of these are true:**
+      1. Its task is finished, and its new checks went red → green.
+      2. The app builds and works. It isn't half of a change.
+      3. The pre-push hook passes. Never use `--no-verify`.
+      4. It contains no decision that waits for me.
+    - **If the hook fails:** don't push. Find the cause (rule 12). Never run the hook again only to get a green run.
+    - **Never push:** temporary A/B edits, experiments, diagnose-only work (rule 11), or anything with secrets.
+    - **Only to `feat/mobile-motion`.** Never push to `main`. Never force-push, and never rewrite commits that are already pushed.
+    - **When CI exists (8c.4, task 7):** if CI fails after a push, fixing it is the next task, before any new work.
+    - **In the report:** list the commits that you pushed, and the ones that you didn't push, with the reason.
 
 ---
 
@@ -1417,7 +1429,7 @@ Read "Review 3 decisions" and "Phase 8c.2 and 8c.3 results" first. Commit each t
 - **Checks:** all green, red → green for each new check, and PR-keep unchanged (run it 10 times on iphone).
 - **Gate:** task 1's 20-of-20 results and two full green runs in a row.
 - **Speed (rule 13 method):** traces c and d against `b87852a`. Task 3 changes text rendering, so report the counts.
-- **Push:** push `14db0fb..HEAD` (8c.3 and 8c.4) through the hook. Then report the first CI run: green or not, its time, and the link to its report.
+- **Push (rule 23):** the 8c.3 commits (`14db0fb..b87852a`) go out with the first push after the task 1 gate passes. Before that gate, the hook can pass or fail by chance (PR-10 is in it), so don't push before it. After the gate, push each finished task as you go. Report the first CI run: green or not, its time, and the link to its report.
 - **For my review:** before/after screenshots at 390×844 of a playlist page header (PR-26 and the weights), Home, Mix, Now Playing and the desktop screens from task 3.
 
 ---
