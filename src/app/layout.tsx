@@ -6,6 +6,7 @@ import { SpotifyModeBadge } from "@/components/SpotifyModeBadge";
 import { CursorProvider } from "@/context/CursorContext";
 import { MotionProvider } from "@/providers/MotionProvider";
 import HelloKittyCursor from "@/components/ui/HelloKittyCursor";
+import { HydrationMarker } from "@/components/HydrationMarker";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -36,6 +37,7 @@ export default function RootLayout({
                 <ServiceWorkerRegister />
                 <HelloKittyCursor />
                 {children}
+                <HydrationMarker />
                 <div className="hidden lg:flex fixed bottom-3 right-3 z-(--z-overlay) items-center gap-2 pointer-events-none select-none">
                   <SpotifyModeBadge />
                 </div>

@@ -1,6 +1,15 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+/**
+ * Waits until the root has hydrated (HydrationMarker sets html[data-hydrated]).
+ * Screenshots taken earlier catch the server HTML, and Playwright's caret hiding
+ * then edits input styles that React is about to hydrate.
+ */
+export async function waitForHydration(page: Page, timeout = 30_000): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true', { timeout });
+}
+
 export interface Rect {
   x: number;
   y: number;
