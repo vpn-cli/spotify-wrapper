@@ -135,6 +135,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
             onPlayTrack(uri, album?.uri, trackObj, albumTracksWithAlbum);
           }} 
           onAddToQueue={(track) => onAddToQueue && onAddToQueue(track, album?.uri)}
+          onAddToPlaylist={onAddToPlaylist}
           onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
         />
       )}

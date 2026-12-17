@@ -159,6 +159,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
                     onPlayTrack?.(uri, undefined, trackObj);
                   }} 
                   onAddToQueue={(track) => onAddToQueue && onAddToQueue(track)}
+                  onAddToPlaylist={onAddToPlaylist}
                   onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
                   variant="compact"
                 />
