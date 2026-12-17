@@ -1135,8 +1135,11 @@ test.describe('Phase 8c Phone Review Checks', () => {
 
       const cover = header.locator('[data-testid="detail-cover"]');
       await expect(cover, `${label}: missing detail-cover`).toBeVisible();
-      const coverBox = await cover.boundingBox();
-      const headerBox = await header.boundingBox();
+      // One frame: the column's scrollbar can appear between two separate reads as rows load.
+      const [coverBox, headerBox] = await header.evaluate((h) => {
+        const box = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+        return [box(h.querySelector('[data-testid="detail-cover"]')!), box(h)];
+      });
       expect(coverBox).not.toBeNull();
       expect(headerBox).not.toBeNull();
       // Centered within 2px of detail header
@@ -1724,7 +1727,10 @@ test.describe('Phase 8c.3 Phone Review Checks', () => {
     await page.locator('.mw-content-column').evaluate((el) => { el.scrollTop = 0; });
     expect(await wholeRowsAboveMiniPlayer(page), '360×740 long playlist: whole song rows').toBeGreaterThanOrEqual(3);
 
-    await page.getByRole('button', { name: /Back to Playlists/i }).click();
+    // My Favorites lives in the default mock, not in this test's route fixture.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.goto('/');
+    await waitForHydration(page);
     await openPlaylist(page, /^My Favorites$/);
     expect(await wholeRowsAboveMiniPlayer(page), '360×740 My Favorites: whole song rows').toBeGreaterThanOrEqual(3);
   });
