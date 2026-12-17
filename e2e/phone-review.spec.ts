@@ -1412,7 +1412,29 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
   });
 
   test('PR-24 cushion cover shape @phone-review', async ({ page }) => {
-    await loadMobile(page);
+    // Same Rule C playlists and load order as PR-19 (3 albums → one cover, 4 albums → 2×2 mosaic).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setupPhoneReviewRoutes(page);
+    await page.route('**/api/spotify/proxy/me/playlists*', async (route) => {
+      const pl = (id: string, name: string, total: number) => ({
+        id, name, description: '', collaborative: false, public: true, uri: `spotify:playlist:${id}`,
+        owner: { id: 'mock-user', display_name: 'Midori(VPN)' },
+        images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
+        tracks: { href: `https://api.spotify.com/v1/playlists/${id}/tracks`, total },
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [pl(PLAYLIST_3_ALBUMS_ID, 'Three Albums Mix', 3), pl(PLAYLIST_4_ALBUMS_ID, 'Four Albums Mix', 4)],
+          total: 2, limit: 50, offset: 0,
+        }),
+      });
+    });
+    await page.goto('/');
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(450);
     const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
     const contentCol = page.locator('.mw-content-column');
 
@@ -1441,6 +1463,10 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
       expect(ve, `${label}: frame stroke must not scale`).toBe('non-scaling-stroke');
 
       await clipped.scrollIntoViewIfNeeded();
+      // While the card-to-detail morph runs, hit-testing lands on the view-transition overlay, not the page.
+      await page.waitForFunction(() =>
+        document.getAnimations().every((a) => !String((a.effect as KeyframeEffect | null)?.pseudoElement ?? '').includes('view-transition'))
+      );
       const hits = await clipped.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const at = (fx: number, fy: number) => {
@@ -1471,7 +1497,7 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
 
     // Playlist detail header
     await nav.getByRole('button', { name: 'Playlists' }).click();
-    await contentCol.getByText('hooks, no snares baby').first().click();
+    await contentCol.getByText('Four Albums Mix').first().click();
     await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
     const detailCover = contentCol.locator('[data-testid="detail-cover"]');
     await expectCushion('Playlist header', detailCover);
