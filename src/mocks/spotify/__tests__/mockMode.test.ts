@@ -304,32 +304,32 @@ describe('Spotify Mock Mode & MSW Integration', () => {
         name: 'search',
         path: ['search'],
         assertBody: (json: any) => {
-          expect(json).toEqual({ tracks: { items: [], total: 0, limit: 20, offset: 0 } });
+          expect(json.tracks.items.length).toBeGreaterThan(0);
+          expect(json.tracks.total).toBe(json.tracks.items.length);
         },
       },
       {
         name: 'albums/*/tracks',
         path: ['albums', 'test_album', 'tracks'],
         assertBody: (json: any) => {
-          expect(json).toEqual({ items: [], total: 0, limit: 50, offset: 0 });
+          expect(json.items.length).toBeGreaterThan(0);
+          expect(json.total).toBe(json.items.length);
         },
       },
       {
         name: 'albums/*',
         path: ['albums', 'test_album'],
         assertBody: (json: any) => {
-          expect(json).toEqual({
-            id: null,
-            name: '',
-            tracks: { items: [], total: 0, limit: 50, offset: 0 },
-          });
+          expect(json.name).toBe('OK Computer');
+          expect(json.tracks.items.length).toBeGreaterThan(0);
         },
       },
       {
         name: 'artists/*/albums',
-        path: ['artists', 'test_artist', 'albums'],
+        path: ['artists', 'artist_mock_1', 'albums'],
         assertBody: (json: any) => {
-          expect(json).toEqual({ items: [], total: 0, limit: 10, offset: 0 });
+          expect(json.items.length).toBeGreaterThan(0);
+          expect(json.total).toBe(json.items.length);
         },
       },
       {
