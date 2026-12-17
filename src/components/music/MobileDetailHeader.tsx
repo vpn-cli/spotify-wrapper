@@ -165,7 +165,7 @@ export function MobileDetailHeader({
               <button
                 type="button"
                 onClick={() => setDescExpanded((v) => !v)}
-                className="font-pixel text-[length:var(--text-mobile-sm)] font-semibold text-[var(--color-vibrant)] min-h-[44px] px-2 inline-flex items-center justify-center"
+                className="font-pixel text-[length:var(--text-mobile-sm)] font-semibold text-[var(--color-vibrant)] relative min-h-[44px] -my-2.5 mx-auto px-2 flex items-center justify-center"
               >
                 {descExpanded ? 'less' : 'more'}
               </button>
