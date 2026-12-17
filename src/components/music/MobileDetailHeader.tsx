@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ChevronLeftIcon, HeartIcon, MusicNoteIcon, PersonIcon, PlayIcon, ShuffleIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
+import { CushionCover } from './CushionShape';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import type { MorphKind } from '@/lib/motion/morphStore';
 
@@ -61,6 +62,15 @@ export function MobileDetailHeader({
   const [descExpanded, setDescExpanded] = useState(false);
 
   const coverShapeClass = isRoundCover ? 'rounded-full' : 'rounded-[var(--radius-card)]';
+  const coverContent = coverSlot ? (
+    coverSlot
+  ) : coverUrl ? (
+    <img src={coverUrl} alt={title} className="w-full h-full object-cover" />
+  ) : (
+    <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
+      {isRoundCover ? <PersonIcon size={48} /> : <MusicNoteIcon size={48} />}
+    </div>
+  );
 
   return (
     <div data-testid="detail-header" className="flex flex-col shrink-0 px-0 pb-3">
@@ -78,26 +88,27 @@ export function MobileDetailHeader({
         </button>
       </div>
 
-      {/* Centered cover (~50% screen width) */}
+      {/* Centered cover (~50% screen width). Artists stay round; everything else gets the PR-24 cushion,
+          with its shadow as a drop-shadow on this wrapper so it follows the shape. */}
       <div className="flex flex-col items-center">
         <div
           data-testid="detail-cover"
-          className={`w-[50vw] max-w-[210px] aspect-square ${coverShapeClass} overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]`}
+          className={
+            isRoundCover
+              ? `w-[50vw] max-w-[210px] aspect-square ${coverShapeClass} overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]`
+              : 'w-[50vw] max-w-[210px] aspect-square min-h-0 shrink-0 mw-cushion-shadow'
+          }
         >
           <MorphArtwork
             kind={morphKind}
             entityId={morphEntityId}
             isTarget
-            className={`w-full h-full ${coverShapeClass} overflow-hidden`}
+            className={isRoundCover ? `w-full h-full ${coverShapeClass} overflow-hidden` : 'w-full h-full'}
           >
-            {coverSlot ? (
-              coverSlot
-            ) : coverUrl ? (
-              <img src={coverUrl} alt={title} className="w-full h-full object-cover" />
+            {isRoundCover ? (
+              coverContent
             ) : (
-              <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
-                {isRoundCover ? <PersonIcon size={48} /> : <MusicNoteIcon size={48} />}
-              </div>
+              <CushionCover>{coverContent}</CushionCover>
             )}
           </MorphArtwork>
         </div>
