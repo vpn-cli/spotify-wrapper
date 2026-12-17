@@ -1,17 +1,12 @@
 import React from 'react';
 
 /**
- * PR-24 cushion cover shape: one closed path of cubic Béziers in 0–1 units.
- * Corners are about as round as --radius-card at 200px (r = 0.08), and the middle of each side
- * bulges outward by 3% of the side length (the sides end 0.03 inside the box, the middles touch it).
- * Generated once; every use (clip and frame) reads this constant.
+ * PR-24 cushion cover shape: the superellipse |x|^2.9 + |y|^2.9 = 1, as 4 cubic Béziers in 0–1 units
+ * (at most 0.6% off the true curve). This exact path is set by MOTION_PLAN Phase 8c.1 task 1 (v25).
+ * Every use reads this constant.
  */
 export const CUSHION_PATH =
-  'M0.5,0C0.63,0 0.76,0.01 0.89,0.03C0.9283,0.0359 0.9641,0.0717 0.97,0.11' +
-  'C0.99,0.24 1,0.37 1,0.5C1,0.63 0.99,0.76 0.97,0.89C0.9641,0.9283 0.9283,0.9641 0.89,0.97' +
-  'C0.76,0.99 0.63,1 0.5,1C0.37,1 0.24,0.99 0.11,0.97C0.0717,0.9641 0.0359,0.9283 0.03,0.89' +
-  'C0.01,0.76 0,0.63 0,0.5C0,0.37 0.01,0.24 0.03,0.11C0.0359,0.0717 0.0717,0.0359 0.11,0.03' +
-  'C0.24,0.01 0.37,0 0.5,0Z';
+  'M1,0.5 C1,0.883 0.883,1 0.5,1 C0.117,1 0,0.883 0,0.5 C0,0.117 0.117,0 0.5,0 C0.883,0 1,0.117 1,0.5 Z';
 
 export const CUSHION_CLIP_ID = 'mw-cushion';
 

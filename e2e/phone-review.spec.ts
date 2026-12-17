@@ -1447,13 +1447,18 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     expect(await clipDef.getAttribute('clipPathUnits')).toBe('objectBoundingBox');
     const clipD = (await clipDef.locator('path').getAttribute('d')) ?? '';
     expect(clipD, 'cushion path must be cubic Béziers only (no polyline)').toMatch(/^M[\d.,\s-]+(C[\d.,\s-]+)+Z$/);
+    // The exact path from MOTION_PLAN Phase 8c.1 task 1 (v25): |x|^2.9 + |y|^2.9 = 1 as 4 cubic Béziers.
+    expect(clipD.replace(/\s+/g, ' ').trim(), 'cushion path must be the exact v25 path').toBe(
+      'M1,0.5 C1,0.883 0.883,1 0.5,1 C0.117,1 0,0.883 0,0.5 C0,0.117 0.117,0 0.5,0 C0.883,0 1,0.117 1,0.5 Z'
+    );
 
     /**
      * Has the shape: the clipped element uses the shared clip; the frame is a pink layer clipped by the same
      * shape with the cover 1px inside it (a ring, no stroke); and hit-testing follows a cushion
      * (not a rounded rect, not a circle):
-     * inside at the middle of the top side and at (0.15w, 0.05h); outside at the corner and at (0.12w, 0.008h),
-     * where a 16px rounded square would still be inside.
+     * for the superellipse |x|^2.9 + |y|^2.9 = 1 (8c.2 task 4), inside at the middle of the top side and at
+     * (0.2w, 0.08h), where a circle would not be; outside at the corner and at (0.12w, 0.03h), where a 16px
+     * rounded square would still be inside.
      */
     async function expectCushion(label: string, host: import('@playwright/test').Locator) {
       const clipped = host.locator('[data-cushion]').first();
@@ -1502,15 +1507,15 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
         };
         return {
           topMiddle: at(0.5, 0.01),
-          nearSideEnd: at(0.15, 0.05),
+          nearSideEnd: at(0.2, 0.08),
           corner: at(0.012, 0.012),
-          sideEndEdge: at(0.12, 0.008),
+          sideEndEdge: at(0.12, 0.03),
         };
       });
       expect(hits.topMiddle, `${label}: middle of the top side should be inside`).toBe(true);
-      expect(hits.nearSideEnd, `${label}: (0.15w, 0.05h) should be inside (a circle would not be)`).toBe(true);
+      expect(hits.nearSideEnd, `${label}: (0.2w, 0.08h) should be inside (a circle would not be)`).toBe(true);
       expect(hits.corner, `${label}: the corner should be clipped`).toBe(false);
-      expect(hits.sideEndEdge, `${label}: (0.12w, 0.008h) should be clipped (a 16px rounded square would not be)`).toBe(false);
+      expect(hits.sideEndEdge, `${label}: (0.12w, 0.03h) should be clipped (a 16px rounded square would not be)`).toBe(false);
     }
 
     // Home playlist cards (Continue Listening), including the rule-C mosaic
