@@ -5,6 +5,7 @@ import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { ResponsiveSheet, preloadResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 import { formatCount } from '@/lib/plural';
+import { MobileDetailHeader } from './MobileDetailHeader';
 
 interface PlaylistHeaderProps {
   playlist: any;
@@ -66,141 +67,127 @@ export function PlaylistHeader({
       : playlist.items?.items?.length ?? tracks.length);
 
   const coverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
+  const mobileMetaParts = [
+    'Playlist',
+    isRestricted ? (trackCount ? formatCount(trackCount, 'song') : 'Tracks unavailable') : formatCount(trackCount, 'song'),
+    durationText || null,
+  ].filter(Boolean);
 
   return (
     <div className="flex flex-col shrink-0 px-0 lg:p-4 pb-2">
-      {/* Back control */}
-      <div className="mb-2 lg:mb-3 shrink-0">
-        <button
-          ref={backButtonRef}
-          onClick={handleBackClick}
-          className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] lg:min-h-[24px] px-2 py-1"
-          aria-label="Back to playlists"
-        >
-          <ChevronLeftIcon size={16} /> Back to Playlists
-        </button>
-      </div>
-
-      {/* Header layout: cardless on mobile, mw-panel on desktop */}
-      <div className={isMobile ? "flex flex-col items-center gap-4 pb-3" : "mw-panel shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-6"}>
-        {/* Cover */}
-        <MorphArtwork
-          kind="playlist"
-          entityId={playlist.id}
-          isTarget
-          className={isMobile
-            ? "w-[44vw] max-w-[180px] aspect-square rounded-[var(--radius-card)] overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
-            : "w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
-          }
-        >
-          {coverUrl ? (
-            <img
-              src={coverUrl}
-              alt={playlist.name}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
-              <MusicNoteIcon size={48} />
-            </div>
-          )}
-        </MorphArtwork>
-
-        {/* Title, meta line, description, action row */}
-        <div className="flex-1 min-w-0 flex flex-col justify-center text-center lg:text-left w-full">
-          {!isMobile && (
-            <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
-              PLAYLIST
-            </span>
-          )}
-          <h1
-            className={isMobile
-              ? "font-pixel text-[var(--text-mobile-xl)] font-bold text-[var(--color-dark)] line-clamp-2 leading-tight mb-1.5"
-              : "font-pixel text-heading sm:text-display font-extrabold text-[var(--color-dark)] truncate mb-1.5"
-            }
-            title={playlist.name}
-          >
-            {playlist.name}
-          </h1>
-
-          {/* Meta line: owner, track count, total duration */}
-          <div className="font-pixel text-[var(--text-mobile-sm)] lg:text-caption text-[var(--color-text-muted)] font-medium flex items-center justify-center lg:justify-start gap-1.5 flex-wrap">
-            <span>{ownerName}</span>
-            <span>•</span>
-            <span>
-              {isRestricted ? (trackCount ? formatCount(trackCount, 'song') : 'Tracks unavailable') : formatCount(trackCount, 'song')}
-            </span>
-            {durationText && (
-              <>
-                <span>•</span>
-                <span>{durationText}</span>
-              </>
-            )}
+      {isMobile ? (
+        <MobileDetailHeader
+          backLabel="Back to Playlists"
+          onBack={onBack}
+          morphKind="playlist"
+          morphEntityId={playlist.id}
+          coverUrl={coverUrl}
+          title={playlist.name}
+          subtitle={ownerName}
+          metaLine={mobileMetaParts.join(' · ')}
+          description={playlist.description}
+          descriptionIsHtml
+          onPlay={onPlay}
+          playDisabled={playDisabled}
+          playAriaLabel="Play playlist"
+          onShuffle={onShuffle}
+          shuffleDisabled={shuffleDisabled}
+          onMore={(onEdit || onRemove) ? () => setIsActionsOpen(true) : undefined}
+          moreAriaLabel="Playlist actions"
+          onMorePointerDown={() => void preloadResponsiveSheet()}
+        />
+      ) : (
+        <>
+          {/* Back control */}
+          <div className="mb-2 lg:mb-3 shrink-0">
+            <button
+              ref={backButtonRef}
+              onClick={handleBackClick}
+              className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
+              aria-label="Back to playlists"
+            >
+              <ChevronLeftIcon size={16} /> Back to Playlists
+            </button>
           </div>
 
-          {playlist.description && (
-            <p
-              className="font-pixel text-caption text-[var(--color-text-muted)] mt-2 line-clamp-2 leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: playlist.description }}
-            />
-          )}
-
-          {/* Action row */}
-          <div className="flex items-center justify-center lg:justify-start gap-3 mt-4 flex-wrap">
-            {onPlay && (
-              isMobile ? (
-                <button
-                  type="button"
-                  onClick={onPlay}
-                  disabled={playDisabled}
-                  aria-label="Play playlist"
-                  className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-md active:scale-95 transition-transform disabled:opacity-50"
-                >
-                  <PlayIcon size={22} className="ml-0.5" />
-                </button>
+          {/* Desktop mw-panel */}
+          <div className="mw-panel shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-6">
+            <MorphArtwork
+              kind="playlist"
+              entityId={playlist.id}
+              isTarget
+              className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
+            >
+              {coverUrl ? (
+                <img
+                  src={coverUrl}
+                  alt={playlist.name}
+                  className="w-full h-full object-cover"
+                />
               ) : (
-                <button
-                  type="button"
-                  onClick={onPlay}
-                  disabled={playDisabled}
-                  className="mw-btn-primary"
-                >
-                  <PlayIcon size={14} /> Play
-                </button>
-              )
-            )}
+                <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
+                  <MusicNoteIcon size={48} />
+                </div>
+              )}
+            </MorphArtwork>
 
-            {onShuffle && (
-              <button
-                type="button"
-                onClick={onShuffle}
-                disabled={shuffleDisabled}
-                className="mw-btn-secondary"
-                title="Shuffle Play"
-                aria-label="Shuffle Play"
+            <div className="flex-1 min-w-0 flex flex-col justify-center text-left w-full">
+              <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
+                PLAYLIST
+              </span>
+              <h1
+                className="font-pixel text-heading sm:text-display font-extrabold text-[var(--color-dark)] truncate mb-1.5"
+                title={playlist.name}
               >
-                <ShuffleIcon size={16} /> Shuffle
-              </button>
-            )}
+                {playlist.name}
+              </h1>
 
-            {isMobile ? (
-              (onEdit || onRemove) && (
-                <button
-                  type="button"
-                  onPointerDown={() => void preloadResponsiveSheet()}
-                  onClick={() => setIsActionsOpen(true)}
-                  aria-label="Playlist actions"
-                  className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs active:scale-95 transition-transform"
-                >
-                  <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <circle cx="5" cy="12" r="1.75" />
-                    <circle cx="12" cy="12" r="1.75" />
-                    <circle cx="19" cy="12" r="1.75" />
-                  </svg>
-                </button>
-              )
-            ) : (
-              <>
+              <div className="font-pixel text-caption text-[var(--color-text-muted)] font-medium flex items-center justify-start gap-1.5 flex-wrap">
+                <span>{ownerName}</span>
+                <span>•</span>
+                <span>
+                  {isRestricted ? (trackCount ? formatCount(trackCount, 'song') : 'Tracks unavailable') : formatCount(trackCount, 'song')}
+                </span>
+                {durationText && (
+                  <>
+                    <span>•</span>
+                    <span>{durationText}</span>
+                  </>
+                )}
+              </div>
+
+              {playlist.description && (
+                <p
+                  className="font-pixel text-caption text-[var(--color-text-muted)] mt-2 line-clamp-2 leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: playlist.description }}
+                />
+              )}
+
+              <div className="flex items-center justify-start gap-3 mt-4 flex-wrap">
+                {onPlay && (
+                  <button
+                    type="button"
+                    onClick={onPlay}
+                    disabled={playDisabled}
+                    className="mw-btn-primary"
+                  >
+                    <PlayIcon size={14} /> Play
+                  </button>
+                )}
+
+                {onShuffle && (
+                  <button
+                    type="button"
+                    onClick={onShuffle}
+                    disabled={shuffleDisabled}
+                    className="mw-btn-secondary"
+                    title="Shuffle Play"
+                    aria-label="Shuffle Play"
+                  >
+                    <ShuffleIcon size={16} /> Shuffle
+                  </button>
+                )}
+
                 {onEdit && (
                   <button
                     ref={editButtonRef}
@@ -223,11 +210,11 @@ export function PlaylistHeader({
                     <TrashIcon size={16} />
                   </button>
                 )}
-              </>
-            )}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
 
       {isMobile && (
         <ResponsiveSheet

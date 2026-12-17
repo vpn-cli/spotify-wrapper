@@ -1,0 +1,216 @@
+"use client";
+
+import React, { useState } from 'react';
+import { ChevronLeftIcon, HeartIcon, MusicNoteIcon, PersonIcon, PlayIcon, ShuffleIcon } from './icons';
+import { MorphArtwork } from './motion/MorphArtwork';
+import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
+import type { MorphKind } from '@/lib/motion/morphStore';
+
+export interface MobileDetailHeaderProps {
+  backLabel: string;
+  onBack: () => void;
+  morphKind: MorphKind;
+  morphEntityId: string;
+  coverUrl?: string | null;
+  coverSlot?: React.ReactNode;
+  isRoundCover?: boolean;
+  title: string;
+  subtitle?: string;
+  metaLine?: string;
+  description?: string;
+  descriptionIsHtml?: boolean;
+  onPlay?: () => void;
+  playDisabled?: boolean;
+  playAriaLabel?: string;
+  onShuffle?: () => void;
+  shuffleDisabled?: boolean;
+  isSaved?: boolean;
+  onToggleSave?: () => void;
+  onMore?: () => void;
+  moreAriaLabel?: string;
+  onMorePointerDown?: () => void;
+}
+
+export function MobileDetailHeader({
+  backLabel,
+  onBack,
+  morphKind,
+  morphEntityId,
+  coverUrl,
+  coverSlot,
+  isRoundCover = false,
+  title,
+  subtitle,
+  metaLine,
+  description,
+  descriptionIsHtml = false,
+  onPlay,
+  playDisabled = false,
+  playAriaLabel = 'Play',
+  onShuffle,
+  shuffleDisabled = false,
+  isSaved = false,
+  onToggleSave,
+  onMore,
+  moreAriaLabel = 'More options',
+  onMorePointerDown,
+}: MobileDetailHeaderProps) {
+  const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
+  const [descExpanded, setDescExpanded] = useState(false);
+
+  const coverShapeClass = isRoundCover ? 'rounded-full' : 'rounded-[var(--radius-card)]';
+
+  return (
+    <div data-testid="detail-header" className="flex flex-col shrink-0 px-0 pb-3">
+      {/* Back row (44px) */}
+      <div className="mb-2 shrink-0 flex items-center">
+        <button
+          ref={backButtonRef}
+          type="button"
+          onClick={handleBackClick}
+          className="text-[var(--text-mobile-sm)] text-[var(--color-dark)] cursor-pointer font-pixel font-semibold tracking-wide flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1"
+          aria-label={backLabel}
+        >
+          <ChevronLeftIcon size={18} />
+          <span>{backLabel}</span>
+        </button>
+      </div>
+
+      {/* Centered cover (~50% screen width) */}
+      <div className="flex flex-col items-center">
+        <div
+          data-testid="detail-cover"
+          className={`w-[50vw] max-w-[210px] aspect-square ${coverShapeClass} overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]`}
+        >
+          <MorphArtwork
+            kind={morphKind}
+            entityId={morphEntityId}
+            isTarget
+            className={`w-full h-full ${coverShapeClass} overflow-hidden`}
+          >
+            {coverSlot ? (
+              coverSlot
+            ) : coverUrl ? (
+              <img src={coverUrl} alt={title} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
+                {isRoundCover ? <PersonIcon size={48} /> : <MusicNoteIcon size={48} />}
+              </div>
+            )}
+          </MorphArtwork>
+        </div>
+
+        {/* Title (22px bold, up to 2 lines) */}
+        <h1
+          className="mt-4 w-full text-center font-pixel text-[length:var(--text-mobile-xl)] font-bold text-[var(--color-dark)] line-clamp-2 leading-tight"
+          title={title}
+        >
+          {title}
+        </h1>
+
+        {/* Under title: artist or owner (14px secondary) */}
+        {subtitle && (
+          <div className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-medium text-[var(--color-text-muted)] truncate">
+            {subtitle}
+          </div>
+        )}
+
+        {/* Meta line */}
+        {metaLine && (
+          <div className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-medium text-[var(--color-text-muted)]">
+            {metaLine}
+          </div>
+        )}
+
+        {/* Description (14px, at most 3 lines with "more") */}
+        {description && (
+          <div className="mt-2 w-full text-center">
+            {descriptionIsHtml ? (
+              <p
+                className={`font-pixel text-[length:var(--text-mobile-sm)] text-[var(--color-text-muted)] leading-relaxed ${
+                  descExpanded ? '' : 'line-clamp-3'
+                }`}
+                dangerouslySetInnerHTML={{ __html: description }}
+              />
+            ) : (
+              <p
+                className={`font-pixel text-[length:var(--text-mobile-sm)] text-[var(--color-text-muted)] leading-relaxed ${
+                  descExpanded ? '' : 'line-clamp-3'
+                }`}
+              >
+                {description}
+              </p>
+            )}
+            {description.length > 90 && (
+              <button
+                type="button"
+                onClick={() => setDescExpanded((v) => !v)}
+                className="font-pixel text-[length:var(--text-mobile-sm)] font-semibold text-[var(--color-vibrant)] min-h-[44px] px-2 inline-flex items-center justify-center"
+              >
+                {descExpanded ? 'less' : 'more'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Action row: secondary actions left, Shuffle + Play right */}
+        <div className="w-full flex items-center justify-between gap-3 mt-4">
+          <div className="flex items-center gap-2">
+            {onToggleSave && (
+              <button
+                type="button"
+                onClick={onToggleSave}
+                aria-label={isSaved ? 'Remove from library' : 'Save to library'}
+                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center shadow-xs active:scale-95 transition-transform ${
+                  isSaved ? 'text-[var(--color-vibrant)]' : 'text-[var(--color-dark)]'
+                }`}
+              >
+                <HeartIcon size={20} filled={isSaved} />
+              </button>
+            )}
+            {onMore && (
+              <button
+                type="button"
+                onPointerDown={onMorePointerDown}
+                onClick={onMore}
+                aria-label={moreAriaLabel}
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs active:scale-95 transition-transform"
+              >
+                <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="12" r="1.75" />
+                  <circle cx="12" cy="12" r="1.75" />
+                  <circle cx="19" cy="12" r="1.75" />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {onShuffle && (
+              <button
+                type="button"
+                onClick={onShuffle}
+                disabled={shuffleDisabled}
+                aria-label="Shuffle"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs active:scale-95 transition-transform disabled:opacity-50"
+              >
+                <ShuffleIcon size={18} />
+              </button>
+            )}
+            {onPlay && (
+              <button
+                type="button"
+                onClick={onPlay}
+                disabled={playDisabled}
+                aria-label={playAriaLabel}
+                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-md active:scale-95 transition-transform disabled:opacity-50"
+              >
+                <PlayIcon size={22} className="ml-0.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

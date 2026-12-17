@@ -8,6 +8,8 @@ import { pickImage } from '@/lib/spotify/images';
 import { ChevronLeftIcon, PlayIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
 import { MorphArtwork } from './motion/MorphArtwork';
+import { MobileDetailHeader } from './MobileDetailHeader';
+import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
@@ -52,6 +54,7 @@ export function VibesSection({
     if (onBackFromVibe) onBackFromVibe();
     else setLocalSelectedVibeId(null);
   };
+  const isMobile = useIsBelowBreakpoint('lg');
   const { buttonRef: backVibeRef, handleClick: handleBackVibeClick } = useButtonTapRecovery(() => closeVibeDetail());
   const vibesGridRef = useRef<HTMLDivElement>(null);
   const { consumeClick: consumeVibeClick } = useDelegatedTapRecovery<string>({
@@ -216,55 +219,79 @@ export function VibesSection({
 
     return (
       <div className="flex flex-col pb-6">
-        <div className="flex items-center justify-between mb-4 shrink-0">
-          <button 
-            ref={backVibeRef}
-            type="button"
-            onClick={handleBackVibeClick}
-            className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
-          >
-            <ChevronLeftIcon size={14} /> Back to Vibes
-          </button>
-        </div>
-        
-        <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row items-center sm:items-start gap-6 shadow-sm">
-          <MorphArtwork
-            kind="vibe"
-            entityId={selectedVibe.id}
-            isTarget
-            className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
-          >
-            <PlaylistCover images={selectedVibeCoverUrls} size={160} />
-          </MorphArtwork>
-
-          <div className="flex-1 min-w-0 flex flex-col justify-center text-left w-full">
-            <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
-              VIBE
-            </span>
-            <h2
-              className="font-pixel text-heading sm:text-display font-extrabold text-[var(--color-dark)] truncate mb-1.5"
-              title={selectedVibe.label}
-            >
-              {selectedVibe.label}
-            </h2>
-            <div className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80 flex items-center justify-start gap-1.5 flex-wrap">
-              <span>{selectedVibe.artists.length} {selectedVibe.artists.length === 1 ? 'Top Artist' : 'Top Artists'}</span>
-              <span>•</span>
-              <span>{selectedVibe.tracks.length} {selectedVibe.tracks.length === 1 ? 'Top Track' : 'Top Tracks'}</span>
-            </div>
-            <div className="flex items-center justify-start gap-3 mt-4 flex-wrap">
+        {isMobile ? (
+          <MobileDetailHeader
+            backLabel="Back to Vibes"
+            onBack={closeVibeDetail}
+            morphKind="vibe"
+            morphEntityId={selectedVibe.id}
+            coverSlot={<PlaylistCover images={selectedVibeCoverUrls} size={200} />}
+            title={selectedVibe.label}
+            metaLine={`Vibe · ${selectedVibe.artists.length} ${selectedVibe.artists.length === 1 ? 'artist' : 'artists'} · ${selectedVibe.tracks.length} ${selectedVibe.tracks.length === 1 ? 'song' : 'songs'}`}
+            onPlay={() => selectedVibe.tracks.length > 0 && onPlayTracks(selectedVibe.tracks.map(t => t.uri), selectedVibe.tracks)}
+            playDisabled={selectedVibe.tracks.length === 0}
+            playAriaLabel="Play vibe"
+            onShuffle={() => {
+              if (selectedVibe.tracks.length > 0) {
+                const shuffled = [...selectedVibe.tracks].sort(() => Math.random() - 0.5);
+                onPlayTracks(shuffled.map(t => t.uri), shuffled);
+              }
+            }}
+            shuffleDisabled={selectedVibe.tracks.length === 0}
+          />
+        ) : (
+          <>
+            <div className="flex items-center justify-between mb-4 shrink-0">
               <button 
+                ref={backVibeRef}
                 type="button"
-                onClick={() => selectedVibe.tracks.length > 0 && onPlayTracks(selectedVibe.tracks.map(t => t.uri), selectedVibe.tracks)}
-                disabled={selectedVibe.tracks.length === 0}
-                className="mw-btn-primary"
+                onClick={handleBackVibeClick}
+                className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
               >
-                <PlayIcon size={14} />
-                <span>Play Vibe</span>
+                <ChevronLeftIcon size={14} /> Back to Vibes
               </button>
             </div>
-          </div>
-        </div>
+            
+            <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row items-center sm:items-start gap-6 shadow-sm">
+              <MorphArtwork
+                kind="vibe"
+                entityId={selectedVibe.id}
+                isTarget
+                className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
+              >
+                <PlaylistCover images={selectedVibeCoverUrls} size={160} />
+              </MorphArtwork>
+
+              <div className="flex-1 min-w-0 flex flex-col justify-center text-left w-full">
+                <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
+                  VIBE
+                </span>
+                <h2
+                  className="font-pixel text-heading sm:text-display font-extrabold text-[var(--color-dark)] truncate mb-1.5"
+                  title={selectedVibe.label}
+                >
+                  {selectedVibe.label}
+                </h2>
+                <div className="font-pixel text-caption text-[var(--color-dark)] font-medium opacity-80 flex items-center justify-start gap-1.5 flex-wrap">
+                  <span>{selectedVibe.artists.length} {selectedVibe.artists.length === 1 ? 'Top Artist' : 'Top Artists'}</span>
+                  <span>•</span>
+                  <span>{selectedVibe.tracks.length} {selectedVibe.tracks.length === 1 ? 'Top Track' : 'Top Tracks'}</span>
+                </div>
+                <div className="flex items-center justify-start gap-3 mt-4 flex-wrap">
+                  <button 
+                    type="button"
+                    onClick={() => selectedVibe.tracks.length > 0 && onPlayTracks(selectedVibe.tracks.map(t => t.uri), selectedVibe.tracks)}
+                    disabled={selectedVibe.tracks.length === 0}
+                    className="mw-btn-primary"
+                  >
+                    <PlayIcon size={14} />
+                    <span>Play Vibe</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
 
         <div className="flex flex-col gap-6">
           {selectedVibe.artists.length > 0 && (

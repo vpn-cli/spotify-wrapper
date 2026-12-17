@@ -16,6 +16,7 @@ export interface TrackRowProps {
   onRemoveFromPlaylist?: (uri: string) => void;
   onAddMemory?: (track: any) => void;
   variant?: 'default' | 'compact';
+  hideCover?: boolean;
   className?: string;
 }
 
@@ -28,6 +29,7 @@ export const TrackRow = React.memo(function TrackRow({
   onRemoveFromPlaylist,
   onAddMemory,
   variant = 'default',
+  hideCover = false,
   className = '',
 }: TrackRowProps) {
   const isCompact = variant === 'compact';
@@ -46,7 +48,8 @@ export const TrackRow = React.memo(function TrackRow({
       <MobileListRow
         title={track.name}
         subtitle={artistNames}
-        imageUrl={imageUrl}
+        imageUrl={hideCover ? undefined : imageUrl}
+        hideCover={hideCover}
         imageShape="rounded"
         onClick={() => onPlay(track.uri, undefined, track)}
         onAddToQueue={onAddToQueue && !isFree ? () => onAddToQueue(track) : undefined}

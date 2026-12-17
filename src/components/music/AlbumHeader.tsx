@@ -2,19 +2,65 @@ import React from 'react';
 import { ChevronLeftIcon, MusicNoteIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
+import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { formatCount } from '@/lib/plural';
+import { MobileDetailHeader } from './MobileDetailHeader';
 
 interface AlbumHeaderProps {
   album: any;
   onBack: () => void;
+  onPlay?: () => void;
+  onShuffle?: () => void;
+  onToggleSave?: () => void;
+  isSaved?: boolean;
+  actionsDisabled?: boolean;
 }
 
-export function AlbumHeader({ album, onBack }: AlbumHeaderProps) {
+export function AlbumHeader({
+  album,
+  onBack,
+  onPlay,
+  onShuffle,
+  onToggleSave,
+  isSaved = false,
+  actionsDisabled = false,
+}: AlbumHeaderProps) {
   const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
+  const isMobile = useIsBelowBreakpoint('lg');
   if (!album) return null;
-  
+
   const releaseYear = album.release_date ? album.release_date.substring(0, 4) : '';
   const artistName = album.artists?.map((a: any) => a.name).join(', ') || '';
+  const albumTypeLabel = album.album_type
+    ? album.album_type.charAt(0).toUpperCase() + album.album_type.slice(1)
+    : 'Album';
+  const metaParts = [
+    albumTypeLabel,
+    releaseYear || null,
+    formatCount(album.total_tracks || 0, 'song'),
+  ].filter(Boolean);
+
+  if (isMobile) {
+    return (
+      <MobileDetailHeader
+        backLabel="Back"
+        onBack={onBack}
+        morphKind="album"
+        morphEntityId={album.id}
+        coverUrl={album.images?.[0]?.url}
+        title={album.name}
+        subtitle={artistName}
+        metaLine={metaParts.join(' · ')}
+        onPlay={onPlay}
+        playDisabled={actionsDisabled}
+        playAriaLabel="Play album"
+        onShuffle={onShuffle}
+        shuffleDisabled={actionsDisabled}
+        isSaved={isSaved}
+        onToggleSave={onToggleSave}
+      />
+    );
+  }
   
   return (
     <div className="flex items-center gap-3 sm:gap-4 shrink-0 py-3 lg:mw-panel lg:p-5">

@@ -26,6 +26,7 @@ export interface MobileListRowProps {
   onLongPress?: () => void;
   trailingAction?: React.ReactNode;
   fallbackIcon?: React.ReactNode;
+  hideCover?: boolean;
   className?: string;
 }
 
@@ -49,6 +50,7 @@ export const MobileListRow = React.memo(function MobileListRow({
   onLongPress,
   trailingAction,
   fallbackIcon,
+  hideCover = false,
   className = "",
 }: MobileListRowProps) {
   const [imgError, setImgError] = useState(false);
@@ -66,7 +68,7 @@ export const MobileListRow = React.memo(function MobileListRow({
       ? makeMorphId(morphKind, morphEntityId, morphOrigin, morphIndex)
       : undefined;
 
-  const artworkNode = imageSlot ? (
+  const artworkNode = hideCover ? null : imageSlot ? (
     <div
       className={`w-[52px] h-[52px] ${shapeClass} overflow-hidden shrink-0 flex items-center justify-center`}
       aria-hidden="true"

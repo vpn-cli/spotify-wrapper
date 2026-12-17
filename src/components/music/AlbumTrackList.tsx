@@ -12,7 +12,7 @@ interface AlbumTrackListProps {
 export function AlbumTrackList({ tracks, isLoading, onPlayTrack, onAddToQueue, onAddMemory }: AlbumTrackListProps) {
   return (
     <div className="flex flex-col px-2 pb-2">
-      <TrackList tracks={tracks} isLoading={isLoading} onPlayTrack={onPlayTrack} onAddToQueue={onAddToQueue} onAddMemory={onAddMemory} emptyMessage="NO TRACKS ON ALBUM" />
+      <TrackList tracks={tracks} isLoading={isLoading} onPlayTrack={onPlayTrack} onAddToQueue={onAddToQueue} onAddMemory={onAddMemory} hideCover emptyMessage="NO TRACKS ON ALBUM" />
     </div>
   );
 }

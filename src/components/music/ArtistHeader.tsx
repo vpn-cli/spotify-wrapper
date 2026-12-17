@@ -2,15 +2,50 @@ import React from 'react';
 import { ChevronLeftIcon, PersonIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
+import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
+import { MobileDetailHeader } from './MobileDetailHeader';
 
 interface ArtistHeaderProps {
   artist: any;
   onBack: () => void;
+  onPlay?: () => void;
+  onShuffle?: () => void;
+  playDisabled?: boolean;
 }
 
-export function ArtistHeader({ artist, onBack }: ArtistHeaderProps) {
+export function ArtistHeader({
+  artist,
+  onBack,
+  onPlay,
+  onShuffle,
+  playDisabled = false,
+}: ArtistHeaderProps) {
   const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
+  const isMobile = useIsBelowBreakpoint('lg');
   if (!artist) return null;
+
+  if (isMobile) {
+    const followers = artist.followers?.total ? `${artist.followers.total.toLocaleString()} followers` : null;
+    const genres = artist.genres?.slice(0, 2).join(', ') || null;
+    const metaParts = ['Artist', followers, genres].filter(Boolean);
+    return (
+      <MobileDetailHeader
+        backLabel="Back"
+        onBack={onBack}
+        morphKind="artist"
+        morphEntityId={artist.id}
+        coverUrl={artist.images?.[0]?.url}
+        isRoundCover
+        title={artist.name}
+        metaLine={metaParts.join(' · ')}
+        onPlay={onPlay}
+        playDisabled={playDisabled}
+        playAriaLabel="Play artist"
+        onShuffle={onShuffle}
+        shuffleDisabled={playDisabled}
+      />
+    );
+  }
   
   return (
     <div className="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 border-b-2 border-[var(--color-light)] shrink-0">

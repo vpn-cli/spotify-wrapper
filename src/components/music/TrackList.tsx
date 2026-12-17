@@ -14,10 +14,11 @@ interface TrackListProps {
   emptyMessage?: string;
   isLoading?: boolean;
   variant?: 'default' | 'compact';
+  hideCover?: boolean;
   staggerEntrance?: boolean;
 }
 
-export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, onAddToQueue, onAddToPlaylist, onRemoveFromPlaylist, onAddMemory, onReorder, emptyMessage = "NO TRACKS FOUND", isLoading = false, variant = 'default', staggerEntrance = false }: TrackListProps) {
+export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, onAddToQueue, onAddToPlaylist, onRemoveFromPlaylist, onAddMemory, onReorder, emptyMessage = "NO TRACKS FOUND", isLoading = false, variant = 'default', hideCover = false, staggerEntrance = false }: TrackListProps) {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const shouldStagger = useFirstMountStagger(staggerEntrance ? tracks.length : 0);
@@ -76,7 +77,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <TrackRow index={i} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={onAddToPlaylist} onRemoveFromPlaylist={onRemoveFromPlaylist} onAddMemory={onAddMemory} variant={variant} className={rowClassName} />
+            <TrackRow index={i} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={onAddToPlaylist} onRemoveFromPlaylist={onRemoveFromPlaylist} onAddMemory={onAddMemory} variant={variant} hideCover={hideCover} className={rowClassName} />
           </div>
         </div>
         </StaggerItem>

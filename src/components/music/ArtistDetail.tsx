@@ -84,11 +84,29 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
   const albums = uniqueItems.filter((item: any) => item.album_group === 'album' || item.album_type === 'album');
   const singles = uniqueItems.filter((item: any) => item.album_group === 'single' || item.album_type === 'single');
 
+  const featuredTracks = featuredTracksData?.tracks?.items || [];
+  const handlePlayArtist = () => {
+    const first = featuredTracks[0];
+    if (first && onPlayTrack) {
+      onPlayTrack(first.uri, undefined, first);
+    }
+  };
+  const handleShuffleArtist = () => {
+    if (featuredTracks.length > 0 && onPlayTrack) {
+      const idx = Math.floor(Math.random() * featuredTracks.length);
+      const picked = featuredTracks[idx];
+      onPlayTrack(picked.uri, undefined, picked);
+    }
+  };
+
   return (
     <div className="flex flex-col w-full pb-6">
       <ArtistHeader 
         artist={artist} 
-        onBack={onBack} 
+        onBack={onBack}
+        onPlay={handlePlayArtist}
+        onShuffle={handleShuffleArtist}
+        playDisabled={featuredTracks.length === 0}
       />
       
       <div className="p-4 flex flex-col gap-6">

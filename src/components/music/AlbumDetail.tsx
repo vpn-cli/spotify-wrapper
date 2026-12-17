@@ -3,6 +3,7 @@ import { useAlbum, useAlbumTracks, useAlbumSavedStatus, useAlbumMutations } from
 import { AlbumHeader } from './AlbumHeader';
 import { AlbumActions } from './AlbumActions';
 import { AlbumTrackList } from './AlbumTrackList';
+import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 
 interface AlbumDetailProps {
   albumId: string;
@@ -21,6 +22,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
   
   const { data: isSaved = false } = useAlbumSavedStatus(albumId);
   const { toggleSaveAlbum } = useAlbumMutations();
+  const isMobile = useIsBelowBreakpoint('lg');
 
   const [rateLimitTimer, setRateLimitTimer] = useState<number | null>(null);
   
@@ -99,15 +101,22 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
     <div className="flex flex-col w-full pb-6">
       <AlbumHeader 
         album={album} 
-        onBack={onBack} 
-      />
-      <AlbumActions 
-        onPlay={handlePlay} 
-        onShuffle={handleShuffle} 
+        onBack={onBack}
+        onPlay={handlePlay}
+        onShuffle={handleShuffle}
         onToggleSave={handleToggleSave}
         isSaved={isSaved}
-        disabled={isLoadingItems || !albumTracksWithAlbum.length} 
+        actionsDisabled={isLoadingItems || !albumTracksWithAlbum.length}
       />
+      {!isMobile && (
+        <AlbumActions 
+          onPlay={handlePlay} 
+          onShuffle={handleShuffle} 
+          onToggleSave={handleToggleSave}
+          isSaved={isSaved}
+          disabled={isLoadingItems || !albumTracksWithAlbum.length} 
+        />
+      )}
       {isItemsError && (itemsError as any)?.status === 429 ? (
         <div className="flex-1 flex items-center justify-center text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4">
           RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((itemsError as any)?.retryAfter ?? 60)} SECONDS.
