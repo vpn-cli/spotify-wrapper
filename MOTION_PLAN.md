@@ -2,7 +2,7 @@
 
 > **For the coding agent.** Read this file and `UI_STRUCTURE.md` before every phase.
 > Do **only** the phase you are asked to do, then stop and report.
-> **v25:** adds my answers to the 8c.1 report: the exact cushion path, the frame decision, a security fix for the palette route, the PR-keep hydration fix, a green full suite, and plan corrections (hallmark verbs, harness names). Also new: Phase 8c.2. v24 added the browser loop.
+> **v26:** adds **Phase 8c.3, a density pass (PR-25)**: less empty space on phones, starting with the detail header, which today fills most of the screen. v25 added Phase 8c.2.
 
 ---
 
@@ -462,6 +462,7 @@ The screenshots are from the 8a build on my Android phone. Where I answered a qu
 | PR-undo-queue | Deferred send (8b) | With the network mocked: after "Add to queue", Up Next shows the song at once, and no `POST /me/player/queue` happens before the message closes. One POST follows after it closes. After Undo, there's no POST at all. A hidden page or a song with less than 10 s left sends at once. A failed POST removes the song and shows the error message. |
 | PR-glyphs | Glyphs (8c) | Every character in the visible text of Home, Mix, Playlists, Liked Songs, a playlist page, Queue, Now Playing, More, Lyrics and the messages, and the character `text-overflow: ellipsis` draws, is in the loaded Fredoka font (check against a character list extracted from the font file with fonttools and committed with the test). No emoji in the UI chrome. |
 | PR-24 | Cushion cover (8c.1) | See Phase 8c.1. |
+| PR-25 | Density (8c.3) | See Phase 8c.3. |
 | PR-confetti | Confetti (8b) | Saving to Liked Songs from the + menu, the mini player star and the Now Playing star plays the confetti once. It's removed after 1.2 s or sooner. It doesn't play under reduced motion or when a song is removed. |
 | PR-keep | Don't-change list (8b on) | Element screenshots (animations disabled), taken before 8b, of the mini player, the bottom navigation, the Snoopy stickers, the Daily Birthday Mix header and buttons, the time-range buttons and the four More tiles, all match. For the Home slideshow: the same image list and timing. |
 
@@ -1258,6 +1259,41 @@ Do this after the 8c review fixes (search, screenshots, small fixes).
 10. **Live test.** After I add the callback URL, open a **visible** browser at `http://127.0.0.1:3001` and let me sign in there myself. Never ask for or type my password. Then do the live search, queue and playback checks in that session.
 
 **Verify (8c.2):** the full suite is green, PR-keep is stable (run it 10 times on iphone), and traces b, c and d are measured against e56e831 (1 warm-up + 5 runs, median and lowest run). Push through the hook. Then stop and report.
+
+---
+
+## Phase 8c.3 — Density pass (PR-25)
+
+**My feedback (playlist page, 360×740):** the design is nice, but there's too much empty space. The header (Back, cover, title, owner, meta line, description, actions) fills about 80% of the screen, so only **one** song shows above the mini player. The secondary lines are also as large and heavy as body text. Make it **slightly** more compact: tidy, not cramped.
+
+Do this after 8c.2 is green and pushed. **Checks first:** write PR-25 and show it red.
+
+1. **Detail header** (the shared component, so the playlist, album, artist and vibe pages all change):
+   - **Back row:** 40px tall with a 44px touch area, and at most 8px below the app header. The label is 15px, weight 500 (today it's about 22px and bold).
+   - **Cover:** about 42% of the screen width, at most 160px. Keep the cushion shape. 12px gap to the title.
+   - **Title:** `--text-mobile-xl` (22px), weight 700, line height 1.2, at most 2 lines.
+   - **One meta line** instead of two: "Mock VIPIN · 3 songs · 14 min". The owner (or the artist, for albums) joins the meta line, and the type word ("Playlist", "Album") is dropped, because the page already shows it. 14px, **weight 400–500**, secondary color, 4px under the title.
+   - **Description:** 14px, weight 400, secondary color, at most 2 lines with "more". 4px under the meta line.
+   - **Action row:** 12px under the text, and the buttons keep their sizes (44px, Play 56px). At most 8px from the action row to the first song.
+2. **Song rows:** 64px tall (it's 72px today). The cover, the icons (44px touch area) and the text sizes stay the same.
+3. **Section spacing on every mobile page** (Home, Mix, Playlists, Liked Songs, Listening Profile, the detail pages, the Queue):
+   - Between sections: 20px (today it's 24–32px).
+   - Between a section header and its content: 8px.
+   - The page top padding: at most 8px.
+   - Put these values in the spacing tokens, not in components.
+4. **Don't change:** PR-keep items, touch targets (at least 44px), the type scale for titles, and the cushion shape.
+
+**Check PR-25** (at 360×740 and 390×844, iphone and pixel):
+- **Playlist page:** at least **3** whole song rows are visible above the mini player at 360×740, and at least **4** at 390×844, without scrolling.
+- **Header:** the detail header (from the back row to the end of the action row) is at most 55% of the viewport height at 390×844.
+- **Text:** meta and description lines have weight ≤ 500 and size ≤ 14px.
+- **Spacing:** the gap between two sections is 16–24px on Home and Mix.
+- **Unchanged:** every touch target is still ≥ 44px, and PR-keep is unchanged.
+
+**Verify (8c.3):**
+- **Browser loop (rule 20)** on all changed pages, with before/after screenshots at 390×844 and 360×740.
+- **Traces c and d** against the end of 8c.2.
+- **The full suite is green.** Update the PR baselines that the spacing changes, and look at each one first (rule 18).
 
 ---
 
