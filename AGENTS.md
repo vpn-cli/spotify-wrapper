@@ -11,3 +11,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Spotify API & Web Playback SDK Origin Rule
 - `localhost` is banned for the Spotify Web API and Web Playback SDK (Spotify OAuth rejects `http://localhost` redirect URIs and Web Playback SDK/auth cookies require matching the registered loopback host).
 - Always use `127.0.0.1` (e.g., `http://127.0.0.1:3000`) instead of `localhost` for Spotify OAuth, redirect URIs, live server URLs, and browser testing against Spotify API / Web Playback SDK.
+
+To run, drive, screenshot or verify the app (signed in via mock mode, no Spotify login), follow [.claude/skills/run-spotify-wrapper/SKILL.md](.claude/skills/run-spotify-wrapper/SKILL.md).
