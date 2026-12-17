@@ -1,3 +1,8 @@
+// Performance traces (MOTION_PLAN rule 13) against a production build.
+//   NEXT_DIST_DIR=.next-perf npm run build
+//   NEXT_DIST_DIR=.next-perf PERF_BASE_URL=http://127.0.0.1:3010 npm run perf:trace
+// perf:trace runs the np-open control, b, c, d and the morph (with dropped frames): 1 warm-up + 5 runs,
+// reporting the median and the lowest run. --only=, --runs=, --warmup= and --use-existing override.
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -757,6 +762,42 @@ async function runSingleScenario(browser, baseUrl, scenarioId) {
       });
     }
 
+    // Rule 13 control: opening Now Playing doesn't touch the pages under test, so a shift here means
+    // the machine changed between builds, not the code.
+    if (scenarioId === 'np-open') {
+      return await runWithTracing(page, cdp, async () => {
+        await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+        await page.locator('.mw-now-playing-panel').waitFor({ state: 'visible', timeout: 10_000 });
+        await page.waitForTimeout(300);
+      });
+    }
+
+    // Home playlist card -> playlist detail (the cover morph). Besides the trace, counts frames with
+    // requestAnimationFrame for 900ms from the tap: a gap over 1.5 frames counts its missing frames.
+    if (scenarioId === 'morph') {
+      const contentCol = page.locator('.mw-content-column');
+      const card = contentCol.getByRole('button', { name: /My Favorites/i }).first();
+      await card.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const traced = await runWithTracing(page, cdp, async () => {
+        await page.evaluate(() => {
+          window.__perfFrames = [];
+          const tick = (t) => {
+            window.__perfFrames.push(t);
+            if (!window.__perfFramesStop) requestAnimationFrame(tick);
+          };
+          window.__perfFramesStop = false;
+          requestAnimationFrame(tick);
+        });
+        await card.click();
+        await page.waitForTimeout(900);
+        await page.evaluate(() => { window.__perfFramesStop = true; });
+        await page.getByRole('button', { name: 'Back to playlists' }).waitFor({ state: 'visible', timeout: 10_000 });
+      });
+      const frames = await page.evaluate(() => window.__perfFrames);
+      return { ...traced, ...countDroppedFrames(frames) };
+    }
+
     if (scenarioId === '5b-fast-tabs') {
       const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
       return await runWithTracing(page, cdp, async () => {
@@ -845,6 +886,19 @@ async function runSingleScenario(browser, baseUrl, scenarioId) {
   }
 }
 
+const FRAME_MS = 1000 / 60;
+
+function countDroppedFrames(timestamps) {
+  let droppedFrames = 0;
+  let maxFrameMs = 0;
+  for (let i = 1; i < timestamps.length; i++) {
+    const gap = timestamps[i] - timestamps[i - 1];
+    maxFrameMs = Math.max(maxFrameMs, gap);
+    if (gap > FRAME_MS * 1.5) droppedFrames += Math.round(gap / FRAME_MS) - 1;
+  }
+  return { frames: timestamps.length, droppedFrames, maxFrameMs };
+}
+
 function median(values) {
   const valid = values.filter((v) => typeof v === 'number' && !Number.isNaN(v)).sort((a, b) => a - b);
   if (valid.length === 0) return null;
@@ -866,12 +920,18 @@ function summarizeRuns(runs) {
     'paintMs',
     'fcpMs',
     'lcpMs',
+    'frames',
+    'droppedFrames',
+    'maxFrameMs',
   ];
   const med = {};
+  const lowest = {};
   for (const k of keys) {
-    med[k] = median(runs.map((r) => r[k]));
+    const values = runs.map((r) => r[k]).filter((v) => typeof v === 'number' && !Number.isNaN(v));
+    med[k] = median(values);
+    lowest[k] = values.length ? Math.min(...values) : null;
   }
-  return { runs, median: med };
+  return { runs, median: med, lowest };
 }
 
 function checkServer(url) {
@@ -901,6 +961,9 @@ async function main() {
   const args = process.argv.slice(2);
   const runsArg = args.find((a) => a.startsWith('--runs='));
   const runs = runsArg ? Math.max(1, parseInt(runsArg.split('=')[1], 10)) : 3;
+  // Warm-up runs are logged but left out of the median and the lowest run.
+  const warmupArg = args.find((a) => a.startsWith('--warmup='));
+  const warmup = warmupArg ? Math.max(0, parseInt(warmupArg.split('=')[1], 10)) : 0;
   const useExisting = args.includes('--use-existing');
   const onlyArg = args.find((a) => a.startsWith('--only='));
   const scenarios = onlyArg ? onlyArg.split('=')[1].split(',') : ['a', 'b', 'c', 'd'];
@@ -936,11 +999,12 @@ async function main() {
   try {
     for (const id of scenarios) {
       const scenarioRuns = [];
-      for (let i = 0; i < runs; i++) {
+      for (let i = 0; i < warmup + runs; i++) {
         const res = await runSingleScenario(browser, baseUrl, id);
-        scenarioRuns.push(res);
+        const label = i < warmup ? `warm-up ${i + 1}/${warmup}` : `run ${i - warmup + 1}/${runs}`;
+        if (i >= warmup) scenarioRuns.push(res);
         console.error(
-          `[trace ${id} run ${i + 1}/${runs}] main=${res.mainThreadMs.toFixed(1)}ms long=${res.longTaskCount} max=${res.maxTaskMs.toFixed(1)}ms style=${res.recalcStyleMs.toFixed(1)}ms layout=${res.layoutMs.toFixed(1)}ms paint=${res.paintMs.toFixed(1)}ms${res.lcpMs !== null ? ` lcp=${res.lcpMs.toFixed(1)}ms` : ''}`,
+          `[trace ${id} ${label}] main=${res.mainThreadMs.toFixed(1)}ms long=${res.longTaskCount} max=${res.maxTaskMs.toFixed(1)}ms style=${res.recalcStyleMs.toFixed(1)}ms layout=${res.layoutMs.toFixed(1)}ms paint=${res.paintMs.toFixed(1)}ms${res.lcpMs !== null ? ` lcp=${res.lcpMs.toFixed(1)}ms` : ''}${res.frames !== undefined ? ` frames=${res.frames} dropped=${res.droppedFrames} maxFrame=${res.maxFrameMs.toFixed(1)}ms` : ''}`,
         );
       }
       results[id] = summarizeRuns(scenarioRuns);
@@ -952,7 +1016,7 @@ async function main() {
     }
   }
 
-  console.log(JSON.stringify({ runs, baseUrl, results }, null, 2));
+  console.log(JSON.stringify({ runs, warmup, baseUrl, results }, null, 2));
 }
 
 main().catch((err) => {
