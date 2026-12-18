@@ -2,6 +2,7 @@
 
 > **For the coding agent.** Read this file and `UI_STRUCTURE.md` before every phase.
 > Do **only** the phase you are asked to do, then stop and report.
+> **v28:** records the 8c.4 progress (F1 and F2 fixed, the WebKit hang cause, PR-27), the ambient decision for tests and the task 1 gate exclusions. Rule 16 is clearer (one Claude Code chat per repo; always send the prompt with this file). 8d gets **task 0, the screen-size list** (iPhone 13, 17, 17 Pro, Air, Pro Max, SE, and my Android phone). New: "Review 4" with the Spotify comparison and four approved Spotify ideas: **Phase 8c.5** (P1 floating Back and ⋮, P2 sticky bar), and in 8d P3 (lyric line under the cover) and P4 (current song first in the Queue). New checks PR-28 to PR-31.
 > **v27:** records the 8c.2 and 8c.3 results and adds **Phase 8c.4** (flaky tests, the Fredoka weight bug, PR-26 meta line without dots, the cover minimum, the missing + button on album and artist rows, three audit items, then CI). New ground rules 21 (report format), 22 (question dialogs) and 23 (small commits, pushed as you go). Rules 2, 8, 9, 12, 13 and 17 are updated. 8d gets the iPhone volume decision, 8e the z-index gap, and the real-phone test now uses cloud iPhones. v26 added Phase 8c.3.
 
 ---
@@ -43,6 +44,9 @@
     - **Mock-mode Playwright** (`localhost:3100`) makes no Spotify calls, so it can stay as it is. PlayerOverlays has behavior that applies only on `localhost`, so report before moving it.
     - The same rule is in `AGENTS.md` (`39c9587`).
 16. **One session per repo.** Only one agent session works in `d:\Projects\spotify-wrapper` at a time.
+    - **What counts (v28):** an agent chat, for example a Claude Code chat or terminal. The Antigravity editor itself (`agy.exe`) is not a session, because Claude Code runs inside it.
+    - **One Claude Code chat for this repo.** On 18 Dec, two chats worked on 8c.4 at the same time. One stopped the other's test run, and one did tasks out of order. If you see a sign of another chat (commits, worktrees or test runs that you didn't make), stop and ask me.
+    - **Every new chat gets the prompt together with this file.** A chat that gets only this file must ask me which phase and which task to do. It must not choose by itself.
     - **Before you start**, check for other sessions: `node` or `next` processes you didn't start, and uncommitted changes you didn't make. If you find any, stop and ask me.
     - **Temporary A/B edits and builds of old commits** happen in a separate `git worktree`, never in the shared working tree.
     - **Commits:** stage only the files you changed. Never use `git add -A` or `git commit -a`.
@@ -54,7 +58,7 @@
     - **Never** use `git push --no-verify`. Never weaken, skip (`test.skip`, `test.fixme`) or delete a check to make it pass. If a check is wrong, stop and ask me.
     - New issues I report later get a new ID and a check in the same way.
     - **What runs where (v27):**
-      - **Pre-push hook (local):** typecheck, lint, Vitest and `@phone-review` on `iphone` and `pixel`. Screenshot checks, PR-keep included, run here.
+      - **Pre-push hook (local):** typecheck, lint, Vitest and `@phone-review` on `iphone` and `pixel`. Screenshot checks, PR-keep included, run here. (v28: the hook first changes to the path from `git rev-parse --show-toplevel`, because Vitest fails when it starts from a lower-case `d:\`. Fixed in `650194a`.)
       - **CI (GitHub Actions, from 8c.4):** the full suite on Linux, without screenshot comparisons. CI must be green before a merge to `main`.
     - **A change to a check needs my approval,** written in this file or in a message that I typed. Quote it in the report (rule 21).
 18. **Look at every screenshot before you report it.** Open each image and confirm that it shows the page and the state it's supposed to show: a song playing where needed, the page reached, no loading overlay and no "No matches found". If it doesn't, fix the capture and take it again. In 8c, 3 of 7 screenshots showed the wrong page.
@@ -456,6 +460,57 @@ The screenshots are from the 8a build on my Android phone. Where I answered a qu
 - **CI:** approved, as in "Decisions already made". It starts after the suite is green.
 - **iPhone testing:** I don't have an iPhone. iPhone checks use free cloud devices (see "Real-phone test").
 
+## Review 4 (v28): test decisions, screen sizes and the Spotify comparison
+
+**Decisions (approved by me):**
+- **Ambient layer in tests (option A, `4610da7`):** in Playwright's WebKit on my PC, Home ran at about 5 fps because of the two pulsing orbs and the eight floating notes (62 fps without them). That made clicks time out.
+  - The shared e2e setup stops the ambient layer **on the WebKit projects only** (`iphone`, `iphone-reduced`), from the test side. The app has no test switch.
+  - `pixel` keeps the ambient layer running, and one check there proves that it runs and uses only `transform` and `opacity`.
+  - The reduced-motion check removes the test stop first, so it still tests the app's own CSS.
+  - Real iPhones most likely draw these layers on the GPU, but that isn't proven. The real-phone test decides whether the app must change (option B).
+- **The task 1 gate excludes the tests that hold the 97568b8 checks** (PR-12 album/artist, PR-25 cover minimum and density, PR-26, PR-weight, PR-16/18 cover formula). They are excluded by name, never marked with `test.fail`, `skip` or `fixme`. They turn green in tasks 2–5, and the 8c.4 Verify runs everything.
+- **Known, by design:** a tap within 1–2 frames of a dialog appearing is ignored by the double-tap guard. No person taps that fast.
+- **iPhone SE:** in the size list at low priority. It is measured and reported, but no check blocks on it.
+
+**Screen sizes (CSS px, v28):**
+
+| Phone | Full screen (installed app) | In the browser, with its toolbars |
+|---|---|---|
+| iPhone 13 (also 14, 16e) | 390 × 844 | 390 × 664 (Playwright's iPhone 13 profile) |
+| iPhone 17, 17 Pro | 402 × 874 | about 402 × 680 (estimate; confirm on a cloud iPhone) |
+| iPhone Air | 420 × 912 | — |
+| iPhone 17 Pro Max | 440 × 956 | — |
+| iPhone SE (low priority) | 375 × 667 | — |
+| My Android phone | 360 × 800 (DPR 3) | 360 × 689 (measured in Chrome) |
+
+Most real users open the app in a browser, where the toolbars take about 180–200px of height. Our checks so far use only 740 and 844.
+
+**Spotify comparison (my Android phone, 360 × 800, measured from my screenshots, ±2px):**
+
+| Part | Spotify | Our app (8c.3/8c.4) |
+|---|---|---|
+| Back and ⋮ | Round 40px icon buttons that float at the top; no text row | A 40px "Back to …" row with a label |
+| Playlist cover | About 232px (64% of the width) | 160px at most; 120px at 360 × 740; 96px minimum |
+| Album cover | About 248px (69%); Back and ⋮ float over its top corners | Same as playlist |
+| Title | About 26–28px, bold | 22px, weight 700 |
+| Play button | 48px circle | 56px circle |
+| Song rows | 64px, 48px cover, 16px side margin, 12px cover–text gap | 64px, 52px cover |
+| Space between sections | About 36px | 20px |
+| Songs visible, top of playlist page | **0** (the first row is half visible) | 3 at 360 × 740 |
+| Songs visible, top of album page | 3 | 3 at 360 × 740 |
+| When scrolled | A sticky 56px bar with Back, the title and Play | No sticky bar |
+| Now Playing | Cover about 297px (83%); the current lyric line under the cover; Play/Pause 64px at about 80% of the height; Devices, Share and Queue at about 89% | 8d target |
+| Queue | A sheet over about 60% of the screen that still shows 5 rows; the current song first, in green with an equalizer icon; drag handles; Clear and Edit pills; Shuffle, Repeat and Timer tiles; swipe left = red trash, swipe right = green add | 8d target: full height (my decision stays) |
+| Meta separators | Uses "•" ("1 save • 2h 13min", "Album • 25 Oct 2019") | PR-26: no dots in the header (my decision stays) |
+
+**What this shows:** at the top of a detail page, our app is already **denser than Spotify**. Spotify feels compact for other reasons: rows that are tight and the same everywhere, a clear text hierarchy, and a header that collapses into a small sticky bar when you scroll. So we don't shrink anything more.
+
+**Spotify ideas (all four approved by me):**
+- **P1 → PR-28, Phase 8c.5:** round icon-only Back and ⋮ buttons that float at the top of detail pages, in place of the "Back to …" row. This saves about 40px. The buttons keep an `aria-label` with the destination.
+- **P2 → PR-29, Phase 8c.5:** a sticky compact bar on detail pages when you scroll (Back, the title and Play), like Spotify.
+- **P3 → PR-30, Phase 8d task 1:** Now Playing shows the current lyric line under the cover.
+- **P4 → PR-31, Phase 8d task 3:** the Queue shows the current song first, highlighted, with a small playing icon.
+
 ## Phase 8 design references
 
 - **Lists:** Material Design two-line list items are 72dp tall, with 16dp side padding (m1.material.io/components/lists).
@@ -507,7 +562,7 @@ The screenshots are from the 8a build on my Android phone. Where I answered a qu
 | PR-targets | Small controls | Every visible button, link and input is at least 44×44, or has a documented exception. 8a: Home, Mix, Playlists, a playlist page and More. 8b adds Now Playing, Queue and Lyrics. |
 | PR-axe | Accessibility | axe (`@axe-core/playwright`) finds 0 serious or critical problems on the same screens as PR-targets. |
 | PR-11 | Now Playing (8d) | **iPhone case (v27):** with an init script that makes `HTMLMediaElement.volume` ignore changes (as iOS does), the top bar has no Volume control, and the Queue pill keeps its position. Otherwise: the top bar has Minimize, Volume and the Queue pill, and no Lyrics. Lyrics is in the left half of the bottom row, and Snoopy is in its right half. No Up Next list, "+ Up Next" or "Clear" on Now Playing. A tap on Snoopy opens a menu of 2 items, each at least 44×44 and fully on screen at 360px. Outside tap, Escape and Back close it. Each item opens the Queue at full height on the right tab. Focus moves into the menu and back to Snoopy. Under reduced motion, the items don't move. The menu has exactly 2 items. While it's open, the Snoopy image is unchanged and the × badge is visible. |
-| PR-12 | Song rows and Queue (8b, 8d) | **v27:** "every song list" includes the album and artist pages (8c.4, task 2). In every song list: no row number, no Play button and no ⋯. There are exactly two trailing icon buttons with the `aria-label`s "Add to queue" (Up Next: "Remove from queue") and "Add to playlist". Line 2 has no own background or border. **Queue:** the section title and its note don't share a line, and each count shows once. |
+| PR-12 | Song rows and Queue (8b, 8d) | **v27:** "every song list" includes the album and artist pages (8c.4, task 2). In every song list: no row number, no Play button and no ⋯. There are exactly two trailing icon buttons with the `aria-label`s "Add to queue" (Up Next: "Remove from queue") and "Add to playlist". (v28 exception: the current-song row at the top of the Queue has one Play/Pause button, PR-31.) Line 2 has no own background or border. **Queue:** the section title and its note don't share a line, and each count shows once. |
 | PR-type | Row hierarchy (8b) | In every song list, the title weight is at least 600 and the line-2 weight is at most 500. Line 2 is smaller than the title, with at least 4.5:1 contrast on the pink, yellow, blue-gray and dark palettes. |
 | PR-15 | Playlist menu (8c) | The header shows a cover, the name and "N songs". The actions are, in order: Add to queue, Edit, a divider, then Delete (in red, with confirmation). Rows are at least 48px. Add to queue makes the queue grow by N songs, at its end and in playlist order, and shows a message with Undo. |
 | PR-16/18 | Detail headers (8c) | On playlist, album, artist and vibe pages: the cover is centered (within 2px), and its size follows the 8c.4 formula (v27; this replaces "at least 45% of the screen width", approved in Review 3). The artist photo is round. The title is not cut to 1 line (up to 2 lines). In the action row, Play (round, at least 56px) is the rightmost button and Shuffle is next to it. Album page rows have no images. |
@@ -523,6 +578,11 @@ The screenshots are from the 8a build on my Android phone. Where I answered a qu
 | PR-24 | Cushion cover (8c.1) | See Phase 8c.1. |
 | PR-25 | Density (8c.3) | See Phase 8c.3, plus the cover minimum from 8c.4 (v27). |
 | PR-26 | Meta line without dots (8c.4) | On the playlist, album, artist and vibe pages, the header meta line contains no "·" or "•". The name part has weight 500, the numbers part weight 400, and the gap between them is 12px (±1). Both parts have at least 4.5:1 contrast on the pink, yellow, blue-gray and dark palettes. Song rows are not part of this check. |
+| PR-27 | Home card play badge (8c.4) | On every Home playlist card (phones), the play badge circle plus 2px fits inside the cushion curve (`|x|^2.9 + |y|^2.9 ≤ 1`). Desktop is unchanged. Added in `f5cd09b`, red (1.37) → green, with the two `cushion-home-card` baselines replaced (approved by me). |
+| PR-28 | Floating Back and ⋮ (8c.5) | On the playlist, album, artist and vibe pages: there is no "Back to …" text row. A round Back button sits top-left and a round ⋮ button top-right, each with a touch area of at least 44×44 and an `aria-label` (Back: "Back to <destination>"). Neither overlaps the cover at any size in the Review 4 list. Each has at least 3:1 contrast against what is behind it, on the pink, yellow, blue-gray and dark palettes. Back goes to the same view as before (PR-10 and the 5a back checks stay green). The detail header is at least 32px shorter than at the end of 8c.4. |
+| PR-29 | Sticky bar (8c.5) | At the top of a detail page, the bar is hidden (`inert`, not in the accessibility tree). After the title scrolls out of view, the bar shows Back, the page title (one line) and Play, each at least 44×44. Its Back and Play do the same as the page's own buttons. Scrolling back up hides it. Showing or hiding it moves no other content (no layout shift). It animates only `transform` and `opacity`, and nothing moves under reduced motion. Its text has at least 4.5:1 contrast on the four palettes. |
+| PR-30 | Lyric line on Now Playing (8d) | With mock synced lyrics: a single line under the cover shows the same line that LyricsView marks as current (±1 line while it changes). It changes as the song plays. A tap opens Lyrics. Without synced lyrics, the slot is empty and nothing else moves. A new line causes no layout shift. PR-6 still passes. Nothing moves under reduced motion. While Now Playing is closed, the line doesn't update. |
+| PR-31 | Current song in the Queue (8d) | On the Up Next tab, the first row is the current song (the same title as the mini player), with `aria-current="true"`, a small playing icon and a highlighted title (at least 4.5:1 contrast on the four palettes). Its only trailing button is Play/Pause. A swipe on it does nothing. The icon stops while the song is paused and under reduced motion. |
 | PR-weight | Font weights (8c.4) | On Home, Mix, Playlists, a playlist page, Now Playing, Queue and More (iphone and pixel), and on desktop Home: for every element with a Tailwind weight class, the computed `font-weight` equals the class value. Every computed weight is a loaded Fredoka face (400, 500, 600 or 700). PR-keep is unchanged. |
 | PR-confetti | Confetti (8b) | Saving to Liked Songs from the + menu, the mini player star and the Now Playing star plays the confetti once. It's removed after 1.2 s or sooner. It doesn't play under reduced motion or when a song is removed. |
 | PR-keep | Don't-change list (8b on) | Element screenshots (animations disabled), taken before 8b, of the mini player, the bottom navigation, the Snoopy stickers, the Daily Birthday Mix header and buttons, the time-range buttons and the four More tiles, all match. For the Home slideshow: the same image list and timing. |
@@ -1425,18 +1485,54 @@ Read "Review 3 decisions" and "Phase 8c.2 and 8c.3 results" first. Commit each t
    - **The required check on `main`:** don't change the repo settings yourself. In the report, give me the exact steps for a ruleset that requires the CI jobs before a merge to `main`. I'll set it.
 8. **Live test (8c.2, item 10), only when I say that I'm ready.** Open a **visible** browser at `http://127.0.0.1:3001`, and let me sign in myself. Never ask for or type my password. Then do the live search, queue and playback checks.
 
+**Progress (v28, from the reports of 18 Dec):**
+- **F1 fixed in the app (`5443e02`):** search keeps the old results until the new ones arrive, and the list has `aria-busy`. Before, a tap could land on a list that was being replaced.
+- **F2 fixed in the app (`2f3165f`, corrected in `8a26c1c`):** a repeat tap at the trigger is ignored inside the sheet too, but only until the sheet has settled open. The first version also ignored a real, quick tap on Cancel.
+- **The WebKit hang:** the ambient layer made Playwright's WebKit run at about 5 fps (see Review 4). Fixed for tests in `4610da7`. The ambient layer now also stops under reduced motion (`567515f`, rule 6).
+- **PR-27 (`f5cd09b`)** and the hook's drive-letter fix (`650194a`) are done.
+- **Tasks 2–7:** the old chat's commits (`wip/8c4-tasks`) are reviewed after the gate (option B), with my review notes in `D:\Projects\spotify-wrapper-logs\8c4\handover-and-review-notes.md`.
+
 **Verify (8c.4):**
 - **Checks:** all green, red → green for each new check, and PR-keep unchanged (run it 10 times on iphone).
-- **Gate:** task 1's 20-of-20 results and two full green runs in a row.
+- **Gate:** task 1's 20-of-20 results and two full green runs in a row. For the gate only, the tests that hold the 97568b8 checks are excluded by name (Review 4). The final Verify runs the full suite with nothing excluded.
 - **Speed (rule 13 method):** traces c and d against `b87852a`. Task 3 changes text rendering, so report the counts.
 - **Push (rule 23):** the 8c.3 commits (`14db0fb..b87852a`) go out with the first push after the task 1 gate passes. Before that gate, the hook can pass or fail by chance (PR-10 is in it), so don't push before it. After the gate, push each finished task as you go. Report the first CI run: green or not, its time, and the link to its report.
 - **For my review:** before/after screenshots at 390×844 of a playlist page header (PR-26 and the weights), Home, Mix, Now Playing and the desktop screens from task 3.
 
 ---
 
+## Phase 8c.5 — Detail pages: floating buttons and a sticky bar (P1, P2)
+
+Do this only after I've reviewed 8c.4. Read "Review 4" first. Mobile only (`< lg`); desktop doesn't change (rule 3).
+
+**Checks first:** write PR-28 and PR-29. Show them red.
+
+1. **Floating Back and ⋮ (PR-28).** In the shared detail header (playlist, album, artist and vibe pages):
+   - **Remove the "Back to …" text row.** The cover, the title and the rest move up.
+   - **Back:** a round icon button (an SVG arrow, about 40px visible, 44px touch area) at the top-left of the detail content, 16px from the side. `aria-label` "Back to <destination>". It works exactly like today's Back (the 5a stack, `history.back()`).
+   - **⋮:** the same style at the top-right. It opens the same menu as today's ⋯ in the action row, and the ⋯ leaves the action row. Keep its `aria-label`, so PR-15 still finds it.
+   - **Look:** a round surface from the palette tokens behind each icon, so the icon has at least 3:1 contrast on every palette. No `backdrop-blur` (it waits for the phone test).
+   - **No overlap:** the centered cover leaves room at both sides, so the buttons never cover it. Check this at every size in the Review 4 list.
+   - **Keep:** the cover morph (5b), the cushion shape, PR-16/18, PR-25 and PR-26.
+2. **Sticky bar (PR-29).**
+   - **When:** the bar appears when the page title scrolls out of view, and it hides when the title comes back. Use an `IntersectionObserver` on the title. No scroll listeners, and no layout reads in a frame loop.
+   - **Content:** Back (the same action as the floating Back), the page title on one line with an ellipsis, and Play (round, about 40px visible, 44px touch area, the same action as the page's Play).
+   - **Place:** at the top of `.mw-content-column`, under the app header. It overlays the content, so showing it moves nothing (no layout shift). Use a token from the z-index scale; if no token fits, report it (rule 7).
+   - **Look:** a solid palette surface, the same height as the app header bar or less. No `backdrop-blur`.
+   - **Motion:** fade in with a small slide (`transform` and `opacity`, the presets). Under reduced motion, it appears without movement.
+   - **While hidden:** `inert` and hidden from screen readers.
+   - **Speed:** traces c and d (rule 13 method), plus a scroll trace on the 47-song playlist. Showing and hiding the bar must cause no long task and no new Layout per frame. Never set CSS variables on `html` or `body` for this (8b finding).
+
+**Verify (8c.5):**
+- **Checks:** all green, red → green, and PR-keep unchanged.
+- **Sizes:** PR-28 at every size in the Review 4 list.
+- **For my review:** before/after screenshots of the playlist and album pages at 360 × 689 and 390 × 844, and a recording of a scroll down and back up on a playlist page.
+
+---
+
 ## Phase 8d — Player: Now Playing, Snoopy menu, Queue, Lyrics
 
-Do this only after I've reviewed 8c.4.
+Do this only after I've reviewed 8c.5.
 
 **Decisions for 8d (defaults; I may still change them before you start):**
 - **Removing a song from Up Next (option A):**
@@ -1447,7 +1543,15 @@ Do this only after I've reviewed 8c.4.
   - With this in place, build swipe-left-to-remove in Up Next and its Undo (PR-22).
 - **Lyrics empty states:** keep the music-note icon that replaced the kaomoji in 8c.
 
-**Checks first:** write PR-4, PR-5, PR-6 (updated), PR-11, PR-23 and the Queue part of PR-12. Show them red.
+0. **Screen-size list (v28; do this first, measure only).**
+   - **Sizes:** every size in the Review 4 table, in both columns where a size is given, plus the existing 360 × 740 and 390 × 844. The iPhone SE is low priority: report it, but no check blocks on it.
+   - **How:** WebKit projects use `devices['iPhone 15 Pro']` (touch, DPR 3, WebKit) with the viewport changed to each size. Android sizes use the `pixel` settings with the viewport changed.
+   - **Measure and report a table:** for the playlist, album, artist and vibe pages, Home, Now Playing and the Queue: whole song rows visible above the mini player, the detail header height, the cover size, and any overflow (PR-7). First add the 20-song queue and vibe e2e mocks (described in task 3, "Test data"), so the counts aren't limited by short mock lists.
+   - **Layout checks only:** run PR-6, PR-7, PR-10, PR-16/18 and PR-25 at all these sizes. **No new screenshot baselines:** screenshot checks stay at their current sizes.
+   - **Then stop and report.** I set the targets for the browser sizes after I see the numbers (for example, "at least 2 whole songs").
+   - **Cloud iPhone:** add a 1-minute script for me: open `whatismyviewport.com` in Safari on an iPhone 17 Pro and note the size, to confirm the estimate.
+
+**Checks first:** write PR-4, PR-5, PR-6 (updated), PR-11, PR-23, PR-30, PR-31 and the Queue part of PR-12. Show them red.
 
 1. **Now Playing layout (PR-11).** From top to bottom:
    - **Top bar:** Minimize ⌄ on the left, the "Now Playing" title, and Volume and the Queue pill on the right. No Lyrics here.
@@ -1457,6 +1561,15 @@ Do this only after I've reviewed 8c.4.
      - **Otherwise:** no change.
      - PR-6 and PR-11 have an iPhone case for this (v27).
    - **Artwork:** the vinyl stage, unchanged (SoundWaves, the morph target, the drag handle).
+   - **Current lyric line (PR-30, v28):** between the artwork and the track info, like Spotify.
+     - **Text:** one line with an ellipsis, from the type scale (16px, weight 600), with at least 4.5:1 contrast on every palette.
+     - **Data:** the same synced lyrics and the same current-line timing as LyricsView. Reuse its sync. Don't add a second timer.
+     - **Slot:** a fixed height, always there, so nothing moves when lyrics load or a line changes. Without synced lyrics, the slot is empty.
+     - **Change:** a short opacity crossfade (at most 200 ms). Under reduced motion, the text changes without animation.
+     - **Tap:** opens Lyrics, the same as the Lyrics button.
+     - **While Now Playing is closed:** no updates (Phase 3 pause rule).
+     - **Fit:** the line counts in the PR-6 fit. On short screens, the artwork shrinks first.
+     - **Fonts:** lyric text is content, so it may contain characters that Fredoka doesn't have. Measure the first-render cost of a line with such characters, and report it.
    - **Track info:** the title and artist on the left, and the star and ⋯ on the right, as now.
    - **Progress:** the Snoopy progress bar and the times.
    - **Main controls:** shuffle, previous, play/pause (64–72px), next, repeat.
@@ -1479,6 +1592,12 @@ Do this only after I've reviewed 8c.4.
    - **Tabs:** Up Next (N) and Recently Played (N), in the same segmented style as Listening Profile.
    - **Toolbar:** the search field, plus "+ Up Next" and "Clear" (moved from Now Playing). First report what "+ Up Next" does today.
    - **Section header:** the title on one line, and the note ("history from your Spotify listening") on its own line under it, smaller. Never side by side.
+   - **Current song first (PR-31, v28):** on the Up Next tab, the first row is the song that plays now.
+     - **Look:** the shared row, with the title in the highlight color of the palette and a small playing icon before it (three bars that move with `transform: scaleY`). This is a new icon; don't change SoundWaves (rule 4).
+     - **Button:** one trailing Play/Pause button (44×44), with no Remove or Add icons. A tap on the row does nothing more.
+     - **Swipe:** does nothing on this row.
+     - **Accessibility:** `aria-current="true"`.
+     - **The icon stops** while the song is paused and under reduced motion.
    - **Rows:** the 8b shared row. In Up Next, the Add to queue icon is replaced by a **Remove (×)** icon, because the song is already in the queue. Swipe left removes too (PR-22).
    - **Footer:** it keeps its content, but the list gets enough bottom padding that the footer never covers a row.
    - **Target:** at least 8 rows visible at 390×844.
@@ -1569,6 +1688,8 @@ Two ways to reach a build:
 - **Android back:** back through the layers.
 - **Navigation:** rapid tab switching (does it feel laggy?), card → detail and back, lists appearing, and scroll position kept on Back.
 - **Endurance:** 10 minutes of normal use. Watch for heat, stutter and battery drain.
+- **Home idle smoothness with the ambient layer (v28):** leave Home open for 30 seconds while music plays, then scroll. Do the orbs and the notes stutter, or does the page feel slow? Check it on my Android phone and in one cloud iPhone session. This decides whether the app must change (Review 4, option B).
+- **Screen size (v28):** on a cloud iPhone 17 Pro, open `whatismyviewport.com` in Safari and note the size.
 - **Phase 8 (manual checks):**
   - **PR-2:** after `about://webapks` → Update (or a reinstall), the status and navigation bars match the app, and the change from the start screen to the app can't be seen.
   - **PR-6:** with one hand, I can reach Play, Next, Previous, Lyrics and Queue.
