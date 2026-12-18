@@ -108,8 +108,9 @@
   /* Detail cover: 42% of the width, at most 160px. On short screens the artwork
      shrinks first so three whole rows still fit above the mini player: 620px is
      the app header, mini player and nav, the header text and actions at their
-     tallest (2-line title, description), and three rows. */
-  --mobile-detail-cover: min(42vw, 160px, calc(100svh - 620px));
+     tallest (2-line title, description), and three rows. It never goes below
+     96px (8c.4): 160px at 390x844, 120px at 360x740, 96px at 360x640 and in landscape. */
+  --mobile-detail-cover: clamp(96px, min(42vw, calc(100svh - 620px)), 160px);
 }
 
 @media (min-width: 1280px) {
