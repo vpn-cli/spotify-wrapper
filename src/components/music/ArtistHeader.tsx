@@ -39,7 +39,7 @@ export function ArtistHeader({
         coverUrl={artist.images?.[0]?.url}
         isRoundCover
         title={artist.name}
-        metaLine={metaParts.join(' · ')}
+        metaLine={metaParts.join(', ')}
         onPlay={onPlay}
         playDisabled={playDisabled}
         playAriaLabel="Play artist"

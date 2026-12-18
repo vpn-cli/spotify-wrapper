@@ -31,7 +31,7 @@ export function AlbumHeader({
 
   const releaseYear = album.release_date ? album.release_date.substring(0, 4) : '';
   const artistName = album.artists?.map((a: any) => a.name).join(', ') || '';
-  // Mobile meta: artist · year · songs. The page already says it is an album, so no type word.
+  // Mobile meta (PR-26): the artist, then "year, songs". The page already says it is an album, so no type word.
   const metaParts = [
     releaseYear || null,
     formatCount(album.total_tracks || 0, 'song'),
@@ -48,7 +48,7 @@ export function AlbumHeader({
         coverUrl={album.images?.[0]?.url}
         title={album.name}
         subtitle={artistName}
-        metaLine={metaParts.join(' · ')}
+        metaLine={metaParts.join(', ')}
         onPlay={onPlay}
         playDisabled={actionsDisabled}
         playAriaLabel="Play album"

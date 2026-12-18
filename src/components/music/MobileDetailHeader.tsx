@@ -70,9 +70,6 @@ export function MobileDetailHeader({
     setDescOverflows(el.scrollHeight > el.clientHeight + 1);
   }, [description, descExpanded]);
 
-  // One meta line: the owner (or artist) joins the counts.
-  const meta = [subtitle, metaLine].filter(Boolean).join(' · ');
-
   const coverShapeClass = isRoundCover ? 'rounded-full' : 'rounded-[var(--radius-card)]';
   const coverContent = coverSlot ? (
     coverSlot
@@ -133,10 +130,21 @@ export function MobileDetailHeader({
           {title}
         </h1>
 
-        {/* Meta line: owner or artist · counts (14px, 500, secondary) */}
-        {meta && (
-          <div data-testid="detail-meta" className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-medium leading-snug text-[var(--color-text-muted)] truncate">
-            {meta}
+        {/* Meta line (PR-26), 14px, no dots: the owner or artist (500, primary color), a 12px space,
+            then the numbers (400, secondary color, commas between them). */}
+        {(subtitle || metaLine) && (
+          <div data-testid="detail-meta" className="mt-1 w-full text-center font-pixel text-[length:var(--text-mobile-sm)] font-normal leading-snug text-[var(--color-text-muted)] truncate">
+            {subtitle && (
+              <span data-testid="detail-meta-name" className="font-medium text-[var(--color-dark)]">
+                {subtitle}
+              </span>
+            )}
+            {subtitle && metaLine && <span className="sr-only">, </span>}
+            {metaLine && (
+              <span data-testid="detail-meta-numbers" className={`font-normal${subtitle ? ' ml-3' : ''}`}>
+                {metaLine}
+              </span>
+            )}
           </div>
         )}
 

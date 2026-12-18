@@ -8,6 +8,8 @@ import { pickImage } from '@/lib/spotify/images';
 import { ChevronLeftIcon, PlayIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
 import { MorphArtwork } from './motion/MorphArtwork';
+import { formatCount } from '@/lib/plural';
+import { formatDuration } from '@/lib/duration';
 import { MobileDetailHeader } from './MobileDetailHeader';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
@@ -227,7 +229,11 @@ export function VibesSection({
             morphEntityId={selectedVibe.id}
             coverSlot={<PlaylistCover images={selectedVibeCoverUrls} size={200} />}
             title={selectedVibe.label}
-            metaLine={`${selectedVibe.artists.length} ${selectedVibe.artists.length === 1 ? 'artist' : 'artists'} · ${selectedVibe.tracks.length} ${selectedVibe.tracks.length === 1 ? 'song' : 'songs'}`}
+            metaLine={[
+              formatCount(selectedVibe.tracks.length, 'song'),
+              formatCount(selectedVibe.artists.length, 'artist'),
+              formatDuration(selectedVibe.tracks.reduce((ms: number, t) => ms + (t?.duration_ms || 0), 0)) || null,
+            ].filter(Boolean).join(', ')}
             onPlay={() => selectedVibe.tracks.length > 0 && onPlayTracks(selectedVibe.tracks.map(t => t.uri), selectedVibe.tracks)}
             playDisabled={selectedVibe.tracks.length === 0}
             playAriaLabel="Play vibe"

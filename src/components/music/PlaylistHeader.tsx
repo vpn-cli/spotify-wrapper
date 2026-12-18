@@ -5,6 +5,7 @@ import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { ResponsiveSheet, preloadResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 import { formatCount } from '@/lib/plural';
+import { formatDuration } from '@/lib/duration';
 import { MobileDetailHeader } from './MobileDetailHeader';
 import { PlaylistCover } from './PlaylistCover';
 import { queueTracksBatchWithUndo } from '@/lib/spotify/deferredQueue';
@@ -21,17 +22,6 @@ interface PlaylistHeaderProps {
   onShuffle?: () => void;
   playDisabled?: boolean;
   shuffleDisabled?: boolean;
-}
-
-function formatDuration(ms: number): string {
-  if (!ms || ms <= 0) return '';
-  const totalMinutes = Math.floor(ms / 60000);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours > 0) {
-    return `${hours} hr ${minutes} min`;
-  }
-  return `${minutes} min`;
 }
 
 export function PlaylistHeader({
@@ -87,7 +77,7 @@ export function PlaylistHeader({
           coverSlot={<PlaylistCover images={coverUrl ? [coverUrl] : []} tracks={tracks} size={200} className="w-full h-full" />}
           title={playlist.name}
           subtitle={ownerName}
-          metaLine={mobileMetaParts.join(' · ')}
+          metaLine={mobileMetaParts.join(', ')}
           description={playlist.description}
           descriptionIsHtml
           onPlay={onPlay}

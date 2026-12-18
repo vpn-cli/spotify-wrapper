@@ -1745,9 +1745,9 @@ test.describe('Phase 8c.3 Phone Review Checks', () => {
       expect(line.px, `"${line.text}" size`).toBeLessThanOrEqual(14);
       expect(line.weight, `"${line.text}" weight`).toBeLessThanOrEqual(500);
     }
-    // One meta line: owner joins it, no type word. (v27: PR-26 replaces the " · " with a 12px space.)
+    // One meta line: owner joins it, no type word. (v27: PR-26 replaces the " · " with a 12px space; a hidden ", " is for screen readers.)
     const metaTexts = m390.textLines.map((l) => l.text);
-    expect(metaTexts.some((t) => /^Midori\(VPN\)\s*47 songs/.test(t)), `meta line: ${JSON.stringify(metaTexts)}`).toBe(true);
+    expect(metaTexts.some((t) => /^Midori\(VPN\),?\s*47 songs/.test(t)), `meta line: ${JSON.stringify(metaTexts)}`).toBe(true);
     expect(metaTexts.some((t) => /^Playlist\b/.test(t)), 'no "Playlist" type word').toBe(false);
     const small = await findSmallTargets(page);
     expect(small, `controls smaller than 44x44: ${JSON.stringify(small)}`).toEqual([]);
@@ -1886,48 +1886,65 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
         expect(Math.abs(gap - 12), `${label}: gap between name and numbers is ${gap}px`).toBeLessThanOrEqual(1);
       }
 
-      // Contrast of both parts on the four palettes, against --color-bg and --color-light.
+      // Contrast of both parts on the four palettes, against the real rendered background (as PR-4):
+      // the pixels drawn behind each part while its text is transparent. The worst pixel counts.
       for (const p of palettes) {
         const pal = generatePalette(p.base);
-        const ratios = await meta.evaluate((m, vars) => {
+        const fgs = await meta.evaluate((m, vars) => {
           const root = document.documentElement;
           for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
-          const toRgb = (color: string) => {
-            const c = document.createElement('canvas');
-            c.width = c.height = 1;
-            const ctx = c.getContext('2d', { willReadFrequently: true })!;
-            ctx.clearRect(0, 0, 1, 1);
-            ctx.fillStyle = color;
-            ctx.fillRect(0, 0, 1, 1);
-            const d = ctx.getImageData(0, 0, 1, 1).data;
-            return [d[0], d[1], d[2], d[3] / 255];
-          };
-          const lum = ([r, g, b]: number[]) => {
-            const f = (v: number) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
-            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-          };
-          const contrast = (fg: number[], bg: number[]) => {
-            const a = fg[3];
-            const mixed = [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a));
-            const l1 = lum(mixed); const l2 = lum(bg);
-            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-          };
-          const bgs = [vars['--color-bg'], vars['--color-light']].map(toRgb);
-          const out: Record<string, number> = {};
+          const out: Record<string, string> = {};
           for (const id of ['detail-meta-name', 'detail-meta-numbers']) {
-            const el = m.querySelector(`[data-testid="${id}"]`);
+            const el = m.querySelector<HTMLElement>(`[data-testid="${id}"]`);
             if (!el) continue;
-            const fg = toRgb(getComputedStyle(el).color);
-            out[id] = Math.min(...bgs.map((bg) => contrast(fg, bg)));
+            out[id] = getComputedStyle(el).color;
+            el.style.setProperty('color', 'transparent', 'important');
           }
           return out;
         }, {
           '--color-bg': pal.bg, '--color-light': pal.light, '--color-muted': pal.muted, '--color-dark': pal.dark,
           '--color-vibrant': pal.vibrant, '--on-vibrant': pal.onVibrant, '--color-text-muted': pal.textMuted,
         });
-        for (const [id, ratio] of Object.entries(ratios)) {
-          expect(ratio, `${label}, ${p.name} palette: ${id} contrast ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+        for (const [id, fg] of Object.entries(fgs)) {
+          const box = await meta.locator(`[data-testid="${id}"]`).boundingBox();
+          expect(box, `${label}: ${id} box`).not.toBeNull();
+          const png = await page.screenshot({ clip: box!, animations: 'disabled', scale: 'css' });
+          const ratio = await page.evaluate(async ({ b64, fgColor }) => {
+            const toRgb = (color: string) => {
+              const c = document.createElement('canvas');
+              c.width = c.height = 1;
+              const ctx = c.getContext('2d', { willReadFrequently: true })!;
+              ctx.fillStyle = color;
+              ctx.fillRect(0, 0, 1, 1);
+              const d = ctx.getImageData(0, 0, 1, 1).data;
+              return [d[0], d[1], d[2], d[3] / 255];
+            };
+            const lum = (r: number, g: number, b: number) => {
+              const f = (v: number) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+              return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+            };
+            const fgRgb = toRgb(fgColor);
+            const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+            const c = document.createElement('canvas');
+            c.width = bitmap.width; c.height = bitmap.height;
+            const ctx = c.getContext('2d', { willReadFrequently: true })!;
+            ctx.drawImage(bitmap, 0, 0);
+            const px = ctx.getImageData(0, 0, c.width, c.height).data;
+            let worst = Infinity;
+            const a = fgRgb[3];
+            for (let i = 0; i < px.length; i += 4) {
+              const bg = [px[i], px[i + 1], px[i + 2]];
+              const mixed = [0, 1, 2].map((k) => fgRgb[k] * a + bg[k] * (1 - a));
+              const l1 = lum(mixed[0], mixed[1], mixed[2]); const l2 = lum(bg[0], bg[1], bg[2]);
+              worst = Math.min(worst, (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05));
+            }
+            return worst;
+          }, { b64: png.toString('base64'), fgColor: fg });
+          expect(ratio, `${label}, ${p.name} palette: ${id} contrast ${ratio.toFixed(2)} on the rendered background`).toBeGreaterThanOrEqual(4.5);
         }
+        await meta.evaluate((m) => {
+          m.querySelectorAll<HTMLElement>('[data-testid^="detail-meta-"]').forEach((el) => el.style.removeProperty('color'));
+        });
       }
     }
 
