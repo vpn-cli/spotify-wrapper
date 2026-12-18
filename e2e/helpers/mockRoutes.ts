@@ -37,7 +37,33 @@ const DEFAULT_PALETTE = {
   },
 };
 
+/**
+ * 8c.4 task 1: Playwright's WebKit on Windows draws without GPU compositing, so each running
+ * ambient orb or note repaints the whole page (Home at about 5 fps) and clicks time out.
+ * On the WebKit projects (iphone, iphone-reduced) the tests stop the ambient layer. The app is
+ * unchanged: pixel keeps the layer running and checks it. A check that must see the app's own
+ * ambient CSS calls restoreAmbientAnimations(page) first.
+ */
+async function stopAmbientOnWebKit(page: Page) {
+  if (page.context().browser()?.browserType().name() !== 'webkit') return;
+  await page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('.mw-ambient .animate-float, .mw-ambient .animate-pulse { animation: none !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    (window as unknown as { __e2eAmbientStop?: CSSStyleSheet }).__e2eAmbientStop = sheet;
+  });
+}
+
+export async function restoreAmbientAnimations(page: Page) {
+  await page.evaluate(() => {
+    const sheet = (window as unknown as { __e2eAmbientStop?: CSSStyleSheet }).__e2eAmbientStop;
+    if (sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+  });
+}
+
 export async function setupMockE2ERoutes(page: Page) {
+  await stopAmbientOnWebKit(page);
+
   // Deterministic palette so PaletteBackground settles cleanly without external fetches
   await page.route('**/api/album-palette*', async (route) => {
     await route.fulfill({

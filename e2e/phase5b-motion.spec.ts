@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { restoreAmbientAnimations, setupMockE2ERoutes } from './helpers/mockRoutes';
 
 async function setupPhase5bRoutes(page: Page) {
   await setupMockE2ERoutes(page);
@@ -231,6 +231,8 @@ test.describe('Phase 5b: View Transitions, Morphs, Indicators & Stagger', () => 
   test('iphone-reduced: the ambient orbs and floating notes do not animate', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'iphone-reduced', 'Reduced motion verification');
     await loadMobileApp(page);
+    // The WebKit test setup stops the ambient layer; this check must see the app's own CSS.
+    await restoreAmbientAnimations(page);
     // 8c.4 task 1: endless decorative motion must stop under reduced motion (rule 6).
     const running = await page.evaluate(() => {
       const layer = document.querySelector('[data-testid="music-world"] > div[aria-hidden="true"]');
@@ -244,6 +246,40 @@ test.describe('Phase 5b: View Transitions, Morphs, Indicators & Stagger', () => 
     });
     expect(running, 'missing the ambient layer').not.toBeNull();
     expect(running, 'ambient animations still running under reduced motion').toEqual([]);
+  });
+
+  test('pixel: the ambient orbs and floating notes run and animate only transform and opacity', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'pixel', 'The WebKit projects stop the ambient layer in the test setup');
+    await loadMobileApp(page);
+    // 8c.4 task 1: the app's ambient layer stays tested where it runs. Only compositor-friendly properties.
+    const report = await page.evaluate(() => {
+      const layer = document.querySelector('[data-testid="music-world"] > div[aria-hidden="true"]');
+      if (!layer) return null;
+      const animated = Array.from(layer.querySelectorAll('.animate-float, .animate-pulse'));
+      const anims = document
+        .getAnimations()
+        .filter((a) => {
+          const t = (a.effect as KeyframeEffect | null)?.target;
+          return !!t && layer.contains(t);
+        });
+      const meta = new Set(['offset', 'computedOffset', 'easing', 'composite']);
+      const props = new Set<string>();
+      for (const a of anims) {
+        for (const kf of (a.effect as KeyframeEffect).getKeyframes()) {
+          for (const k of Object.keys(kf)) if (!meta.has(k)) props.add(k);
+        }
+      }
+      return {
+        animated: animated.length,
+        running: anims.filter((a) => a.playState === 'running').length,
+        notRunning: animated.filter((el) => !anims.some((a) => (a.effect as KeyframeEffect).target === el && a.playState === 'running')).length,
+        props: [...props].sort(),
+      };
+    });
+    expect(report, 'missing the ambient layer').not.toBeNull();
+    expect(report!.animated, 'no ambient orbs or notes').toBeGreaterThan(0);
+    expect(report!.notRunning, 'ambient orbs or notes without a running animation').toBe(0);
+    expect(report!.props.every((p) => p === 'transform' || p === 'opacity'), `animated properties: ${report!.props.join(', ')}`).toBe(true);
   });
 
   test('Check 2: 0 dropped taps on WebKit while a card-to-detail morph runs', async ({ page }, testInfo) => {
