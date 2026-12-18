@@ -1,0 +1,2 @@
+# Shell scripts run inside Playwright's Linux image; CRLF would break them.
+*.sh text eol=lf
