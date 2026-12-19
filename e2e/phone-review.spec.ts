@@ -319,6 +319,35 @@ async function setupPhoneReviewRoutes(page: Page) {
   });
 }
 
+/**
+ * Checks that measure boxes need a page that stands still: <main> enters with a spring (y 20 -> 0,
+ * it overshoots) and list rows slide up in a stagger when they first render. On WebKit the spring
+ * can start 3 s after load, and a box measured mid-way gets fractional edges (PR-1: 63.99994 < 64, 8c.4).
+ * Still means: no entrance animation runs, and no entrance box moves across two frames.
+ */
+async function waitForStill(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const main = document.querySelector('main.mw-world-main');
+          const items = [main, ...Array.from(document.querySelectorAll('.mw-stagger-item'))].filter(
+            (el): el is Element => !!el
+          );
+          const boxes = () => items.map((el) => { const r = el.getBoundingClientRect(); return `${r.x},${r.y}`; }).join(' ');
+          const before = boxes();
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return {
+            mainMoving: !!main && getComputedStyle(main).transform !== 'none',
+            rowsMoving: items.some((el) => el.getAnimations().some((a) => a.playState === 'running')),
+            boxesMoved: boxes() !== before,
+          };
+        }),
+      { message: 'entrance animations still running', timeout: 15_000 }
+    )
+    .toEqual({ mainMoving: false, rowsMoving: false, boxesMoved: false });
+}
+
 async function loadMobile(page: Page, viewport = { width: 390, height: 844 }) {
   await page.setViewportSize(viewport);
   await setupPhoneReviewRoutes(page);
@@ -327,6 +356,7 @@ async function loadMobile(page: Page, viewport = { width: 390, height: 844 }) {
   await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(450);
+  await waitForStill(page);
 }
 
 /** 8c.4 task 5: the detail header cover is clamp(96px, min(42vw, 100svh − 620px), 160px). */
@@ -350,6 +380,8 @@ test.describe('Phase 8a Phone Review Checks', () => {
 
     const rows = recentSection.locator('[data-testid="mobile-list-row"]');
     await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+    // The rows render after loadMobile returns, so their slide-up may still run.
+    await waitForStill(page);
     const count = await rows.count();
     expect(count).toBeGreaterThan(0);
 
