@@ -156,7 +156,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
           </button>
 
           {isLoading ? (
-            <div className="p-4 text-center font-pixel text-caption text-[var(--color-dark)] animate-pulse">Loading playlists...</div>
+            <div className="p-4 text-center font-pixel text-caption text-[var(--color-dark)] animate-pulse">Loading playlists…</div>
           ) : (
             playlists.map((playlist: any) => (
               <button
@@ -306,7 +306,7 @@ export function CreatePlaylistForm({
           className="flex-1 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] rounded-xl py-2.5 font-pixel text-meta font-bold transition-colors disabled:opacity-50 shadow-xs"
           disabled={isPending || !name.trim()}
         >
-          {isPending ? 'Saving...' : 'Save'}
+          {isPending ? 'Saving…' : 'Save'}
         </button>
       </div>
     </form>
@@ -426,7 +426,7 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
           className="flex-1 bg-[var(--color-dark)] hover:bg-red-800 text-white rounded-xl py-2.5 font-pixel text-meta font-bold transition-colors disabled:opacity-50 shadow-xs"
           disabled={isPending}
         >
-          {isPending ? 'Removing...' : 'Remove'}
+          {isPending ? 'Removing…' : 'Remove'}
         </button>
       </div>
     </ResponsiveSheet>

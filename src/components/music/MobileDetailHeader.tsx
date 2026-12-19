@@ -74,7 +74,8 @@ export function MobileDetailHeader({
   const coverContent = coverSlot ? (
     coverSlot
   ) : coverUrl ? (
-    <img src={coverUrl} alt={title} className="w-full h-full object-cover" />
+    // width/height: the intrinsic size, so the layout does not move while it loads.
+    <img src={coverUrl} alt={title} width={160} height={160} className="w-full h-full object-cover" />
   ) : (
     <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
       {isRoundCover ? <PersonIcon size={48} /> : <MusicNoteIcon size={48} />}
@@ -124,7 +125,7 @@ export function MobileDetailHeader({
 
         {/* Title (22px bold, up to 2 lines) */}
         <h1
-          className="mt-3 w-full text-center font-pixel text-[length:var(--text-mobile-xl)] font-bold text-[var(--color-dark)] line-clamp-2 leading-[1.2]"
+          className="mt-3 w-full text-center font-pixel text-[length:var(--text-mobile-xl)] font-bold text-[var(--color-dark)] line-clamp-2 text-balance leading-[1.2]"
           title={title}
         >
           {title}

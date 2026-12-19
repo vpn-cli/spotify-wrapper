@@ -132,7 +132,7 @@ export function SyncOffsetControl({
           className="font-pixel text-meta font-bold min-h-[28px] py-1 px-3 ml-1 rounded-full border border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] hover:bg-[var(--color-muted)]/40 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center"
           title="Save sync offset to database"
         >
-          {isSaving ? '...' : saveSuccess ? <CheckIcon size={14} /> : 'Save'}
+          {isSaving ? '…' : saveSuccess ? <CheckIcon size={14} /> : 'Save'}
         </button>
       </div>
 
@@ -198,7 +198,7 @@ export function SyncOffsetControl({
             disabled={isSaving || !secretInput}
             className="font-pixel text-meta min-h-[32px] px-4 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 inline-flex items-center justify-center gap-1"
           >
-            {isSaving ? 'SAVING...' : (<><CheckIcon size={13} /> SAVE</>)}
+            {isSaving ? 'SAVING…' : (<><CheckIcon size={13} /> SAVE</>)}
           </button>
         </div>
       </ResponsiveSheet>

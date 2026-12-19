@@ -70,7 +70,7 @@ export function MixSection({
 
   const renderLoading = (label: string) => (
     <div className="flex items-center justify-center h-16 text-[var(--color-dark)] font-pixel text-caption font-medium mb-4 animate-pulse">
-      Loading {label}...
+      Loading {label}…
     </div>
   );
 

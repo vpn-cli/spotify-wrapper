@@ -443,7 +443,7 @@ function QueueModalContent({
                     </div>
                   }
                 />
-                <h3 className="font-pixel text-body font-bold text-[var(--color-dark)]">Loading Upcoming Tracks...</h3>
+                <h3 className="font-pixel text-body font-bold text-[var(--color-dark)]">Loading Upcoming Tracks…</h3>
                 <p className="font-pixel text-meta text-[var(--color-dark)] max-w-sm mt-1">Fetching live queue from Spotify</p>
               </div>
             ) : upcomingQueue.length === 0 ? (
@@ -676,7 +676,7 @@ function QueueModalContent({
 
             {isRecentLoading ? (
               <div className="py-20 text-center font-pixel text-body text-[var(--color-dark)] animate-pulse">
-                Loading recently played songs...
+                Loading recently played songs…
               </div>
             ) : filteredRecent.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">

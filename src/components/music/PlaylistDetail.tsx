@@ -77,7 +77,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
   if (isLoadingPlaylist) {
     return (
       <div className="flex flex-col h-full items-center justify-center p-4">
-        <div className="text-[var(--color-dark)] font-pixel text-caption font-medium animate-pulse">Loading playlist...</div>
+        <div className="text-[var(--color-dark)] font-pixel text-caption font-medium animate-pulse">Loading playlist…</div>
       </div>
     );
   }

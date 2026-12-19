@@ -58,7 +58,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
   if (isLoadingAlbum) {
     return (
       <div className="flex flex-col h-full items-center justify-center">
-        <div className="text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING ALBUM...</div>
+        <div className="text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING ALBUM…</div>
       </div>
     );
   }

@@ -281,7 +281,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
 
     await createDialog.getByLabel('Name').fill('Pending Mix');
     await createDialog.getByRole('button', { name: 'Save' }).click();
-    await expect(createDialog.getByRole('button', { name: 'Saving...' })).toBeVisible();
+    await expect(createDialog.getByRole('button', { name: 'Saving…' })).toBeVisible();
 
     // Escape must NOT close while saving
     await page.keyboard.press('Escape');

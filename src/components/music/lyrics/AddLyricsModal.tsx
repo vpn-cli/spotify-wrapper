@@ -276,7 +276,7 @@ function AddLyricsBody({
             disabled={isSavingLyrics}
             className="font-pixel text-caption px-5 py-2 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 inline-flex items-center gap-1.5"
           >
-            {isSavingLyrics ? 'SAVING...' : (<><CheckIcon size={14} /> SAVE LYRICS</>)}
+            {isSavingLyrics ? 'SAVING…' : (<><CheckIcon size={14} /> SAVE LYRICS</>)}
           </button>
         </div>
       </div>

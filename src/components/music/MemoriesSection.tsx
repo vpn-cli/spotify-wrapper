@@ -164,7 +164,7 @@ export function MemoriesSection({
 
       {isLoading && (
         <div className="text-center font-pixel text-caption text-[var(--color-dark)] font-medium animate-pulse my-4">
-          RECALLING MEMORIES...
+          RECALLING MEMORIES…
         </div>
       )}
 

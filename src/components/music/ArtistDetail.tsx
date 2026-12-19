@@ -71,7 +71,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
   if (isLoadingArtist) {
     return (
       <div className="flex flex-col h-full items-center justify-center">
-        <div className="text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING ARTIST...</div>
+        <div className="text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING ARTIST…</div>
       </div>
     );
   }
@@ -135,7 +135,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
           </div>
         ) : isLoadingAlbums ? (
           <div className="flex items-center justify-center text-[var(--color-muted)] font-pixel text-caption animate-pulse h-20">
-            LOADING RELEASES...
+            LOADING RELEASES…
           </div>
         ) : (
           <>
@@ -170,7 +170,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
               </div>
             ) : isLoadingFeaturedTracks ? (
               <div className="flex items-center justify-center text-[var(--color-muted)] font-pixel text-caption animate-pulse h-20">
-                FEATURED TRACKS...
+                FEATURED TRACKS…
               </div>
             ) : null}
 

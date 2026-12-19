@@ -45,7 +45,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
       <div className="flex flex-col items-center justify-center text-center mt-8 gap-2">
         <MomentSticker moment="loading" size={64} />
         <div className="text-[var(--color-dark)] font-pixel text-body font-medium animate-pulse">
-          Searching music world...
+          Searching music world…
         </div>
       </div>
     );
@@ -146,7 +146,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
           disabled={isFetchingNextPage}
           className="w-full bg-white hover:bg-[var(--color-light)] border border-[var(--color-muted)] text-[var(--color-dark)] transition-colors py-2.5 rounded-xl font-pixel text-caption font-bold disabled:opacity-50 mt-2 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
         >
-          {isFetchingNextPage ? 'Loading more...' : 'Load more results'}
+          {isFetchingNextPage ? 'Loading more…' : 'Load more results'}
         </button>
       )}
     </div>

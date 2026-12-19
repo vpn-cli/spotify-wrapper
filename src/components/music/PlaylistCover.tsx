@@ -136,6 +136,8 @@ export const PlaylistCover = React.memo(function PlaylistCover({
               key={idx}
               src={src}
               alt=""
+              width={halfSize}
+              height={halfSize}
               loading="lazy"
               decoding="async"
               onError={() =>

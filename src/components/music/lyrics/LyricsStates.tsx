@@ -133,7 +133,7 @@ export function LyricsPlainView({
               disabled={isConverting}
               className="font-pixel text-caption px-4 py-2 rounded-full border-2 border-[var(--color-dark)] bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
             >
-              {isConverting ? 'CONVERTING...' : (<><BoltIcon size={13} /> Convert timestamps</>)}
+              {isConverting ? 'CONVERTING…' : (<><BoltIcon size={13} /> Convert timestamps</>)}
             </button>
           )}
           <button
@@ -212,7 +212,7 @@ export function LyricsNotFoundView({
           disabled={isRechecking}
           className="mt-3 font-pixel text-caption text-[var(--color-text-muted)] hover:text-[var(--color-dark)] underline transition-colors disabled:opacity-50"
         >
-          {isRechecking ? 'Checking LRCLIB...' : 'Re-check LRCLIB'}
+          {isRechecking ? 'Checking LRCLIB…' : 'Re-check LRCLIB'}
         </button>
       )}
     </div>
@@ -269,7 +269,7 @@ export function LyricsErrorView({
         disabled={isRetrying}
         className="border-3 border-[var(--color-dark)] px-5 py-2.5 font-pixel text-caption font-bold shadow-[3px_3px_0_var(--color-dark)] hover:-translate-y-0.5 hover:shadow-[3px_5px_0_var(--color-dark)] transition-all bg-[var(--color-light)] text-[var(--color-dark)] active:scale-95 disabled:opacity-50"
       >
-        {isRetrying ? 'RETRIEVING...' : 'TRY AGAIN'}
+        {isRetrying ? 'RETRIEVING…' : 'TRY AGAIN'}
       </button>
     </div>
   );

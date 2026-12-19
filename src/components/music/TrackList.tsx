@@ -25,7 +25,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
   const rowClassName = tracks.length > 20 ? 'mw-list-row-cv' : '';
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-20 text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING...</div>;
+    return <div className="flex items-center justify-center h-20 text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING…</div>;
   }
   
   if (tracks.length === 0) {

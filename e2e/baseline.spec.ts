@@ -154,7 +154,7 @@ test.describe('Phase 1 Baseline Screenshots', () => {
       .click();
     await expect(page.getByText('My memories')).toBeVisible();
     await expect(page.getByText('4 SAVED')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText('RECALLING MEMORIES...')).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByText('RECALLING MEMORIES…')).toBeHidden({ timeout: 10_000 });
     await expect(page.locator('.mw-content-column').getByText('My Favorites').first()).toBeVisible({ timeout: 10_000 });
     await waitForImages(page);
     await page.waitForTimeout(400);
