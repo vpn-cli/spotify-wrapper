@@ -2258,4 +2258,62 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
     const confetti = await page.evaluate(() => (window as unknown as { __pr33Confetti?: boolean }).__pr33Confetti);
     expect(confetti, 'saving an album shows no confetti').toBe(false);
   });
+
+  test('PR-34 desktop album save: the star, no confetti @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The desktop album actions run on the desktop project');
+    await setupPhoneReviewRoutes(page);
+    // Album save and remove are answered here, so no request leaves the page.
+    await page.route(
+      (url) => url.pathname.endsWith('/api/spotify/proxy/me/library'),
+      async (route) => {
+        const method = route.request().method();
+        if (method === 'PUT' || method === 'DELETE') {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+          return;
+        }
+        await route.fallback();
+      },
+    );
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+
+    const contentCol = page.locator('.mw-content-column');
+    await page.getByRole('textbox', { name: 'Search songs, artists, playlists' }).fill('OK Computer');
+    await contentCol.getByRole('button', { name: 'Open album OK Computer' }).first().click();
+    await expect(page.getByRole('heading', { name: 'OK Computer' })).toBeVisible({ timeout: 10_000 });
+
+    // The mock library says every item is saved.
+    const removeBtn = contentCol.getByRole('button', { name: 'Remove album from Library' });
+    const saveBtn = contentCol.getByRole('button', { name: 'Save album to Library' });
+    await expect(removeBtn).toBeVisible();
+    await removeBtn.click();
+    await expect(saveBtn).toBeVisible();
+
+    // Confetti is only for saving a song to Liked Songs. The confetti layer is a lazy chunk that
+    // mounts within its 950ms burst, so the observer watches for 1s after the click.
+    await page.evaluate(() => {
+      const w = window as unknown as { __pr34Confetti?: boolean };
+      w.__pr34Confetti = false;
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid="like-confetti"]')) w.__pr34Confetti = true;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await saveBtn.click();
+    await expect(removeBtn).toBeVisible();
+    await page.waitForTimeout(1000);
+    const confetti = await page.evaluate(() => (window as unknown as { __pr34Confetti?: boolean }).__pr34Confetti);
+    expect(confetti, 'saving an album shows no confetti').toBe(false);
+
+    // The state is in aria-pressed, and the icon is the same star as the song star (LikeButton).
+    await expect(removeBtn).toHaveAttribute('aria-pressed', 'true');
+    const shape = (btn: Locator) =>
+      btn.evaluate((b) => {
+        const svg = b.querySelector('svg');
+        return { d: svg?.querySelector('path')?.getAttribute('d') ?? null, viewBox: svg?.getAttribute('viewBox') ?? null };
+      });
+    const songStar = page.getByRole('button', { name: /^(Save to|Remove from) Liked Songs$/ }).first();
+    await expect(songStar, 'a song star (LikeButton) on the page to compare with').toBeAttached();
+    expect(await shape(removeBtn), 'album star = song star').toEqual(await shape(songStar));
+  });
 });
