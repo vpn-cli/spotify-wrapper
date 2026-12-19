@@ -119,6 +119,29 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
   });
 
+  test('PR-37 mobile: a text selection does not take over the sheet drag @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    // With a mouse, a press on selected text starts a native drag-and-drop. The browser then sends
+    // drag events, not pointer events, so the sheet drag never ended and the sheet stayed stuck
+    // part-way down (CI run 50547472284, shard 3: an earlier drag had left a selection).
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+
+    await page.evaluate(() => {
+      const w = window as unknown as { nativeDrags: number };
+      w.nativeDrags = 0;
+      window.addEventListener('dragstart', () => w.nativeDrags++, { capture: true });
+      getSelection()!.selectAllChildren(document.querySelector('.mw-now-playing-panel')!);
+    });
+    await performTouchDrag(page, 100, 32, 100, 320, 12, 20);
+    const nativeDrags = await page.evaluate(() => (window as unknown as { nativeDrags: number }).nativeDrags);
+    expect(nativeDrags, 'no native drag-and-drop starts from the sheet header').toBe(0);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+  });
+
   test('mobile: rapid double-tap and Minimize mid-open never leave clone or mini cover stuck', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);

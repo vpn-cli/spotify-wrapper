@@ -572,6 +572,11 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       if (target?.closest('button, a, input, [role="slider"], [role="menu"]')) {
         return;
       }
+      // Motion blocks text selection and native drag-and-drop only for its own drag listener,
+      // and this sheet uses dragListener={false}. With a mouse, a press on selected text would
+      // start a native drag: the browser then sends drag events, not pointer events, so the
+      // drag never ends and the sheet stays stuck part-way down (PR-37).
+      e.preventDefault();
       dragControls.start(e);
     },
     [isMobile, isMobileOpen, dragControls]
