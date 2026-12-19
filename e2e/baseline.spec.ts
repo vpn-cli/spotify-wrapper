@@ -2,21 +2,32 @@ import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
 
+/**
+ * Waits until every image on the screen has finished loading (or failed) and is decoded.
+ * A lazy image below the screen never loads, so it isn't waited for. After a cold start the
+ * dev server needs more than 3 s for the first covers, so there is no silent time limit:
+ * an image that is still loading fails the test with its name (8c.4).
+ */
 async function waitForImages(page: Page) {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    const imgs = Array.from(document.querySelectorAll('img'));
-    await Promise.all(
-      imgs.map((img) => {
-        if (img.complete) return Promise.resolve();
-        return new Promise<void>((resolve) => {
-          img.addEventListener('load', () => resolve(), { once: true });
-          img.addEventListener('error', () => resolve(), { once: true });
-          setTimeout(resolve, 3000);
-        });
-      })
+  await page.evaluate(() => document.fonts.ready);
+  const onScreenLoading = () =>
+    page.evaluate(() =>
+      Array.from(document.images)
+        .filter((img) => {
+          const r = img.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+        })
+        .filter((img) => !img.complete)
+        .map((img) => img.currentSrc || img.src)
     );
-  });
+  await expect.poll(onScreenLoading, { message: 'images on the screen still loading', timeout: 15_000 }).toEqual([]);
+  await page.evaluate(() =>
+    Promise.all(
+      Array.from(document.images)
+        .filter((img) => img.complete && img.naturalWidth > 0)
+        .map((img) => img.decode().catch(() => undefined))
+    )
+  );
 }
 
 async function stabilizeVisuals(page: Page) {
