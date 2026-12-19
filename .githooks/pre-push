@@ -11,5 +11,7 @@ npm run lint
 echo "[pre-push] Running Vitest..."
 npm run test
 
-echo "[pre-push] Running Phase 8a @phone-review Playwright checks (iphone & pixel on port 3100)..."
-npx playwright test --project=iphone --project=pixel --grep @phone-review --workers=2
+# 8c.4: Playwright runs in Playwright's Linux image (the Linux baselines). Docker Desktop must be running.
+# E2E_WORKERS=1 when the PC has little free memory.
+echo "[pre-push] Running Phase 8a @phone-review Playwright checks in Docker (iphone & pixel)..."
+bash scripts/e2e-docker.sh --project=iphone --project=pixel --grep @phone-review --workers="${E2E_WORKERS:-2}"

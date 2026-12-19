@@ -7,6 +7,11 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
+if ! docker version --format '{{.Server.Version}}' >/dev/null 2>&1; then
+  echo "e2e-docker: Docker isn't running. Start Docker Desktop and try again." >&2
+  exit 1
+fi
+
 # The image version follows @playwright/test in package-lock.json, so no Windows node_modules is needed.
 PW_VERSION="$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")"
 IMAGE="mcr.microsoft.com/playwright:v${PW_VERSION}-noble"
