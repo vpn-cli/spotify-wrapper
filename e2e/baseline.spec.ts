@@ -58,6 +58,22 @@ test.describe('Phase 1 Baseline Screenshots', () => {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     });
+    // The mock "played" date is fixed (Nov 2023), so Home's "1130d ago" changed with the real date.
+    // Start the page clock on a fixed date. Time still runs at normal speed: the playback clock and
+    // timers act as before. page.clock isn't used, because it also replaces timers and rAF (8c.4).
+    await page.addInitScript((start) => {
+      const RealDate = Date;
+      const offset = start - RealDate.now();
+      const now = () => RealDate.now() + offset;
+      function ShiftedDate(this: unknown, ...args: ConstructorParameters<DateConstructor>) {
+        if (!new.target) return new RealDate(now()).toString();
+        return args.length ? new RealDate(...args) : new RealDate(now());
+      }
+      Object.setPrototypeOf(ShiftedDate, RealDate);
+      ShiftedDate.prototype = RealDate.prototype;
+      ShiftedDate.now = now;
+      globalThis.Date = ShiftedDate as unknown as DateConstructor;
+    }, Date.UTC(2026, 11, 19, 12));
 
     await setupMockE2ERoutes(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
