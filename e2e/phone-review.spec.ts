@@ -2316,4 +2316,32 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
     await expect(songStar, 'a song star (LikeButton) on the page to compare with').toBeAttached();
     expect(await shape(removeBtn), 'album star = song star').toEqual(await shape(songStar));
   });
+
+  test('PR-36 fonts are self-hosted @phone-review', async ({ page }) => {
+    // Google Fonts sent one of two CSS versions; with the second, bold Fredoka text was 2px narrower
+    // and the Memories screenshot failed. The site now serves its own font files.
+    const googleRequests: string[] = [];
+    page.on('request', (request) => {
+      if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) googleRequests.push(request.url());
+    });
+    await setupPhoneReviewRoutes(page);
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+
+    // Every Fredoka weight the app uses loads, from the site's own /fonts/ folder.
+    const fonts = await page.evaluate(async () => {
+      const loaded: Record<string, number> = {};
+      for (const weight of [400, 500, 600, 700]) {
+        loaded[weight] = (await document.fonts.load(`${weight} 16px Fredoka`, 'Aa')).length;
+      }
+      const files = (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+        .map((entry) => entry.name)
+        .filter((name) => /fredoka/i.test(name));
+      return { loaded, files, origin: location.origin };
+    });
+    expect(googleRequests, 'no request to Google Fonts').toEqual([]);
+    expect(fonts.loaded, 'a Fredoka face loads for each weight').toEqual({ 400: 1, 500: 1, 600: 1, 700: 1 });
+    expect(fonts.files, 'Fredoka comes from /fonts/').toContain(`${fonts.origin}/fonts/fredoka-v17-latin.woff2`);
+  });
 });
