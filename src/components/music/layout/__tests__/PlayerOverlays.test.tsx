@@ -66,7 +66,7 @@ describe('PlayerOverlays', () => {
       />
     );
 
-    expect(screen.getByText(/Reconnecting to Spotify.../i)).toBeDefined();
+    expect(screen.getByText(/Reconnecting to Spotify…/i)).toBeDefined();
 
     rerender(
       <PlayerOverlays

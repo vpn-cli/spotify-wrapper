@@ -66,7 +66,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
           {isReconnecting && (
             <div className="pointer-events-auto bg-[#1DB954] text-white px-4 py-2 rounded-full font-pixel text-caption flex items-center gap-2 shadow-[0_4px_12px_rgba(29,185,84,0.4)] border border-white/20 animate-pulse">
               <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              <span>Reconnecting to Spotify...</span>
+              <span>Reconnecting to Spotify…</span>
             </div>
           )}
           {recoveryError && !isReconnecting && (
