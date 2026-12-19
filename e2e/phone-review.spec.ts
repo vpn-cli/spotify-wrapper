@@ -2097,4 +2097,78 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
       expect(worst!, 'Home card: the play badge must sit inside the cushion with 2px to spare').toBeLessThanOrEqual(1);
     }
   });
+
+  /** Opens the album "OK Computer" from search. */
+  async function openOkComputer(page: Page) {
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    await searchInput.fill('OK Computer');
+    await searchInput.press('Enter');
+    await page.locator('.mw-content-column').getByRole('button', { name: /OK Computer/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play album' })).toBeVisible({ timeout: 10_000 });
+  }
+
+  test('PR-32 detail header Shuffle and Play are both 56px round @phone-review', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
+    await loadMobile(page, { width: 390, height: 844 });
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const contentCol = page.locator('.mw-content-column');
+
+    async function checkActions(label: string) {
+      const header = contentCol.locator('[data-testid="detail-header"]');
+      await expect(header.getByRole('button', { name: 'Shuffle' }), `${label}: Shuffle`).toBeVisible();
+      const m = await header.evaluate((h) => {
+        const read = (b: Element) => {
+          const r = b.getBoundingClientRect();
+          return {
+            name: b.getAttribute('aria-label') || '',
+            w: r.width, h: r.height, cy: r.top + r.height / 2,
+            radius: parseFloat(getComputedStyle(b).borderTopLeftRadius),
+          };
+        };
+        const shuffle = h.querySelector('button[aria-label="Shuffle"]')!;
+        // Play is the other button in Shuffle's group ("Playlist actions" on the left also starts with "Play").
+        const play = Array.from(shuffle.parentElement!.querySelectorAll('button')).find((b) => b !== shuffle)!;
+        // The action row holds two groups: secondary actions on the left, Shuffle + Play on the right.
+        const row = shuffle.parentElement!.parentElement!;
+        const leftGroup = row.firstElementChild === shuffle.parentElement ? null : row.firstElementChild;
+        return {
+          shuffle: read(shuffle),
+          play: read(play),
+          left: leftGroup ? Array.from(leftGroup.querySelectorAll('button')).map(read) : [],
+        };
+      });
+      for (const b of [m.shuffle, m.play]) {
+        expect(Math.abs(b.w - 56), `${label}: ${b.name} width ${b.w}`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(b.h - 56), `${label}: ${b.name} height ${b.h}`).toBeLessThanOrEqual(0.5);
+        expect(b.radius, `${label}: ${b.name} is round`).toBeGreaterThanOrEqual(b.w / 2 - 0.5);
+      }
+      expect(Math.abs(m.shuffle.cy - m.play.cy), `${label}: Shuffle and Play share a center line`).toBeLessThanOrEqual(0.5);
+      // The secondary actions on the left (the save star, More) stay 44px.
+      for (const b of m.left) {
+        expect(Math.abs(b.w - 44), `${label}: ${b.name} width ${b.w}`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(b.h - 44), `${label}: ${b.name} height ${b.h}`).toBeLessThanOrEqual(0.5);
+      }
+      return m.left.length;
+    }
+
+    await openOkComputer(page);
+    expect(await checkActions('Album'), 'Album: the save button sits on the left').toBe(1);
+
+    await openPlaylist47(page);
+    await checkActions('Playlist');
+
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    await searchInput.fill('Radiohead');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play artist' })).toBeVisible({ timeout: 10_000 });
+    await checkActions('Artist');
+
+    await nav.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /Vibes Genres/i }).click();
+    await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
+    await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
+    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
+    await checkActions('Vibe');
+  });
 });

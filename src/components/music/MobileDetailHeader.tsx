@@ -222,9 +222,9 @@ export function MobileDetailHeader({
                 onClick={onShuffle}
                 disabled={shuffleDisabled}
                 aria-label="Shuffle"
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-50"
+                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-50"
               >
-                <ShuffleIcon size={18} />
+                <ShuffleIcon size={22} />
               </button>
             )}
             {onPlay && (
