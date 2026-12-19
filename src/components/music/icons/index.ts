@@ -27,6 +27,7 @@ export {
   CheckIcon,
   SparkleIcon,
   HeartIcon,
+  StarIcon,
   QuoteIcon,
   GripIcon,
   ExpandIcon,

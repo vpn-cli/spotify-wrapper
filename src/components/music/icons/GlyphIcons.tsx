@@ -33,6 +33,24 @@ export function HeartIcon({ size = 16, className = '', filled = true }: IconProp
   );
 }
 
+const STAR_PATH = 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z';
+
+/**
+ * The mini player's star (LikeButton draws it inline): filled with a 1px --color-dark edge when
+ * saved, a 2px outline when not. PR-33 checks that both stay the same as the mini player's.
+ */
+export function StarIcon({ size = 20, className = '', filled = false }: IconProps & { filled?: boolean }) {
+  return filled ? (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" stroke="var(--color-dark)" strokeWidth="1" strokeLinejoin="round" className={`shrink-0 ${className}`} aria-hidden="true">
+      <path d={STAR_PATH} />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`} aria-hidden="true">
+      <path d={STAR_PATH} />
+    </svg>
+  );
+}
+
 export function QuoteIcon({ size = 16, className = '' }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">

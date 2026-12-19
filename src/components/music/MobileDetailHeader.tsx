@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeftIcon, HeartIcon, MusicNoteIcon, PersonIcon, PlayIcon, ShuffleIcon } from './icons';
+import { ChevronLeftIcon, MusicNoteIcon, PersonIcon, PlayIcon, ShuffleIcon, StarIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { CushionCover } from './CushionShape';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
@@ -191,11 +191,12 @@ export function MobileDetailHeader({
                 type="button"
                 onClick={onToggleSave}
                 aria-label={isSaved ? 'Remove from library' : 'Save to library'}
+                aria-pressed={!!isSaved}
                 className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center shadow-xs active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 ${
                   isSaved ? 'text-[var(--color-vibrant)]' : 'text-[var(--color-dark)]'
                 }`}
               >
-                <HeartIcon size={20} filled={isSaved} />
+                <StarIcon size={20} filled={!!isSaved} />
               </button>
             )}
             {onMore && (

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
@@ -2170,5 +2170,92 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
     await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
     await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
     await checkActions('Vibe');
+  });
+
+  test('PR-33 album save button uses the mini player star @phone-review', async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
+    await loadMobile(page, { width: 390, height: 844 });
+    // Album save and remove are answered here, so no request leaves the page.
+    await page.route(
+      (url) => url.pathname.endsWith('/api/spotify/proxy/me/library'),
+      async (route) => {
+        const method = route.request().method();
+        if (method === 'PUT' || method === 'DELETE') {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+          return;
+        }
+        await route.fallback();
+      },
+    );
+
+    // The mock library says every item is saved, so the mini player shows the filled star.
+    const miniStar = page.locator('[data-testid="mobile-mini-player"]').getByRole('button', { name: 'Remove from Liked Songs' });
+    await expect(miniStar, 'mini player star (a track must be loaded)').toBeVisible({ timeout: 10_000 });
+
+    const starOf = (btn: Locator) =>
+      btn.evaluate((b) => {
+        const svg = b.querySelector('svg');
+        const path = svg?.querySelector('path');
+        if (!svg || !path) return null;
+        const cs = getComputedStyle(path);
+        return {
+          d: path.getAttribute('d'),
+          viewBox: svg.getAttribute('viewBox'),
+          size: svg.getAttribute('width'),
+          fill: cs.fill,
+          stroke: cs.stroke,
+          strokeWidth: cs.strokeWidth,
+        };
+      });
+    const mini = await starOf(miniStar);
+    expect(mini, 'mini player star svg').not.toBeNull();
+
+    await openOkComputer(page);
+    const header = page.locator('.mw-content-column [data-testid="detail-header"]');
+    const removeBtn = header.getByRole('button', { name: 'Remove from library' });
+    const saveBtn = header.getByRole('button', { name: 'Save to library' });
+
+    // Saved: the same star as the mini player's saved state, and aria-pressed="true".
+    await expect(removeBtn).toBeVisible();
+    await expect(removeBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(await starOf(removeBtn), 'saved: the mini player star, filled').toEqual(mini);
+
+    // Confetti is only for Liked Songs: record it if it ever appears from here on.
+    await page.evaluate(() => {
+      const w = window as unknown as { __pr33Confetti?: boolean };
+      w.__pr33Confetti = false;
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid="like-confetti"]')) w.__pr33Confetti = true;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+
+    // Not saved: the same star outline as the mini player's unsaved state (no fill, 2px in --color-dark).
+    await removeBtn.click();
+    await expect(saveBtn).toBeVisible();
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'false');
+    const outline = await starOf(saveBtn);
+    const dark = await page.evaluate(() => {
+      const t = document.createElement('span');
+      t.style.color = 'var(--color-dark)';
+      document.body.appendChild(t);
+      const c = getComputedStyle(t).color;
+      t.remove();
+      return c;
+    });
+    expect(outline, 'not saved: star svg').not.toBeNull();
+    expect({ d: outline!.d, viewBox: outline!.viewBox, size: outline!.size }, 'not saved: the same star shape').toEqual({
+      d: mini!.d, viewBox: mini!.viewBox, size: mini!.size,
+    });
+    expect(outline!.fill, 'not saved: no fill').toBe('none');
+    expect(outline!.stroke, 'not saved: outline in --color-dark').toBe(dark);
+    expect(outline!.strokeWidth, 'not saved: 2px outline').toBe('2px');
+
+    // Save again: still no confetti. The confetti layer is a lazy chunk that mounts within its 950ms burst,
+    // so the observer watches for 1s after the click.
+    await saveBtn.click();
+    await expect(removeBtn).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(1000);
+    const confetti = await page.evaluate(() => (window as unknown as { __pr33Confetti?: boolean }).__pr33Confetti);
+    expect(confetti, 'saving an album shows no confetti').toBe(false);
   });
 });
