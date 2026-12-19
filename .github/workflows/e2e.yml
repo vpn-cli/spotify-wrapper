@@ -1,0 +1,92 @@
+# Mock mode only: no secrets, no live Spotify, no speed traces. See MOTION_PLAN.md, 8c.4 task 7.
+# Playwright runs in Playwright's own Linux image, the same image as the local runs
+# (scripts/e2e-docker.sh), so the -linux.png screenshot baselines are compared here too.
+name: e2e
+
+on:
+  push:
+    branches: [feat/mobile-motion]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SPOTIFY_LIVE: '0'
+
+jobs:
+  checks:
+    name: Typecheck, lint, Vitest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  e2e:
+    name: Playwright (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      # Keep in step with @playwright/test in package-lock.json (scripts/e2e-docker.sh checks the same pair).
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      # As in e2e/docker/container-run.sh: no install scripts from the root package (its prepare sets git hooks).
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm rebuild
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report
+          retention-days: 1
+      - name: Upload traces of failed tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: traces-${{ matrix.shard }}
+          path: test-results
+          retention-days: 7
+
+  report:
+    name: Merge Playwright reports
+    if: ${{ !cancelled() }}
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+      - run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

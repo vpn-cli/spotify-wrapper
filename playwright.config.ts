@@ -1,15 +1,21 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// CI (8c.4 task 7) runs in Playwright's Linux image, like scripts/e2e-docker.sh, so the -linux.png
+// screenshot baselines are compared there too.
+const isCI = !!process.env.CI;
+
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: false,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // CI shards by test, so the large phone-review file spreads over the shards.
+  fullyParallel: isCI,
+  forbidOnly: isCI,
+  // No retries anywhere: a flaky test is a bug to fix (rule 12).
+  retries: 0,
   workers: 1,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: isCI ? [['blob'], ['list']] : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:3100',
-    trace: 'on-first-retry',
+    trace: isCI ? 'retain-on-failure' : 'on-first-retry',
     serviceWorkers: 'block',
   },
   expect: {
