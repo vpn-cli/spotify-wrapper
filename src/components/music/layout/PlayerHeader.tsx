@@ -11,6 +11,8 @@ import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 
 export interface PlayerHeaderProps {
   onGoHome?: () => void;
+  /** Phones: a tap on the Hello Kitty sticker goes to the Home tab (PR-39). */
+  onGoToHomeTab?: () => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onClearSearch: () => void;
@@ -19,6 +21,7 @@ export interface PlayerHeaderProps {
 
 export const PlayerHeader = React.memo(function PlayerHeader({
   onGoHome,
+  onGoToHomeTab,
   searchQuery,
   onSearchChange,
   onClearSearch,
@@ -31,6 +34,8 @@ export const PlayerHeader = React.memo(function PlayerHeader({
   const resolvedInert = isInert || isChromeInert;
   const resolvedHidden = isInert || isChromeHidden;
   const [isStandalone, setIsStandalone] = React.useState(false);
+  // 0 = at rest. Each tap adds 1; odd and even taps use two animation names, so a repeat tap starts again.
+  const [kittyTaps, setKittyTaps] = React.useState(0);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
@@ -67,7 +72,27 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           </button>
         )}
 
-        <StickerIcon name="header" size={30} className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0" />
+        {isMobile && onGoToHomeTab ? (
+          <button
+            type="button"
+            onClick={() => {
+              // The navigation starts at once; the scale never delays it.
+              onGoToHomeTab();
+              setKittyTaps((taps) => taps + 1);
+            }}
+            aria-label="Go to Home"
+            className="-m-2 w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-[var(--color-dark)] focus-visible:-outline-offset-4"
+          >
+            <span
+              className={`block ${kittyTaps === 0 ? "" : kittyTaps % 2 === 1 ? "mw-kitty-tap-a" : "mw-kitty-tap-b"}`}
+              onAnimationEnd={() => setKittyTaps(0)}
+            >
+              <StickerIcon name="header" size={30} className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0" />
+            </span>
+          </button>
+        ) : (
+          <StickerIcon name="header" size={30} className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0" />
+        )}
         <span className="font-pixel text-body font-bold text-[var(--color-dark)] hidden xl:inline-block">{HEADER_TITLE}</span>
       </div>
       <div className="flex-1 min-w-0 max-w-md sm:mx-2 relative">

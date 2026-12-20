@@ -325,6 +325,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   } = useMusicNavigation({ onNavigate: handleNavigation, scrollContainerRef: contentColumnRef });
   const selectedPlaylistIdRef = useRef(selectedPlaylistId);
   selectedPlaylistIdRef.current = selectedPlaylistId;
+  // The Hello Kitty sticker in the phone header: the same call as the Home tab of the bottom bar (PR-39).
+  const goToHomeTab = useCallback(() => navigate('home'), [navigate]);
 
   const handleOpenArtistFromPlayer = useCallback(
     (id: string) => {
@@ -475,7 +477,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
         />
 
         <PlayerHeader
-          onGoHome={onGoHome} searchQuery={globalSearch}
+          onGoHome={onGoHome} onGoToHomeTab={goToHomeTab} searchQuery={globalSearch}
           onSearchChange={handleSearchChange} onClearSearch={handleClearSearch}
         />
 
