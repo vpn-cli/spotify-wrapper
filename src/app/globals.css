@@ -832,6 +832,26 @@ html.custom-cursor-active * {
     100% { transform: scale(1); }
   }
   .mw-count-pop { animation: mw-count-pop 300ms var(--ease-out); }
+  /* The playing song's row: three small bars on its cover. They move while it plays and stand still
+     when paused. Transform only; one row at a time; skipped off screen (content-visibility). */
+  .mw-row-eq-bar {
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background: #fff;
+    transform-origin: 50% 100%;
+    transform: scaleY(0.45);
+  }
+  .mw-row-eq-bar:nth-child(2) { transform: scaleY(0.85); }
+  .mw-row-eq-bar:nth-child(3) { transform: scaleY(0.6); }
+  @keyframes mw-row-eq {
+    0% { transform: scaleY(0.3); }
+    50% { transform: scaleY(1); }
+    100% { transform: scaleY(0.45); }
+  }
+  .mw-row-eq[data-state="playing"] .mw-row-eq-bar { animation: mw-row-eq 900ms ease-in-out infinite alternate; }
+  .mw-row-eq[data-state="playing"] .mw-row-eq-bar:nth-child(2) { animation-delay: -300ms; }
+  .mw-row-eq[data-state="playing"] .mw-row-eq-bar:nth-child(3) { animation-delay: -600ms; }
 
   @keyframes soundwave-ripple {
     0% { transform: scaleY(0.3); }
@@ -903,6 +923,7 @@ html.custom-cursor-active * {
     }
     .mw-like-star-spring, .mw-like-star-settle { animation: none !important; }
     .mw-queue-tick, .mw-queue-icon-back, .mw-count-pop { animation: none !important; }
+    .mw-row-eq-bar, .mw-row-eq[data-state="playing"] .mw-row-eq-bar { animation: none !important; }
     .mw-like-sparkle-1, .mw-like-sparkle-2, .mw-like-sparkle-3, .mw-like-sparkle-4, .mw-like-snoopy {
       display: none !important;
     }

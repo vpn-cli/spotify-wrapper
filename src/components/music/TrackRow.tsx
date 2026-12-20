@@ -53,6 +53,7 @@ export const TrackRow = React.memo(function TrackRow({
     return (
       <MobileListRow
         title={track.name}
+        trackUri={track.uri}
         subtitle={subtitle}
         imageUrl={hideCover ? undefined : imageUrl}
         hideCover={hideCover}

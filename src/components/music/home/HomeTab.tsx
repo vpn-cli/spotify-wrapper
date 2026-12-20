@@ -234,6 +234,7 @@ export const HomeTab = React.memo(function HomeTab({
                 >
                   <MobileListRow
                     title={track.name}
+                    trackUri={track.uri}
                     subtitle={subtitle}
                     imageUrl={coverUrl}
                     onClick={() => playTrack(track.uri)}
@@ -290,6 +291,7 @@ export const HomeTab = React.memo(function HomeTab({
                 >
                   <MobileListRow
                     title={track.name}
+                    trackUri={track.uri}
                     subtitle={subtitle}
                     imageUrl={coverUrl}
                     onClick={() => playTrack(track.uri)}

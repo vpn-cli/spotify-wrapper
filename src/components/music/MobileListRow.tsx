@@ -5,6 +5,7 @@ import { CheckIcon, MusicNoteIcon, PersonIcon } from "./icons";
 import { MorphArtwork } from "./motion/MorphArtwork";
 import { makeMorphId, morphStore, type MorphKind } from "@/lib/motion/morphStore";
 import { registerRowGestures } from "@/lib/motion/useDelegatedRowGestures";
+import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 
 export interface MobileListRowProps {
   title: string;
@@ -17,6 +18,8 @@ export interface MobileListRowProps {
   morphOrigin?: string;
   morphIndex?: number;
   isActive?: boolean;
+  /** A song row's URI: when it is the song playing now, its cover shows a tint with small bars. */
+  trackUri?: string;
   onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void;
   onPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   onMoreClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
@@ -43,6 +46,7 @@ export const MobileListRow = React.memo(function MobileListRow({
   morphOrigin = "row",
   morphIndex,
   isActive = false,
+  trackUri,
   onClick,
   onPointerDown,
   onMoreClick,
@@ -57,6 +61,12 @@ export const MobileListRow = React.memo(function MobileListRow({
   className = "",
 }: MobileListRowProps) {
   const [imgError, setImgError] = useState(false);
+  // One string per row, so a row re-renders only when its own song starts, stops or pauses.
+  const playState = useSpotifyPlayerStore((s): "none" | "playing" | "paused" => {
+    const current = s.currentTrack;
+    if (!trackUri || !current || (current.uri !== trackUri && current.linked_from?.uri !== trackUri)) return "none";
+    return s.isPaused ? "paused" : "playing";
+  });
   // Add to queue: a tick shows for 1.2s, then the queue icon comes back ("idle" means it never ran,
   // so a fresh row's icon doesn't animate in). The add itself is optimistic, with an Undo toast.
   const [queueMark, setQueueMark] = useState<"idle" | "tick" | "back">("idle");
@@ -108,19 +118,41 @@ export const MobileListRow = React.memo(function MobileListRow({
     />
   );
 
+  const artwork =
+    morphId && morphKind && morphEntityId ? (
+      <MorphArtwork
+        kind={morphKind}
+        entityId={morphEntityId}
+        morphId={morphId}
+        className={`${shapeClass} shrink-0 overflow-hidden`}
+      >
+        {artworkNode}
+      </MorphArtwork>
+    ) : (
+      artworkNode
+    );
+
   const innerContent = (
     <>
-      {morphId && morphKind && morphEntityId ? (
-        <MorphArtwork
-          kind={morphKind}
-          entityId={morphEntityId}
-          morphId={morphId}
-          className={`${shapeClass} shrink-0 overflow-hidden`}
-        >
-          {artworkNode}
-        </MorphArtwork>
+      {artwork && trackUri ? (
+        // Song rows keep this wrapper whether or not the song plays, so the cover never remounts.
+        <span className="relative inline-flex shrink-0">
+          {artwork}
+          {playState !== "none" && (
+            <span
+              aria-hidden="true"
+              data-testid="row-playing"
+              data-state={playState}
+              className={`mw-row-eq absolute inset-0 ${shapeClass} bg-[var(--color-dark)]/45 flex items-center justify-center gap-[3px]`}
+            >
+              <span className="mw-row-eq-bar" />
+              <span className="mw-row-eq-bar" />
+              <span className="mw-row-eq-bar" />
+            </span>
+          )}
+        </span>
       ) : (
-        artworkNode
+        artwork
       )}
 
       <div className="flex-1 min-w-0 flex flex-col justify-center">
@@ -164,6 +196,7 @@ export const MobileListRow = React.memo(function MobileListRow({
             onPointerDown?.(e);
           }}
           onClick={onClick}
+          aria-current={playState !== "none" ? "true" : undefined}
           className="mw-row-main flex-1 flex items-center gap-2.5 text-left min-w-0 min-h-[44px] outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         >
           <span className="sr-only">Play </span>
