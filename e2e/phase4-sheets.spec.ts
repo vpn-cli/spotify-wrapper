@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
 import { waitForHydration } from './helpers/layout';
 
@@ -897,6 +897,149 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
         }
         await measure(dialog.label, dialog.open, reduced);
       }
+    }
+  });
+
+  test('PR-40 press shrinks ease, and stay still under reduced motion', async ({ page }, testInfo) => {
+    const project = testInfo.project.name;
+    test.skip(project !== 'pixel' && project !== 'desktop', 'Runs on pixel and desktop: Chromium sets :active on a mouse press');
+    test.setTimeout(120_000);
+    await loadMobileApp(page);
+
+    type Run = { prop: string; duration: number; from: string; to: string };
+    type Held = { scale: string; runs: Run[] };
+    const unscaled = /^(none|1)$/;
+    /**
+     * Holds the mouse down on the button and returns the `scale` transitions it started and its scale while
+     * held. The scale is read again for up to 2 s until it changes: Docker draws the desktop page at about
+     * 15 frames a second, and a transition that has not drawn a frame yet still reads as its start value.
+     * The click on release is stopped at the window, so the button's action (open, save, shuffle, clear)
+     * never runs.
+     */
+    const press = async (button: Locator): Promise<Held> => {
+      await expect(button).toBeVisible({ timeout: 10_000 });
+      await button.scrollIntoViewIfNeeded();
+      await button.evaluate((el) => {
+        const runs: Run[] = [];
+        (window as unknown as { __pressRuns: Run[] }).__pressRuns = runs;
+        el.addEventListener('transitionrun', (event) => {
+          if (event.target !== el) return;
+          const prop = (event as TransitionEvent).propertyName;
+          const anim = el.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop);
+          const effect = anim?.effect as KeyframeEffect | null | undefined;
+          let from = '';
+          let to = '';
+          try {
+            const frames = effect?.getKeyframes() ?? [];
+            from = String(frames[0]?.[prop] ?? '');
+            to = String(frames[frames.length - 1]?.[prop] ?? '');
+          } catch {
+            // keyframes unreadable: from and to stay empty
+          }
+          runs.push({ prop, duration: Number(effect?.getComputedTiming().duration ?? 0), from, to });
+        });
+      });
+      const box = await button.boundingBox();
+      if (!box) throw new Error('the button has no box');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(250);
+      await page.mouse.down();
+      await page.waitForTimeout(250);
+      const read = () =>
+        button.evaluate((el) => ({
+          scale: getComputedStyle(el).scale,
+          runs: (window as unknown as { __pressRuns: Run[] }).__pressRuns,
+        }));
+      let held = await read();
+      for (let tries = 0; tries < 20 && unscaled.test(held.scale); tries++) {
+        await page.waitForTimeout(100);
+        held = await read();
+      }
+      await page.evaluate(() => {
+        const swallow = (event: Event) => {
+          event.stopPropagation();
+          event.preventDefault();
+        };
+        (window as unknown as { __swallow: (event: Event) => void }).__swallow = swallow;
+        window.addEventListener('click', swallow, true);
+      });
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+      await page.evaluate(() => window.removeEventListener('click', (window as unknown as { __swallow: (event: Event) => void }).__swallow, true));
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(250);
+      return held;
+    };
+
+    const check = (label: string, held: Held, reduced: boolean) => {
+      const scaleRuns = held.runs.filter((r) => r.prop === 'scale');
+      if (reduced) {
+        // Rule 6: under reduced motion the button does not shrink at all.
+        expect.soft(held.scale, `${label} (reduced motion): no shrink while pressed ${JSON.stringify(held)}`).toMatch(unscaled);
+        expect.soft(scaleRuns.filter((r) => !unscaled.test(r.from) || !unscaled.test(r.to)), `${label} (reduced motion): no size change`).toEqual([]);
+      } else {
+        expect.soft(held.scale, `${label}: smaller while pressed ${JSON.stringify(held)}`).not.toMatch(unscaled);
+        expect.soft(scaleRuns.filter((r) => r.duration > 0 && r.from !== r.to).length, `${label}: the shrink eases ${JSON.stringify(held)}`).toBeGreaterThan(0);
+      }
+    };
+
+    const np = page.locator('.mw-now-playing-panel');
+    const openNowPlaying = async () => {
+      if (project === 'desktop') return; // docked
+      await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+      await expect(np).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+      await page.waitForTimeout(500);
+    };
+    const closeNowPlaying = async () => {
+      if (project === 'desktop') return;
+      await np.getByRole('button', { name: 'Minimize Now Playing' }).click();
+      await expect(np).toHaveAttribute('data-sheet-state', 'closed', { timeout: 10_000 });
+      await page.waitForTimeout(400);
+    };
+    const withQueue = async (fn: (queue: Locator) => Promise<void>) => {
+      await openNowPlaying();
+      await np.getByRole('button', { name: 'Open Queue' }).click();
+      const queue = page.getByRole('dialog', { name: /Queue/i });
+      await expect(queue).toBeVisible();
+      await page.waitForTimeout(700);
+      await fn(queue);
+      await page.keyboard.press('Escape');
+      await expect(queue).toBeHidden({ timeout: 5_000 });
+      await closeNowPlaying();
+    };
+    const withMemoryEditor = async (fn: (editor: Locator) => Promise<void>) => {
+      await openNowPlaying();
+      await np.getByRole('button', { name: 'Track options' }).click();
+      await page.getByRole('menuitem', { name: 'Add memory' }).click();
+      const editor = page.getByRole('dialog', { name: /ADD MEMORY|EDIT MEMORY/i });
+      await expect(editor).toBeVisible();
+      await page.waitForTimeout(700);
+      await editor.locator('#memory-note').fill('PR-40 press check'); // Save is disabled without a note
+      await fn(editor);
+      await page.keyboard.press('Escape');
+      await expect(editor).toBeHidden({ timeout: 5_000 });
+      await closeNowPlaying();
+    };
+
+    for (const reduced of [false, true]) {
+      if (reduced) {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.waitForTimeout(300);
+      }
+      if (project === 'pixel') {
+        check('Mini player', await press(page.locator('[data-testid="mobile-mini-player"] button').first()), reduced);
+        await withQueue(async (queue) => {
+          check('Queue tab', await press(queue.getByTestId('queue-tabs').locator('button[aria-pressed="false"]')), reduced);
+        });
+      } else {
+        await withQueue(async (queue) => {
+          check('Shuffle Queue', await press(queue.getByRole('button', { name: 'Shuffle Queue' })), reduced);
+          check('Clear All', await press(queue.getByRole('button', { name: 'Clear All' })), reduced);
+        });
+      }
+      await withMemoryEditor(async (editor) => {
+        check('Memory Save', await press(editor.getByRole('button', { name: 'SAVE', exact: true })), reduced);
+      });
     }
   });
 });
