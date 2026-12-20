@@ -907,19 +907,20 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await loadMobileApp(page);
 
     type Run = { prop: string; duration: number; from: string; to: string };
-    type Held = { scale: string; runs: Run[] };
+    type Held = { scale: string; runs: Run[]; background: string; restingBackground: string };
     const unscaled = /^(none|1)$/;
     /**
      * Holds the mouse down on the button and returns the `scale` transitions it started and its scale while
      * held. The scale is read again for up to 2 s until it changes: Docker draws the desktop page at about
      * 15 frames a second, and a transition that has not drawn a frame yet still reads as its start value.
      * The click on release is stopped at the window, so the button's action (open, save, shuffle, clear)
-     * never runs.
+     * never runs. `shrinker` is the element that presses in, when that is not the button itself (a row).
      */
-    const press = async (button: Locator): Promise<Held> => {
+    const press = async (button: Locator, shrinker: Locator = button): Promise<Held> => {
       await expect(button).toBeVisible({ timeout: 10_000 });
       await button.scrollIntoViewIfNeeded();
-      await button.evaluate((el) => {
+      const restingBackground = await shrinker.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await shrinker.evaluate((el) => {
         const runs: Run[] = [];
         (window as unknown as { __pressRuns: Run[] }).__pressRuns = runs;
         el.addEventListener('transitionrun', (event) => {
@@ -945,11 +946,14 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       await page.waitForTimeout(250);
       await page.mouse.down();
       await page.waitForTimeout(250);
-      const read = () =>
-        button.evaluate((el) => ({
+      const read = async (): Promise<Held> => ({
+        ...(await shrinker.evaluate((el) => ({
           scale: getComputedStyle(el).scale,
+          background: getComputedStyle(el).backgroundColor,
           runs: (window as unknown as { __pressRuns: Run[] }).__pressRuns,
-        }));
+        }))),
+        restingBackground,
+      });
       let held = await read();
       for (let tries = 0; tries < 20 && unscaled.test(held.scale); tries++) {
         await page.waitForTimeout(100);
@@ -1027,6 +1031,25 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
         await page.waitForTimeout(300);
       }
       if (project === 'pixel') {
+        // The phone press-ins that were missing: a bottom bar tab, a row and the detail page's Back text.
+        const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+        check('Bottom bar tab', await press(nav.getByRole('button', { name: 'Mix', exact: true })), reduced);
+        await nav.getByRole('button', { name: 'Playlists', exact: true }).click();
+        const row = page.locator('.mw-content-column .mw-row').filter({ has: page.locator(':scope > .mw-row-main') }).first();
+        const rowMain = row.locator(':scope > .mw-row-main');
+        const rowHeld = await press(rowMain, row);
+        check('Row', rowHeld, reduced);
+        expect.soft(rowHeld.background, `Row: the tint shows while held ${JSON.stringify(rowHeld)}`).not.toBe(rowHeld.restingBackground);
+        // Rows and Back use tap recovery: with the click stopped, pointerup still runs the action.
+        // So the press may already have opened the playlist, and the Back press may already have gone back.
+        const back = page.getByRole('button', { name: /^Back to playlists$/i }).filter({ visible: true }).first();
+        if (!(await back.isVisible())) await rowMain.click();
+        await expect(back).toBeVisible({ timeout: 5_000 });
+        check('Back text button', await press(back), reduced);
+        if (await back.isVisible()) await back.click();
+        await expect(page.getByRole('textbox', { name: 'Filter playlists' })).toBeVisible({ timeout: 5_000 });
+        await nav.getByRole('button', { name: 'Home', exact: true }).click();
+        await page.waitForTimeout(500);
         check('Mini player', await press(page.locator('[data-testid="mobile-mini-player"] button').first()), reduced);
         await withQueue(async (queue) => {
           check('Queue tab', await press(queue.getByTestId('queue-tabs').locator('button[aria-pressed="false"]')), reduced);
