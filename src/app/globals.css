@@ -153,6 +153,25 @@ html {
     transition: none;
   }
 }
+/* PR-40: on phones a row (song, album, artist, playlist) shows it is held: its tint comes up and the
+   row presses in. Unlayered, so it beats the row's bg-transparent utility. The scale goes on the row
+   box; a swipe moves the row's children with transform, so the two don't fight, and the press lets go
+   once the swipe starts (data-swiping). Under reduced motion only the tint shows. */
+@media (max-width: 1023.98px) {
+  .mw-row:not([data-swiping]):has(> .mw-row-main:active) {
+    background-color: var(--row-hover);
+  }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
+  .mw-row {
+    transition: background-color var(--motion-fast) var(--ease-out),
+                border-color var(--motion-fast) var(--ease-out),
+                scale var(--motion-fast) var(--ease-out);
+  }
+  .mw-row:not([data-swiping]):has(> .mw-row-main:active) {
+    scale: 0.98;
+  }
+}
 @media (max-width: 1023px) {
   .mw-list-row-cv {
     content-visibility: auto;

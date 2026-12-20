@@ -90,7 +90,7 @@ export function MobileDetailHeader({
           ref={backButtonRef}
           type="button"
           onClick={handleBackClick}
-          className="-my-0.5 text-[length:var(--text-mobile-label)] text-[var(--color-dark)] cursor-pointer font-pixel font-medium flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1"
+          className="-my-0.5 text-[length:var(--text-mobile-label)] text-[var(--color-dark)] cursor-pointer font-pixel font-medium flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1 transition-[scale] duration-(--motion-fast) ease-(--ease-out) active:scale-[0.96]"
           aria-label={backAriaLabel ?? backLabel}
         >
           <ChevronLeftIcon size={18} />
