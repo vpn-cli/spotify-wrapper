@@ -266,7 +266,7 @@ function AddLyricsBody({
           <button
             type="button"
             onClick={onClose}
-            className="font-pixel text-caption px-4 py-2 rounded-xl border-2 border-[var(--color-dark)] bg-white text-[var(--color-dark)] hover:bg-gray-50 active:scale-95"
+            className="font-pixel text-caption px-4 py-2 rounded-xl border-2 border-[var(--color-dark)] bg-white text-[var(--color-dark)] hover:bg-gray-50 active:scale-95 transition-[translate,scale] duration-(--motion-fast) ease-(--ease-out) motion-reduce:transition-none"
           >
             CANCEL
           </button>
@@ -274,7 +274,7 @@ function AddLyricsBody({
             type="button"
             onClick={() => handleSaveManualLyrics({ forcePlain: false })}
             disabled={isSavingLyrics}
-            className="font-pixel text-caption px-5 py-2 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 inline-flex items-center gap-1.5"
+            className="font-pixel text-caption px-5 py-2 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 transition-[translate,scale] duration-(--motion-fast) ease-(--ease-out) motion-reduce:transition-none disabled:opacity-50 inline-flex items-center gap-1.5"
           >
             {isSavingLyrics ? 'SAVING…' : (<><CheckIcon size={14} /> SAVE LYRICS</>)}
           </button>

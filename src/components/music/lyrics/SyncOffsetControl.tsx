@@ -103,7 +103,7 @@ export function SyncOffsetControl({
           data-cursor="music"
           onClick={handleDecrease}
           disabled={offsetMs <= -5000}
-          className="font-pixel text-meta font-bold min-h-[28px] py-1 px-2.5 flex items-center justify-center rounded hover:bg-[var(--color-light)] text-[var(--color-dark)] transition-colors active:scale-95 disabled:opacity-40"
+          className="font-pixel text-meta font-bold min-h-[28px] py-1 px-2.5 flex items-center justify-center rounded hover:bg-[var(--color-light)] text-[var(--color-dark)] transition-[color,background-color,border-color,scale] active:scale-95 disabled:opacity-40"
           title="Minus 100ms"
         >
           -100ms
@@ -119,7 +119,7 @@ export function SyncOffsetControl({
           data-cursor="music"
           onClick={handleIncrease}
           disabled={offsetMs >= 5000}
-          className="font-pixel text-meta font-bold min-h-[28px] py-1 px-2.5 flex items-center justify-center rounded hover:bg-[var(--color-light)] text-[var(--color-dark)] transition-colors active:scale-95 disabled:opacity-40"
+          className="font-pixel text-meta font-bold min-h-[28px] py-1 px-2.5 flex items-center justify-center rounded hover:bg-[var(--color-light)] text-[var(--color-dark)] transition-[color,background-color,border-color,scale] active:scale-95 disabled:opacity-40"
           title="Plus 100ms"
         >
           +100ms
@@ -188,7 +188,7 @@ export function SyncOffsetControl({
               setSecretError(null);
             }}
             disabled={isSaving}
-            className="font-pixel text-meta min-h-[32px] px-3 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-white text-[var(--color-dark)] hover:bg-gray-50 active:scale-95 inline-flex items-center justify-center disabled:opacity-50"
+            className="font-pixel text-meta min-h-[32px] px-3 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-white text-[var(--color-dark)] hover:bg-gray-50 active:scale-95 transition-[translate,scale] duration-(--motion-fast) ease-(--ease-out) motion-reduce:transition-none inline-flex items-center justify-center disabled:opacity-50"
           >
             CANCEL
           </button>
@@ -196,7 +196,7 @@ export function SyncOffsetControl({
             type="button"
             onClick={() => saveOffsetWithSecret(secretInput)}
             disabled={isSaving || !secretInput}
-            className="font-pixel text-meta min-h-[32px] px-4 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 inline-flex items-center justify-center gap-1"
+            className="font-pixel text-meta min-h-[32px] px-4 py-1.5 rounded-xl border-2 border-[var(--color-dark)] bg-[var(--color-light)] text-[var(--color-dark)] font-bold shadow-[2px_2px_0_var(--color-dark)] hover:-translate-y-0.5 active:scale-95 transition-[translate,scale] duration-(--motion-fast) ease-(--ease-out) motion-reduce:transition-none disabled:opacity-50 inline-flex items-center justify-center gap-1"
           >
             {isSaving ? 'SAVING…' : (<><CheckIcon size={13} /> SAVE</>)}
           </button>

@@ -54,7 +54,7 @@ export function ArtistHeader({
       <button 
         ref={backButtonRef}
         onClick={handleBackClick} 
-        className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] text-[var(--color-dark)] hover:text-[var(--color-dark)] transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
+        className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] text-[var(--color-dark)] hover:text-[var(--color-dark)] transition-[color,background-color,border-color,scale] cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
         aria-label="Go back"
       >
         <ChevronLeftIcon size={20} />

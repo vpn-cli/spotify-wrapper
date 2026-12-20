@@ -68,7 +68,7 @@ export const SegmentedControl = React.memo(function SegmentedControl<T extends s
               if (!consumeClick(option.value)) return;
               onChange(option.value);
             }}
-            className={`relative font-pixel text-meta min-h-[44px] lg:min-h-[32px] px-3.5 py-1.5 rounded-full lg:rounded-lg font-bold transition-colors flex items-center justify-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] active:scale-95 ${
+            className={`relative font-pixel text-meta min-h-[44px] lg:min-h-[32px] px-3.5 py-1.5 rounded-full lg:rounded-lg font-bold transition-[color,background-color,border-color,scale] flex items-center justify-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] active:scale-95 ${
               isSelected
                 ? 'text-[var(--on-vibrant)]'
                 : 'text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-white/60'

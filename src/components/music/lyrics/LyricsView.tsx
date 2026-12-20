@@ -456,7 +456,7 @@ export const LyricsView = React.memo(
           <button
             data-cursor="music"
             onClick={resumeToActive}
-            className="bg-[var(--color-dark)] text-[var(--on-vibrant)] font-pixel text-caption font-bold px-4 py-2 rounded-full shadow-lg hover:bg-[var(--color-vibrant)] transition-colors active:scale-95 flex items-center gap-1.5"
+            className="bg-[var(--color-dark)] text-[var(--on-vibrant)] font-pixel text-caption font-bold px-4 py-2 rounded-full shadow-lg hover:bg-[var(--color-vibrant)] transition-[color,background-color,border-color,scale] active:scale-95 flex items-center gap-1.5"
           >
             <ChevronDownIcon size={14} className="text-[var(--on-vibrant)]" /> Back to now
           </button>

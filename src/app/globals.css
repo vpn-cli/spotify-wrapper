@@ -824,6 +824,11 @@ html.custom-cursor-active * {
     .mw-stagger-item {
       animation: none !important;
     }
+    /* PR-40: no press shrink under reduced motion. Covers every Tailwind active:scale-* utility,
+       so a new button can't forget it; the color feedback stays. */
+    [class*="active:scale-"]:active {
+      scale: none !important;
+    }
     .mw-nav-pill {
       transition: opacity 120ms linear !important;
     }
