@@ -330,4 +330,115 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     });
     await expect(npPanel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
   });
+
+  test('Task 6 screen moves (8e): tabs slide toward the tab, a detail page slides in, Back reverses it @phone-review', async ({ page }, testInfo) => {
+    const project = testInfo.project.name;
+    const desktop = project === 'desktop';
+    const reduced = project === 'iphone-reduced';
+
+    // Records every view transition: its types, and the animations it runs (pseudo-element and name).
+    await page.addInitScript(() => {
+      type Vt = { types: string[]; anims: string[] };
+      const w = window as unknown as { __vt: Vt[] };
+      w.__vt = [];
+      const original = document.startViewTransition?.bind(document);
+      if (!original) return;
+      document.startViewTransition = ((arg?: unknown) => {
+        const types = arg && typeof arg === 'object' && 'types' in arg ? [...((arg as { types?: string[] }).types ?? [])] : [];
+        const record: Vt = { types, anims: [] };
+        w.__vt.push(record);
+        const transition = original(arg as Parameters<typeof original>[0]);
+        transition.ready
+          .then(() => {
+            record.anims = document
+              .getAnimations()
+              .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition'))
+              .map((a) => `${(a.effect as KeyframeEffect).pseudoElement} ${(a as CSSAnimation).animationName ?? ''}`);
+          })
+          .catch(() => {});
+        return transition;
+      }) as typeof document.startViewTransition;
+    });
+    await loadMobileApp(page);
+
+    const contentCol = page.locator('.mw-content-column');
+    const tabs = page.getByRole('navigation', { name: desktop ? 'Main Navigation' : 'Mobile Navigation' });
+    const resetVt = () => page.evaluate(() => { (window as unknown as { __vt: unknown[] }).__vt = []; });
+    const readVt = () => page.evaluate(() => (window as unknown as { __vt: { types: string[]; anims: string[] }[] }).__vt);
+    /** The tab container's animation (it stays set after the animation ends) and its slide offset. */
+    const tabMotion = () =>
+      contentCol.evaluate((col) => {
+        const el = col.querySelector('.mw-tab-fade') as HTMLElement | null;
+        if (!el) return { name: '(no tab fade)', dx: '' };
+        const cs = getComputedStyle(el);
+        return { name: cs.animationName, dx: cs.getPropertyValue('--mw-tab-dx').trim() };
+      });
+
+    // 1. Tab switches
+    await tabs.getByRole('button', { name: 'Playlists', exact: true }).first().click();
+    await expect(contentCol.getByRole('button', { name: /My Favorites/i }).first()).toBeVisible({ timeout: 10_000 });
+    const toRight = await tabMotion();
+    await tabs.getByRole('button', { name: 'Home', exact: true }).first().click();
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
+    const toLeft = await tabMotion();
+    if (reduced) {
+      expect(toRight.name, 'reduced motion: no tab animation').toBe('none');
+    } else if (desktop) {
+      expect(toRight.name, 'desktop keeps the plain tab fade').toBe('mw-tab-fade-in');
+    } else {
+      expect(toRight.name, 'phone tab switch: fade and slide').toContain('mw-tab-slide-in');
+      expect(toRight.dx, 'Home -> Playlists slides in from the right').toBe('8px');
+      expect(toLeft.dx, 'Playlists -> Home slides in from the left').toBe('-8px');
+    }
+
+    // 2. Open a playlist, then the in-app Back, then open again and use browser Back
+    const openPlaylist = async () => {
+      await page.waitForTimeout(400);
+      await resetVt();
+      await contentCol.getByRole('button', { name: /My Favorites/i }).first().click();
+      await expect(page.getByRole('button', { name: /Back to playlists/i })).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(600);
+      return readVt();
+    };
+    const back = async (how: 'button' | 'browser') => {
+      await resetVt();
+      if (how === 'button') await page.getByRole('button', { name: /Back to playlists/i }).click();
+      else await page.goBack();
+      await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(600);
+      return readVt();
+    };
+    const names = (vts: { anims: string[] }[]) => vts.flatMap((v) => v.anims).join(' | ');
+
+    const opened = await openPlaylist();
+    const backButton = await back('button');
+    const opened2 = await openPlaylist();
+    const backBrowser = await back('browser');
+
+    if (desktop) {
+      // Rule 3: desktop keeps its fade-and-rise open and its instant Back.
+      expect(opened.map((v) => v.types), `desktop open ${names(opened)}`).toEqual([[]]);
+      expect(names(opened), 'desktop open keeps the rise').toContain('mw-vt-rise');
+      expect(backButton, 'desktop Back has no view transition').toEqual([]);
+      expect(backBrowser, 'desktop browser Back has no view transition').toEqual([]);
+      return;
+    }
+    for (const [label, vts, type] of [
+      ['open', opened, 'mw-nav-forward'],
+      ['Back button', backButton, 'mw-nav-back'],
+      ['open again', opened2, 'mw-nav-forward'],
+      ['browser Back', backBrowser, 'mw-nav-back'],
+    ] as const) {
+      expect(vts.length, `${label}: one view transition ${JSON.stringify(vts)}`).toBe(1);
+      expect(vts[0]?.types, `${label}: transition type`).toEqual([type]);
+      const all = names(vts);
+      const slide = type === 'mw-nav-forward' ? 'mw-vt-from-right' : 'mw-vt-to-right';
+      if (reduced) {
+        expect(all, `${label} (reduced motion): no slide`).not.toMatch(/mw-vt-from-right|mw-vt-to-right/);
+        expect(all, `${label} (reduced motion): a fade`).toMatch(/mw-vt-fade-(in|out)/);
+      } else {
+        expect(all, `${label}: slides (${all})`).toContain(slide);
+      }
+    }
+  });
 });

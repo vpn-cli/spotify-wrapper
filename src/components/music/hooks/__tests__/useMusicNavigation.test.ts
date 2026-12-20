@@ -388,4 +388,88 @@ describe('useMusicNavigation', () => {
       delete (document as Document & { activeViewTransition?: unknown }).activeViewTransition;
     }
   });
+
+  it('records the tab switch direction for the tab slide, and 0 for every other move', () => {
+    const { result } = renderHook(() => useMusicNavigation({ enableHistory: false }));
+    expect(result.current.tabDirection).toBe(0);
+
+    act(() => result.current.navigate('mix'));
+    expect(result.current.tabDirection).toBe(1); // Home -> Mix: to the right
+
+    act(() => result.current.navigate('playlists'));
+    expect(result.current.tabDirection).toBe(-1); // Mix -> Playlists: to the left
+
+    act(() => result.current.navigate('recent'));
+    expect(result.current.tabDirection).toBe(1); // a More tile sits after Memories
+
+    act(() => result.current.navigate('recent'));
+    expect(result.current.tabDirection).toBe(0); // the same tab again
+
+    act(() => result.current.navigate('home'));
+    act(() => result.current.openPlaylist('pl-1'));
+    expect(result.current.tabDirection).toBe(0); // a detail page uses the view transition, not the tab slide
+  });
+
+  describe('on a phone layout', () => {
+    const phoneMatchMedia = (query: string) => ({
+      matches: query === '(max-width: 1023.98px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    });
+
+    it('applies a popstate Back one task later, so React can run its view transition', () => {
+      vi.useFakeTimers();
+      const original = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation(phoneMatchMedia) as unknown as typeof window.matchMedia;
+      const pushStateSpy = vi.spyOn(window.history, 'pushState');
+      try {
+        const { result } = renderHook(() => useMusicNavigation({ enableHistory: true }));
+        act(() => result.current.openArtist('art-1'));
+        expect(result.current.activeTab).toBe('artist');
+
+        act(() => {
+          window.dispatchEvent(new PopStateEvent('popstate', { state: { mwNavSeq: 0 } }));
+        });
+        // React would finish a transition inside the popstate event at once, without a view transition.
+        expect(result.current.activeTab).toBe('artist');
+
+        act(() => {
+          vi.runAllTimers();
+        });
+        expect(result.current.activeTab).toBe('home');
+        expect(result.current.skipTransition).toBe(false);
+      } finally {
+        pushStateSpy.mockRestore();
+        window.matchMedia = original;
+        vi.useRealTimers();
+      }
+    });
+
+    it('still applies a Back with a browser swipe animation at once, without our transition', () => {
+      const original = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation(phoneMatchMedia) as unknown as typeof window.matchMedia;
+      const pushStateSpy = vi.spyOn(window.history, 'pushState');
+      try {
+        const { result } = renderHook(() => useMusicNavigation({ enableHistory: true }));
+        act(() => result.current.openAlbum('alb-1'));
+        act(() => {
+          const ev = new PopStateEvent('popstate', { state: { mwNavSeq: 0 } }) as PopStateEvent & {
+            hasUAVisualTransition?: boolean;
+          };
+          ev.hasUAVisualTransition = true;
+          window.dispatchEvent(ev);
+        });
+        expect(result.current.activeTab).toBe('home');
+        expect(result.current.skipTransition).toBe(true);
+      } finally {
+        pushStateSpy.mockRestore();
+        window.matchMedia = original;
+      }
+    });
+  });
 });
