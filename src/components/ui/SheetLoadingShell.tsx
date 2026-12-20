@@ -51,6 +51,8 @@ export interface SheetLoadingShellProps {
   headerClassName?: string;
   titleClassName?: string;
   halfHeight?: boolean;
+  /** Drawer only: the same full height as ResponsiveSheet's `fullHeight`. */
+  fullHeight?: boolean;
 }
 
 /**
@@ -74,6 +76,7 @@ export function SheetLoadingShell({
   headerClassName = "px-4 py-3.5 border-b border-[var(--color-muted)]/30 bg-white/50",
   titleClassName = "font-pixel text-body font-bold text-[var(--color-dark)]",
   halfHeight = false,
+  fullHeight = false,
 }: SheetLoadingShellProps) {
   const isDrawer = useIsBelowBreakpoint(breakpoint);
   const shellId = useId();
@@ -244,7 +247,11 @@ export function SheetLoadingShell({
           className={
             isDrawer
               ? `relative w-full flex flex-col outline-none overflow-hidden rounded-t-3xl ${
-                  halfHeight ? "min-h-[50dvh] max-h-[90dvh]" : "max-h-[90dvh]"
+                  fullHeight
+                    ? "h-[calc(100dvh-env(safe-area-inset-top)-0.5rem)]"
+                    : halfHeight
+                      ? "min-h-[50dvh] max-h-[90dvh]"
+                      : "max-h-[90dvh]"
                 } pb-[env(safe-area-inset-bottom)] mw-sheet-drawer-in ${popupClassName}`
               : `relative w-full max-h-[88dvh] flex flex-col outline-none overflow-hidden rounded-2xl mw-sheet-dialog-in ${popupClassName}`
           }

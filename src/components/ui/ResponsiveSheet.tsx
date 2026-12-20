@@ -60,6 +60,13 @@ export interface ResponsiveSheetProps {
   scrollableBody?: boolean;
   /** Optional nested overlays (e.g. child ResponsiveSheet) rendered inside the root for Base UI nesting. */
   nestedOverlays?: React.ReactNode;
+  /** Drawer only: the sheet opens at full height (to 8px under the top safe area), with no snap points. */
+  fullHeight?: boolean;
+  /**
+   * Drawer only: the sheet and its dim layer end this many px above the bottom of the screen, so a bar
+   * below them (the bottom navigation) stays in view. A tap on that strip closes the sheet.
+   */
+  bottomInsetPx?: number;
 }
 
 const DRAWER_CSS_PROPERTIES = [
@@ -225,6 +232,7 @@ export function ResponsiveSheet(props: ResponsiveSheetProps) {
             headerClassName={props.headerClassName}
             titleClassName={props.titleClassName}
             halfHeight={Boolean(props.snapPoints && props.snapPoints.length > 0)}
+            fullHeight={props.fullHeight}
           />
         }
       >

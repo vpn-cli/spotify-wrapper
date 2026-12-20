@@ -50,6 +50,8 @@ export function ResponsiveSheetImpl({
   toolbar,
   scrollableBody = true,
   nestedOverlays,
+  fullHeight = false,
+  bottomInsetPx = 0,
   initialSettled = false,
   initialTapOrigin,
   initialOpenedAt,
@@ -219,27 +221,23 @@ export function ResponsiveSheetImpl({
   const hasSnapPoints = Boolean(snapPoints && snapPoints.length > 0);
 
   if (isDrawer) {
-    const drawerContent = (
-      <Drawer.Portal>
-        <Drawer.Backdrop
-          className={`fixed inset-0 min-h-dvh touch-none ${zClass} ${backdropClassName} opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:duration-[150ms] motion-reduce:ease-linear`}
-        />
-        <Drawer.Viewport
-          inert={isExiting || isLayerCovered ? true : undefined}
-          className={`fixed inset-0 ${zClass} flex items-end justify-center touch-none overscroll-none ${
-            hasSnapPoints ? "[--bleed:3rem]" : ""
-          }`}
-        >
+    const hasBottomInset = bottomInsetPx > 0;
+    const drawerPopup = (
           <Drawer.Popup
             ref={popupRef}
             onClickCapture={handlePopupClickCapture}
             initialFocus={resolvedInitialFocus}
             finalFocus={finalFocus}
             aria-label={ariaLabel}
+            style={hasBottomInset ? { paddingBottom: 0 } : undefined}
             className={`group/drawer-popup relative w-full flex flex-col outline-none overflow-hidden rounded-t-3xl ${
               hasSnapPoints
                 ? "max-h-[calc(100dvh-1rem)] min-h-0 overflow-visible [padding-bottom:max(0px,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))] [transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))_scale(calc(1-0.04*var(--nested-drawers,0)))] data-[starting-style]:[padding-bottom:0px] data-[ending-style]:[padding-bottom:0px]"
-                : "max-h-[90dvh] pb-[env(safe-area-inset-bottom)] [transform:translateY(var(--drawer-swipe-movement-y,0px))_scale(calc(1-0.04*var(--nested-drawers,0)))]"
+                : `${
+                    fullHeight
+                      ? "h-[calc(100dvh-env(safe-area-inset-top)-0.5rem)]"
+                      : "max-h-[90dvh]"
+                  } pb-[env(safe-area-inset-bottom)] [transform:translateY(var(--drawer-swipe-movement-y,0px))_scale(calc(1-0.04*var(--nested-drawers,0)))]`
             } origin-[50%_100%] transition-[transform,opacity] duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[swiping]:select-none data-[nested-drawer-swiping]:duration-0 data-[nested-drawer-open]:opacity-90 data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full motion-reduce:transition-opacity motion-reduce:duration-[150ms] motion-reduce:ease-linear motion-reduce:data-[starting-style]:translate-y-0 motion-reduce:data-[ending-style]:translate-y-0 motion-reduce:data-[starting-style]:opacity-0 motion-reduce:data-[ending-style]:opacity-0 ${popupClassName}`}
           >
             {/* Header / Drag Handle */}
@@ -301,6 +299,29 @@ export function ResponsiveSheetImpl({
               />
             )}
           </Drawer.Popup>
+    );
+    const drawerContent = (
+      <Drawer.Portal>
+        <Drawer.Backdrop
+          data-sheet-backdrop=""
+          style={hasBottomInset ? { bottom: bottomInsetPx, minHeight: 0 } : undefined}
+          className={`fixed inset-0 min-h-dvh touch-none ${zClass} ${backdropClassName} opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:duration-[150ms] motion-reduce:ease-linear`}
+        />
+        <Drawer.Viewport
+          inert={isExiting || isLayerCovered ? true : undefined}
+          style={hasBottomInset ? { paddingBottom: bottomInsetPx } : undefined}
+          className={`fixed inset-0 ${zClass} flex items-end justify-center touch-none overscroll-none ${
+            hasSnapPoints ? "[--bleed:3rem]" : ""
+          }`}
+        >
+          {hasBottomInset ? (
+            // The sheet slides out from behind the bar below it: this box clips it at the bar's top edge.
+            <div className="relative w-full h-full flex items-end justify-center overflow-hidden">
+              {drawerPopup}
+            </div>
+          ) : (
+            drawerPopup
+          )}
         </Drawer.Viewport>
       </Drawer.Portal>
     );
