@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   startTransition,
+  addTransitionType,
   type RefObject,
 } from "react";
 import {
@@ -56,6 +57,40 @@ function isRootTab(tab: TabType): tab is RootTabType {
   return (ROOT_TABS as readonly string[]).includes(tab);
 }
 
+/** View transition types for the directional detail motion (phones only). */
+export const NAV_FORWARD = "mw-nav-forward";
+export const NAV_BACK = "mw-nav-back";
+
+/** Bottom-nav order, then the More tiles: a tab switch slides toward the tab you picked. */
+const TAB_SLIDE_ORDER: readonly StackRootKey[] = [
+  "home",
+  "playlists",
+  "mix",
+  "memories",
+  "vibes",
+  "library",
+  "frequencies",
+  "recent",
+];
+
+export type TabDirection = -1 | 0 | 1;
+
+function tabDirectionBetween(from: StackRootKey, to: StackRootKey): TabDirection {
+  const a = TAB_SLIDE_ORDER.indexOf(from);
+  const b = TAB_SLIDE_ORDER.indexOf(to);
+  if (a < 0 || b < 0 || a === b) return 0;
+  return b > a ? 1 : -1;
+}
+
+/** Directional screen motion is for phones only; desktop stays as it was (MOTION_PLAN rule 3). */
+function isPhoneLayout(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(max-width: 1023.98px)").matches
+  );
+}
+
 export interface NavigationEntry {
   tab: TabType;
   selectedPlaylistId: string | null;
@@ -83,6 +118,8 @@ interface NavState {
   pendingScrollTop: number;
   version: number;
   skipTransition: boolean;
+  /** The direction of the last tab switch, for the tab slide; 0 for every other move. */
+  tabDirection: TabDirection;
 }
 
 interface HistoryRecord {
@@ -122,6 +159,7 @@ function createInitialNavState(): NavState {
     pendingScrollTop: 0,
     version: 0,
     skipTransition: false,
+    tabDirection: 0,
   };
 }
 
@@ -320,12 +358,22 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
             pendingScrollTop: restoredScroll,
             version: prev.version + 1,
             skipTransition: hasUAVisualTransition,
+            tabDirection: 0,
           };
         });
       };
 
       if (hasUAVisualTransition) {
         applyPop();
+      } else if (isPhoneLayout()) {
+        // React finishes a transition that starts inside a popstate event at once, without a view
+        // transition. On phones, apply the pop one task later and tag it as a back move, so it animates.
+        window.setTimeout(() => {
+          startTransition(() => {
+            addTransitionType(NAV_BACK);
+            applyPop();
+          });
+        }, 0);
       } else {
         startTransition(applyPop);
       }
@@ -368,6 +416,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
               pendingScrollTop: 0,
               version: prev.version + 1,
               skipTransition: skipTransitionFlag,
+              tabDirection: 0,
             };
           }
 
@@ -388,6 +437,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
               pendingScrollTop: targetTop?.scrollTop ?? 0,
               version: prev.version + 1,
               skipTransition: skipTransitionFlag,
+              tabDirection: tabDirectionBetween(prev.activeRoot, targetRoot),
             };
           }
 
@@ -407,6 +457,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
             pendingScrollTop: 0,
             version: prev.version + 1,
             skipTransition: skipTransitionFlag,
+            tabDirection: 0,
           };
         });
       };
@@ -451,6 +502,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
               pendingScrollTop: 0,
               version: prev.version + 1,
               skipTransition,
+              tabDirection: 0,
             };
           }
           const savedCurrentStack = withSavedScroll(currentStack, currentScroll);
@@ -463,6 +515,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
             pendingScrollTop: 0,
             version: prev.version + 1,
             skipTransition,
+            tabDirection: 0,
           };
         });
       };
@@ -470,7 +523,10 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
       if (skipTransition) {
         applyDetail();
       } else {
-        startTransition(applyDetail);
+        startTransition(() => {
+          if (isPhoneLayout()) addTransitionType(NAV_FORWARD);
+          applyDetail();
+        });
       }
     },
     [pushBrowserHistory]
@@ -607,6 +663,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           pendingScrollTop: 0,
           version: prev.version + 1,
           skipTransition: true,
+          tabDirection: 0,
         };
       });
       notifyNavigate();
@@ -650,6 +707,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     }
 
     startTransition(() => {
+      if (isPhoneLayout()) addTransitionType(NAV_BACK);
       setNavState((prev) => {
         const currentStack = prev.stacks[prev.activeRoot];
         if (currentStack.length <= 1) {
@@ -666,6 +724,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
           pendingScrollTop: restored?.scrollTop ?? 0,
           version: prev.version + 1,
           skipTransition: false,
+          tabDirection: 0,
         };
       });
     });
@@ -716,6 +775,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     canGoBack: currentStack.length > 1,
     activeStackLength: currentStack.length,
     skipTransition: navState.skipTransition,
+    tabDirection: navState.tabDirection,
     globalSearch,
     navigate,
     openPlaylist,

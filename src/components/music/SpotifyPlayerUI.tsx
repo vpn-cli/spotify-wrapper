@@ -33,6 +33,11 @@ import { RowIconSprite } from "./icons/RowIconSprite";
 import { useConfettiStore } from "@/store/confettiStore";
 import { useDelegatedRowGestures } from "@/lib/motion/useDelegatedRowGestures";
 
+// Detail pages: on phones, forward slides the new page in from the right and Back reverses it.
+// Navigations without a type (desktop) keep the original fade.
+const DETAIL_ENTER = { [NAV_FORWARD]: "mw-vt-enter-fwd", [NAV_BACK]: "mw-vt-enter-back", default: "mw-vt-enter" };
+const DETAIL_EXIT = { [NAV_FORWARD]: "mw-vt-exit-fwd", [NAV_BACK]: "mw-vt-exit-back", default: "mw-vt-exit" };
+
 const LazyLikeConfetti = dynamic(() => import("./LikeConfetti"), { ssr: false });
 
 function ConfettiHost() {
@@ -44,7 +49,7 @@ function ConfettiHost() {
 import { useRecoveryStatus } from "./hooks/useRecoveryStatus";
 import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
 import { usePlayerStateSync } from "./hooks/usePlayerStateSync";
-import { useMusicNavigation, TabType } from "./hooks/useMusicNavigation";
+import { useMusicNavigation, TabType, NAV_FORWARD, NAV_BACK } from "./hooks/useMusicNavigation";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   OverlayStackProvider,
@@ -319,7 +324,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   }, []);
 
   const {
-    activeTab, highlightedTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, selectedVibeId, skipTransition, pendingScrollTop, navVersion, globalSearch,
+    activeTab, highlightedTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, selectedVibeId, skipTransition, tabDirection, pendingScrollTop, navVersion, globalSearch,
     navigate, openPlaylist, openAlbum, openArtist, openVibe, handleSearchChange, handleClearSearch,
     handleBackFromPlaylist, handleBackFromAlbum, handleBackFromArtist, handleBackFromVibe, setSelectedPlaylistId,
   } = useMusicNavigation({ onNavigate: handleNavigation, scrollContainerRef: contentColumnRef });
@@ -497,13 +502,14 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
             />
             <ViewTransition
               key={`${selectedPlaylistId || ''}-${selectedAlbumId || ''}-${selectedArtistId || ''}-${selectedVibeId || ''}`}
-              enter={skipTransition ? "none" : "mw-vt-enter"}
-              exit={skipTransition ? "none" : "mw-vt-exit"}
+              enter={skipTransition ? "none" : DETAIL_ENTER}
+              exit={skipTransition ? "none" : DETAIL_EXIT}
               default="none"
             >
               <div
                 key={activeTab}
                 className={`${skipTransition && navVersion > 0 ? 'mw-tab-fade ' : (!supportsViewTransition && !skipTransition ? 'mw-view-fade-fallback ' : '')}flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6 flex-1 min-h-0`}
+                style={skipTransition && navVersion > 0 && tabDirection !== 0 ? ({ '--mw-tab-dx': `${tabDirection * 8}px` } as React.CSSProperties) : undefined}
               >
               {activeTab === 'home' && (
               <HomeTab

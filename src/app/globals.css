@@ -77,6 +77,10 @@
   --z-modal: 60;
   --z-popover: 70;
   --z-blocking: 90;
+  /* Layers inside the view-transition overlay (its own stacking context above the page). */
+  --z-vt-content: 1;
+  --z-vt-morph: 10;
+  --z-vt-chrome: 20;
 
   /* Phase 8a mobile design tokens */
   --radius-thumb: 0.75rem;
@@ -583,6 +587,18 @@ html.custom-cursor-active * {
   .mw-tab-fade {
     animation: mw-tab-fade-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
+  /* Phones: the new tab also slides 8px in from the side of the tab you picked (--mw-tab-dx). */
+  @keyframes mw-tab-slide-in {
+    from { transform: translateX(var(--mw-tab-dx, 0px)); }
+    to { transform: translateX(0); }
+  }
+  @media (max-width: 1023.98px) {
+    .mw-tab-fade {
+      animation:
+        mw-tab-fade-in 150ms var(--ease-out) both,
+        mw-tab-slide-in 200ms var(--ease-out) both;
+    }
+  }
   .mw-nav-pill {
     transition:
       transform 320ms linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 17.7%, 1.017 21.1%, 1.053 24.4%, 1.06 27.4%, 1.045 31.3%, 1.007 40.3%, 0.996 47.7%, 1),
@@ -633,7 +649,7 @@ html.custom-cursor-active * {
   ::view-transition-group(mw-vt-mini-player),
   ::view-transition-group(mw-vt-bottom-nav) {
     animation: none;
-    z-index: 20;
+    z-index: var(--z-vt-chrome);
   }
 
   @keyframes mw-vt-fade-in {
@@ -649,8 +665,12 @@ html.custom-cursor-active * {
     to { transform: translateY(0); }
   }
   ::view-transition-group(.mw-vt-enter),
-  ::view-transition-group(.mw-vt-exit) {
-    z-index: 1;
+  ::view-transition-group(.mw-vt-exit),
+  ::view-transition-group(.mw-vt-enter-fwd),
+  ::view-transition-group(.mw-vt-exit-fwd),
+  ::view-transition-group(.mw-vt-enter-back),
+  ::view-transition-group(.mw-vt-exit-back) {
+    z-index: var(--z-vt-content);
   }
   ::view-transition-old(.mw-vt-exit) {
     animation: mw-vt-fade-out 140ms cubic-bezier(0.32, 0.72, 0, 1) both;
@@ -661,10 +681,37 @@ html.custom-cursor-active * {
       mw-vt-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
+  /* Phones (types set in useMusicNavigation): a detail page slides in 20px from the right with a
+     fade; Back reverses it, so the detail page slides out to the right while the list fades in. */
+  @keyframes mw-vt-from-right {
+    from { transform: translateX(20px); }
+    to { transform: translateX(0); }
+  }
+  @keyframes mw-vt-to-right {
+    from { transform: translateX(0); }
+    to { transform: translateX(20px); }
+  }
+  ::view-transition-old(.mw-vt-exit-fwd) {
+    animation: mw-vt-fade-out 140ms var(--ease-sheet) both;
+  }
+  ::view-transition-new(.mw-vt-enter-fwd) {
+    animation:
+      mw-vt-fade-in 200ms var(--ease-out) both,
+      mw-vt-from-right 200ms var(--ease-out) both;
+  }
+  ::view-transition-old(.mw-vt-exit-back) {
+    animation:
+      mw-vt-fade-out 200ms var(--ease-out) both,
+      mw-vt-to-right 200ms var(--ease-out) both;
+  }
+  ::view-transition-new(.mw-vt-enter-back) {
+    animation: mw-vt-fade-in 200ms var(--ease-out) both;
+  }
+
   ::view-transition-group(.mw-vt-morph) {
     animation-duration: 240ms;
     animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-    z-index: 10;
+    z-index: var(--z-vt-morph);
   }
   ::view-transition-old(.mw-vt-morph),
   ::view-transition-new(.mw-vt-morph) {
@@ -780,10 +827,14 @@ html.custom-cursor-active * {
     .mw-nav-pill {
       transition: opacity 120ms linear !important;
     }
-    ::view-transition-old(.mw-vt-exit) {
+    ::view-transition-old(.mw-vt-exit),
+    ::view-transition-old(.mw-vt-exit-fwd),
+    ::view-transition-old(.mw-vt-exit-back) {
       animation: mw-vt-fade-out 100ms linear both !important;
     }
-    ::view-transition-new(.mw-vt-enter) {
+    ::view-transition-new(.mw-vt-enter),
+    ::view-transition-new(.mw-vt-enter-fwd),
+    ::view-transition-new(.mw-vt-enter-back) {
       animation: mw-vt-fade-in 100ms linear both !important;
     }
     ::view-transition-group(.mw-vt-morph) {
