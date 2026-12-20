@@ -202,7 +202,8 @@ function LockedContentColumn({
       inert={isContentInert ? true : undefined}
       aria-hidden={isContentLocked ? true : undefined}
       style={isContentLocked ? LOCKED_CONTENT_STYLE : undefined}
-      className="mw-content-column flex-1 min-w-0 overflow-y-auto px-3.5 pt-[var(--mobile-page-top)] sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-[var(--mobile-section-gap)] sm:gap-6 relative bg-[var(--color-light)]"
+      // max-lg:overflow-x-hidden: the tab slide (8px from the right) must not let a phone scroll sideways.
+      className="mw-content-column flex-1 min-w-0 overflow-y-auto max-lg:overflow-x-hidden px-3.5 pt-[var(--mobile-page-top)] sm:p-6 pb-8 lg:pb-6 custom-scrollbar flex flex-col gap-[var(--mobile-section-gap)] sm:gap-6 relative bg-[var(--color-light)]"
     >
       {children}
     </div>
