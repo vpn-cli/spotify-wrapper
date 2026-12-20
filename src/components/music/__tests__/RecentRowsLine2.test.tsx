@@ -51,3 +51,15 @@ describe("Recently played rows on phones: line 2 is \"Artist · 4:21 · 3h ago\"
     expect(screen.getByTestId("row-subtitle").textContent).toBe("Radiohead · 4:21 · 3h ago");
   });
 });
+
+describe("Recent Plays page title", () => {
+  // Liked Songs has a page title; Recent had a small uppercase label. Phones now get the same title.
+  // Desktop keeps its label (rule 3): each sits in a block that CSS shows at one width only.
+  it("phones get a page heading like Liked Songs; desktop keeps the old label", () => {
+    render(<RecentTab playTrack={vi.fn()} onAddToQueue={vi.fn()} onAddToPlaylist={vi.fn()} onAddMemory={vi.fn()} />);
+    const heading = screen.getByRole("heading", { level: 2, name: "Recently Played" });
+    expect(heading.closest("header")?.className).toMatch(/(^|\s)lg:hidden(\s|$)/);
+    const label = screen.getByText("RECENTLY PLAYED");
+    expect(label.parentElement?.className).toMatch(/(^|\s)hidden lg:flex(\s|$)/);
+  });
+});
