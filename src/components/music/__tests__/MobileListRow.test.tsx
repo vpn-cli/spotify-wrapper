@@ -1,0 +1,71 @@
+import React from "react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
+import type { RowGestureHandlers } from "@/lib/motion/useDelegatedRowGestures";
+
+const registered: { handlers: RowGestureHandlers | null } = { handlers: null };
+vi.mock("@/lib/motion/useDelegatedRowGestures", () => ({
+  registerRowGestures: (_el: HTMLElement | null, handlers: RowGestureHandlers | null) => {
+    if (handlers) registered.handlers = handlers;
+  },
+}));
+
+import { MobileListRow } from "../MobileListRow";
+
+describe("MobileListRow: Add to queue tick (task 6 state change)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    registered.handlers = null;
+  });
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  it("a tap adds once and shows a tick for 1.2s; the button keeps its name; then the queue icon returns", () => {
+    const onAddToQueue = vi.fn();
+    const { container } = render(<MobileListRow title="Karma Police" onClick={vi.fn()} onAddToQueue={onAddToQueue} />);
+    expect(container.querySelector('[data-testid="queue-tick"]')).toBeNull();
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Add to queue" }));
+    });
+    expect(onAddToQueue).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-testid="queue-tick"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Add to queue" })).toBeDefined();
+
+    act(() => {
+      vi.advanceTimersByTime(1250);
+    });
+    expect(container.querySelector('[data-testid="queue-tick"]')).toBeNull();
+    expect(container.querySelector('use[href="#mw-icon-queue"]')).not.toBeNull();
+  });
+
+  it("a swipe to queue shows the same tick", () => {
+    const onAddToQueue = vi.fn();
+    const { container } = render(<MobileListRow title="Karma Police" onClick={vi.fn()} onAddToQueue={onAddToQueue} />);
+    expect(registered.handlers?.onAddToQueue).toBeTypeOf("function");
+    act(() => {
+      registered.handlers!.onAddToQueue!();
+    });
+    expect(onAddToQueue).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-testid="queue-tick"]')).not.toBeNull();
+  });
+
+  it("rows without Add to queue register no swipe", () => {
+    render(<MobileListRow title="Karma Police" onClick={vi.fn()} />);
+    expect(registered.handlers?.onAddToQueue).toBeUndefined();
+  });
+
+  it("globals.css stops the tick's motion under reduced motion", () => {
+    const css = readFileSync(join(__dirname, "..", "..", "..", "app", "globals.css"), "utf8");
+    const rule = css.search(/\.mw-queue-tick[^{]*\{\s*animation:\s*none\s*!important;/);
+    expect(rule, "a reduced reset for .mw-queue-tick").toBeGreaterThan(-1);
+    const open = css.lastIndexOf("@media (prefers-reduced-motion: reduce)", rule);
+    let depth = 0;
+    for (const ch of css.slice(open, rule)) depth += ch === "{" ? 1 : ch === "}" ? -1 : 0;
+    expect(open > -1 && depth > 0, "inside a reduced-motion block").toBe(true);
+  });
+});
