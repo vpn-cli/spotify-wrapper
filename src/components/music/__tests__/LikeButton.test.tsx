@@ -93,6 +93,44 @@ describe("LikeButton", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 
+  it("un-saving gives the star one small settle (no sparkles), which then clears", () => {
+    const { container, rerender } = render(<LikeButton isSaved={true} onToggle={vi.fn()} />);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Remove from Liked Songs" }));
+    });
+    rerender(<LikeButton isSaved={false} onToggle={vi.fn()} />);
+    const star = () => container.querySelector("button > span")!;
+    expect(star().classList.contains("mw-like-star-settle")).toBe(true);
+    expect(container.querySelector(".mw-like-sparkle-1")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(star().classList.contains("mw-like-star-settle")).toBe(false);
+  });
+
+  it("un-saving under reduced motion: no settle", () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      const { container } = render(<LikeButton isSaved={true} onToggle={vi.fn()} />);
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: "Remove from Liked Songs" }));
+      });
+      expect(container.querySelector(".mw-like-star-settle")).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("does not trigger onToggle or animation when disabled", () => {
     const toggleSpy = vi.fn();
     const { container } = render(<LikeButton isSaved={false} onToggle={toggleSpy} disabled={true} />);
