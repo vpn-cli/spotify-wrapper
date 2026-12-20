@@ -40,6 +40,16 @@ export async function assertNoOverlap(a: Locator, b: Locator, label = 'elements'
 }
 
 export async function assertNoHorizontalOverflow(page: Page, contextLabel: string): Promise<void> {
+  // Measure the settled page: a new tab slides in from 8px to the side for 200ms (task 6), and coming
+  // from the right it counts in scrollWidth until it ends. The column can't scroll sideways on phones
+  // (max-lg:overflow-x-hidden), so only content that stays too wide is a failure here.
+  await page.evaluate(async () => {
+    const col = document.querySelector('.mw-content-column');
+    const entering = (col?.getAnimations({ subtree: true }) ?? []).filter((a) =>
+      /^mw-tab-(fade|slide)-in$/.test((a as CSSAnimation).animationName ?? '')
+    );
+    await Promise.all(entering.map((a) => a.finished.catch(() => undefined)));
+  });
   const result = await page.evaluate(() => {
     const docEl = document.documentElement;
     const docOverflow = docEl.scrollWidth > docEl.clientWidth + 1;

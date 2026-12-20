@@ -473,6 +473,8 @@ test.describe('Phase 8a Phone Review Checks', () => {
     await loadMobile(page);
     const widths = [360, 390, 412];
     const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    // The tab slide (8px from the side) must never let the page scroll sideways.
+    expect(await page.locator('.mw-content-column').evaluate((el) => getComputedStyle(el).overflowX), 'column overflow-x').toBe('hidden');
 
     for (const width of widths) {
       await page.setViewportSize({ width, height: 844 });
