@@ -76,6 +76,26 @@ describe("PR-40 press shrinks", () => {
     expect(jumps, "press shrinks that jump instead of easing").toEqual([]);
   });
 
+  // Rule 13: a change between `scale: none` and a scale makes Chromium lay out again (the element
+  // becomes a containing block), twice per tap. The A/B of 21 Dec 2026 showed trace c going from 10 to
+  // 20 layouts from the bottom-bar press alone. Phone press-ins rest at scale 1, so a tap changes only the value.
+  it("the phone press-ins rest at scale 1, so a tap adds no layout", () => {
+    const flips: string[] = [];
+    for (const name of ["components/music/layout/MobileBottomNav.tsx", "components/music/MobileDetailHeader.tsx"]) {
+      const src = readFileSync(join(SRC, ...name.split("/")), "utf8");
+      let i = -1;
+      while ((i = src.indexOf("active:scale-", i + 1)) !== -1) {
+        if (src.slice(i - 14, i) === "motion-reduce:") continue;
+        if (!/(?<![\w:[-])scale-100(?![\w-])/.test(classTextAround(src, i))) {
+          flips.push(`${name}:${src.slice(0, i).split("\n").length}`);
+        }
+      }
+    }
+    expect(flips, "press-ins that rest at scale none").toEqual([]);
+    const css = readFileSync(join(SRC, "app", "globals.css"), "utf8");
+    expect(css, "the phone row rests at scale 1").toMatch(/\.mw-row\s*\{\s*scale:\s*1;/);
+  });
+
   it("globals.css stops every press shrink under reduced motion", () => {
     const css = readFileSync(join(SRC, "app", "globals.css"), "utf8");
     const rule = css.search(/\[class\*="active:scale-"\]:active\s*\{\s*scale:\s*none\s*!important;/);
