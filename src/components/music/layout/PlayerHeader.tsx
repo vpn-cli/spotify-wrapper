@@ -81,7 +81,9 @@ export const PlayerHeader = React.memo(function PlayerHeader({
               setKittyTaps((taps) => taps + 1);
             }}
             aria-label="Go to Home"
-            className="-m-2 w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-[var(--color-dark)] focus-visible:-outline-offset-4"
+            // 44px target around the 30px sticker (StickerIcon sets 30px inline). The -7px margin keeps
+            // the layout box at 30px, so the header looks the same as before the button.
+            className="-m-[7px] w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-[var(--color-dark)] focus-visible:-outline-offset-4"
           >
             <span
               className={`block ${kittyTaps === 0 ? "" : kittyTaps % 2 === 1 ? "mw-kitty-tap-a" : "mw-kitty-tap-b"}`}
