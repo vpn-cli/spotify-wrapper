@@ -2,6 +2,7 @@
 
 > **For the coding agent.** Read this file and `UI_STRUCTURE.md` before every phase.
 > Do **only** the phase you are asked to do, then stop and report.
+> **v29:** new ground rule 24, **testing pace**: build with fast local checks, then run Docker once at the end of the task (or of the day), with a gate sized to the change. Rules 14, 17, 20 and 23 point to it. Written by the coding agent at Vipin's typed request (see rule 14).
 > **v28:** records the 8c.4 progress (F1 and F2 fixed, the WebKit hang cause, PR-27), the ambient decision for tests and the task 1 gate exclusions. Rule 16 is clearer (one Claude Code chat per repo; always send the prompt with this file). 8d gets **task 0, the screen-size list** (iPhone 13, 17, 17 Pro, Air, Pro Max, SE, and my Android phone). New: "Review 4" with the Spotify comparison and four approved Spotify ideas: **Phase 8c.5** (P1 floating Back and ⋮, P2 sticky bar), and in 8d P3 (lyric line under the cover) and P4 (current song first in the Queue). New checks PR-28 to PR-31.
 > **v27:** records the 8c.2 and 8c.3 results and adds **Phase 8c.4** (flaky tests, the Fredoka weight bug, PR-26 meta line without dots, the cover minimum, the missing + button on album and artist rows, three audit items, then CI). New ground rules 21 (report format), 22 (question dialogs) and 23 (small commits, pushed as you go). Rules 2, 8, 9, 12, 13 and 17 are updated. 8d gets the iPhone volume decision, 8e the z-index gap, and the real-phone test now uses cloud iPhones. v26 added Phase 8c.3.
 
@@ -38,6 +39,7 @@
       - **Times are for information.** Report a time only if its median is more than 10% worse.
       - During the runs, no other agent server, build or test run is active. Ask Vipin to stop his port 3000 server first.
 14. **Only the reviewer edits this file.** The reviewer is the separate chat where I review your reports. You are the coding agent (Claude Code now, Antigravity before), and you never change `MOTION_PLAN.md`. If something in it is wrong or out of date, say so in your report.
+    - **v29:** Vipin is the reviewer. He typed in the coding chat: "I am the reviewer ... So just edit the motion plan". The coding agent wrote v29 (rule 24) on that request. Without such a typed request, this rule stands.
 15. **Spotify: never `localhost`.** Spotify rejects `localhost` as a redirect URI. Over plain HTTP, it accepts only a loopback IP with an explicit port.
     - **Local work:** anything that signs in to Spotify, calls the Web API or loads the Web Playback SDK runs and opens at `http://127.0.0.1:<port>` (or `http://[::1]:<port>`), never at `localhost`. The sign-in cookies are tied to `127.0.0.1`, so the app opened on `localhost` shows "Session expired".
     - **Any other address** (a preview deploy, a tunnel, a phone on Wi-Fi) must use HTTPS, and its callback URL must be registered in the Spotify dashboard.
@@ -53,7 +55,7 @@
     - **"Stale" processes:** rule 10 applies to processes that look stale or orphaned too. If you didn't start a process, ask before you stop it.
 17. **Every issue I report gets a check, and the checks run before every push.**
     - Each issue in "Phone review findings" has an automated check in "Phone review checks". Use the IDs (`PR-1` … `PR-22`, and the named checks such as `PR-keep`) in the test names.
-    - **Red, then green:** write the check before the fix. Run it on the current code and show that it fails. Then fix, and show that it passes. Put both results in the report.
+    - **Red, then green:** write the check before the fix. Run it on the current code and show that it fails. Then fix, and show that it passes. Put both results in the report. (v29: both runs happen in the Docker run at the end of the task, rule 24.)
     - **Pre-push hook:** a committed hook runs all the checks of finished phases. A push is blocked until they all pass.
     - **Never** use `git push --no-verify`. Never weaken, skip (`test.skip`, `test.fixme`) or delete a check to make it pass. If a check is wrong, stop and ask me.
     - New issues I report later get a new ID and a check in the same way.
@@ -75,7 +77,7 @@
     - **The plan wins:** if a skill's advice conflicts with this plan, a decision of mine, PR-keep or the app's style (the kawaii stickers, the rounded font, the album palette), follow the plan. Report the conflict as a suggestion; don't apply it.
     - **Scope:** fix a finding without asking only if it's inside the current phase and changes no decision. Everything else goes in the report.
 20. **Test in a real browser until the result matches.** After each task, before you commit:
-    1. **Open the changed screens yourself** in a browser that you drive (Playwright or the Chrome DevTools MCP), in mock mode on port 3100:
+    1. **Open the changed screens yourself** in a browser that you drive (Playwright or the Chrome DevTools MCP), on the mock-mode dev server at `http://127.0.0.1:3200` (v29; port 3100 belongs to Playwright's test server, rule 24):
        - sizes 390×844 and 360×740
        - WebKit (iphone) and Chromium (pixel)
        - touch emulation on
@@ -113,7 +115,7 @@
 23. **Small commits, pushed as you go (v27).** Commit and push small pieces of work as soon as they are right. Don't wait for the end of the phase.
     - **One commit = one small change:** one task, one fix or one check. Stage only your own files (rule 16).
     - **Push a commit when all of these are true:**
-      1. Its task is finished, and its new checks went red → green.
+      1. Its task is finished, and its new checks went red → green in the Docker run at the end of the task (rule 24, v29). Until then, commit locally and don't push.
       2. The app builds and works. It isn't half of a change.
       3. The pre-push hook passes. Never use `--no-verify`.
       4. It contains no decision that waits for me.
@@ -122,6 +124,25 @@
     - **Only to `feat/mobile-motion`.** Never push to `main`. Never force-push, and never rewrite commits that are already pushed.
     - **When CI exists (8c.4, task 7):** if CI fails after a push, fixing it is the next task, before any new work.
     - **In the report:** list the commits that you pushed, and the ones that you didn't push, with the reason.
+24. **Testing pace (v29).** Docker runs are slow: the full suite takes 19–28 min with 1 worker. Build first, then test in Docker once. Vipin typed: "move forward and actually implement the UI in the best way possible. And then at the end of the day, we can actually test it on Docker. And if there are any issues, we can actually implement it in a very fast manner."
+    - **While you build:** use fast local checks only. Don't run Docker during the build.
+      - typecheck
+      - lint on the changed files
+      - Vitest on the changed files
+      - your own driver scripts against the mock-mode dev server on `http://127.0.0.1:3200` (rule 20)
+    - **Run Docker once, at the end of the task.** Several small tasks in one day can share one run at the end of the day.
+      1. The new check on the old code, with the fix stashed: it must fail (red).
+      2. The same check on the fix: it must pass (green).
+      3. The gate.
+    - **Match the gate to the change:**
+      - A class or CSS change in one component: only the specs that cover it, only on the projects that render it.
+      - A change in a shared part (mini player, sheets, navigation, layout): the full suite.
+      - New or changed screenshot baselines: the full suite of that project.
+    - **Batch small fixes.** Several small fixes in one task get one Docker run at the end, not one run per fix.
+    - **Repeat runs** (`--repeat-each=3`) only for new checks that depend on timing (animation, frame counts). Other checks run once.
+    - **No re-runs when nothing changed.** If no code or test changed since the last green run, don't run Docker again.
+    - **What stays the same:** every fix gets a check that fails on the old code (rule 17), a test that fails sometimes is a failing test (rule 12), and the pre-push hook runs before every push. Never skip the hook.
+    - **If the end-of-task run finds a problem:** fix it with local checks, then run only the failed specs again in Docker, plus the gate if the fix touched a shared part.
 
 ---
 
