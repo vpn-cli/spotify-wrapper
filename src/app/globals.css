@@ -806,6 +806,13 @@ html.custom-cursor-active * {
   .mw-like-sparkle-4 { animation: mw-sparkle-4 var(--motion-burst) var(--ease-out) forwards; }
   .mw-like-snoopy { animation: mw-snoopy-pop 850ms var(--ease-out) forwards; }
   .mw-like-un-saving { transition: opacity var(--motion-fast) var(--ease-out); }
+  /* Un-saving: the star dips and settles once (240ms), no sparkles. */
+  @keyframes mw-star-settle {
+    0% { transform: scale(0.78); }
+    60% { transform: scale(1.04); }
+    100% { transform: scale(1); }
+  }
+  .mw-like-star-settle { animation: mw-star-settle 240ms var(--ease-out); }
 
   @keyframes soundwave-ripple {
     0% { transform: scaleY(0.3); }
@@ -875,7 +882,7 @@ html.custom-cursor-active * {
       animation-duration: 150ms !important;
       animation-timing-function: linear !important;
     }
-    .mw-like-star-spring { animation: none !important; }
+    .mw-like-star-spring, .mw-like-star-settle { animation: none !important; }
     .mw-like-sparkle-1, .mw-like-sparkle-2, .mw-like-sparkle-3, .mw-like-sparkle-4, .mw-like-snoopy {
       display: none !important;
     }

@@ -27,6 +27,8 @@ export const LikeButton = React.memo(function LikeButton({
 }: LikeButtonProps) {
   const shouldShowSnoopy = showSnoopyPop && !disableSnoopyPop;
   const [isAnimating, setIsAnimating] = useState(false);
+  // Un-saving: one small settle of the star, so the tap shows it landed (no sparkles).
+  const [isSettling, setIsSettling] = useState(false);
 
   const [reducedMotion, setReducedMotion] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -58,6 +60,7 @@ export const LikeButton = React.memo(function LikeButton({
           x: rect.left + rect.width / 2,
           y: rect.top + rect.height / 2,
         });
+        setIsSettling(false);
         if (!reducedMotion) {
           setIsAnimating(true);
           if (timerRef.current) clearTimeout(timerRef.current);
@@ -67,6 +70,13 @@ export const LikeButton = React.memo(function LikeButton({
         }
       } else {
         setIsAnimating(false);
+        if (!reducedMotion) {
+          setIsSettling(true);
+          if (timerRef.current) clearTimeout(timerRef.current);
+          timerRef.current = setTimeout(() => {
+            setIsSettling(false);
+          }, 260);
+        }
       }
 
       await onToggle();
@@ -92,7 +102,13 @@ export const LikeButton = React.memo(function LikeButton({
         <span
           className={`inline-flex items-center justify-center ${
             isSaved ? "text-[var(--color-vibrant)]" : "text-[var(--color-dark)] hover:text-[var(--color-vibrant)]"
-          } ${isAnimating && !reducedMotion ? "mw-like-star-spring" : "mw-like-un-saving"}`}
+          } ${
+            isAnimating && !reducedMotion
+              ? "mw-like-star-spring"
+              : isSettling && !reducedMotion
+                ? "mw-like-star-settle"
+                : "mw-like-un-saving"
+          }`}
         >
           {isSaved ? (
             <svg
