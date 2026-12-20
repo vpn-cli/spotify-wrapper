@@ -813,6 +813,18 @@ html.custom-cursor-active * {
     100% { transform: scale(1); }
   }
   .mw-like-star-settle { animation: mw-star-settle 240ms var(--ease-out); }
+  /* Add to queue: a tick pops in (260ms), and the queue icon fades back after 1.2s. */
+  @keyframes mw-tick-pop {
+    0% { opacity: 0; transform: scale(0.4); }
+    60% { opacity: 1; transform: scale(1.15); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .mw-queue-tick { animation: mw-tick-pop 260ms var(--ease-out) both; }
+  @keyframes mw-icon-back {
+    from { opacity: 0; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .mw-queue-icon-back { animation: mw-icon-back var(--motion-base) var(--ease-out) both; }
 
   @keyframes soundwave-ripple {
     0% { transform: scaleY(0.3); }
@@ -883,6 +895,7 @@ html.custom-cursor-active * {
       animation-timing-function: linear !important;
     }
     .mw-like-star-spring, .mw-like-star-settle { animation: none !important; }
+    .mw-queue-tick, .mw-queue-icon-back { animation: none !important; }
     .mw-like-sparkle-1, .mw-like-sparkle-2, .mw-like-sparkle-3, .mw-like-sparkle-4, .mw-like-snoopy {
       display: none !important;
     }

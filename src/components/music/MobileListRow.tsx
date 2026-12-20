@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
-import { MusicNoteIcon, PersonIcon } from "./icons";
+import React, { useCallback, useRef, useState } from "react";
+import { CheckIcon, MusicNoteIcon, PersonIcon } from "./icons";
 import { MorphArtwork } from "./motion/MorphArtwork";
 import { makeMorphId, morphStore, type MorphKind } from "@/lib/motion/morphStore";
 import { registerRowGestures } from "@/lib/motion/useDelegatedRowGestures";
@@ -57,11 +57,21 @@ export const MobileListRow = React.memo(function MobileListRow({
   className = "",
 }: MobileListRowProps) {
   const [imgError, setImgError] = useState(false);
+  // Add to queue: a tick shows for 1.2s, then the queue icon comes back ("idle" means it never ran,
+  // so a fresh row's icon doesn't animate in). The add itself is optimistic, with an Undo toast.
+  const [queueMark, setQueueMark] = useState<"idle" | "tick" | "back">("idle");
+  const queueMarkTimer = useRef<number | null>(null);
+  const handleAddToQueue = useCallback(() => {
+    onAddToQueue?.();
+    setQueueMark("tick");
+    if (queueMarkTimer.current !== null) window.clearTimeout(queueMarkTimer.current);
+    queueMarkTimer.current = window.setTimeout(() => setQueueMark("back"), 1200);
+  }, [onAddToQueue]);
   const rowRef = useCallback(
     (el: HTMLDivElement | null) => {
-      registerRowGestures(el, el ? { onAddToQueue, onLongPress } : null);
+      registerRowGestures(el, el ? { onAddToQueue: onAddToQueue ? handleAddToQueue : undefined, onLongPress } : null);
     },
-    [onAddToQueue, onLongPress]
+    [onAddToQueue, handleAddToQueue, onLongPress]
   );
   const showFallback = !imageUrl || imgError;
   const isCircle = imageShape === "circle";
@@ -183,14 +193,20 @@ export const MobileListRow = React.memo(function MobileListRow({
           {onAddToQueue && !onRemoveFromQueue && (
             <button
               type="button"
-              onClick={onAddToQueue}
+              onClick={handleAddToQueue}
               aria-label="Add to queue"
               title="Add to queue"
               className="relative z-10 w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
             >
-              <svg width={20} height={20} aria-hidden="true">
-                <use href="#mw-icon-queue" />
-              </svg>
+              {queueMark === "tick" ? (
+                <span key="tick" data-testid="queue-tick" className="mw-queue-tick inline-flex">
+                  <CheckIcon size={20} strokeWidth={3} />
+                </span>
+              ) : (
+                <svg key="queue" width={20} height={20} aria-hidden="true" className={queueMark === "back" ? "mw-queue-icon-back" : undefined}>
+                  <use href="#mw-icon-queue" />
+                </svg>
+              )}
             </button>
           )}
           {onAddToPlaylist && (
