@@ -6,9 +6,10 @@ import { QueuePanel } from '../now-playing/QueuePanel';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
 let mockLiveQueueData: { queue: any[] } | null = null;
+let mockRecentData: any[] = [];
 
 vi.mock('@/hooks/useSpotify', () => ({
-  useRecentlyPlayed: () => ({ data: [], isLoading: false }),
+  useRecentlyPlayed: () => ({ data: mockRecentData, isLoading: false }),
   usePlayerQueue: () => ({ data: mockLiveQueueData, isLoading: false }),
 }));
 
@@ -321,6 +322,36 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(state.queueIndex).toBe(2);
       expect(screen.getByRole('button', { name: 'Up Next (1)' })).toBeTruthy();
       expect(screen.getByText('1 song · 4 min')).toBeTruthy();
+    });
+
+    // Found in the night tour of 21 Dec 2026: with only Spotify's live queue showing (4 songs), one
+    // Add to queue from Recently Played left Up Next with that 1 song. The add now copies the live
+    // queue first, as Remove, Move and Shuffle already do.
+    it('Add to queue from Recently Played keeps the live queue and adds the song after it', () => {
+      useSpotifyPlayerStore.setState({ queue: [], queueIndex: -1, currentTrack: null });
+      mockLiveQueueData = {
+        queue: [
+          { id: 'live-1', name: 'Live Track 1', uri: 'spotify:track:live1', duration_ms: 100000 },
+          { id: 'live-2', name: 'Live Track 2', uri: 'spotify:track:live2', duration_ms: 110000 },
+          { id: 'live-3', name: 'Live Track 3', uri: 'spotify:track:live3', duration_ms: 120000 },
+        ],
+      };
+      mockRecentData = [{ track: sampleTracks[0], played_at: '2026-12-20T10:00:00Z', context: null }];
+      try {
+        render(<QueueModal isOpen={true} onClose={vi.fn()} onPlayTrack={vi.fn()} />);
+        expect(screen.getByRole('button', { name: 'Up Next (3)' })).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: /Recently Played/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add to queue' }));
+
+        const state = useSpotifyPlayerStore.getState();
+        expect(state.queue.map((q) => q.track.name)).toEqual(['Live Track 1', 'Live Track 2', 'Live Track 3', 'Song 0']);
+        expect(state.queueIndex).toBe(-1);
+        expect(screen.getByRole('button', { name: 'Up Next (4)' })).toBeTruthy();
+      } finally {
+        mockLiveQueueData = null;
+        mockRecentData = [];
+      }
     });
 
     it('the playing icon follows the paused state', () => {
