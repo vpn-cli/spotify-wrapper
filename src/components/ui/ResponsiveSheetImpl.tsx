@@ -240,6 +240,8 @@ export function ResponsiveSheetImpl({
                   }
                 : undefined
             }
+            // The slide in and out uses the `translate` property (Tailwind 4's translate-y-full), so the
+            // transition list names `translate` as well as `transform`; without it the sheet jumped.
             className={`group/drawer-popup relative w-full flex flex-col outline-none overflow-hidden rounded-t-3xl ${
               hasSnapPoints
                 ? "max-h-[calc(100dvh-1rem)] min-h-0 overflow-visible [padding-bottom:max(0px,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))] [transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))_scale(calc(1-0.04*var(--nested-drawers,0)))] data-[starting-style]:[padding-bottom:0px] data-[ending-style]:[padding-bottom:0px]"
@@ -248,7 +250,7 @@ export function ResponsiveSheetImpl({
                       ? "h-[calc(100dvh-env(safe-area-inset-top)-0.5rem)]"
                       : "max-h-[90dvh]"
                   } pb-[env(safe-area-inset-bottom)] [transform:translateY(var(--drawer-swipe-movement-y,0px))_scale(calc(1-0.04*var(--nested-drawers,0)))]`
-            } origin-[50%_100%] transition-[transform,opacity] duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[swiping]:select-none data-[nested-drawer-swiping]:duration-0 data-[nested-drawer-open]:opacity-90 data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full motion-reduce:transition-opacity motion-reduce:duration-[150ms] motion-reduce:ease-linear motion-reduce:data-[starting-style]:translate-y-0 motion-reduce:data-[ending-style]:translate-y-0 motion-reduce:data-[starting-style]:opacity-0 motion-reduce:data-[ending-style]:opacity-0 ${popupClassName}`}
+            } origin-[50%_100%] transition-[transform,translate,opacity] duration-[400ms] ${SHEET_EASE} data-[ending-style]:duration-[250ms] data-[swipe-dismiss]:duration-[calc(var(--drawer-swipe-strength,1)*250ms)] data-[swiping]:duration-0 data-[swiping]:select-none data-[nested-drawer-swiping]:duration-0 data-[nested-drawer-open]:opacity-90 data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full motion-reduce:transition-opacity motion-reduce:duration-[150ms] motion-reduce:ease-linear motion-reduce:data-[starting-style]:translate-y-0 motion-reduce:data-[ending-style]:translate-y-0 motion-reduce:data-[starting-style]:opacity-0 motion-reduce:data-[ending-style]:opacity-0 ${popupClassName}`}
           >
             {/* Header / Drag Handle */}
             <div className={`shrink-0 touch-none select-none ${hasSnapPoints ? "rounded-t-[calc(1.5rem-3px)] overflow-hidden" : ""} ${headerClassName}`}>
