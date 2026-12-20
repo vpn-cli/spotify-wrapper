@@ -739,4 +739,164 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       await expect(editDialog).toBeHidden({ timeout: 3_000 });
     }
   });
+
+  test('PR-21 desktop dialogs zoom and fade in and out', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Desktop dialog check');
+    test.setTimeout(120_000);
+    await loadMobileApp(page);
+
+    // Records, for every dialog (role="dialog"): its width on every frame, and every transition it
+    // starts (property, duration, start and end value).
+    type Run = { id: number; prop: string; duration: number; from: string; to: string };
+    type ProbeResult = { before: number[]; frames: Record<number, number>[]; runs: Run[] };
+    const startProbe = () =>
+      page.evaluate(() => {
+        type Probe = { stop: boolean; before: number[]; frames: Record<number, number>[]; runs: Run[] };
+        const w = window as unknown as { __dialogIds?: WeakMap<Element, number>; __dialogNext?: number; __dialogProbe?: Probe };
+        if (w.__dialogProbe) w.__dialogProbe.stop = true;
+        const ids = (w.__dialogIds ??= new WeakMap());
+        const idOf = (el: Element) => {
+          let id = ids.get(el);
+          if (!id) {
+            id = w.__dialogNext = (w.__dialogNext ?? 0) + 1;
+            ids.set(el, id);
+          }
+          return id;
+        };
+        const probe: Probe = { stop: false, before: [], frames: [], runs: [] };
+        probe.before = Array.from(document.querySelectorAll('[role="dialog"]')).map(idOf);
+        const onRun = (event: Event) => {
+          const target = event.target;
+          if (!(target instanceof Element) || target.getAttribute('role') !== 'dialog') return;
+          const prop = (event as TransitionEvent).propertyName;
+          const anim = target.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop);
+          const effect = anim?.effect as KeyframeEffect | null | undefined;
+          let from = '';
+          let to = '';
+          try {
+            const frames = effect?.getKeyframes() ?? [];
+            from = String(frames[0]?.[prop] ?? '');
+            to = String(frames[frames.length - 1]?.[prop] ?? '');
+          } catch {
+            // keyframes unreadable: from and to stay empty
+          }
+          probe.runs.push({ id: idOf(target), prop, duration: Number(effect?.getComputedTiming().duration ?? 0), from, to });
+        };
+        document.addEventListener('transitionrun', onRun, true);
+        const tick = () => {
+          const widths: Record<number, number> = {};
+          for (const el of Array.from(document.querySelectorAll('[role="dialog"]'))) widths[idOf(el)] = el.getBoundingClientRect().width;
+          probe.frames.push(widths);
+          if (probe.stop) document.removeEventListener('transitionrun', onRun, true);
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        w.__dialogProbe = probe;
+      });
+    const stopProbe = () =>
+      page.evaluate(() => {
+        const probe = (window as unknown as { __dialogProbe: { stop: boolean } & ProbeResult }).__dialogProbe;
+        probe.stop = true;
+        return { before: probe.before, frames: probe.frames, runs: probe.runs } as ProbeResult;
+      });
+    const dialogIsGone = (id: number) =>
+      page.evaluate((dialogId) => {
+        const w = window as unknown as { __dialogIds: WeakMap<Element, number> };
+        return !Array.from(document.querySelectorAll('[role="dialog"]')).some((el) => w.__dialogIds.get(el) === dialogId);
+      }, id);
+
+    /** The dialog's width on its first frame, at full size, and at its smallest; and the frames in between: the zoom itself. */
+    const zoom = (frames: Record<number, number>[], id: number, fullAt: 'first' | 'last') => {
+      const widths = frames.map((f) => f[id]).filter((v): v is number => v !== undefined);
+      if (widths.length === 0) return { frames: 0, first: 0, full: 0, least: 0, between: 0 };
+      const full = fullAt === 'last' ? widths[widths.length - 1] : widths[0];
+      const least = Math.min(...widths);
+      return { frames: widths.length, first: widths[0], full, least, between: widths.filter((v) => v > least + 1 && v < full - 1).length };
+    };
+    /** The zoom: a scale or transform transition on the dialog, at least `min` ms, that changes its value. */
+    const zoomRuns = (runs: Run[], id: number, min: number) =>
+      runs.filter((r) => r.id === id && (r.prop === 'scale' || r.prop === 'transform') && r.duration >= min && r.from !== r.to);
+
+    const measure = async (label: string, open: () => Promise<void>, reduced: boolean) => {
+      await startProbe();
+      await open();
+      await page.waitForTimeout(900);
+      const opened = await stopProbe();
+      const ids = Object.keys(opened.frames[opened.frames.length - 1] ?? {}).map(Number).filter((id) => !opened.before.includes(id));
+      expect(ids.length, `${label}: a dialog opened`).toBeGreaterThan(0);
+      const id = Math.max(...ids);
+      const enter = zoom(opened.frames, id, 'last');
+
+      await startProbe();
+      await page.keyboard.press('Escape');
+      await expect.poll(() => dialogIsGone(id), { timeout: 5_000, message: `${label}: the dialog closes` }).toBe(true);
+      await page.waitForTimeout(100);
+      const closed = await stopProbe();
+      const exit = zoom(closed.frames, id, 'first');
+
+      const runs = [...opened.runs, ...closed.runs].filter((r) => r.id === id);
+      const props = [...new Set(runs.map((r) => r.prop))].sort();
+      if (reduced) {
+        // Under reduced motion the dialog does not zoom: it only fades.
+        expect.soft(props.filter((p) => p !== 'opacity'), `${label} (reduced motion): only opacity changes`).toEqual([]);
+        expect.soft(enter.full - enter.least, `${label} (reduced motion): no zoom in ${JSON.stringify(enter)}`).toBeLessThanOrEqual(1);
+        expect.soft(exit.full - exit.least, `${label} (reduced motion): no zoom out ${JSON.stringify(exit)}`).toBeLessThanOrEqual(1);
+      } else {
+        // `scale` is the CSS individual transform property (Tailwind's scale-* utilities).
+        expect.soft(props.filter((p) => !['transform', 'scale', 'opacity'].includes(p)), `${label}: only transform and opacity change`).toEqual([]);
+        expect.soft(zoomRuns(opened.runs, id, 250).length, `${label}: the dialog zooms in ${JSON.stringify(opened.runs.filter((r) => r.id === id))}`).toBeGreaterThan(0);
+        expect.soft(zoomRuns(closed.runs, id, 180).length, `${label}: the dialog zooms out ${JSON.stringify(closed.runs.filter((r) => r.id === id))}`).toBeGreaterThan(0);
+        // Docker's software renderer draws this page at about 15 frames a second, so the 280 ms zoom in
+        // shows about 2 frames and the 200 ms zoom out 0 to 2. So: the zoom in shows at least one frame
+        // between the small and the full size, and the zoom out starts at full size and gets smaller before
+        // the dialog goes. Before the fix the dialog was already small on the first frame of the close.
+        expect.soft(enter.between, `${label}: frames of the zoom in ${JSON.stringify(enter)}`).toBeGreaterThanOrEqual(1);
+        expect.soft(exit.first, `${label}: the zoom out starts at full size ${JSON.stringify({ enter, exit })}`).toBeGreaterThanOrEqual(enter.full - 1);
+        expect.soft(exit.least, `${label}: the dialog gets smaller before it goes ${JSON.stringify(exit)}`).toBeLessThan(exit.first - 1);
+      }
+      await page.waitForTimeout(300);
+    };
+
+    const col = page.locator('.mw-content-column');
+    const toPlaylist = async () => {
+      if (await page.getByRole('button', { name: 'Edit Playlist' }).count()) return;
+      await col.getByRole('button', { name: /My Favorites/i }).first().click();
+      await expect(page.getByRole('button', { name: 'Edit Playlist' })).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(600);
+    };
+    const dialogs: { label: string; open: () => Promise<void>; before?: () => Promise<void> }[] = [
+      {
+        label: 'Queue',
+        open: () => page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Open Queue' }).click(),
+      },
+      {
+        label: 'Edit Playlist',
+        before: toPlaylist,
+        open: () => page.getByRole('button', { name: 'Edit Playlist' }).click(),
+      },
+      {
+        label: 'Delete Playlist',
+        before: toPlaylist,
+        open: () => page.getByRole('button', { name: 'Delete Playlist' }).click(),
+      },
+    ];
+
+    for (const reduced of [false, true]) {
+      if (reduced) {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.waitForTimeout(300);
+      }
+      for (const dialog of dialogs) {
+        await dialog.before?.();
+        if (!reduced) {
+          // Warm-up: the first open can come from the loading shell; measure the real dialog.
+          await dialog.open();
+          await page.waitForTimeout(900);
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(700);
+        }
+        await measure(dialog.label, dialog.open, reduced);
+      }
+    }
+  });
 });
