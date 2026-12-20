@@ -83,3 +83,61 @@ describe("SearchResults between searches (8c.4 task 1, F1)", () => {
     expect(screen.getByTestId("search-results").getAttribute("aria-busy")).toBe("true");
   });
 });
+
+describe("Search song rows have both row icons on phones (PR-12: one row style for every song list)", () => {
+  const karma = { id: "t1", name: "Karma Police", uri: "spotify:track:t1", artists: [{ name: "Radiohead" }], album: { images: [] } };
+  const withTrack = { ...page([]), tracks: { items: [karma], next: null } };
+
+  function renderWithActions(client: QueryClient, onAddToPlaylist = vi.fn()) {
+    return render(
+      <QueryClientProvider client={client}>
+        <SearchResults
+          query="karma"
+          onPlayTrack={noop}
+          onAddToQueue={noop}
+          onAddToPlaylist={onAddToPlaylist}
+          onClickPlaylist={noop}
+          onClickAlbum={noop}
+          onClickArtist={noop}
+          onAddMemory={noop}
+        />
+      </QueryClientProvider>
+    );
+  }
+
+  beforeEach(() => {
+    searchMock.mockReset();
+  });
+
+  it("phone: Add to queue and Add to playlist, and + opens Add to playlist for that song", async () => {
+    searchMock.mockResolvedValueOnce(withTrack);
+    const onAddToPlaylist = vi.fn();
+    renderWithActions(new QueryClient({ defaultOptions: { queries: { retry: false } } }), onAddToPlaylist);
+    await screen.findByText("Karma Police");
+    expect(screen.getByRole("button", { name: "Add to queue" })).toBeTruthy();
+    screen.getByRole("button", { name: "Add to playlist" }).click();
+    expect(onAddToPlaylist).toHaveBeenCalledWith("spotify:track:t1");
+  });
+
+  it("desktop: the search row does not change (rule 3)", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(min-width: 1024px)" || query === "(min-width: 640px)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      searchMock.mockResolvedValueOnce(withTrack);
+      renderWithActions(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+      await screen.findByText("Karma Police");
+      expect(screen.queryByRole("button", { name: "Add Karma Police to playlist" })).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
