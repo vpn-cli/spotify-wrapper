@@ -179,7 +179,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-pixel text-meta font-semibold text-[var(--color-dark)] leading-tight">
-                  + New Playlist
+                  New Playlist
                 </div>
                 <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
                   Create a new mix
