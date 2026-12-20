@@ -48,6 +48,8 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
   const resolvedInert = isInert || isChromeInert;
   const resolvedHidden = isInert || isChromeHidden;
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  // The height of this bar when More opened: the sheet ends above it, so the close mark stays in view (PR-23).
+  const [moreSheetInset, setMoreSheetInset] = useState(0);
   const navRef = useRef<HTMLElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const suppressReturnFocusRef = useRef(false);
@@ -98,6 +100,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
         }}
         breakpoint="lg"
         zToken="overlay"
+        bottomInsetPx={moreSheetInset}
         title="Explore & Library"
         closeButtonAriaLabel="Close menu"
         finalFocus={() => {
@@ -303,7 +306,10 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             onPointerDown={() => {
               void preloadResponsiveSheet();
             }}
-            onClick={() => setIsMoreOpen(true)}
+            onClick={() => {
+              setMoreSheetInset(Math.round(navRef.current?.getBoundingClientRect().height ?? 0));
+              setIsMoreOpen(true);
+            }}
             aria-expanded={isMoreOpen}
             aria-haspopup="dialog"
             className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-colors ${
@@ -312,15 +318,21 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60"
             }`}
           >
+            {/* The dots turn into a close mark while the sheet is open. The state drives it, not the tap,
+                so it turns back after a swipe, a tap outside, Escape or Back. */}
             <span
-              className="relative z-10 w-[26px] h-[26px] flex items-center justify-center gap-0.5"
+              data-testid="more-icon"
+              data-state={isMoreOpen ? "close" : "dots"}
+              className="mw-more-icon relative z-10 w-[26px] h-[26px] flex items-center justify-center gap-0.5"
               aria-hidden="true"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
+              <span className="mw-more-dot mw-more-dot-a w-1.5 h-1.5 rounded-full bg-current" />
+              <span className="mw-more-dot mw-more-dot-b w-1.5 h-1.5 rounded-full bg-current" />
+              <span className="mw-more-dot mw-more-dot-c w-1.5 h-1.5 rounded-full bg-current" />
+              <span className="mw-more-stroke mw-more-stroke-a" />
+              <span className="mw-more-stroke mw-more-stroke-b" />
             </span>
-            <span className="relative z-10 text-[11px] leading-tight">More</span>
+            <span className="relative z-10 text-[11px] leading-tight">{isMoreOpen ? "Close" : "More"}</span>
           </button>
         </div>
       </nav>
