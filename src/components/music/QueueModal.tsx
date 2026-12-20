@@ -29,6 +29,7 @@ import { MobileListRow } from './MobileListRow';
 import { CountPop } from './motion/CountPop';
 import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
+import { formatAgo } from '@/lib/relativeTime';
 
 /** The three bars beside NOW PLAYING. They move while a song plays, and stop while it is paused (PR-38). */
 function QueuePlayingIcon() {
@@ -303,21 +304,6 @@ function QueueModalContent({
   } = useSpotifyPlayerStore();
   const isFree = accountTier === 'free';
 
-  const formatRelativeTime = (isoString?: string) => {
-    if (!isoString) return '';
-    try {
-      const diffMs = Date.now() - new Date(isoString).getTime();
-      const diffMins = Math.floor(diffMs / 60000);
-      if (diffMins < 1) return 'Just now';
-      if (diffMins < 60) return `${diffMins}m ago`;
-      const diffHours = Math.floor(diffMins / 60);
-      if (diffHours < 24) return `${diffHours}h ago`;
-      const diffDays = Math.floor(diffHours / 24);
-      return `${diffDays}d ago`;
-    } catch {
-      return '';
-    }
-  };
 
   const ensureQueueInitialized = () => {
     if (queue.length === 0 && effectiveQueue.length > 0) {
@@ -617,7 +603,7 @@ function QueueModalContent({
                     <MobileListRow
                       key={`${track.id}-${item.played_at || idx}`}
                       title={track.name}
-                      subtitle={[artistNames(track), formatTime(track.duration_ms), formatRelativeTime(item.played_at)]
+                      subtitle={[artistNames(track), formatTime(track.duration_ms), formatAgo(item.played_at)]
                         .filter(Boolean)
                         .join(' · ')}
                       imageUrl={track.album?.images?.[0]?.url}
@@ -1076,7 +1062,7 @@ function QueueModalContent({
                         </span>
                         {item.played_at && (
                           <span className="font-pixel text-caption text-[var(--color-dark)] bg-[var(--color-light)] px-2 py-0.5 rounded-full shrink-0 font-medium">
-                            {formatRelativeTime(item.played_at)}
+                            {formatAgo(item.played_at)}
                           </span>
                         )}
                       </div>

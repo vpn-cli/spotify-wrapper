@@ -2683,7 +2683,7 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     expect(recent.length, '20 Recently Played rows').toBe(20);
     for (const [i, row] of recent.entries()) {
       expect(row.labels, `Recent row ${i + 1}: trailing icons`).toEqual(['Add to queue', 'Add to playlist']);
-      expect(row.line2, `Recent row ${i + 1}: line 2`).toMatch(/^Radiohead · \d+:\d{2} · (\d+[mhd] ago|Just now)$/);
+      expect(row.line2, `Recent row ${i + 1}: line 2`).toMatch(/^Radiohead · \d+:\d{2} · (\d+(m|h|d|w|mo|y) ago|Just now)$/);
       expect(row.hasNumber, `Recent row ${i + 1}: no row number`).toBe(false);
       expect(row.titleShare, `Recent row ${i + 1}: title width`).toBeGreaterThanOrEqual(0.5);
     }
