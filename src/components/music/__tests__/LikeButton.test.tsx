@@ -108,6 +108,20 @@ describe("LikeButton", () => {
     expect(star().classList.contains("mw-like-star-settle")).toBe(false);
   });
 
+  it("the settle runs on phones only: desktop stays as it was (rule 3)", () => {
+    const { readFileSync } = require("node:fs") as typeof import("node:fs");
+    const { join } = require("node:path") as typeof import("node:path");
+    const css = readFileSync(join(__dirname, "..", "..", "..", "app", "globals.css"), "utf8");
+    const rule = css.indexOf(".mw-like-star-settle { animation");
+    expect(rule, "the settle rule exists").toBeGreaterThan(-1);
+    const blocks: string[] = [];
+    for (const m of css.slice(0, rule).matchAll(/[{}]/g)) {
+      if (m[0] === "{") blocks.push(css.slice(css.lastIndexOf("\n", m.index) + 1, m.index).trim());
+      else blocks.pop();
+    }
+    expect(blocks, "the blocks around the settle rule").toContain("@media (max-width: 1023.98px)");
+  });
+
   it("un-saving under reduced motion: no settle", () => {
     const original = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
