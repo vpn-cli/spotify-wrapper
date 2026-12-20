@@ -64,14 +64,19 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       colTop: document.querySelector('.mw-content-column')?.scrollTop ?? 0,
     }));
     expect(scrollStateBefore.docOverflow).toBe(false);
+    // A wheel over the backdrop must not scroll the background. It runs before the drag: the drag
+    // ends in a click on the backdrop, which closes the sheet. A wheel after it only passed while
+    // the closing animation kept the lock on; in CI the animation was skipped and the page
+    // scrolled 300px (run 50560506514, 8c.4).
+    if (!testInfo.project.name.startsWith('iphone')) {
+      await page.mouse.move(195, 60);
+      await page.mouse.wheel(0, 300);
+    }
     // Touch/pointer drag inside the sheet's viewport backdrop must not scroll background or document
     await page.mouse.move(195, 160);
     await page.mouse.down();
     await page.mouse.move(195, 60, { steps: 6 });
     await page.mouse.up();
-    if (!testInfo.project.name.startsWith('iphone')) {
-      await page.mouse.wheel(0, 300);
-    }
     const scrollStateAfter = await page.evaluate(() => ({
       winY: window.scrollY,
       colTop: document.querySelector('.mw-content-column')?.scrollTop ?? 0,
