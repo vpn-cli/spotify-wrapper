@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import { useRecentlyPlayed } from "@/hooks/useSpotify";
 import { TrackList } from "../TrackList";
+import { SectionHeader } from "../SectionHeader";
 
 export interface RecentTabProps {
   playTrack: (uri: string, contextUri?: string, track?: any) => void;
@@ -30,7 +31,9 @@ export const RecentTab = React.memo(function RecentTab({
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className="flex justify-between items-center mb-2 shrink-0">
+      {/* Phones: a page title, as on Liked Songs. Desktop keeps its label (rule 3). */}
+      <SectionHeader title="Recently Played" className="lg:hidden" />
+      <div className="hidden lg:flex justify-between items-center mb-2 shrink-0">
         <span className="font-pixel text-caption font-bold uppercase tracking-wider text-[var(--color-dark)]">RECENTLY PLAYED</span>
       </div>
       {(() => {
