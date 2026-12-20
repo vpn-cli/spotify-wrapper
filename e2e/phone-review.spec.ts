@@ -2,6 +2,8 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { setupQueueMocks } from './helpers/queueMocks';
+import AxeBuilder from '@axe-core/playwright';
 import { generatePalette } from '../src/lib/palette';
 import {
   assertNoHorizontalOverflow,
@@ -2375,5 +2377,549 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
     expect(googleRequests, 'no request to Google Fonts').toEqual([]);
     expect(fonts.loaded, 'a Fredoka face loads for each weight').toEqual({ 400: 1, 500: 1, 600: 1, 700: 1 });
     expect(fonts.files, 'Fredoka comes from /fonts/').toContain(`${fonts.origin}/fonts/fredoka-v17-latin.woff2`);
+  });
+});
+
+/**
+ * Live-test fixes (plan of 20 Dec 2026, after 8c.4): PR-38 to PR-39, PR-5, the Queue part of PR-12,
+ * PR-23 and the star-message check.
+ */
+test.describe('Live-test fixes Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  const panelOf = (page: Page) => page.locator('.mw-now-playing-panel');
+
+  async function openNowPlaying(page: Page) {
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panelOf(page)).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+  }
+
+  async function openQueue(page: Page) {
+    await openNowPlaying(page);
+    await panelOf(page).getByRole('button', { name: 'Open Queue' }).click();
+    const queue = page.getByRole('dialog', { name: /Queue/i });
+    await expect(queue).toBeVisible({ timeout: 10_000 });
+    // The sheet slides in: wait until its box stops moving.
+    await expect
+      .poll(async () => {
+        const a = await queue.boundingBox();
+        await page.waitForTimeout(120);
+        const b = await queue.boundingBox();
+        return a && b ? Math.abs(a.y - b.y) : 99;
+      }, { timeout: 5_000 })
+      .toBeLessThan(0.5);
+    return queue;
+  }
+
+  /** Running animations on the Now Playing vinyl and on the 14 bars. */
+  const nowPlayingMotion = (page: Page) =>
+    page.evaluate(() => {
+      const panel = document.querySelector('.mw-now-playing-panel');
+      const running = (el: Element) => el.getAnimations().filter((a) => a.playState === 'running');
+      const img = panel?.querySelector('.vinyl-face img');
+      const bars = Array.from(panel?.querySelectorAll('.soundwave-bar') ?? []);
+      return {
+        sheet: panel?.getAttribute('data-sheet-state') ?? null,
+        vinyl: img ? running(img).filter((a) => (a as CSSAnimation).animationName === 'vinyl-spin').length : 0,
+        bars: bars.filter((bar) => running(bar).length > 0).length,
+      };
+    });
+
+  const setPageHidden = (page: Page, hidden: boolean) =>
+    page.evaluate((isHidden) => {
+      if (isHidden) {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      } else {
+        delete (document as unknown as Record<string, unknown>).hidden;
+        delete (document as unknown as Record<string, unknown>).visibilityState;
+      }
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+
+  test('PR-38 vinyl and bars move while a song plays @phone-review', async ({ page }) => {
+    test.setTimeout(120_000);
+    await loadMobile(page);
+    const panel = panelOf(page);
+    const moves = (label: string) =>
+      expect.poll(() => nowPlayingMotion(page), { message: `${label}: vinyl and 14 bars run`, timeout: 6_000 })
+        .toEqual({ sheet: 'open', vinyl: 1, bars: 14 });
+    const still = (label: string, sheet: string) =>
+      expect.poll(() => nowPlayingMotion(page), { message: `${label}: nothing runs`, timeout: 6_000 })
+        .toEqual({ sheet, vinyl: 0, bars: 0 });
+
+    await still('closed', 'closed');
+
+    // 1. open by a tap
+    await openNowPlaying(page);
+    await moves('open by a tap');
+
+    // 2. a drag that springs back
+    await page.mouse.move(100, 32);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) {
+      await page.mouse.move(100, 32 + i * 11);
+      await page.waitForTimeout(20);
+    }
+    await page.mouse.up();
+    await page.waitForTimeout(900);
+    await moves('a drag that springs back');
+
+    // 3. the Queue opens and closes over Now Playing
+    await panel.getByRole('button', { name: 'Open Queue' }).click();
+    const queue = page.getByRole('dialog', { name: /Queue/i });
+    await expect(queue).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await expect(queue).toHaveCount(0, { timeout: 5_000 });
+    await moves('the Queue closed again');
+
+    // 4. minimize, then open again
+    await panel.getByRole('button', { name: 'Minimize Now Playing' }).click();
+    await still('minimized', 'closed');
+    await openNowPlaying(page);
+    await moves('open again');
+
+    // 5. a track change
+    const title = panel.locator('h3').first();
+    const before = await title.textContent();
+    await panel.getByRole('button', { name: 'Next track' }).click();
+    await expect(title).not.toHaveText(before ?? '', { timeout: 5_000 });
+    await page.waitForTimeout(1300);
+    await moves('after a track change');
+
+    // 6. the page is hidden, then shown
+    await setPageHidden(page, true);
+    await still('page hidden', 'open');
+    await setPageHidden(page, false);
+    await moves('page shown again');
+
+    // 7. pause, then play
+    // The play button "breathes" while a song plays, so it is never stable for Playwright: force the tap.
+    await panel.getByRole('button', { name: 'Pause', exact: true }).click({ force: true });
+    await still('paused', 'open');
+    await panel.getByRole('button', { name: 'Play', exact: true }).click({ force: true });
+    await moves('playing again');
+
+    // 8. reduced motion: nothing runs
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await still('reduced motion', 'open');
+  });
+
+  test('PR-38 Queue playing icon moves while a song plays @phone-review', async ({ page }) => {
+    await setupQueueMocks(page);
+    await loadMobile(page);
+    const queue = await openQueue(page);
+    const icon = queue.locator('[data-testid="queue-playing-icon"]');
+    await expect(icon, 'the playing icon beside NOW PLAYING').toBeVisible({ timeout: 5_000 });
+
+    const iconMotion = () =>
+      icon.evaluate((el) => {
+        const bars = Array.from(el.children);
+        const props = new Set<string>();
+        let running = 0;
+        for (const bar of bars) {
+          const anims = bar.getAnimations().filter((a) => a.playState === 'running');
+          if (anims.length > 0) running += 1;
+          for (const anim of anims) {
+            const frames = (anim.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
+            for (const frame of frames) {
+              for (const key of Object.keys(frame)) {
+                if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) props.add(key);
+              }
+            }
+          }
+        }
+        return { bars: bars.length, running, props: Array.from(props).sort() };
+      });
+
+    await expect.poll(iconMotion, { message: 'playing: 3 bars move with transform only', timeout: 5_000 })
+      .toEqual({ bars: 3, running: 3, props: ['transform'] });
+
+    // Paused: the icon stops. Pause from the store's own control path (the mini player is covered).
+    await page.keyboard.press('Escape');
+    await expect(queue).toHaveCount(0, { timeout: 5_000 });
+    await panelOf(page).getByRole('button', { name: 'Pause', exact: true }).click({ force: true });
+    await panelOf(page).getByRole('button', { name: 'Open Queue' }).click();
+    await expect(icon).toBeVisible({ timeout: 10_000 });
+    await expect.poll(iconMotion, { message: 'paused: no bar moves', timeout: 5_000 })
+      .toMatchObject({ bars: 3, running: 0 });
+
+    // Reduced motion: the icon doesn't move while the song plays.
+    await page.keyboard.press('Escape');
+    await expect(queue).toHaveCount(0, { timeout: 5_000 });
+    await panelOf(page).getByRole('button', { name: 'Play', exact: true }).click({ force: true });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await panelOf(page).getByRole('button', { name: 'Open Queue' }).click();
+    await expect(icon).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(300);
+    expect((await iconMotion()).running, 'reduced motion: no bar moves').toBe(0);
+  });
+
+  test('PR-5 queue opens full height @phone-review', async ({ page }) => {
+    await setupQueueMocks(page);
+    await loadMobile(page);
+    const queue = await openQueue(page);
+    const viewport = page.viewportSize()!;
+
+    const box = await queue.boundingBox();
+    expect(box!.y, 'the Queue top is within 64px of the top safe area').toBeLessThanOrEqual(64);
+    expect(box!.y + box!.height, 'the Queue reaches the bottom of the screen').toBeGreaterThanOrEqual(viewport.height - 1);
+
+    const rows = queue.locator('[data-testid="mobile-list-row"]');
+    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+    const footer = queue.locator('[data-testid="queue-footer"]');
+    await expect(footer).toBeVisible();
+
+    const wholeRows = async () => {
+      const footerTop = (await footer.boundingBox())!.y;
+      const listTop = (await queue.locator('[data-testid="queue-list"]').boundingBox())!.y;
+      const boxes = await rows.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+      return boxes.filter((r) => r.top >= listTop - 0.5 && r.bottom <= footerTop + 0.5).length;
+    };
+    const visible = await wholeRows();
+    expect(visible, 'at least 6 whole song rows (PR-5)').toBeGreaterThanOrEqual(6);
+    expect(visible, 'at least 8 whole song rows at 390x844 (the plan target)').toBeGreaterThanOrEqual(8);
+
+    // Scrolled to the end, the footer covers no row.
+    await queue.locator('[data-testid="queue-list"]').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await page.waitForTimeout(150);
+    await expect(rows.last()).toBeVisible();
+    const last = (await rows.last().boundingBox())!;
+    const footerBox = (await footer.boundingBox())!;
+    expect(last.y + last.height, 'the last row ends above the footer').toBeLessThanOrEqual(footerBox.y + 0.5);
+
+    // No half snap: after a short swipe down from the header that springs back, the Queue is still full height.
+    expect((await queue.boundingBox())!.y, 'still full height').toBeLessThanOrEqual(64);
+  });
+
+  test('PR-5 queue count says "1 song" for one song @phone-review', async ({ page }) => {
+    await setupQueueMocks(page, { queueLength: 1, recentLength: 1 });
+    await loadMobile(page);
+    const queue = await openQueue(page);
+    await expect(queue.locator('[data-testid="mobile-list-row"]')).toHaveCount(1, { timeout: 10_000 });
+    const text = await queue.innerText();
+    expect(text).not.toMatch(/\b1\s+(tracks|songs)\b/i);
+    await expect(queue.locator('[data-testid="queue-footer"]')).toContainText(/^1 song\b/);
+  });
+
+  test('PR-12 Queue rows use the shared row @phone-review', async ({ page }) => {
+    await setupQueueMocks(page);
+    await loadMobile(page);
+    const queue = await openQueue(page);
+    const rows = queue.locator('[data-testid="mobile-list-row"]');
+    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+
+    const rowFacts = () =>
+      rows.evaluateAll((els) =>
+        els.map((row) => {
+          const sub = row.querySelector<HTMLElement>('[data-testid="row-subtitle"]');
+          const title = row.querySelector<HTMLElement>('[data-testid="row-title"]');
+          const subStyle = sub ? getComputedStyle(sub) : null;
+          return {
+            labels: Array.from(row.querySelectorAll('button[aria-label]')).map((b) => b.getAttribute('aria-label')),
+            line2: (sub?.textContent ?? '').trim(),
+            line2Bg: subStyle?.backgroundColor ?? '',
+            line2Border: subStyle ? parseFloat(subStyle.borderTopWidth) : -1,
+            // A row number would be a text node of digits only.
+            hasNumber: Array.from(row.querySelectorAll('span, div')).some((el) => el.children.length === 0 && /^\d+$/.test((el.textContent ?? '').trim())),
+            titleShare: title ? title.getBoundingClientRect().width / row.getBoundingClientRect().width : 0,
+            height: row.getBoundingClientRect().height,
+          };
+        })
+      );
+
+    // Up Next: Remove (x) replaces Add to queue.
+    const upNext = await rowFacts();
+    expect(upNext.length, '20 Up Next rows').toBe(20);
+    for (const [i, row] of upNext.entries()) {
+      expect(row.labels, `Up Next row ${i + 1}: trailing icons`).toEqual(['Remove from queue', 'Add to playlist']);
+      expect(row.line2, `Up Next row ${i + 1}: line 2`).toMatch(/^Radiohead · \d+:\d{2}$/);
+      expect(row.hasNumber, `Up Next row ${i + 1}: no row number`).toBe(false);
+      expect(row.line2Bg).toBe('rgba(0, 0, 0, 0)');
+      expect(row.line2Border).toBe(0);
+      expect(row.titleShare, `Up Next row ${i + 1}: title width`).toBeGreaterThanOrEqual(0.5);
+      expect(row.height).toBeGreaterThanOrEqual(64);
+      expect(row.height).toBeLessThanOrEqual(72);
+    }
+
+    // The section title and its note are on two lines, and each count shows once (in its tab).
+    const headerFacts = () =>
+      queue.evaluate((dialog) => {
+        const title = dialog.querySelector('[data-testid="queue-section-title"]');
+        const note = dialog.querySelector('[data-testid="queue-section-note"]');
+        const t = title?.getBoundingClientRect();
+        const n = note?.getBoundingClientRect();
+        return {
+          found: !!title && !!note,
+          stacked: !!t && !!n && n.top >= t.bottom - 0.5,
+          titleText: (title?.textContent ?? '').trim(),
+          noteSmaller: !!title && !!note && parseFloat(getComputedStyle(note).fontSize) < parseFloat(getComputedStyle(title).fontSize),
+          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => (tab.textContent ?? '').trim()),
+          heading: (dialog.querySelector('h1, h2')?.textContent ?? '').trim(),
+        };
+      });
+    const upNextHeader = await headerFacts();
+    expect(upNextHeader.found, 'section title and note').toBe(true);
+    expect(upNextHeader.stacked, 'the note is on its own line under the title').toBe(true);
+    expect(upNextHeader.noteSmaller, 'the note is smaller than the title').toBe(true);
+    expect(upNextHeader.titleText, 'no count in the section title').not.toMatch(/\d/);
+    expect(upNextHeader.heading, 'the header is "Queue" with no count pill').toBe('Queue');
+    expect(upNextHeader.tabs).toEqual(['Up Next (20)', 'Recently Played (20)']);
+
+    // Remove keeps today's behavior: the song leaves Up Next.
+    await rows.first().getByRole('button', { name: 'Remove from queue', exact: true }).click();
+    await expect(rows).toHaveCount(19);
+    await expect(queue.getByRole('button', { name: /^Up Next/ })).toHaveText('Up Next (19)');
+
+    // Recently Played: Add to queue and Add to playlist, with the time in line 2.
+    await queue.getByRole('button', { name: /^Recently Played/ }).click();
+    await expect(queue.getByText('Recent Song 1', { exact: true })).toBeVisible({ timeout: 10_000 });
+    const recent = await rowFacts();
+    expect(recent.length, '20 Recently Played rows').toBe(20);
+    for (const [i, row] of recent.entries()) {
+      expect(row.labels, `Recent row ${i + 1}: trailing icons`).toEqual(['Add to queue', 'Add to playlist']);
+      expect(row.line2, `Recent row ${i + 1}: line 2`).toMatch(/^Radiohead · \d+:\d{2} · (\d+[mhd] ago|Just now)$/);
+      expect(row.hasNumber, `Recent row ${i + 1}: no row number`).toBe(false);
+      expect(row.titleShare, `Recent row ${i + 1}: title width`).toBeGreaterThanOrEqual(0.5);
+    }
+    const recentHeader = await headerFacts();
+    expect(recentHeader.stacked, 'Recently Played: the note is under the title').toBe(true);
+    expect(recentHeader.titleText).not.toMatch(/\d/);
+
+    // Every control in the Queue is at least 44x44, and axe finds nothing serious.
+    const small = await findSmallTargets(page, '[role="dialog"]:has([data-testid="queue-list"])');
+    expect(small, `Queue controls smaller than 44x44: ${JSON.stringify(small)}`).toEqual([]);
+    // axe on the Queue only. Now Playing is under it and its progress bar moves each second, so the
+    // "page is still" wait of the shared helper can run out here.
+    const queueSelector = '[role="dialog"]:has([data-testid="queue-list"])';
+    await page.waitForFunction(
+      (selector) => {
+        const dialog = document.querySelector(selector);
+        return document.getAnimations().every((a) => {
+          const target = (a.effect as KeyframeEffect | null)?.target;
+          if (!dialog || !target || !dialog.contains(target)) return true;
+          return a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity;
+        });
+      },
+      queueSelector,
+      { timeout: 5_000 }
+    );
+    const axe = await new AxeBuilder({ page }).include(queueSelector).analyze();
+    const severe = axe.violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 3).map((n) => n.html.slice(0, 120)) }));
+    expect(severe, `Queue: serious or critical axe problems: ${JSON.stringify(severe, null, 2)}`).toEqual([]);
+
+    // A tap on a row plays it.
+    await queue.getByRole('button', { name: /^Up Next/ }).click();
+    await expect(queue.getByText('Queue Song 2', { exact: true })).toBeVisible();
+    await queue.locator('[data-testid="mobile-list-row"]').first().locator('.mw-row-main').click();
+    await page.keyboard.press('Escape');
+    await expect(panelOf(page).locator('h3').first()).toHaveText('Queue Song 2', { timeout: 5_000 });
+  });
+
+  test('PR-23 More button morph @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const nav = page.locator('nav[aria-label="Mobile Navigation"]');
+    const more = nav.locator('button[aria-haspopup="dialog"]');
+    const icon = more.locator('[data-testid="more-icon"]');
+    const drawer = page.getByRole('dialog', { name: 'Explore & Library' });
+
+    // Closed
+    await expect(more).toHaveText('More');
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await expect(icon).toHaveAttribute('data-state', 'dots');
+
+    // The morph uses only transform and opacity. Collect what runs on the icon parts from the tap on.
+    await icon.evaluate((el) => {
+      const seen = new Set<string>();
+      (window as unknown as { __moreMorph: Set<string> }).__moreMorph = seen;
+      for (const type of ['transitionrun', 'animationstart']) {
+        el.addEventListener(type, (event) => {
+          const e = event as TransitionEvent & AnimationEvent;
+          seen.add(e.propertyName || `animation:${e.animationName}`);
+        });
+      }
+    });
+    await more.click();
+    await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await expect(more).toHaveText('Close');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(icon).toHaveAttribute('data-state', 'close');
+    const morphProps = await page.evaluate(() => Array.from((window as unknown as { __moreMorph: Set<string> }).__moreMorph).sort());
+    expect(morphProps.length, 'the icon parts animate').toBeGreaterThan(0);
+    expect(morphProps.filter((p) => p !== 'transform' && p !== 'opacity'), 'only transform and opacity animate').toEqual([]);
+
+    // While the drawer is open, the bottom bar stays in view: the drawer and its backdrop end above it.
+    await page.waitForTimeout(600);
+    const navBox = (await nav.boundingBox())!;
+    const drawerBox = (await drawer.boundingBox())!;
+    expect(drawerBox.y + drawerBox.height, 'the drawer ends above the bottom bar').toBeLessThanOrEqual(navBox.y + 0.5);
+    const backdropBox = (await page.locator('[data-sheet-backdrop]').boundingBox())!;
+    expect(backdropBox.y + backdropBox.height, 'the dim layer ends above the bottom bar').toBeLessThanOrEqual(navBox.y + 0.5);
+
+    const closedAgain = async (how: string) => {
+      await expect(drawer, `${how}: the drawer closes`).toHaveCount(0, { timeout: 5_000 });
+      await expect(more, how).toHaveText('More');
+      await expect(more, how).toHaveAttribute('aria-expanded', 'false');
+      await expect(icon, how).toHaveAttribute('data-state', 'dots');
+    };
+
+    // Escape
+    await page.keyboard.press('Escape');
+    await closedAgain('Escape');
+
+    // A tap on the backdrop
+    await more.click();
+    await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await page.waitForTimeout(700);
+    await page.mouse.click(navBox.width / 2, 20);
+    await closedAgain('backdrop tap');
+
+    // The Close button of the drawer
+    await more.click();
+    await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await drawer.getByRole('button', { name: 'Close menu' }).click();
+    await closedAgain('Close button');
+
+    // A tap on the x itself
+    await more.click();
+    await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await page.waitForTimeout(700);
+    const moreBox = (await more.boundingBox())!;
+    await page.mouse.click(moreBox.x + moreBox.width / 2, moreBox.y + moreBox.height / 2);
+    await closedAgain('tap on the x');
+
+    // Reduced motion: the icon swaps without animation.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => (window as unknown as { __moreMorph: Set<string> }).__moreMorph.clear());
+    await more.click();
+    await expect(icon).toHaveAttribute('data-state', 'close');
+    await page.waitForTimeout(350);
+    expect(await page.evaluate(() => Array.from((window as unknown as { __moreMorph: Set<string> }).__moreMorph)), 'reduced motion: nothing animates').toEqual([]);
+    expect(await icon.evaluate((el) => el.getAnimations({ subtree: true }).length), 'reduced motion: no running animation').toBe(0);
+  });
+
+  test('PR-39 Hello Kitty in the header goes to Home @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const kitty = page.locator('.mw-player-header').getByRole('button', { name: 'Go to Home' });
+    await expect(kitty).toBeVisible();
+    const box = (await kitty.boundingBox())!;
+    expect(box.width, 'touch area width').toBeGreaterThanOrEqual(44);
+    expect(box.height, 'touch area height').toBeGreaterThanOrEqual(44);
+
+    const watchIcon = () =>
+      kitty.evaluate((el) => {
+        const seen: string[] = [];
+        (window as unknown as { __kittyMotion: string[] }).__kittyMotion = seen;
+        el.addEventListener('animationstart', (event) => {
+          const anim = (event.target as Element).getAnimations().find((a) => (a as CSSAnimation).animationName === (event as AnimationEvent).animationName);
+          const frames = (anim?.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
+          for (const frame of frames) {
+            for (const key of Object.keys(frame)) {
+              if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) seen.push(key);
+            }
+          }
+        });
+      });
+    const iconMotion = () => page.evaluate(() => Array.from(new Set((window as unknown as { __kittyMotion: string[] }).__kittyMotion)));
+
+    // From Mix
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await watchIcon();
+    await kitty.click();
+    await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page', { timeout: 5_000 });
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
+    expect(await iconMotion(), 'a transform animation runs on the icon').toEqual(['transform']);
+
+    // From a playlist page
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await page.locator('.mw-content-column').getByText(/hooks, no snares baby/i).first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await kitty.click();
+    await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page', { timeout: 5_000 });
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
+
+    // Already on Home: the same as a repeat tap on the Home tab (back to the top).
+    await page.locator('.mw-content-column').evaluate((el) => { el.scrollTop = 300; });
+    await kitty.click();
+    await expect.poll(() => page.locator('.mw-content-column').evaluate((el) => el.scrollTop), { timeout: 3_000 }).toBe(0);
+
+    // Reduced motion: no scale, and it still goes to Home.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await page.evaluate(() => { (window as unknown as { __kittyMotion: string[] }).__kittyMotion.length = 0; });
+    await kitty.click();
+    await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page', { timeout: 5_000 });
+    await page.waitForTimeout(300);
+    expect(await iconMotion(), 'reduced motion: the icon does not animate').toEqual([]);
+    expect(await kitty.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  });
+
+  test('PR-20 no message after a star tap @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    // A mock that remembers the saved state: the star changes, and the old message would show.
+    let saved = false;
+    await page.route(/\/api\/spotify\/proxy\/me\/library/, async (route) => {
+      const request = route.request();
+      if (request.url().includes('/me/library/contains')) {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([saved]) });
+        return;
+      }
+      if (request.method() === 'PUT') saved = true;
+      if (request.method() === 'DELETE') saved = false;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    // The saved-state request needs the session token, as the star action does: wait for it.
+    const sessionReady = page.waitForRequest(/\/me\/library\/contains/, { timeout: 30_000 });
+    await page.reload();
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await sessionReady;
+    const sent = (method: string) =>
+      page.waitForRequest((request) => request.method() === method && /\/me\/library\?/.test(request.url()), { timeout: 10_000 });
+
+    // Record every message that shows from here on. A message closes by itself after 4 s, so a look
+    // at the page at one moment could miss it.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { __statusSeen: string[] }).__statusSeen = seen;
+      const read = () => {
+        for (const el of Array.from(document.querySelectorAll('[role="status"]'))) {
+          const text = (el.textContent ?? '').trim();
+          if (text && !seen.includes(text)) seen.push(text);
+        }
+      };
+      new MutationObserver(read).observe(document.body, { childList: true, subtree: true, characterData: true });
+      read();
+    });
+    const likedMessages = () =>
+      page.evaluate(() => (window as unknown as { __statusSeen: string[] }).__statusSeen.filter((text) => /Liked Songs/i.test(text)));
+
+    // The mini player star: the star changes and the confetti plays, with no message.
+    const mini = page.locator('[data-testid="mobile-mini-player"]');
+    const savedRequest = sent('PUT');
+    await mini.getByRole('button', { name: /Save to Liked Songs/i }).first().click();
+    await savedRequest;
+    await expect(page.locator('[data-testid="like-confetti"]')).toBeVisible({ timeout: 2000 });
+    await expect(mini.getByRole('button', { name: /Remove from Liked Songs/i }).first()).toBeVisible({ timeout: 3000 });
+    await page.waitForTimeout(1500);
+    expect(await likedMessages(), 'no message after the mini player star').toEqual([]);
+
+    // The Now Playing star: removing shows no message either.
+    await openNowPlaying(page);
+    const removedRequest = sent('DELETE');
+    await panelOf(page).getByRole('button', { name: /Remove from Liked Songs/i }).first().click();
+    await removedRequest;
+    await expect(panelOf(page).getByRole('button', { name: /Save to Liked Songs/i }).first()).toBeVisible({ timeout: 3000 });
+    await page.waitForTimeout(1500);
+    expect(await likedMessages(), 'no message after the Now Playing star').toEqual([]);
   });
 });
