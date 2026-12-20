@@ -314,6 +314,12 @@ function QueueModalContent({
     return queue;
   };
 
+  // An add keeps the live queue on screen: copy it first, as Remove, Move and Shuffle do.
+  const handleAddToQueue = (track: any, contextUri?: string) => {
+    ensureQueueInitialized();
+    addToQueue(track, contextUri);
+  };
+
   const handlePlayQueueItem = (index: number) => {
     ensureQueueInitialized();
     if (playQueueItem) {
@@ -608,7 +614,7 @@ function QueueModalContent({
                         .join(' · ')}
                       imageUrl={track.album?.images?.[0]?.url}
                       onClick={() => onPlayTrack(track.uri, item.context?.uri, track)}
-                      onAddToQueue={isFree ? undefined : () => addToQueue(track, item.context?.uri)}
+                      onAddToQueue={isFree ? undefined : () => handleAddToQueue(track, item.context?.uri)}
                       onAddToPlaylist={addToPlaylistFor(track.uri)}
                       className="mw-list-row-cv"
                     />
@@ -1084,7 +1090,7 @@ function QueueModalContent({
                       {!isFree && (
                         <button
                           type="button"
-                          onClick={() => addToQueue(track, item.context?.uri)}
+                          onClick={() => handleAddToQueue(track, item.context?.uri)}
                           className="mw-btn min-h-[30px] px-3 py-1 rounded-full bg-white hover:bg-[var(--color-light)] border border-[var(--color-muted)] text-[var(--color-dark)] font-pixel text-meta font-bold shadow-2xs flex items-center gap-1"
                           title="Add to Up Next Queue"
                         >
