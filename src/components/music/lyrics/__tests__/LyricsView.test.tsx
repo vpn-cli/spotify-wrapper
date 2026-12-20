@@ -321,6 +321,34 @@ describe('Lyrics Modules & Extraction', () => {
       expect(wheelEvent.defaultPrevented).toBe(true);
     });
 
+    it('Back to now: hidden and inert until the user browses; fades without a slide under reduced motion', () => {
+      const trackId = 'synced-back-to-now-track';
+      setCachedLyrics(trackId, {
+        synced: attachEstimatedWordTimings([
+          { timeMs: 1000, text: 'Pill Line 1' },
+          { timeMs: 4000, text: 'Pill Line 2' },
+        ]),
+        plain: null,
+      });
+      render(
+        <LyricsView
+          trackId={trackId}
+          trackDisplay={mockTrackDisplay}
+          isPaused={false}
+          getPositionMs={() => 1000}
+          onSeek={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
+      const pill = screen.getByText(/Back to now/).closest('button')!.parentElement!;
+      // Not browsing: invisible, so it must not take focus or clicks either.
+      expect(pill.hasAttribute('inert')).toBe(true);
+      const classes = pill.className.split(/\s+/);
+      // Rule 5: transform and opacity only. Rule 6: under reduced motion it fades in place.
+      expect(classes.filter((c) => c.startsWith('transition'))).toEqual(['transition-[opacity,translate]']);
+      expect(classes).toContain('motion-reduce:translate-y-0');
+    });
+
     it('Escape closes AddLyricsModal without closing LyricsView behind it, then closes LyricsView', async () => {
       const trackId = 'escape-stack-track';
       setCachedLyrics(trackId, {
