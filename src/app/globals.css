@@ -813,3 +813,90 @@ html.custom-cursor-active * {
 }
 
 /* Responsive mobile & compact layout handled by MobileBottomNav + MobileMiniPlayer + NowPlayingPanel sheet */
+
+/* Live-test fixes (20 Dec 2026): the More morph, the Hello Kitty tap and the Queue playing icon.
+   Each one animates transform and opacity only, and stays still under reduced motion. */
+:root {
+  /* The CSS form of spring.snappy in src/lib/motion/presets.ts (visualDuration 0.22, bounce 0.12),
+     from motion's spring(0.22, 0.12). Settled to the eye after about 250 ms. */
+  --spring-snappy: 450ms linear(0, 0.1874, 0.4853, 0.7206, 0.8675, 0.9464, 0.9833, 0.9981, 1.0025, 1.0029, 1.0021, 1.0012, 1.0006, 1, 1);
+}
+
+/* More button: the three dots turn into a close mark while the More sheet is open (PR-23). */
+.mw-more-dot,
+.mw-more-stroke {
+  transition: transform var(--spring-snappy), opacity 110ms linear;
+}
+.mw-more-stroke {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 2.5px;
+  margin: -1.25px 0 0 -9px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0;
+}
+/* At rest each stroke lies on an outer dot, as long as the dot is wide. */
+.mw-more-stroke-a { transform: translateX(-8px) rotate(0deg) scaleX(0.34); }
+.mw-more-stroke-b { transform: translateX(8px) rotate(0deg) scaleX(0.34); }
+.mw-more-icon[data-state="close"] .mw-more-stroke-a { transform: translateX(0) rotate(45deg) scaleX(1); opacity: 1; }
+.mw-more-icon[data-state="close"] .mw-more-stroke-b { transform: translateX(0) rotate(-45deg) scaleX(1); opacity: 1; }
+.mw-more-icon[data-state="close"] .mw-more-dot { opacity: 0; }
+.mw-more-icon[data-state="close"] .mw-more-dot-a { transform: translateX(8px) scale(0.42); }
+.mw-more-icon[data-state="close"] .mw-more-dot-b { transform: scale(0.42); }
+.mw-more-icon[data-state="close"] .mw-more-dot-c { transform: translateX(-8px) scale(0.42); }
+
+/* Hello Kitty in the header: a tap scales the sticker up and back (PR-39). Two names, so a repeat tap starts again. */
+@keyframes mw-kitty-tap-a {
+  0% { transform: scale(1); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  24% { transform: scale(1.12); animation-timing-function: linear(0, 0.1874, 0.4853, 0.7206, 0.8675, 0.9464, 0.9833, 0.9981, 1.0025, 1.0029, 1.0021, 1.0012, 1.0006, 1, 1); }
+  100% { transform: scale(1); }
+}
+@keyframes mw-kitty-tap-b {
+  0% { transform: scale(1); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  24% { transform: scale(1.12); animation-timing-function: linear(0, 0.1874, 0.4853, 0.7206, 0.8675, 0.9464, 0.9833, 0.9981, 1.0025, 1.0029, 1.0021, 1.0012, 1.0006, 1, 1); }
+  100% { transform: scale(1); }
+}
+.mw-kitty-tap-a { animation: mw-kitty-tap-a 590ms both; }
+.mw-kitty-tap-b { animation: mw-kitty-tap-b 590ms both; }
+
+/* Queue: the three bars beside NOW PLAYING move while a song plays (PR-38). */
+.mw-playing-icon {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.mw-playing-icon > span {
+  width: 4px;
+  height: 100%;
+  border-radius: 9999px;
+  background: currentColor;
+  transform-origin: 50% 100%;
+}
+.mw-playing-icon > span:nth-child(1) { transform: scaleY(0.86); }
+.mw-playing-icon > span:nth-child(2) { transform: scaleY(0.43); }
+.mw-playing-icon > span:nth-child(3) { transform: scaleY(1); }
+@keyframes mw-playing-bar {
+  from { transform: scaleY(0.3); }
+  to { transform: scaleY(1); }
+}
+.mw-playing-icon[data-playing="true"] > span {
+  animation: mw-playing-bar 520ms ease-in-out infinite alternate;
+}
+.mw-playing-icon[data-playing="true"] > span:nth-child(2) { animation-delay: -340ms; animation-duration: 440ms; }
+.mw-playing-icon[data-playing="true"] > span:nth-child(3) { animation-delay: -170ms; animation-duration: 600ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-more-dot,
+  .mw-more-stroke {
+    transition: none;
+  }
+  .mw-kitty-tap-a,
+  .mw-kitty-tap-b,
+  .mw-playing-icon[data-playing="true"] > span {
+    animation: none;
+  }
+}
