@@ -46,9 +46,16 @@ function QueuePlayingIcon() {
   );
 }
 
+/** The fields of a queue song or a history item that the phone layout reads. */
+type QueueTrackLike = {
+  duration_ms?: number;
+  artists?: { name: string }[];
+  track?: QueueTrackLike;
+};
+
 /** "20 songs · 1 hr 3 min" for the footer. */
-function summarizeTracks(items: any[]): string {
-  const totalMs = items.reduce((acc: number, item: any) => {
+function summarizeTracks(items: QueueTrackLike[]): string {
+  const totalMs = items.reduce((acc: number, item) => {
     const d = item?.track?.duration_ms ?? item?.duration_ms ?? 0;
     return typeof d === 'number' && d > 0 ? acc + d : acc;
   }, 0);
@@ -57,8 +64,8 @@ function summarizeTracks(items: any[]): string {
   return duration ? `${count} · ${duration}` : count;
 }
 
-function artistNames(track: any): string {
-  return track?.artists?.map((a: any) => a.name).join(', ') || '';
+function artistNames(track: QueueTrackLike | null | undefined): string {
+  return track?.artists?.map((a) => a.name).join(', ') || '';
 }
 
 interface QueueModalProps {
@@ -560,7 +567,7 @@ function QueueModalContent({
                       No songs match &quot;{searchFilter}&quot;
                     </div>
                   ) : (
-                    filteredQueue.map(({ item, storeIndex }: { item: any; storeIndex: number }) => (
+                    filteredQueue.map(({ item, storeIndex }) => (
                       <MobileListRow
                         key={`${item.track?.id || item.track?.uri || 'queue'}-${storeIndex}`}
                         title={item.track?.name || 'Unknown Track'}
@@ -602,7 +609,7 @@ function QueueModalContent({
                   </p>
                 </div>
               ) : (
-                filteredRecent.map((item: any, idx: number) => {
+                filteredRecent.map((item, idx) => {
                   const track = item.track;
                   if (!track) return null;
                   return (
@@ -630,7 +637,7 @@ function QueueModalContent({
           className="shrink-0 pl-5 pr-2 border-t border-[var(--color-muted)] bg-white/70 flex items-center justify-between gap-2 font-pixel text-caption text-[var(--color-dark)]"
         >
           <div className="font-bold">
-            {summarizeTracks(isQueueTab ? filteredQueue.map((q: any) => q.item) : filteredRecent)}
+            {summarizeTracks(isQueueTab ? filteredQueue.map((q) => q.item) : filteredRecent)}
           </div>
           <button
             type="button"
