@@ -343,19 +343,10 @@ export function usePlaybackActions({
     sfx.select();
     const wasSaved = optionsRef.current.isSaved;
     try {
+      // No message here: the star's own state and the confetti are the feedback (Vipin, 20 Dec 2026).
       await mutationsRef.current.toggleSave.mutateAsync({
         trackId: currentTrack.id,
         isSaved: wasSaved,
-      });
-      const { useToastStore } = await import('@/store/toastStore');
-      useToastStore.getState().showToast({
-        message: wasSaved ? 'Removed from Liked Songs' : 'Saved to Liked Songs',
-        onUndo: async () => {
-          await mutationsRef.current.toggleSave.mutateAsync({
-            trackId: currentTrack.id,
-            isSaved: !wasSaved,
-          });
-        },
       });
     } catch {}
   }, []);
