@@ -6,6 +6,7 @@ import { ArtistCard } from './ArtistCard';
 import { AlbumCard } from './AlbumCard';
 import { PlaylistCard } from './PlaylistCard';
 import { MomentSticker } from './MomentSticker';
+import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 
 interface SearchResultsProps {
   query: string;
@@ -25,6 +26,8 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
   const { data, isLoading, isError, isPlaceholderData, hasNextPage, fetchNextPage, isFetchingNextPage } = useSearch(query);
   const isBusy = isPending || isPlaceholderData;
   const { data: libraryPlaylists = [] } = usePlaylists({ enabled: true });
+  // Phones: song rows carry both row icons, as every other song list does (PR-12). Desktop is unchanged (rule 3).
+  const isMobile = useIsBelowBreakpoint('lg');
 
   const trimmedQuery = query.trim();
   const normalizedQuery = trimmedQuery.toLowerCase();
@@ -108,7 +111,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
         <div className="flex flex-col gap-1">
           <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Tracks</h4>
           {tracks.map((t, idx) => (
-            <TrackRow key={`${t.id}-${idx}`} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddMemory={(track) => onAddMemory(track, 'track')} variant="compact" />
+            <TrackRow key={`${t.id}-${idx}`} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={isMobile ? onAddToPlaylist : undefined} onAddMemory={(track) => onAddMemory(track, 'track')} variant="compact" />
           ))}
         </div>
       )}
