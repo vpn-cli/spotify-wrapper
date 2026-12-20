@@ -384,7 +384,9 @@ export function ResponsiveSheetImpl({
             initialFocus={resolvedInitialFocus as DialogPopup.Props["initialFocus"]}
             finalFocus={finalFocus as DialogPopup.Props["finalFocus"]}
             aria-label={ariaLabel}
-            className={`relative w-full max-h-[88dvh] flex flex-col outline-none overflow-hidden rounded-2xl [transform:translateY(calc(12px*var(--nested-dialogs,0)))_scale(calc(1-0.04*var(--nested-dialogs,0)))] transition-[transform,opacity] duration-[280ms] ${SHEET_EASE} data-[ending-style]:duration-[200ms] data-[nested-dialog-open]:opacity-90 data-[starting-style]:opacity-0 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:scale-95 motion-reduce:transition-opacity motion-reduce:duration-[150ms] motion-reduce:ease-linear motion-reduce:data-[starting-style]:scale-100 motion-reduce:data-[ending-style]:scale-100 ${popupClassName}`}
+            // The zoom in and out uses the `scale` property (Tailwind 4's scale-95), so the transition
+            // list names `scale` as well as `transform`; without it the dialog only faded.
+            className={`relative w-full max-h-[88dvh] flex flex-col outline-none overflow-hidden rounded-2xl [transform:translateY(calc(12px*var(--nested-dialogs,0)))_scale(calc(1-0.04*var(--nested-dialogs,0)))] transition-[transform,scale,opacity] duration-[280ms] ${SHEET_EASE} data-[ending-style]:duration-[200ms] data-[nested-dialog-open]:opacity-90 data-[starting-style]:opacity-0 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:scale-95 motion-reduce:transition-opacity motion-reduce:duration-[150ms] motion-reduce:ease-linear motion-reduce:data-[starting-style]:scale-100 motion-reduce:data-[ending-style]:scale-100 ${popupClassName}`}
           >
             {/* Header */}
             <div className={`shrink-0 ${headerClassName}`}>
