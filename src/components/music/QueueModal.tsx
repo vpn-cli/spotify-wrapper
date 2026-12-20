@@ -449,10 +449,10 @@ function QueueModalContent({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`w-full font-pixel text-[length:var(--text-mobile-sm)] font-semibold leading-tight py-2 px-1 rounded-lg flex items-center justify-center text-center min-h-[44px] transition-[transform,background-color,color] duration-150 ${
+                    className={`w-full font-pixel text-[length:var(--text-mobile-sm)] font-semibold leading-tight py-2 px-1 rounded-lg flex items-center justify-center text-center min-h-[44px] transition-[transform,scale,background-color,color] duration-150 ${
                       isSelected
                         ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs'
-                        : 'text-[var(--color-dark)] active:scale-95'
+                        : 'text-[var(--color-dark)] active:scale-95 motion-reduce:active:scale-100'
                     }`}
                   >
                     {tab.label}
@@ -720,7 +720,7 @@ function QueueModalContent({
               <button
                 type="button"
                 onClick={handleShuffleQueue}
-                className="bg-white hover:bg-[var(--color-light)] border border-[var(--color-light)] text-[var(--color-dark)] hover:text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full transition-[transform,background-color,color,box-shadow] duration-150 ease-in-out flex items-center gap-1.5 font-bold shadow-2xs active:scale-95"
+                className="bg-white hover:bg-[var(--color-light)] border border-[var(--color-light)] text-[var(--color-dark)] hover:text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full transition-[transform,scale,background-color,color,box-shadow] duration-150 ease-in-out flex items-center gap-1.5 font-bold shadow-2xs active:scale-95 motion-reduce:active:scale-100"
                 title="Randomize upcoming tracks in queue"
               >
                 <ShuffleIcon size={12} /> Shuffle Queue
@@ -728,7 +728,7 @@ function QueueModalContent({
               <button
                 type="button"
                 onClick={() => clearQueue()}
-                className="bg-white hover:bg-[var(--color-light)] border border-[var(--color-light)] text-[var(--color-dark)] hover:text-[var(--color-vibrant)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full transition-[transform,background-color,color,box-shadow] duration-150 ease-in-out font-bold shadow-2xs active:scale-95"
+                className="bg-white hover:bg-[var(--color-light)] border border-[var(--color-light)] text-[var(--color-dark)] hover:text-[var(--color-vibrant)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full transition-[transform,scale,background-color,color,box-shadow] duration-150 ease-in-out font-bold shadow-2xs active:scale-95 motion-reduce:active:scale-100"
                 title="Remove all tracks from queue"
               >
                 Clear All

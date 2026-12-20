@@ -228,7 +228,7 @@ function MemoryEditorBody({
           type="button"
           onClick={handleSave}
           disabled={!note.trim()}
-          className="flex-1 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] py-2.5 rounded-xl font-pixel text-caption font-bold hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-[transform,background-color,color,box-shadow] duration-150 ease-in-out shadow-xs"
+          className="flex-1 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] py-2.5 rounded-xl font-pixel text-caption font-bold hover:scale-105 active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed transition-[transform,scale,background-color,color,box-shadow] duration-150 ease-in-out shadow-xs"
         >
           SAVE
         </button>
