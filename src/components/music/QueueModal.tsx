@@ -26,6 +26,7 @@ import {
 import { StickerIcon } from './StickerIcon';
 import { MomentSticker } from './MomentSticker';
 import { MobileListRow } from './MobileListRow';
+import { CountPop } from './motion/CountPop';
 import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
 
@@ -398,8 +399,8 @@ function QueueModalContent({
   if (isMobile) {
     const isQueueTab = activeTab === 'queue';
     const tabs = [
-      { id: 'queue' as const, label: `Up Next (${upcomingQueue.length})` },
-      { id: 'recent' as const, label: `Recently Played (${recentTracks.length})` },
+      { id: 'queue' as const, label: <span>Up Next <CountPop value={upcomingQueue.length} /></span> },
+      { id: 'recent' as const, label: <span>Recently Played <CountPop value={recentTracks.length} /></span> },
     ];
     const addToPlaylistFor = (uri?: string) =>
       showAddToPlaylistButton && uri

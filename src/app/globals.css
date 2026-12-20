@@ -825,6 +825,13 @@ html.custom-cursor-active * {
     to { opacity: 1; transform: scale(1); }
   }
   .mw-queue-icon-back { animation: mw-icon-back var(--motion-base) var(--ease-out) both; }
+  /* A tab count ("Up Next (4)") pops once when it changes (CountPop). */
+  @keyframes mw-count-pop {
+    0% { transform: scale(1); }
+    40% { transform: translateY(-1px) scale(1.2); }
+    100% { transform: scale(1); }
+  }
+  .mw-count-pop { animation: mw-count-pop 300ms var(--ease-out); }
 
   @keyframes soundwave-ripple {
     0% { transform: scaleY(0.3); }
@@ -895,7 +902,7 @@ html.custom-cursor-active * {
       animation-timing-function: linear !important;
     }
     .mw-like-star-spring, .mw-like-star-settle { animation: none !important; }
-    .mw-queue-tick, .mw-queue-icon-back { animation: none !important; }
+    .mw-queue-tick, .mw-queue-icon-back, .mw-count-pop { animation: none !important; }
     .mw-like-sparkle-1, .mw-like-sparkle-2, .mw-like-sparkle-3, .mw-like-sparkle-4, .mw-like-snoopy {
       display: none !important;
     }
