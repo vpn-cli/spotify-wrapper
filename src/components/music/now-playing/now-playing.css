@@ -418,6 +418,10 @@
     display: none !important;
     animation: none !important;
   }
+  /* PR-38: the record doesn't spin under reduced motion. */
+  .vinyl-spin-running {
+    animation: none !important;
+  }
   .vinyl-sticker-hop {
     display: none !important;
     animation: none !important;
