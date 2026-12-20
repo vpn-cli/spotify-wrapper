@@ -22,7 +22,10 @@ export const RecentTab = React.memo(function RecentTab({
   const { data: recentTracks = [], isLoading: isRecentLoading, isError: isRecentError, error: recentError } = useRecentlyPlayed({ enabled: true });
 
   const tracks = useMemo(() => {
-    return recentTracks.map((item: any) => item.track).filter(Boolean);
+    // Keep each play time with its song, so phone rows can show "3h ago" (the Home convention).
+    return recentTracks
+      .map((item: any) => (item.track && item.played_at ? { ...item.track, _playedAt: item.played_at } : item.track))
+      .filter(Boolean);
   }, [recentTracks]);
 
   return (

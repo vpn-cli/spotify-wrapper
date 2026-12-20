@@ -6,6 +6,8 @@ import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { useMobileTrackActionsStore } from '@/store/mobileTrackActionsStore';
 import { preloadResponsiveSheet } from '@/components/ui/ResponsiveSheet';
+import { formatAgo } from '@/lib/relativeTime';
+import { formatTime } from './playback/playbackHelpers';
 
 export interface TrackRowProps {
   index?: number;
@@ -44,10 +46,14 @@ export const TrackRow = React.memo(function TrackRow({
   const hasActions = Boolean(onAddToPlaylist || onRemoveFromPlaylist || (onAddToQueue && !isFree) || onAddMemory);
 
   if (isMobile) {
+    // A recently played song (_playedAt, as Home sets it) shows "Artist · 4:21 · 3h ago" (PR-12).
+    const subtitle = track?._playedAt
+      ? [artistNames, formatTime(track.duration_ms), formatAgo(track._playedAt)].filter(Boolean).join(' · ')
+      : artistNames;
     return (
       <MobileListRow
         title={track.name}
-        subtitle={artistNames}
+        subtitle={subtitle}
         imageUrl={hideCover ? undefined : imageUrl}
         hideCover={hideCover}
         imageShape="rounded"
