@@ -2828,12 +2828,33 @@ test.describe('Live-test fixes Phone Review Checks', () => {
         const seen: string[] = [];
         (window as unknown as { __kittyMotion: string[] }).__kittyMotion = seen;
         el.addEventListener('animationstart', (event) => {
-          const anim = (event.target as Element).getAnimations().find((a) => (a as CSSAnimation).animationName === (event as AnimationEvent).animationName);
+          const name = (event as AnimationEvent).animationName;
+          const anim = (event.target as Element).getAnimations().find((a) => (a as CSSAnimation).animationName === name);
           const frames = (anim?.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
           for (const frame of frames) {
             for (const key of Object.keys(frame)) {
               if (!['offset', 'computedOffset', 'easing', 'composite'].includes(key)) seen.push(key);
             }
+          }
+          if (frames.length) return;
+          // On a busy main thread this event can run after the short tap animation has ended, and
+          // getAnimations() no longer lists it (1 failure in 7 Docker runs). Read its @keyframes instead.
+          const walk = (rules: CSSRuleList) => {
+            for (const rule of Array.from(rules)) {
+              if (rule instanceof CSSKeyframesRule && rule.name === name) {
+                for (const frame of Array.from(rule.cssRules) as CSSKeyframeRule[]) {
+                  for (let i = 0; i < frame.style.length; i++) {
+                    // getKeyframes() reports these as easing and composite, which the check leaves out.
+                    if (!['animation-timing-function', 'animation-composition'].includes(frame.style[i])) seen.push(frame.style[i]);
+                  }
+                }
+              } else if ('cssRules' in rule) {
+                walk((rule as CSSGroupingRule).cssRules);
+              }
+            }
+          };
+          for (const sheet of Array.from(document.styleSheets)) {
+            try { walk(sheet.cssRules); } catch { /* a sheet from another origin */ }
           }
         });
       });
