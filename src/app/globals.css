@@ -815,7 +815,10 @@ html.custom-cursor-active * {
     60% { transform: scale(1.04); }
     100% { transform: scale(1); }
   }
-  .mw-like-star-settle { animation: mw-star-settle 240ms var(--ease-out); }
+  /* Phones only: desktop keeps its old un-save (rule 3). */
+  @media (max-width: 1023.98px) {
+    .mw-like-star-settle { animation: mw-star-settle 240ms var(--ease-out); }
+  }
   /* Add to queue: a tick pops in (260ms), and the queue icon fades back after 1.2s. */
   @keyframes mw-tick-pop {
     0% { opacity: 0; transform: scale(0.4); }

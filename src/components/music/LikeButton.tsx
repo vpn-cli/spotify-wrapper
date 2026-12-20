@@ -106,7 +106,7 @@ export const LikeButton = React.memo(function LikeButton({
             isAnimating && !reducedMotion
               ? "mw-like-star-spring"
               : isSettling && !reducedMotion
-                ? "mw-like-star-settle"
+                ? "mw-like-star-settle mw-like-un-saving"
                 : "mw-like-un-saving"
           }`}
         >
