@@ -15,6 +15,7 @@ import {
 } from "@/store/useMusicModalsStore";
 import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import {
   SheetLoadingContext,
   SheetLoadingShell,
@@ -123,6 +124,7 @@ function QueueModalSlot({
   const isQueueModalOpen = useMusicModalsStore((s) => s.isQueueModalOpen);
   const queueModalTab = useMusicModalsStore((s) => s.queueModalTab);
   const closeQueueModal = useMusicModalsStore((s) => s.closeQueueModal);
+  const isMobile = useIsBelowBreakpoint("lg");
   const [hasOpened, setHasOpened] = useState(isQueueModalOpen);
   const slotRef = useRef<SheetLoadingSlotState>({ wasShown: false, wasSettled: false });
 
@@ -159,9 +161,9 @@ function QueueModalSlot({
           <SheetLoadingShell
             open={isQueueModalOpen}
             onClose={closeQueueModal}
-            title="Playback Queue"
+            title={isMobile ? "Queue" : "Playback Queue"}
             closeButtonAriaLabel="Close queue modal"
-            halfHeight
+            fullHeight
             backdropClassName="bg-black/50 backdrop-blur-sm"
             popupClassName="bg-[var(--color-bg)] border-[3px] border-[var(--color-muted)] sm:rounded-3xl sm:max-w-4xl shadow-[0_24px_64px_rgba(255,79,154,0.35)]"
             headerClassName="px-4 sm:px-6 pt-2.5 sm:py-3 pb-3 border-b-2 border-[var(--color-muted)] bg-white/70 backdrop-blur-md"

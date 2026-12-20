@@ -25,8 +25,41 @@ import {
 } from './icons';
 import { StickerIcon } from './StickerIcon';
 import { MomentSticker } from './MomentSticker';
+import { MobileListRow } from './MobileListRow';
+import { formatCount } from '@/lib/plural';
+import { formatDuration } from '@/lib/duration';
 
-const QUEUE_SNAP_POINTS = [0.5, 1];
+/** The three bars beside NOW PLAYING. They move while a song plays, and stop while it is paused (PR-38). */
+function QueuePlayingIcon() {
+  const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
+  return (
+    <span
+      data-testid="queue-playing-icon"
+      data-playing={isPaused ? 'false' : 'true'}
+      className="mw-playing-icon text-[var(--color-dark)]"
+      aria-hidden="true"
+    >
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
+
+/** "20 songs · 1 hr 3 min" for the footer. */
+function summarizeTracks(items: any[]): string {
+  const totalMs = items.reduce((acc: number, item: any) => {
+    const d = item?.track?.duration_ms ?? item?.duration_ms ?? 0;
+    return typeof d === 'number' && d > 0 ? acc + d : acc;
+  }, 0);
+  const count = formatCount(items.length, 'song');
+  const duration = formatDuration(totalMs);
+  return duration ? `${count} · ${duration}` : count;
+}
+
+function artistNames(track: any): string {
+  return track?.artists?.map((a: any) => a.name).join(', ') || '';
+}
 
 interface QueueModalProps {
   isOpen: boolean;
@@ -49,16 +82,23 @@ export function QueueModal({
 }: QueueModalProps) {
   const [activeTab, setActiveTab] = useState<'queue' | 'recent'>(initialTab);
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const [searchFilter, setSearchFilter] = useState('');
+  // Phones: the search field opens from the icon in the header, so the list keeps the room.
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen);
     if (isOpen) {
       setActiveTab(initialTab);
+      setSearchFilter('');
+      setIsSearchOpen(false);
     }
   }
 
   const queue = useSpotifyPlayerStore((s) => s.queue);
   const queueIndex = useSpotifyPlayerStore((s) => s.queueIndex);
+  // Phones and tablets get the shared rows and the short header. The desktop Queue doesn't change (rule 3).
+  const isMobile = useIsBelowBreakpoint('lg');
 
   const { data: recentTracks = [], isLoading: isRecentLoading } = useRecentlyPlayed({
     enabled: isOpen,
@@ -94,7 +134,34 @@ export function QueueModal({
     return items;
   }, [isLiveQueue, effectiveQueue, queue, queueIndex]);
 
-  const renderHeader = ({ Title, Close }: ResponsiveSheetHeaderProps) => (
+  const renderHeader = ({ Title, Close }: ResponsiveSheetHeaderProps) => isMobile ? (
+    // Each count shows once, in its tab: the header has the name, Search and Close (PR-12).
+    <div className="flex items-center gap-2">
+      <Title className="flex-1 min-w-0 font-pixel text-title text-[var(--color-dark)] font-bold">Queue</Title>
+      <button
+        type="button"
+        aria-label="Search this list"
+        aria-expanded={isSearchOpen}
+        aria-controls="queue-search-row"
+        onClick={() => {
+          if (isSearchOpen) setSearchFilter('');
+          setIsSearchOpen(!isSearchOpen);
+        }}
+        className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center border border-[var(--color-muted)] shrink-0 transition-transform active:scale-95 ${
+          isSearchOpen ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)]' : 'bg-[var(--color-light)] text-[var(--color-dark)]'
+        }`}
+      >
+        <SearchIcon size={17} />
+      </button>
+      <Close
+        aria-label="Close queue modal"
+        title="Close"
+        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--color-light)] text-[var(--color-dark)] flex items-center justify-center border border-[var(--color-muted)] shrink-0 transition-transform active:scale-95"
+      >
+        <CloseIcon size={16} />
+      </Close>
+    </div>
+  ) : (
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <StickerIcon name="queueModal" size={40} className="object-contain shrink-0 hidden sm:block" />
@@ -127,17 +194,25 @@ export function QueueModal({
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
-      title="Playback Queue"
+      title={isMobile ? 'Queue' : 'Playback Queue'}
       renderHeader={renderHeader}
-      snapPoints={QUEUE_SNAP_POINTS}
+      fullHeight
       virtualKeyboard
       scrollableBody={false}
       backdropClassName="bg-black/50 backdrop-blur-sm"
-      popupClassName="bg-[var(--color-bg)] border-[3px] border-[var(--color-muted)] sm:rounded-3xl h-[calc(100dvh-1rem)] sm:h-auto sm:max-h-[82vh] sm:max-w-4xl shadow-[0_24px_64px_rgba(255,79,154,0.35)]"
-      headerClassName="px-4 sm:px-6 pt-2.5 sm:py-3 pb-3 border-b-2 border-[var(--color-muted)] bg-white/70 backdrop-blur-md"
+      popupClassName="bg-[var(--color-bg)] border-[3px] border-[var(--color-muted)] sm:rounded-3xl sm:h-auto sm:max-h-[82vh] sm:max-w-4xl shadow-[0_24px_64px_rgba(255,79,154,0.35)]"
+      headerClassName={
+        isMobile
+          ? 'px-4 pt-1 pb-1 border-b-2 border-[var(--color-muted)] bg-white/70 backdrop-blur-md'
+          : 'px-4 sm:px-6 pt-2.5 sm:py-3 pb-3 border-b-2 border-[var(--color-muted)] bg-white/70 backdrop-blur-md'
+      }
       bodyClassName="p-0"
     >
       <QueueModalContent
+        isMobile={isMobile}
+        searchFilter={searchFilter}
+        setSearchFilter={setSearchFilter}
+        isSearchOpen={isSearchOpen}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         upcomingQueue={upcomingQueue}
@@ -157,6 +232,10 @@ export function QueueModal({
 }
 
 interface QueueModalContentProps {
+  isMobile: boolean;
+  searchFilter: string;
+  setSearchFilter: (value: string) => void;
+  isSearchOpen: boolean;
   activeTab: 'queue' | 'recent';
   setActiveTab: (tab: 'queue' | 'recent') => void;
   upcomingQueue: { item: any; storeIndex: number }[];
@@ -173,6 +252,10 @@ interface QueueModalContentProps {
 }
 
 function QueueModalContent({
+  isMobile,
+  searchFilter,
+  setSearchFilter,
+  isSearchOpen,
   activeTab,
   setActiveTab,
   upcomingQueue,
@@ -187,7 +270,6 @@ function QueueModalContent({
   canAddToPlaylist,
   playQueueItem,
 }: QueueModalContentProps) {
-  const [searchFilter, setSearchFilter] = useState('');
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
@@ -306,6 +388,270 @@ function QueueModalContent({
     return name.includes(q) || artist.includes(q);
   });
 
+  if (isMobile) {
+    const isQueueTab = activeTab === 'queue';
+    const tabs = [
+      { id: 'queue' as const, label: `Up Next (${upcomingQueue.length})` },
+      { id: 'recent' as const, label: `Recently Played (${recentTracks.length})` },
+    ];
+    const addToPlaylistFor = (uri?: string) =>
+      showAddToPlaylistButton && uri
+        ? () =>
+            handleTriggerAddToPlaylist(
+              uri,
+              document.activeElement instanceof HTMLButtonElement ? document.activeElement : null
+            )
+        : undefined;
+    const sectionHeader = (title: string, note: string, actions?: React.ReactNode) => (
+      <div className="flex items-center justify-between gap-2 px-1 mb-[var(--mobile-section-header-gap)]">
+        <div className="min-w-0">
+          <div
+            data-testid="queue-section-title"
+            className="font-pixel text-caption font-bold uppercase tracking-wider text-[var(--color-dark)] leading-tight"
+          >
+            {title}
+          </div>
+          <div
+            data-testid="queue-section-note"
+            className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5"
+          >
+            {note}
+          </div>
+        </div>
+        {actions}
+      </div>
+    );
+    const actionButtonClass =
+      'min-h-[44px] px-3 rounded-full font-pixel text-caption font-bold text-[var(--color-dark)] flex items-center gap-1.5 transition-transform active:scale-95';
+
+    return (
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        {/* Tabs, in the segmented style of Listening Profile. */}
+        <div className="px-4 py-1.5 shrink-0 flex flex-col gap-1.5 border-b border-[var(--color-muted)]/40">
+          <div
+            role="group"
+            aria-label="Queue lists"
+            data-testid="queue-tabs"
+            className="grid grid-cols-2 gap-1 bg-[var(--color-light)] p-1 rounded-xl border border-[var(--color-muted)]/40"
+          >
+              {tabs.map((tab) => {
+                const isSelected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`w-full font-pixel text-[length:var(--text-mobile-sm)] font-semibold leading-tight py-2 px-1 rounded-lg flex items-center justify-center text-center min-h-[44px] transition-[transform,background-color,color] duration-150 ${
+                      isSelected
+                        ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs'
+                        : 'text-[var(--color-dark)] active:scale-95'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+          </div>
+          {isSearchOpen && (
+            <div id="queue-search-row" className="relative flex items-center pb-0.5">
+              <input
+                id="queue-search"
+                name="queue-search"
+                type="text"
+                autoFocus
+                value={searchFilter}
+                onChange={(e) => setSearchFilter(e.target.value)}
+                placeholder="Search songs or artists"
+                aria-label="Search songs or artists"
+                className="w-full min-h-[44px] bg-white border border-[var(--color-muted)] focus:border-[var(--color-vibrant)] rounded-full pl-9 pr-4 text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] outline-none font-pixel"
+              />
+              <SearchIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
+            </div>
+          )}
+        </div>
+
+        {/* The list. The footer is a separate row under it, so it never covers a song. */}
+        <div
+          data-testid="queue-list"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-auto custom-scrollbar px-4 pt-1.5 pb-3"
+        >
+          {isQueueTab ? (
+            <>
+              {currentTrack && (
+                <div className="bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-2xl p-2 flex items-center gap-3 mb-2.5">
+                  {currentTrack.album?.images?.[0]?.url && !brokenImages[currentTrack.album.images[0].url] ? (
+                    <img
+                      src={currentTrack.album.images[0].url}
+                      alt=""
+                      onError={() => setBrokenImages((prev) => ({ ...prev, [currentTrack.album.images[0].url]: true }))}
+                      className="w-13 h-13 rounded-xl object-cover border-2 border-white shrink-0"
+                    />
+                  ) : (
+                    <div className="w-13 h-13 rounded-xl bg-[var(--color-muted)] flex items-center justify-center text-white shrink-0">
+                      <MusicNoteIcon size={24} />
+                    </div>
+                  )}
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-pixel text-[11px] leading-[14px] py-px font-bold uppercase tracking-wider text-[var(--color-dark)] bg-white px-2 rounded-full">
+                        Now Playing
+                      </span>
+                      <QueuePlayingIcon />
+                    </div>
+                    <span className="font-pixel text-[length:var(--text-mobile-base)] font-semibold text-[var(--color-dark)] truncate leading-snug mt-0.5">
+                      {currentTrack.name}
+                    </span>
+                    <span className="font-pixel text-[length:var(--text-mobile-sm)] text-[var(--color-text-muted)] truncate leading-tight">
+                      {[artistNames(currentTrack), formatTime(currentTrack.duration_ms)].filter(Boolean).join(' · ')}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {isPlayerQueueLoading && effectiveQueue.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <MomentSticker
+                    moment="loading"
+                    size={64}
+                    className="mb-2"
+                    fallback={
+                      <div className="w-12 h-12 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-[var(--color-vibrant)] mb-2">
+                        <MusicNoteIcon size={22} />
+                      </div>
+                    }
+                  />
+                  <h3 className="font-pixel text-body font-bold text-[var(--color-dark)]">Loading Upcoming Tracks…</h3>
+                  <p className="font-pixel text-meta text-[var(--color-dark)] max-w-sm mt-1">Fetching live queue from Spotify</p>
+                </div>
+              ) : upcomingQueue.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <MomentSticker
+                    moment="queueEmpty"
+                    size={64}
+                    className="mb-2"
+                    fallback={
+                      <div className="w-16 h-16 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-[var(--color-vibrant)] mb-2">
+                        <FlowerIcon size={28} />
+                      </div>
+                    }
+                  />
+                  <h3 className="font-pixel text-body font-bold text-[var(--color-dark)]">Queue is Empty</h3>
+                  <p className="font-pixel text-caption text-[var(--color-dark)] max-w-sm mt-1">
+                    Play a playlist, album or mix, or tap Add to queue on any song.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {sectionHeader(
+                    'Up Next',
+                    'Tap a song to play it',
+                    <div className="flex items-center shrink-0 -my-2 -mr-2">
+                      <button type="button" onClick={handleShuffleQueue} aria-label="Shuffle the queue" className={actionButtonClass}>
+                        <ShuffleIcon size={14} /> Shuffle
+                      </button>
+                      <button type="button" onClick={() => clearQueue()} aria-label="Clear the queue" className={actionButtonClass}>
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                  {filteredQueue.length === 0 ? (
+                    <div className="py-12 text-center font-pixel text-body text-[var(--color-dark)]">
+                      No songs match &quot;{searchFilter}&quot;
+                    </div>
+                  ) : (
+                    filteredQueue.map(({ item, storeIndex }: { item: any; storeIndex: number }) => (
+                      <MobileListRow
+                        key={`${item.track?.id || item.track?.uri || 'queue'}-${storeIndex}`}
+                        title={item.track?.name || 'Unknown Track'}
+                        subtitle={[artistNames(item.track) || 'Unknown Artist', formatTime(item.track?.duration_ms)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        imageUrl={item.track?.album?.images?.[0]?.url}
+                        isActive={!isLiveQueue && storeIndex === queueIndex}
+                        onClick={() => handlePlayQueueItem(storeIndex)}
+                        onRemoveFromQueue={() => {
+                          ensureQueueInitialized();
+                          removeFromQueue(storeIndex);
+                        }}
+                        onAddToPlaylist={addToPlaylistFor(item.track?.uri)}
+                        className="mw-list-row-cv"
+                      />
+                    ))
+                  )}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {sectionHeader('Recent Sessions', 'History from your Spotify listening')}
+              {isRecentLoading ? (
+                <div className="py-20 text-center font-pixel text-body text-[var(--color-dark)]">
+                  Loading recently played songs…
+                </div>
+              ) : filteredRecent.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="w-16 h-16 rounded-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] mb-2">
+                    <ClockIcon size={28} />
+                  </div>
+                  <h3 className="font-pixel text-body font-bold text-[var(--color-dark)]">
+                    {searchFilter ? 'No Matches Found' : 'No History Yet'}
+                  </h3>
+                  <p className="font-pixel text-caption text-[var(--color-dark)] max-w-sm mt-1">
+                    {searchFilter ? `No history matches "${searchFilter}"` : 'Once you start listening, your recent songs show here, so you can play them again.'}
+                  </p>
+                </div>
+              ) : (
+                filteredRecent.map((item: any, idx: number) => {
+                  const track = item.track;
+                  if (!track) return null;
+                  return (
+                    <MobileListRow
+                      key={`${track.id}-${item.played_at || idx}`}
+                      title={track.name}
+                      subtitle={[artistNames(track), formatTime(track.duration_ms), formatRelativeTime(item.played_at)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      imageUrl={track.album?.images?.[0]?.url}
+                      onClick={() => onPlayTrack(track.uri, item.context?.uri, track)}
+                      onAddToQueue={isFree ? undefined : () => addToQueue(track, item.context?.uri)}
+                      onAddToPlaylist={addToPlaylistFor(track.uri)}
+                      className="mw-list-row-cv"
+                    />
+                  );
+                })
+              )}
+            </>
+          )}
+        </div>
+
+        <div
+          data-testid="queue-footer"
+          className="shrink-0 pl-5 pr-2 border-t border-[var(--color-muted)] bg-white/70 flex items-center justify-between gap-2 font-pixel text-caption text-[var(--color-dark)]"
+        >
+          <div className="font-bold">
+            {summarizeTracks(isQueueTab ? filteredQueue.map((q: any) => q.item) : filteredRecent)}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] px-3 font-pixel text-caption font-bold text-[var(--color-dark)] inline-flex items-center gap-1 transition-transform active:scale-95"
+          >
+            Back to Player <ChevronRightIcon size={12} />
+          </button>
+        </div>
+
+        {canAddToPlaylist && !onAddToPlaylist && (
+          <AddToPlaylistModal
+            trackUri={nestedAddTrackUri}
+            onClose={() => setNestedAddTrackUri(null)}
+            finalFocus={addReturnFocusRef}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
       {/* Toolbar & Tabs */}
@@ -410,11 +756,7 @@ function QueueModalContent({
                       <span className="font-pixel text-caption font-bold uppercase tracking-wider text-[var(--color-dark)] bg-white border border-[var(--color-light)] px-2.5 py-0.5 rounded-full shadow-2xs">
                         Now Playing
                       </span>
-                      <span className="flex gap-0.5 items-end h-3">
-                        <span className="w-1 h-3 bg-[var(--color-dark)] rounded-full animate-pulse" />
-                        <span className="w-1 h-1.5 bg-[var(--color-dark)] rounded-full animate-pulse delay-75" />
-                        <span className="w-1 h-3.5 bg-[var(--color-dark)] rounded-full animate-pulse delay-150" />
-                      </span>
+                      <QueuePlayingIcon />
                     </div>
                     <span className="font-pixel text-body font-bold text-[var(--color-dark)] truncate tracking-wide">
                       {currentTrack.name}

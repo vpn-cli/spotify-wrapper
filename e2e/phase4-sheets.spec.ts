@@ -165,12 +165,12 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
 
     // Open QueueModal from Now Playing
     await npPanel.getByRole('button', { name: 'Open Queue' }).click();
-    const queueDialog = page.getByRole('dialog', { name: /Playback Queue/i });
+    const queueDialog = page.getByRole('dialog', { name: /Queue/i });
     await expect(queueDialog).toBeVisible();
 
     // Switch to Recently Played and trigger nested AddToPlaylist
     await queueDialog.getByRole('button', { name: /Recently Played/i }).click();
-    await queueDialog.getByRole('button', { name: /Add .* to playlist/i }).first().click();
+    await queueDialog.getByRole('button', { name: /Add( .*)? to playlist/i }).first().click();
 
     const nestedAdd = page.getByRole('dialog', { name: 'ADD TO PLAYLIST' });
     await expect(nestedAdd).toBeVisible();
@@ -531,16 +531,16 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
 
     // 5. QueueModal & nested AddToPlaylistModal over Now Playing
     await npPanel.getByRole('button', { name: 'Open Queue' }).click();
-    const queueDialog = page.getByRole('dialog', { name: /Playback Queue/i });
+    const queueDialog = page.getByRole('dialog', { name: /Queue/i });
     await expect(queueDialog).toBeVisible();
     await expect.poll(() =>
       page.evaluate(() => Boolean(document.querySelector('.mw-now-playing-panel')?.closest('[inert]')))
     ).toBe(true);
-    await assertCleanAriaSnapshot('dialog "Playback Queue');
+    await assertCleanAriaSnapshot('dialog "Queue');
     await assertZeroBackgroundTabStops(queueDialog, 'QueueModal', 10);
 
     await queueDialog.getByRole('button', { name: /Recently Played/i }).click();
-    await queueDialog.getByRole('button', { name: /Add .* to playlist/i }).first().click();
+    await queueDialog.getByRole('button', { name: /Add( .*)? to playlist/i }).first().click();
     const nestedAddDialog = page.getByRole('dialog', { name: 'ADD TO PLAYLIST' });
     await expect(nestedAddDialog).toBeVisible();
     await expect.poll(() =>

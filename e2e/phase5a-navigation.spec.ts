@@ -237,7 +237,7 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     expect(await page.evaluate(() => window.history.length)).toBe(initialHistoryLength);
 
     await npPanel.getByRole('button', { name: 'Open Queue' }).click();
-    const queueDialog = page.getByRole('dialog', { name: /Playback Queue/i });
+    const queueDialog = page.getByRole('dialog', { name: /Queue/i });
     await expect(queueDialog).toBeVisible();
     expect(await page.evaluate(() => window.history.length)).toBe(initialHistoryLength);
 
@@ -302,7 +302,7 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
     await expect(npPanel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
 
     await npPanel.getByRole('button', { name: 'Open Queue' }).click();
-    const queueDialog = page.getByRole('dialog', { name: /Playback Queue/i });
+    const queueDialog = page.getByRole('dialog', { name: /Queue/i });
     await expect(queueDialog).toBeVisible();
 
     // Both watchers must have been created with active user gesture (ungrouped)

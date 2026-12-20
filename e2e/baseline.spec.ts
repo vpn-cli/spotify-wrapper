@@ -141,8 +141,10 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await expect(nowPlayingPanel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
 
     await nowPlayingPanel.getByRole('button', { name: 'Open Queue' }).click();
-    await expect(page.getByText('Playback Queue')).toBeVisible();
-    await expect(page.getByText('4 Tracks', { exact: true })).toBeVisible({ timeout: 10_000 });
+    // Live-test fixes (20 Dec 2026): the phone header is "Queue", and the count shows only in its tab.
+    const queueDialog = page.getByRole('dialog', { name: /Queue/i });
+    await expect(queueDialog).toBeVisible();
+    await expect(queueDialog.getByRole('button', { name: 'Up Next (4)', exact: true })).toBeVisible({ timeout: 10_000 });
     await waitForImages(page);
     await page.waitForTimeout(450);
 

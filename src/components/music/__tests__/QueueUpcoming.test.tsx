@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { QueueModal } from '../QueueModal';
 import { QueuePanel } from '../now-playing/QueuePanel';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
@@ -16,6 +16,23 @@ vi.mock('../StickerIcon', () => ({
   StickerIcon: () => <span data-testid="sticker-icon" />,
 }));
 
+/**
+ * The phone Queue (below 1024px) uses the shared rows since the live-test fixes of 20 Dec 2026.
+ * The tests below that check the numbered, draggable rows run at the desktop width, where those rows stay.
+ */
+function setViewport(kind: 'desktop' | 'phone') {
+  (window.matchMedia as unknown as ReturnType<typeof vi.fn>).mockImplementation((query: string) => ({
+    matches: kind === 'desktop' && /min-width/.test(query),
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+}
+
 const sampleTracks = [
   { id: 't0', uri: 'spotify:track:0', name: 'Song 0', artists: [{ name: 'Artist 0' }], duration_ms: 180000 },
   { id: 't1', uri: 'spotify:track:1', name: 'Song 1', artists: [{ name: 'Artist 1' }], duration_ms: 200000 },
@@ -27,6 +44,7 @@ const sampleTracks = [
 describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setViewport('desktop');
     useSpotifyPlayerStore.setState({
       queue: sampleTracks.map((t) => ({ track: t, contextUri: undefined })),
       queueIndex: 2,
@@ -110,7 +128,8 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
     it('a drag within the upcoming rows maps to the right store indexes (e.g. 3 to 4)', () => {
       const origMatchMedia = window.matchMedia;
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query.includes('min-width: 640px'),
+        // Desktop width: the draggable rows are the desktop layout (the phone Queue uses the shared rows).
+        matches: query.includes('min-width'),
         media: query,
         onchange: null,
         addListener: vi.fn(),
@@ -145,7 +164,8 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       }
     });
 
-    it('disables HTML5 draggable below sm and syncs initialTab on reopen', () => {
+    it('on a phone: rows have no HTML5 drag, and initialTab syncs on reopen', () => {
+      setViewport('phone');
       const onClose = vi.fn();
       const { rerender } = render(
         <QueueModal
@@ -157,11 +177,12 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       );
 
       const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-      expect(song3Row.getAttribute('draggable')).toBe('false');
+      expect(song3Row.getAttribute('data-testid')).toBe('mobile-list-row');
+      expect(song3Row.getAttribute('draggable')).toBeNull();
 
       // Switch to recent, close, and reopen with initialTab='queue'
       fireEvent.click(screen.getByRole('button', { name: /Recently Played/i }));
-      expect(screen.getByText(/Recent Sessions \(/i)).toBeTruthy();
+      expect(screen.getByText('Recent Sessions')).toBeTruthy();
 
       rerender(
         <QueueModal
@@ -180,7 +201,8 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         />
       );
 
-      expect(screen.getByText(/Up Next \(2 tracks\)/i)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Up Next (2)' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByText('Song 3')).toBeTruthy();
     });
 
     it('shuffle queue shuffles only upcoming tracks, keeping current track at index 2', () => {
@@ -251,6 +273,64 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         />
       );
       expect(screen.queryByText('Up Next (2)')).toBeNull();
+    });
+  });
+
+  describe('QueueModal on a phone (shared rows)', () => {
+    beforeEach(() => {
+      setViewport('phone');
+    });
+
+    it('header is "Queue", each count shows once (in its tab), and rows have no number', () => {
+      render(<QueueModal isOpen={true} onClose={vi.fn()} onPlayTrack={vi.fn()} onAddToPlaylist={vi.fn()} />);
+
+      expect(screen.getByRole('heading', { name: 'Queue' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Up Next (2)' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Recently Played (0)' })).toBeTruthy();
+      expect(screen.queryByText('2 Tracks')).toBeNull();
+      expect(screen.queryByText(/Up Next \(2 tracks\)/i)).toBeNull();
+      expect(screen.queryByText('1')).toBeNull();
+      expect(screen.queryByText('2')).toBeNull();
+
+      const rows = screen.getAllByTestId('mobile-list-row');
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        const labels = Array.from(row.querySelectorAll('button[aria-label]')).map((b) => b.getAttribute('aria-label'));
+        expect(labels).toEqual(['Remove from queue', 'Add to playlist']);
+      }
+      expect(rows[0].querySelector('[data-testid="row-subtitle"]')?.textContent).toBe('Artist 3 · 3:40');
+      expect(screen.getByText('2 songs · 7 min')).toBeTruthy();
+    });
+
+    it('a tap on displayed row 2 plays store index 4', () => {
+      const playMock = vi.fn();
+      render(<QueueModal isOpen={true} onClose={vi.fn()} onPlayTrack={vi.fn()} playQueueItem={playMock} />);
+
+      const rows = screen.getAllByTestId('mobile-list-row');
+      fireEvent.click(rows[1].querySelector('.mw-row-main')!);
+      expect(playMock).toHaveBeenCalledWith(4);
+    });
+
+    it('Remove on displayed row 1 removes store index 3', () => {
+      render(<QueueModal isOpen={true} onClose={vi.fn()} onPlayTrack={vi.fn()} />);
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Remove from queue' })[0]);
+
+      const state = useSpotifyPlayerStore.getState();
+      expect(state.queue.map((q) => q.track.id)).toEqual(['t0', 't1', 't2', 't4']);
+      expect(state.queueIndex).toBe(2);
+      expect(screen.getByRole('button', { name: 'Up Next (1)' })).toBeTruthy();
+      expect(screen.getByText('1 song · 4 min')).toBeTruthy();
+    });
+
+    it('the playing icon follows the paused state', () => {
+      useSpotifyPlayerStore.setState({ isPaused: false });
+      const { rerender } = render(<QueueModal isOpen={true} onClose={vi.fn()} onPlayTrack={vi.fn()} />);
+      expect(screen.getByTestId('queue-playing-icon').getAttribute('data-playing')).toBe('true');
+
+      useSpotifyPlayerStore.setState({ isPaused: true });
+      rerender(<QueueModal isOpen={true} onClose={vi.fn()} onPlayTrack={vi.fn()} />);
+      expect(screen.getByTestId('queue-playing-icon').getAttribute('data-playing')).toBe('false');
     });
   });
 
@@ -706,4 +786,8 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(screen.getByText('2 songs · 4 min')).toBeTruthy();
     });
   });
+});
+
+afterAll(() => {
+  setViewport('phone');
 });

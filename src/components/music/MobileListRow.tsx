@@ -22,6 +22,8 @@ export interface MobileListRowProps {
   onMoreClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   moreAriaLabel?: string;
   onAddToQueue?: () => void;
+  /** Up Next rows: the song is in the queue already, so a Remove (×) icon takes the place of Add to queue. */
+  onRemoveFromQueue?: () => void;
   onAddToPlaylist?: () => void;
   onLongPress?: () => void;
   trailingAction?: React.ReactNode;
@@ -46,6 +48,7 @@ export const MobileListRow = React.memo(function MobileListRow({
   onMoreClick,
   moreAriaLabel,
   onAddToQueue,
+  onRemoveFromQueue,
   onAddToPlaylist,
   onLongPress,
   trailingAction,
@@ -162,9 +165,22 @@ export const MobileListRow = React.memo(function MobileListRow({
         </div>
       )}
 
-      {(onAddToQueue || onAddToPlaylist) ? (
+      {(onAddToQueue || onRemoveFromQueue || onAddToPlaylist) ? (
         <>
-          {onAddToQueue && (
+          {onRemoveFromQueue && (
+            <button
+              type="button"
+              onClick={onRemoveFromQueue}
+              aria-label="Remove from queue"
+              title="Remove from queue"
+              className="relative z-10 w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-full text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+            >
+              <svg width={20} height={20} aria-hidden="true">
+                <use href="#mw-icon-close" />
+              </svg>
+            </button>
+          )}
+          {onAddToQueue && !onRemoveFromQueue && (
             <button
               type="button"
               onClick={onAddToQueue}
