@@ -751,11 +751,13 @@ async function runSingleScenario(browser, baseUrl, scenarioId) {
         const panel = page.locator('.mw-now-playing-panel');
         await panel.waitFor({ state: 'visible', timeout: 10_000 });
         await panel.getByRole('button', { name: 'Open Queue' }).click();
-        const queueTitle = page.getByText('Playback Queue');
-        await queueTitle.waitFor({ state: 'visible', timeout: 10_000 });
+        // The Close button, not the title: the phone title changed from "Playback Queue" to "Queue"
+        // (20 Dec 2026), and an A/B run must find the Queue in both builds.
+        const queueClose = page.getByRole('button', { name: 'Close queue modal' });
+        await queueClose.waitFor({ state: 'visible', timeout: 10_000 });
         await page.waitForTimeout(100);
-        await page.getByRole('button', { name: 'Close queue modal' }).click();
-        await queueTitle.waitFor({ state: 'hidden', timeout: 10_000 });
+        await queueClose.click();
+        await queueClose.waitFor({ state: 'hidden', timeout: 10_000 });
         await panel.getByRole('button', { name: 'Minimize Now Playing' }).click();
         await panel.waitFor({ state: 'hidden', timeout: 10_000 });
         await page.waitForTimeout(150);
