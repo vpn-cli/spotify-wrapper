@@ -45,12 +45,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # Playwright splits --shard=N/4 by test count in project order, so each job got one whole
+        # project (run 50562544469: iphone 519 s of tests, desktop 14 s). Rows by project instead,
+        # balanced on that run's times: about 261, 259, 288 and 154 s.
+        # Every project in playwright.config.ts must be in exactly one row.
+        include:
+          - shard: 1
+            args: --project=iphone --shard=1/2
+          - shard: 2
+            args: --project=iphone --shard=2/2
+          - shard: 3
+            args: --project=pixel
+          - shard: 4
+            args: --project=iphone-reduced --project=desktop
     steps:
       - uses: actions/checkout@v7
       # As in e2e/docker/container-run.sh: no install scripts from the root package (its prepare sets git hooks).
       - run: npm ci --ignore-scripts --no-audit --no-fund && npm rebuild
-      - run: npx playwright test --shard=${{ matrix.shard }}/4
+      - run: npx playwright test ${{ matrix.args }}
       - name: Upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
