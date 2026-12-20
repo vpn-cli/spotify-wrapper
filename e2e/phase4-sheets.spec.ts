@@ -1042,12 +1042,16 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
         expect.soft(rowHeld.background, `Row: the tint shows while held ${JSON.stringify(rowHeld)}`).not.toBe(rowHeld.restingBackground);
         // Rows and Back use tap recovery: with the click stopped, pointerup still runs the action.
         // So the press may already have opened the playlist, and the Back press may already have gone back.
+        // Wait for that move before tapping again: on a slow server the page is still changing, and a
+        // tap on "the first row" then lands on a song of the opened playlist.
         const back = page.getByRole('button', { name: /^Back to playlists$/i }).filter({ visible: true }).first();
-        if (!(await back.isVisible())) await rowMain.click();
+        const list = page.getByRole('textbox', { name: 'Filter playlists' });
+        const shows = (target: typeof back) => target.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false);
+        if (!(await shows(back)) && (await list.isVisible())) await rowMain.click();
         await expect(back).toBeVisible({ timeout: 5_000 });
         check('Back text button', await press(back), reduced);
-        if (await back.isVisible()) await back.click();
-        await expect(page.getByRole('textbox', { name: 'Filter playlists' })).toBeVisible({ timeout: 5_000 });
+        if (!(await shows(list))) await back.click();
+        await expect(list).toBeVisible({ timeout: 5_000 });
         await nav.getByRole('button', { name: 'Home', exact: true }).click();
         await page.waitForTimeout(500);
         check('Mini player', await press(page.locator('[data-testid="mobile-mini-player"] button').first()), reduced);
