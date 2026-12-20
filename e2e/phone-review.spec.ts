@@ -2929,4 +2929,180 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     await page.waitForTimeout(1500);
     expect(await likedMessages(), 'no message after the Now Playing star').toEqual([]);
   });
+
+  test('PR-21 sheets and menus slide in and out @phone-review', async ({ page }, testInfo) => {
+    test.setTimeout(150_000);
+    await loadMobile(page);
+
+    // Records, for every sheet (role="dialog"): its top edge on every frame, and every transition it
+    // starts (property, duration, start and end value). The transition record does not depend on the
+    // frame rate: WebKit in Docker draws only a few frames a second, too few to see a 400 ms slide.
+    type Run = { id: number; prop: string; duration: number; from: string; to: string };
+    type ProbeResult = { before: number[]; frames: Record<number, number>[]; runs: Run[] };
+    const startProbe = () =>
+      page.evaluate(() => {
+        type Probe = { stop: boolean; before: number[]; frames: Record<number, number>[]; runs: Run[] };
+        const w = window as unknown as { __sheetIds?: WeakMap<Element, number>; __sheetNext?: number; __sheetProbe?: Probe };
+        if (w.__sheetProbe) w.__sheetProbe.stop = true;
+        const ids = (w.__sheetIds ??= new WeakMap());
+        const idOf = (el: Element) => {
+          let id = ids.get(el);
+          if (!id) {
+            id = w.__sheetNext = (w.__sheetNext ?? 0) + 1;
+            ids.set(el, id);
+          }
+          return id;
+        };
+        const probe: Probe = { stop: false, before: [], frames: [], runs: [] };
+        probe.before = Array.from(document.querySelectorAll('[role="dialog"]')).map(idOf);
+        const onRun = (event: Event) => {
+          const target = event.target;
+          if (!(target instanceof Element) || target.getAttribute('role') !== 'dialog') return;
+          const prop = (event as TransitionEvent).propertyName;
+          const anim = target.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop);
+          const effect = anim?.effect as KeyframeEffect | null | undefined;
+          let from = '';
+          let to = '';
+          try {
+            const frames = effect?.getKeyframes() ?? [];
+            from = String(frames[0]?.[prop] ?? '');
+            to = String(frames[frames.length - 1]?.[prop] ?? '');
+          } catch {
+            // keyframes unreadable: from and to stay empty
+          }
+          probe.runs.push({ id: idOf(target), prop, duration: Number(effect?.getComputedTiming().duration ?? 0), from, to });
+        };
+        document.addEventListener('transitionrun', onRun, true);
+        const tick = () => {
+          const tops: Record<number, number> = {};
+          for (const el of Array.from(document.querySelectorAll('[role="dialog"]'))) tops[idOf(el)] = el.getBoundingClientRect().top;
+          probe.frames.push(tops);
+          if (probe.stop) document.removeEventListener('transitionrun', onRun, true);
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        w.__sheetProbe = probe;
+      });
+    const stopProbe = () =>
+      page.evaluate(() => {
+        const probe = (window as unknown as { __sheetProbe: { stop: boolean } & ProbeResult }).__sheetProbe;
+        probe.stop = true;
+        return { before: probe.before, frames: probe.frames, runs: probe.runs } as ProbeResult;
+      });
+    const sheetIsGone = (id: number) =>
+      page.evaluate((sheetId) => {
+        const w = window as unknown as { __sheetIds: WeakMap<Element, number> };
+        return !Array.from(document.querySelectorAll('[role="dialog"]')).some((el) => w.__sheetIds.get(el) === sheetId);
+      }, id);
+
+    /** Frames where the sheet is between its settled place and its farthest place: the slide itself. */
+    const slide = (frames: Record<number, number>[], id: number, settledAt: 'first' | 'last') => {
+      const tops = frames.map((f) => f[id]).filter((v): v is number => v !== undefined);
+      if (tops.length === 0) return { frames: 0, settled: 0, far: 0, between: 0 };
+      const settled = settledAt === 'last' ? tops[tops.length - 1] : tops[0];
+      const far = Math.max(...tops);
+      return { frames: tops.length, settled, far, between: tops.filter((v) => v > settled + 2 && v < far - 2).length };
+    };
+    /** The slide: a translate or transform transition on the sheet, at least `min` ms, that changes its value. */
+    const slideRuns = (runs: Run[], id: number, min: number) =>
+      runs.filter((r) => r.id === id && (r.prop === 'translate' || r.prop === 'transform') && r.duration >= min && r.from !== r.to);
+
+    const measure = async (label: string, open: () => Promise<void>, reduced: boolean) => {
+      await startProbe();
+      await open();
+      await page.waitForTimeout(900);
+      const opened = await stopProbe();
+      const ids = Object.keys(opened.frames[opened.frames.length - 1] ?? {}).map(Number).filter((id) => !opened.before.includes(id));
+      expect(ids.length, `${label}: a sheet opened`).toBeGreaterThan(0);
+      const id = Math.max(...ids);
+      const enter = slide(opened.frames, id, 'last');
+
+      await startProbe();
+      await page.keyboard.press('Escape');
+      await expect.poll(() => sheetIsGone(id), { timeout: 5_000, message: `${label}: the sheet closes` }).toBe(true);
+      await page.waitForTimeout(100);
+      const closed = await stopProbe();
+      const exit = slide(closed.frames, id, 'first');
+
+      const runs = [...opened.runs, ...closed.runs].filter((r) => r.id === id);
+      const props = [...new Set(runs.map((r) => r.prop))].sort();
+      if (reduced) {
+        // Under reduced motion the sheet does not move: it only fades.
+        expect.soft(props.filter((p) => p !== 'opacity'), `${label} (reduced motion): only opacity changes`).toEqual([]);
+        expect.soft(enter.far - enter.settled, `${label} (reduced motion): the sheet does not move in`).toBeLessThanOrEqual(2);
+        expect.soft(exit.far - exit.settled, `${label} (reduced motion): the sheet does not move out`).toBeLessThanOrEqual(2);
+      } else {
+        // `translate` is the CSS individual transform property (Tailwind's translate-y-* utilities).
+        expect.soft(props.filter((p) => !['transform', 'translate', 'opacity'].includes(p)), `${label}: only transform and opacity change`).toEqual([]);
+        if (testInfo.project.name === 'pixel') {
+          // Chromium starts a transition at the next frame, so the whole slide must run and show as frames.
+          expect.soft(slideRuns(opened.runs, id, 300).length, `${label}: the sheet slides in ${JSON.stringify(opened.runs.filter((r) => r.id === id))}`).toBeGreaterThan(0);
+          expect.soft(slideRuns(closed.runs, id, 200).length, `${label}: the sheet slides out ${JSON.stringify(closed.runs.filter((r) => r.id === id))}`).toBeGreaterThan(0);
+          expect.soft(enter.between, `${label}: frames of the slide in ${JSON.stringify(enter)}`).toBeGreaterThanOrEqual(3);
+          expect.soft(exit.between, `${label}: frames of the slide out ${JSON.stringify(exit)}`).toBeGreaterThanOrEqual(3);
+        } else {
+          // WebKit times a transition from the style change, so main-thread work right after it (slow
+          // here: no GPU, dev server) can use up the slide before a frame is drawn. The check is that the
+          // slide starts at all; before the fix no translate or transform transition started.
+          const started = (rs: Run[]) => rs.filter((r) => r.id === id && (r.prop === 'translate' || r.prop === 'transform')).length;
+          expect.soft(started(opened.runs), `${label}: a slide in starts ${JSON.stringify(opened.runs.filter((r) => r.id === id))}`).toBeGreaterThan(0);
+          expect.soft(started(closed.runs), `${label}: a slide out starts ${JSON.stringify(closed.runs.filter((r) => r.id === id))}`).toBeGreaterThan(0);
+        }
+      }
+      await page.waitForTimeout(300);
+    };
+
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const col = page.locator('.mw-content-column');
+    const sheets: { label: string; open: () => Promise<void>; before?: () => Promise<void>; after?: () => Promise<void> }[] = [
+      {
+        label: 'More',
+        open: () => nav.getByRole('button', { name: 'More', exact: true }).click(),
+      },
+      {
+        label: 'Queue',
+        before: () => openNowPlaying(page),
+        open: () => panelOf(page).getByRole('button', { name: 'Open Queue' }).click(),
+        after: async () => {
+          await panelOf(page).getByRole('button', { name: 'Minimize Now Playing' }).click();
+          await expect(panelOf(page)).toHaveAttribute('data-sheet-state', 'closed', { timeout: 10_000 });
+          await page.waitForTimeout(300);
+        },
+      },
+      {
+        // The + menu of the first song row on the screen (Home's Recently Played, or the playlist page).
+        label: '+ menu',
+        open: () => col.getByRole('button', { name: 'Add to playlist', exact: true }).first().click(),
+      },
+      {
+        label: 'Playlist menu',
+        before: async () => {
+          if (await col.getByRole('button', { name: 'Playlist actions' }).count()) return;
+          await col.getByRole('button', { name: /My Playlist #37/ }).first().click();
+          await expect(col.getByRole('button', { name: 'Playlist actions' })).toBeVisible({ timeout: 10_000 });
+          await page.waitForTimeout(600);
+        },
+        open: () => col.getByRole('button', { name: 'Playlist actions' }).first().click(),
+      },
+    ];
+
+    for (const reduced of [false, true]) {
+      if (reduced) {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.waitForTimeout(300);
+      }
+      for (const sheet of sheets) {
+        await sheet.before?.();
+        if (!reduced) {
+          // Warm-up: the first open can come from the loading shell; measure the real sheet.
+          await sheet.open();
+          await page.waitForTimeout(900);
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(700);
+        }
+        await measure(sheet.label, sheet.open, reduced);
+        await sheet.after?.();
+      }
+    }
+  });
 });
