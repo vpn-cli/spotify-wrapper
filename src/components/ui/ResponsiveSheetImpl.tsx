@@ -229,7 +229,17 @@ export function ResponsiveSheetImpl({
             initialFocus={resolvedInitialFocus}
             finalFocus={finalFocus}
             aria-label={ariaLabel}
-            style={hasBottomInset ? { paddingBottom: 0 } : undefined}
+            // With a bottom inset the sheet's top edge stays where it is without one (90dvh from the
+            // screen bottom): the sheet gets shorter by the inset and its content scrolls. So the dim
+            // strip above it stays tall enough to tap, also on short screens.
+            style={
+              hasBottomInset
+                ? {
+                    paddingBottom: 0,
+                    ...(hasSnapPoints || fullHeight ? {} : { maxHeight: `calc(90dvh - ${bottomInsetPx}px)` }),
+                  }
+                : undefined
+            }
             className={`group/drawer-popup relative w-full flex flex-col outline-none overflow-hidden rounded-t-3xl ${
               hasSnapPoints
                 ? "max-h-[calc(100dvh-1rem)] min-h-0 overflow-visible [padding-bottom:max(0px,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))] [transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))_scale(calc(1-0.04*var(--nested-drawers,0)))] data-[starting-style]:[padding-bottom:0px] data-[ending-style]:[padding-bottom:0px]"

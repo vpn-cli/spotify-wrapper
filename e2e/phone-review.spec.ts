@@ -2762,6 +2762,13 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     expect(drawerBox.y + drawerBox.height, 'the drawer ends above the bottom bar').toBeLessThanOrEqual(navBox.y + 0.5);
     const backdropBox = (await page.locator('[data-sheet-backdrop]').boundingBox())!;
     expect(backdropBox.y + backdropBox.height, 'the dim layer ends above the bottom bar').toBeLessThanOrEqual(navBox.y + 0.5);
+    // The dim strip above the drawer stays tall enough to tap (a 20px strip came from a first build).
+    expect(drawerBox.y, 'the dim strip above the drawer is at least 44px tall').toBeGreaterThanOrEqual(44);
+    // The last item of the drawer can be reached: Logout is whole and above the bottom bar.
+    const logout = drawer.getByRole('button', { name: 'Logout' });
+    await logout.scrollIntoViewIfNeeded();
+    const logoutBox = (await logout.boundingBox())!;
+    expect(logoutBox.y + logoutBox.height, 'Logout is above the bottom bar').toBeLessThanOrEqual(navBox.y + 0.5);
 
     const closedAgain = async (how: string) => {
       await expect(drawer, `${how}: the drawer closes`).toHaveCount(0, { timeout: 5_000 });
