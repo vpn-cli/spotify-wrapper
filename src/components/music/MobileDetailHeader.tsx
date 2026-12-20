@@ -90,7 +90,7 @@ export function MobileDetailHeader({
           ref={backButtonRef}
           type="button"
           onClick={handleBackClick}
-          className="-my-0.5 text-[length:var(--text-mobile-label)] text-[var(--color-dark)] cursor-pointer font-pixel font-medium flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1 transition-[scale] duration-(--motion-fast) ease-(--ease-out) active:scale-[0.96]"
+          className="-my-0.5 text-[length:var(--text-mobile-label)] text-[var(--color-dark)] cursor-pointer font-pixel font-medium flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1 transition-[scale] duration-(--motion-fast) ease-(--ease-out) scale-100 active:scale-[0.96]"
           aria-label={backAriaLabel ?? backLabel}
         >
           <ChevronLeftIcon size={18} />
@@ -192,7 +192,7 @@ export function MobileDetailHeader({
                 onClick={onToggleSave}
                 aria-label={isSaved ? 'Remove from library' : 'Save to library'}
                 aria-pressed={!!isSaved}
-                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center shadow-xs active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center shadow-xs scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 ${
                   isSaved ? 'text-[var(--color-vibrant)]' : 'text-[var(--color-dark)]'
                 }`}
               >
@@ -205,7 +205,7 @@ export function MobileDetailHeader({
                 onPointerDown={onMorePointerDown}
                 onClick={onMore}
                 aria-label={moreAriaLabel}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <circle cx="5" cy="12" r="1.75" />
@@ -223,7 +223,7 @@ export function MobileDetailHeader({
                 onClick={onShuffle}
                 disabled={shuffleDisabled}
                 aria-label="Shuffle"
-                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-50"
+                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-50"
               >
                 <ShuffleIcon size={22} />
               </button>
@@ -234,7 +234,7 @@ export function MobileDetailHeader({
                 onClick={onPlay}
                 disabled={playDisabled}
                 aria-label={playAriaLabel}
-                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-md active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-50"
+                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-md scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-50"
               >
                 <PlayIcon size={22} className="ml-0.5" />
               </button>

@@ -163,7 +163,10 @@ html {
   }
 }
 @media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
+  /* Rest at scale 1, not none: a change between no transform and a transform makes Chromium lay out
+     the page again, twice per tap. A change from 1 to 0.98 doesn't. */
   .mw-row {
+    scale: 1;
     transition: background-color var(--motion-fast) var(--ease-out),
                 border-color var(--motion-fast) var(--ease-out),
                 scale var(--motion-fast) var(--ease-out);

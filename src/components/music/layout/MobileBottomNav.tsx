@@ -278,7 +278,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   onNavigate(item.id);
                 }}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-[color,background-color,scale] active:scale-[0.96] ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
                   isActive
                     ? "text-[var(--color-dark)] font-semibold"
                     : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60 active:bg-[var(--color-light)]/60"
@@ -312,7 +312,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             }}
             aria-expanded={isMoreOpen}
             aria-haspopup="dialog"
-            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-[color,background-color,scale] active:scale-[0.96] ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
               highlightedKey === "more"
                 ? "text-[var(--color-dark)] font-semibold"
                 : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60 active:bg-[var(--color-light)]/60"
