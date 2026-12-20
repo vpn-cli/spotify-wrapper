@@ -128,7 +128,10 @@ test.describe('Phase 3: Now Playing Sheet', () => {
 
     const panel = page.locator('.mw-now-playing-panel');
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
-    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+    // Only a precondition here. In the first page of a new WebKit browser, the first open took
+    // 3.5-4.5 s in Docker (paints of 1.7-3.1 s at 3x scale with no GPU), and over 5 s with a
+    // second browser running (pre-push hook, 2 workers). This test runs first in the hook.
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
 
     await page.evaluate(() => {
       const w = window as unknown as { nativeDrags: number };
