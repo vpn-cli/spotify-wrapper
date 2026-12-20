@@ -420,7 +420,7 @@ function QueueModalContent({
           </div>
           <div
             data-testid="queue-section-note"
-            className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5"
+            className="font-pixel text-[length:var(--text-mobile-xs)] text-[var(--color-text-muted)] leading-tight mt-0.5"
           >
             {note}
           </div>
@@ -501,7 +501,7 @@ function QueueModalContent({
                   )}
                   <div className="flex flex-col min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-pixel text-[11px] leading-[14px] py-px font-bold uppercase tracking-wider text-[var(--color-dark)] bg-white px-2 rounded-full">
+                      <span className="font-pixel text-[length:var(--text-mobile-xs)] leading-[14px] py-px font-bold uppercase tracking-wider text-[var(--color-dark)] bg-white px-2 rounded-full">
                         Now Playing
                       </span>
                       <QueuePlayingIcon />
