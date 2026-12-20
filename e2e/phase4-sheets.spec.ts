@@ -372,6 +372,8 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     // Queue search fontSize >= 16px
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     await page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Open Queue' }).click();
+    // On phones the Queue search field opens from the Search button in the header (PR-5, 20 Dec 2026).
+    await page.getByRole('button', { name: 'Search this list' }).click();
     const queueSearchFont = await page.locator('#queue-search').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(queueSearchFont).toBeGreaterThanOrEqual(16);
     expect((await textFieldsUnder16()).under16).toEqual([]);
