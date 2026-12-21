@@ -3982,6 +3982,10 @@ test.describe('Phase 8c.5 Phone Review Checks', () => {
  * not drawn: the cover is a sticker and the title stands on the page. The hover shadow filled the
  * whole box, so a shadowed rectangle showed around the sticker and its title. The lift also stayed
  * after a press, because the button keeps the focus and the lift was on :focus-within.
+ *
+ * Wide windows (Vipin, 22 Dec 2026): "the shadow should be below the card and not below the
+ * rectangular component". He typed "yes" to the sticker look on the wide window, with changed 1440
+ * lines in PR-41 and PR-42. So the card box is not drawn at any width.
  */
 test.describe('Round 3 Checks', () => {
   test('PR-41 Home card hover: the sticker lifts, no box shows, no lift stays @phone-review', async ({ page }, testInfo) => {
@@ -4042,7 +4046,7 @@ test.describe('Round 3 Checks', () => {
     await focusWithKeyboard(card);
     await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '390: keyboard focus lifts the sticker');
 
-    // Desktop: the card is the sticker (white paper), so the card lifts with its shadow.
+    // Wide window: the same sticker. The card box is not drawn, so the box does not lift and has no shadow.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await waitForHydration(page);
@@ -4051,13 +4055,13 @@ test.describe('Round 3 Checks', () => {
     card = page.locator('.mw-sticker-card').first();
     await settled(card, rest, '1440: at rest');
     await card.hover();
-    await settled(card, { cardLift: -3, coverLift: 0, boxShadowShows: true }, '1440: hover lifts the card with its shadow');
+    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '1440: hover lifts the sticker only, with no box');
     await page.mouse.move(700, 880);
     await settled(card, rest, '1440: back at rest after the mouse leaves');
     await pressAndLeave(card);
     await settled(card, rest, '1440: no lift stays after a press');
     await focusWithKeyboard(card);
-    await settled(card, { cardLift: -3, coverLift: 0, boxShadowShows: true }, '1440: keyboard focus lifts the card');
+    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '1440: keyboard focus lifts the sticker');
   });
 
   /**
@@ -4067,6 +4071,10 @@ test.describe('Round 3 Checks', () => {
    * layer of its own, behind the sticker, and only the opacity of that layer fades (rule 5).
    * At rest the layer is hidden: a filter on a layer of opacity 0 changes the edge smoothing of the
    * sticker in Chromium (measured: 2971 pixels of the PR-24 picture `cushion-home-card.png`).
+   * The wide window has the same sticker and the same shadow (see the note above PR-41).
+   * The row of cards scrolls sideways, so it clips. It must leave room for the lift (3px up) and for
+   * the shadow (12px soft) of the first and the last card: on 22 Dec 2026 the lifted sticker was cut
+   * at its top edge on phone widths.
    */
   test('PR-42 Home card hover: the shadow follows the sticker, not the card box @phone-review', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Hover needs a mouse: the desktop project, at a phone width and at 1440');
@@ -4149,67 +4157,118 @@ test.describe('Round 3 Checks', () => {
       return page.locator('.mw-sticker-card').first();
     };
 
-    // Phone width with a mouse (a narrow window on a PC): the cover is the sticker.
-    let card = await load(390, 844);
-    await settled(card, AT_REST, '390: no shadow at rest, and the layer is hidden');
-    const atRest = await facts(card);
-    expect(atRest, '390: the sticker has a shadow layer, the lip and a title').not.toBeNull();
-    await recordTransitions(card);
-    await card.hover();
-    await settled(card, SHOWN, '390: hover shows the shadow of the sticker');
+    /**
+     * The room around the stickers inside every ancestor that clips: above and at the left with the
+     * row at its start, at the right with the row at its end.
+     */
+    const room = () =>
+      page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('.mw-sticker-card'));
+        const first = cards[0];
+        const last = cards[cards.length - 1];
+        const shapeOf = (card: Element | undefined) => card?.querySelector('[data-sticker-shadow]')?.firstElementChild ?? null;
+        const firstShape = shapeOf(first);
+        const lastShape = shapeOf(last);
+        const cover = first?.querySelector('.mw-sticker-card-cover');
+        if (!firstShape || !lastShape || !cover) return null;
+        const clips: Element[] = [];
+        for (let el = first.parentElement; el; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          if (style.overflowX !== 'visible' || style.overflowY !== 'visible') clips.push(el);
+        }
+        // The first ancestor that clips is the row of cards.
+        const row = clips[0];
+        if (!row) return null;
+        const clip = () => {
+          const edge = { left: -Infinity, top: -Infinity, right: Infinity };
+          for (const el of clips) {
+            const r = el.getBoundingClientRect();
+            edge.left = Math.max(edge.left, r.left + el.clientLeft);
+            edge.top = Math.max(edge.top, r.top + el.clientTop);
+            edge.right = Math.min(edge.right, r.left + el.clientLeft + el.clientWidth);
+          }
+          return edge;
+        };
+        const round = (value: number) => Math.round(value * 10) / 10;
+        row.scrollTo({ left: 0, behavior: 'instant' });
+        const start = clip();
+        const above = round(cover.getBoundingClientRect().top - start.top);
+        const left = round(firstShape.getBoundingClientRect().left - start.left);
+        row.scrollTo({ left: row.scrollWidth, behavior: 'instant' });
+        const right = round(clip().right - lastShape.getBoundingClientRect().right);
+        row.scrollTo({ left: 0, behavior: 'instant' });
+        return { above, left, right };
+      });
 
-    const hovered = (await facts(card))!;
-    expect(hovered.boxShadowShows, '390: no shadow on the card box (PR-41)').toBe(false);
-    expect(hovered.liftsWithSticker, '390: the shadow layer is inside the cover, so it lifts with the sticker').toBe(true);
-    expect(hovered.behindSticker, '390: the shadow layer comes before the sticker, so the sticker covers its shape').toBe(true);
-    expect(hovered.pointerEvents, '390: the shadow layer takes no pointer events').toBe('none');
-    expect(hovered.filter, '390: the shadow is a drop-shadow, so it follows the clipped shape').toContain('drop-shadow');
-    expect(hovered.shapeClip, '390: the shadow shape is the cushion').toContain('mw-cushion');
-    expect(hovered.shapeFilled, '390: the shadow shape has a fill (a drop-shadow needs one)').toBe(true);
-    for (const side of ['x', 'y', 'width', 'height'] as const) {
+    // The same sticker and the same shadow at a phone width (a narrow window on a PC) and on a wide window.
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+      const card = await load(width, height);
+      await settled(card, AT_REST, `${width}: no shadow at rest, and the layer is hidden`);
+      const atRest = await facts(card);
+      expect(atRest, `${width}: the sticker has a shadow layer, the lip and a title`).not.toBeNull();
+      await recordTransitions(card);
+      await card.hover();
+      await settled(card, SHOWN, `${width}: hover shows the shadow of the sticker`);
+
+      const hovered = (await facts(card))!;
+      expect(hovered.boxShadowShows, `${width}: no shadow on the card box (PR-41)`).toBe(false);
+      expect(hovered.liftsWithSticker, `${width}: the shadow layer is inside the cover, so it lifts with the sticker`).toBe(true);
+      expect(hovered.behindSticker, `${width}: the shadow layer comes before the sticker, so the sticker covers its shape`).toBe(true);
+      expect(hovered.pointerEvents, `${width}: the shadow layer takes no pointer events`).toBe('none');
+      expect(hovered.filter, `${width}: the shadow is a drop-shadow, so it follows the clipped shape`).toContain('drop-shadow');
+      expect(hovered.shapeClip, `${width}: the shadow shape is the cushion`).toContain('mw-cushion');
+      expect(hovered.shapeFilled, `${width}: the shadow shape has a fill (a drop-shadow needs one)`).toBe(true);
+      for (const side of ['x', 'y', 'width', 'height'] as const) {
+        expect(
+          Math.abs(hovered.shape[side] - hovered.lip[side]),
+          `${width}: the shadow shape has the outline of the sticker (${side})`
+        ).toBeLessThanOrEqual(0.5);
+      }
+      expect(hovered.shape.y + hovered.shape.height, `${width}: the shadow shape ends above the title`).toBeLessThan(hovered.titleTop);
+      expect(hovered.shape.height, `${width}: the shadow shape is not the card box`).toBeLessThan(hovered.card.height - 20);
+
+      // Rule 5: only the opacity of the layer fades. The drop-shadow itself stays the same. Visibility
+      // only switches the layer on at once, and off when the fade out ends.
+      expect(hovered.filter, `${width}: the drop-shadow is the same at rest and on hover`).toBe(atRest!.filter);
+      expect(hovered.transitionProperty, `${width}: the layer transitions its opacity, and visibility as the switch`).toBe('opacity, visibility');
+      const fadeIn = await transitions();
+      expect(fadeIn.length, `${width}: the shadow fades in with a transition`).toBeGreaterThan(0);
+      expect(fadeIn.every((property) => property === 'opacity'), `${width}: transitions of the fade in: ${fadeIn.join(', ')}`).toBe(true);
+
+      await page.mouse.move(width - 10, height - 14);
+      await settled(card, AT_REST, `${width}: no shadow after the mouse leaves, and the layer is hidden again`);
+      const fadeOut = await transitions();
       expect(
-        Math.abs(hovered.shape[side] - hovered.lip[side]),
-        `390: the shadow shape has the outline of the sticker (${side})`
-      ).toBeLessThanOrEqual(0.5);
+        fadeOut.every((property) => property === 'opacity' || property === 'visibility'),
+        `${width}: transitions of the fade in and the fade out: ${fadeOut.join(', ')}`
+      ).toBe(true);
+      await pressAndLeave(card);
+      await settled(card, AT_REST, `${width}: no shadow stays after a press`);
+      await page.keyboard.press('Tab');
+      await card.focus();
+      expect(await card.evaluate((el) => el.matches(':focus-visible')), `${width}: the card has keyboard focus`).toBe(true);
+      await settled(card, SHOWN, `${width}: keyboard focus shows the shadow of the sticker`);
     }
-    expect(hovered.shape.y + hovered.shape.height, '390: the shadow shape ends above the title').toBeLessThan(hovered.titleTop);
-    expect(hovered.shape.height, '390: the shadow shape is not the card box').toBeLessThan(hovered.card.height - 20);
-
-    // Rule 5: only the opacity of the layer fades. The drop-shadow itself stays the same. Visibility
-    // only switches the layer on at once, and off when the fade out ends.
-    expect(hovered.filter, '390: the drop-shadow is the same at rest and on hover').toBe(atRest!.filter);
-    expect(hovered.transitionProperty, '390: the layer transitions its opacity, and visibility as the switch').toBe('opacity, visibility');
-    const fadeIn = await transitions();
-    expect(fadeIn.length, '390: the shadow fades in with a transition').toBeGreaterThan(0);
-    expect(fadeIn.every((property) => property === 'opacity'), `390: transitions of the fade in: ${fadeIn.join(', ')}`).toBe(true);
-
-    await page.mouse.move(380, 830);
-    await settled(card, AT_REST, '390: no shadow after the mouse leaves, and the layer is hidden again');
-    const fadeOut = await transitions();
-    expect(
-      fadeOut.every((property) => property === 'opacity' || property === 'visibility'),
-      `390: transitions of the fade in and the fade out: ${fadeOut.join(', ')}`
-    ).toBe(true);
-    await pressAndLeave(card);
-    await settled(card, AT_REST, '390: no shadow stays after a press');
-    await page.keyboard.press('Tab');
-    await card.focus();
-    expect(await card.evaluate((el) => el.matches(':focus-visible')), 'the card has keyboard focus').toBe(true);
-    await settled(card, SHOWN, '390: keyboard focus shows the shadow of the sticker');
 
     // Reduced motion: the shadow shows at once, with no fade.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    card = await load(390, 844);
-    await settled(card, AT_REST, '390, reduced motion: no shadow at rest');
-    await recordTransitions(card);
-    await card.hover();
-    await settled(card, SHOWN, '390, reduced motion: hover shows the shadow');
+    const reduced = await load(390, 844);
+    await settled(reduced, AT_REST, '390, reduced motion: no shadow at rest');
+    await recordTransitions(reduced);
+    await reduced.hover();
+    await settled(reduced, SHOWN, '390, reduced motion: hover shows the shadow');
     expect(await transitions(), '390, reduced motion: no transition runs on the shadow layer').toEqual([]);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-    // Desktop: the card is the sticker (white paper), and PR-41 checks the shadow of the card. No second shadow.
-    card = await load(1440, 900);
-    await expect(card.locator('[data-sticker-shadow]'), '1440: the card has no sticker shadow layer').toHaveCount(0);
+    // Nothing cuts the lift or the shadow: the row of cards and the page column leave room.
+    for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const) {
+      await load(width, height);
+      const space = await room();
+      expect(space, `${width}: the first and the last card have a sticker with a shadow layer`).not.toBeNull();
+      expect(space!.above, `${width}: room above the sticker for the lift of 3px`).toBeGreaterThanOrEqual(4);
+      expect(space!.left, `${width}: room at the left of the first card for its shadow`).toBeGreaterThanOrEqual(12);
+      expect(space!.right, `${width}: room at the right of the last card for its shadow, with the row at its end`).toBeGreaterThanOrEqual(12);
+    }
   });
 });
 
