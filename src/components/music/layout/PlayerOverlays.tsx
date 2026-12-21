@@ -8,6 +8,11 @@ import { SpotifyRestingBanner } from "../SpotifyRestingBanner";
 import { FreeTierNotice } from "../FreeTierNotice";
 import { sfx } from "@/lib/audio";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
+import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
+import { useMobileBottomOffset } from "@/hooks/useMobileBottomBarHeight";
+
+/** On phones the playback error banner hides itself after this long (Vipin, 21 Dec). */
+const PHONE_ERROR_BANNER_MS = 6000;
 
 export interface PlayerOverlaysProps {
   isReconnecting: boolean;
@@ -36,6 +41,21 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
 }: PlayerOverlaysProps) {
   const isChromeInert = useIsChromeInert();
   const isChromeHidden = useIsChromeHidden();
+  const isPhone = useIsBelowBreakpoint("lg");
+  const bottomOffset = useMobileBottomOffset();
+  const dismissRef = React.useRef(onDismissRecoveryError);
+  React.useEffect(() => {
+    dismissRef.current = onDismissRecoveryError;
+  }, [onDismissRecoveryError]);
+
+  // Phones: the error hides itself after 6s. The clock runs only while the banner can be seen, so an
+  // error that comes up under Now Playing or a sheet still shows for 6s once that closes.
+  const errorShowing = Boolean(recoveryError) && !isReconnecting;
+  React.useEffect(() => {
+    if (!isPhone || !errorShowing || isChromeHidden || isChromeInert) return;
+    const id = window.setTimeout(() => dismissRef.current(), PHONE_ERROR_BANNER_MS);
+    return () => window.clearTimeout(id);
+  }, [isPhone, errorShowing, recoveryError, isChromeHidden, isChromeInert]);
   const [isLocalhost, setIsLocalhost] = React.useState(false);
 
   React.useEffect(() => {
@@ -61,7 +81,8 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
         <div
           inert={isChromeInert ? true : undefined}
           aria-hidden={isChromeHidden ? true : undefined}
-          className="absolute top-[calc(4rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 w-max max-w-[calc(100vw-2rem)] z-(--z-banner) flex items-center justify-center pointer-events-none transition-all duration-300"
+          style={{ "--mobile-bottom-offset": bottomOffset } as React.CSSProperties}
+          className="fixed bottom-[calc(var(--mobile-bottom-offset,140px)+0.5rem)] lg:absolute lg:bottom-auto lg:top-[calc(4rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 w-max max-w-[calc(100vw-2rem)] z-(--z-banner) flex items-center justify-center pointer-events-none transition-all duration-300"
         >
           {isReconnecting && (
             <div className="pointer-events-auto bg-[#1DB954] text-white px-4 py-2 rounded-full font-pixel text-caption flex items-center gap-2 shadow-[0_4px_12px_rgba(29,185,84,0.4)] border border-white/20 animate-pulse">
