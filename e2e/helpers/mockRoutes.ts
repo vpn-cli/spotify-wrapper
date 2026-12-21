@@ -18,6 +18,50 @@ const MOCK_LYRICS = {
   offsetMs: 0,
 };
 
+/**
+ * PR-4 (Lyrics): 17 made-up lines, so the list fills a phone screen and several lines wrap.
+ * Lines 0-8 come 3 s apart (no interlude dots between them). Then a 180 s rest gives one dots row,
+ * and lines 9-16 come 3 s apart again. So a seek to line 8 keeps it active for 180 s while the
+ * song plays, and nothing moves while the check measures.
+ */
+const PR4_LYRIC_TEXTS = [
+  'One short line',
+  'Two is a line that is long enough to wrap onto a second row',
+  'Three',
+  'Four is a middle sized line',
+  'Five',
+  'Six comes with quite a lot of words so that it needs two rows or three',
+  'Seven',
+  'Eight is short too',
+  'Nine is the line that stays: it is long enough to fill two rows',
+  'Ten comes after the long rest',
+  'Eleven',
+  'Twelve has an extraordinary number of syllables in it',
+  'Thirteen',
+  'Fourteen is a middle sized line',
+  'Fifteen',
+  'Sixteen is the long one near the end of the song',
+  'Seventeen is the last line',
+];
+
+/** The line that stays active for 180 s (see PR4_LYRIC_TEXTS). */
+export const PR4_ANCHOR_LINE = 8;
+
+export const PR4_LYRICS = {
+  ...MOCK_LYRICS,
+  synced: PR4_LYRIC_TEXTS.map((text, i) => ({
+    timeMs: i <= PR4_ANCHOR_LINE ? 1000 + 3000 * i : 205_000 + 3000 * (i - PR4_ANCHOR_LINE - 1),
+    text,
+  })),
+};
+
+/** Serves PR4_LYRICS. Call it after setupMockE2ERoutes: the route added last wins. */
+export async function routePr4Lyrics(page: Page) {
+  await page.route('**/api/lyrics*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PR4_LYRICS) })
+  );
+}
+
 const DEFAULT_PALETTE = {
   vibrant: '#C2185B',
   muted: '#F48FB1',
