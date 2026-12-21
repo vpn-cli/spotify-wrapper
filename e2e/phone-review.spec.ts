@@ -470,6 +470,25 @@ test.describe('Phase 8a Phone Review Checks', () => {
   });
 
   test('PR-7 Mix overflow @phone-review', async ({ page }) => {
+    // 3 widths x 6 screens, each waiting for its move to end: 21-29s on WebKit, over 30s on a cold first page.
+    test.slow();
+    // Count running view transitions. On phones Back runs one (task 6). A viewport resize during it
+    // makes Chromium abort it, and React 19.3 reports that abort as an uncaught error (its ignore list
+    // misses Chromium's message "...invalid state. Viewport size changed"). The Next dev overlay then
+    // covers the Home tab. So each width change waits for the transition to end.
+    await page.addInitScript(() => {
+      const original = document.startViewTransition?.bind(document);
+      if (!original) return;
+      const w = window as unknown as { __mwVtRunning: number };
+      w.__mwVtRunning = 0;
+      document.startViewTransition = ((arg?: unknown) => {
+        const vt = original(arg as Parameters<typeof original>[0]);
+        w.__mwVtRunning++;
+        const done = () => { w.__mwVtRunning--; };
+        vt.finished.then(done, done);
+        return vt;
+      }) as typeof document.startViewTransition;
+    });
     await loadMobile(page);
     const widths = [360, 390, 412];
     const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
@@ -526,6 +545,11 @@ test.describe('Phase 8a Phone Review Checks', () => {
       await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
       await assertNoHorizontalOverflow(page, `PlaylistDetail @ ${width}px`);
       await page.getByRole('button', { name: /Back to Playlists/i }).click();
+      // The list comes back inside the transition's update, so the transition has started by now.
+      await expect(page.locator('#playlist-filter')).toBeVisible({ timeout: 10_000 });
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { __mwVtRunning?: number }).__mwVtRunning ?? 0), { timeout: 5_000 })
+        .toBe(0);
     }
   });
 

@@ -48,7 +48,11 @@ export async function assertNoHorizontalOverflow(page: Page, contextLabel: strin
     const entering = (col?.getAnimations({ subtree: true }) ?? []).filter((a) =>
       /^mw-tab-(fade|slide)-in$/.test((a as CSSAnimation).animationName ?? '')
     );
-    await Promise.all(entering.map((a) => a.finished.catch(() => undefined)));
+    // At most 1s: the entrance is 200ms, so a longer wait means a stuck animation, not a slow one.
+    await Promise.race([
+      Promise.all(entering.map((a) => a.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 1_000)),
+    ]);
   });
   const result = await page.evaluate(() => {
     const docEl = document.documentElement;
