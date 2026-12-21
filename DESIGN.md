@@ -71,7 +71,7 @@ components:
 
 # Design System: punkrose.fm
 
-This file records the app as it is on 20 Dec 2026 (`feat/mobile-motion` at 7237053). It describes; it doesn't approve changes. MOTION_PLAN.md decides process and scope. PRODUCT.md holds the product facts.
+This file records the app as it is on 20 Dec 2026 (`feat/mobile-motion` at 7237053). Lines that say "Updated 22 Dec 2026" were checked against the code on that date; the rest is from 20 Dec. It describes; it doesn't approve changes. MOTION_PLAN.md decides process and scope. PRODUCT.md holds the product facts.
 
 ## Overview
 
@@ -137,7 +137,7 @@ Weights in use: bold (700) by far the most, then medium (500) and semibold (600)
 
 Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs`, `shadow-2xs`) and appear on hover, not at rest.
 
-**Shadow Vocabulary**
+**Shadow Vocabulary** (updated 22 Dec 2026)
 - **Card lift** (`0 10px 24px -4px rgba(0,0,0,0.12), 0 4px 8px -2px rgba(0,0,0,0.06)`): on a `::after` layer of `.mw-card`. Only its opacity animates, on hover and focus. The Home playlist stickers do not use it (PR-41).
 - **Cover cushion** (`drop-shadow(0 8px 12px rgb(0 0 0 / 0.12))`): static on the detail-page cover. On the Home playlist stickers it is a layer behind the sticker, at every width. Only its opacity animates, on hover and focus (PR-42).
 
@@ -167,10 +167,11 @@ Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs
 - Hover: up 2 px, scale 1.02. Press: down 1 px, scale 0.96, in 80 ms.
 - Music controls press to `scale(0.92)`.
 
-**Cards (`.mw-card`):** a soft tile.
+**Cards (`.mw-card`):** a soft tile. Updated 22 Dec 2026.
 - 1 px muted border, 1rem radius.
-- Hover and focus: lift 2 px and fade in the card lift. Press: `scale(0.98)`.
-- The play button (`.mw-card-play`) fades in on hover; it is always visible on touch.
+- Hover (with a mouse) and keyboard focus (`:focus-visible`): lift 3 px and fade in the card lift. Press: `scale(0.97)`.
+- The play button (`.mw-card-play`) fades in on hover and keyboard focus; it is always visible on touch.
+- Home playlist cards (`.mw-sticker-card`) draw no box at any width. Their sticker cover lifts 3 px and the cover cushion shadow fades in behind it (PR-41, PR-42). Their play badge is always visible.
 
 **Song rows (`.mw-row`, `MobileListRow`):** quiet until touched.
 - 64 px tall on phones.
