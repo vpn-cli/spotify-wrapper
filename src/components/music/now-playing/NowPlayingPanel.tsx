@@ -38,6 +38,7 @@ import { TrackActionsMenu } from '../TrackActionsMenu';
 import { LikeButton } from '../LikeButton';
 import { VinylRecord } from './VinylRecord';
 import { SoundWaves } from './SoundWaves';
+import { FALLBACK_COVER_URL } from '@/lib/spotify/images';
 
 
 export interface NowPlayingPanelProps {
@@ -78,7 +79,7 @@ function getTrackArtUrl(track: any): string {
   return (
     track?.album?.images?.[0]?.url ||
     (typeof track?.album?.images?.[0] === 'string' ? track.album.images[0] : '') ||
-    '/soundscape_ref/finalui.png'
+    FALLBACK_COVER_URL
   );
 }
 

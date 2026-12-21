@@ -1,3 +1,9 @@
+/**
+ * Cover shown when a song or playlist has no art, or its art fails to load. The same picture as
+ * /soundscape_ref/finalui.png (1536x1024) as WebP: 206 KB instead of 2,087 KB.
+ */
+export const FALLBACK_COVER_URL = '/soundscape_ref/finalui.webp';
+
 export interface SpotifyImage {
   url: string;
   width?: number | null;

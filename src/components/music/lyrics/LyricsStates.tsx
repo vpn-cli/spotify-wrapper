@@ -3,6 +3,7 @@ import { hasRangeTimestamps, attachEstimatedWordTimings } from '@/lib/lyrics';
 import { LyricsData, setCachedLyrics } from './useLyrics';
 import { MomentSticker } from '../MomentSticker';
 import { MusicNoteIcon, SparkleIcon, BoltIcon } from '../icons';
+import { FALLBACK_COVER_URL } from '@/lib/spotify/images';
 
 export function LyricsLoadingView() {
   return (
@@ -174,7 +175,7 @@ export function LyricsNotFoundView({
     <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4 select-none min-h-[300px]">
       <div className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-3 border-[var(--color-dark)] shadow-[4px_4px_0_var(--color-dark)] mb-4 bg-[var(--color-light)]">
         <img
-          src={albumArt || '/soundscape_ref/finalui.png'}
+          src={albumArt || FALLBACK_COVER_URL}
           alt={trackName || 'Album Art'}
           className="w-full h-full object-cover"
         />
@@ -236,7 +237,7 @@ export function LyricsErrorView({
     <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4 select-none min-h-[300px]">
       <div className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-3 border-[var(--color-dark)] shadow-[4px_4px_0_var(--color-dark)] mb-4 bg-[var(--color-light)]">
         <img
-          src={albumArt || '/soundscape_ref/finalui.png'}
+          src={albumArt || FALLBACK_COVER_URL}
           alt={trackName || 'Album Art'}
           className="w-full h-full object-cover"
         />

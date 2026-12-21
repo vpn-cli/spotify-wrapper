@@ -17,6 +17,7 @@ import {
   LIKE_REACTION_DURATION_MS, TRACK_CHANGE_SLIDE_IN_MS,
   TRACK_CHANGE_SLIDE_OUT_MS, TRACK_CHANGE_TOTAL_MS,
 } from './vinylConstants';
+import { FALLBACK_COVER_URL } from '@/lib/spotify/images';
 export {
   LIKE_REACTION_DURATION_MS, TRACK_CHANGE_SLIDE_IN_MS,
   TRACK_CHANGE_SLIDE_OUT_MS, TRACK_CHANGE_TOTAL_MS,
@@ -193,7 +194,7 @@ export const VinylRecord = memo(function VinylRecord({
   const getArtUrl = (t: any) =>
     t?.album?.images?.[0]?.url ||
     (typeof t?.album?.images?.[0] === 'string' ? t.album.images[0] : '') ||
-    '/soundscape_ref/finalui.png';
+    FALLBACK_COVER_URL;
 
   const rawAlbumArtUrl = getArtUrl(displayTrack);
   const sleeveCoverTrack =
@@ -203,10 +204,10 @@ export const VinylRecord = memo(function VinylRecord({
   const rawSleeveArtUrl = getArtUrl(sleeveCoverTrack);
 
   const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
-  const albumArtUrl = brokenUrls[rawAlbumArtUrl] ? '/soundscape_ref/finalui.png' : rawAlbumArtUrl;
-  const sleeveArtUrl = brokenUrls[rawSleeveArtUrl] ? '/soundscape_ref/finalui.png' : rawSleeveArtUrl;
+  const albumArtUrl = brokenUrls[rawAlbumArtUrl] ? FALLBACK_COVER_URL : rawAlbumArtUrl;
+  const sleeveArtUrl = brokenUrls[rawSleeveArtUrl] ? FALLBACK_COVER_URL : rawSleeveArtUrl;
   const markBroken = (url: string) => {
-    if (url && url !== '/soundscape_ref/finalui.png') {
+    if (url && url !== FALLBACK_COVER_URL) {
       setBrokenUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
     }
   };

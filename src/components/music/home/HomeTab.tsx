@@ -19,7 +19,7 @@ import { MobileListRow } from "../MobileListRow";
 import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { formatCount } from "@/lib/plural";
-import { pickImage } from "@/lib/spotify/images";
+import { FALLBACK_COVER_URL, pickImage } from "@/lib/spotify/images";
 import { formatTime } from "../playback/playbackHelpers";
 import { PlaylistCover } from "../PlaylistCover";
 import { CushionCover } from "../CushionShape";
@@ -88,7 +88,7 @@ export const HomeTab = React.memo(function HomeTab({
   }, []);
 
 
-  const heroArt = currentTrack?.album?.images?.[0]?.url || playlists[0]?.images?.[0]?.url || "/soundscape_ref/finalui.png";
+  const heroArt = currentTrack?.album?.images?.[0]?.url || playlists[0]?.images?.[0]?.url || FALLBACK_COVER_URL;
 
   const recentHomeTracks = useMemo(() => {
     const seen = new Set<string>();
