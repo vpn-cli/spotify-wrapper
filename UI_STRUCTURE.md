@@ -104,7 +104,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
      - `slide-in` (`500ms`): record slides into sleeve (`translateX(-62%)`), sleeve jacket fades/slides in, Snoopy sticker peeks up from sleeve top (`vinyl-sleeve-peek` `1150ms`).
      - `slide-out` (`650ms`): updated record slides back to center (`translateX(0)`).
    - **Like Orbit Reaction**: `.vinyl-orbit-rotator` + `.vinyl-sticker-hop` (`4000ms`) orbits Snoopy (`r2c1`) around the center label rim.
-   - **SoundWaves (`SoundWaves.tsx`)**: 14 bars animated with 4 staggered keyframes (`eq-bar-1..4`, `710ms–1290ms`), scaled by volume, dipping (`220ms`) during track change, rippling (`soundwave-ripple`, `600ms`) on Like, and showing a sleeping Snoopy sticker after pause.
+   - **SoundWaves (`SoundWaves.tsx`)**: tide waves made of characters on one canvas behind the record (`tideWaves.ts`, timing in `src/lib/motion/presets.ts` → `tide`). About 30 pictures a second while a song plays; the wave height follows the volume, dips (`220ms`) at a track change, and one tall wave runs on Like (`700ms`). One still picture when paused, for reduced motion, on a hidden page and in a closed panel. A sleeping Snoopy sticker shows after 10 s of pause.
    - **ProgressBar (`ProgressBar.tsx`)**: direct DOM `transform: scaleX(...)` + scooter thumb `translateX(...)` (`250ms linear`) driven by `requestAnimationFrame` / playback clock to avoid React re-renders.
    - **VolumePopover**: `.mw-volume-popover-open` / `-closed` (`150ms` scale + opacity + translateY).
 

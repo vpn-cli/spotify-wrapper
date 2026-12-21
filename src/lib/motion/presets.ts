@@ -44,3 +44,13 @@ export const popoverOut: Transition = {
 };
 
 export const stagger = { each: 0.04, maxItems: 8, sheetInitialDelay: 0.08 } as const;
+
+// The tide waves behind the record (a canvas: see tideWaves.ts). Times are in ms. A rate is how much
+// of the way to its goal a value goes in one second (as an exponent).
+export const tide = {
+  frameMs: 33, // about 30 pictures a second
+  fadeMs: 100, // one character melts into the next
+  pulseMs: 700, // the tall wave of a like
+  levelRate: 4.5, // the wave height follows the level
+  speedRate: 4, // the water starts and comes to rest
+} as const;
