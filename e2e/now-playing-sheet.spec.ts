@@ -240,9 +240,10 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     expect(lowestPoint, 'the cover never goes below the mini cover').toBeLessThanOrEqual(centerYOf(miniBox!) + 4);
   });
 
-  // The same set() was in the close. After a scroll of the sheet, the record is higher than at the
-  // end of the open, so the close started with a speed up the screen, away from the mini player.
-  test('mobile: a close after a scroll of the sheet flies the cover straight down to the mini player', async ({ page }, testInfo) => {
+  // The same set() was in the close. After a drag down, the record is lower than at the end of the
+  // open, so the close started with a false speed down the screen and could fly past the mini player.
+  // The flight ends on the mini cover (the last samples, during the fade), so no sample may be lower.
+  test('mobile: after a drag down, the cover flies to the mini player and not past it', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'pixel', 'Frame samples need Chromium; the morph is phone-only');
     await loadMobileApp(page);
 
@@ -250,23 +251,16 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
 
-    const scrolled = await panel.evaluate((el) => {
-      el.scrollTop = 200;
-      return el.scrollTop;
-    });
-    expect(scrolled, 'the sheet scrolls').toBeGreaterThanOrEqual(120);
-    await page.waitForTimeout(150);
-    const recordBox = await panel.locator('div:has(> .vinyl-perspective)').first().boundingBox();
-    expect(recordBox).not.toBeNull();
-
     await startCoverSampler(page);
-    await page.keyboard.press('Escape');
+    // A slow drag well past the 25% line closes the sheet.
+    await performTouchDrag(page, 100, 32, 100, 480, 12, 25);
     await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
     const samples = await stopCoverSampler(page);
 
     expect(samples.length, 'frames sampled during the flight').toBeGreaterThanOrEqual(5);
-    const highestPoint = Math.min(...samples.map((s) => s.centerY));
-    expect(highestPoint, 'the cover never goes up from the record').toBeGreaterThanOrEqual(centerYOf(recordBox!) - 4);
+    const endY = samples[samples.length - 1].centerY;
+    const lowestPoint = Math.max(...samples.map((s) => s.centerY));
+    expect(lowestPoint, 'the cover never goes below where it lands').toBeLessThanOrEqual(endY + 4);
   });
 
   test('mobile: scrubbing ProgressBar and scrolling queue do not move the sheet', async ({ page }, testInfo) => {
