@@ -4152,8 +4152,11 @@ test.describe('Phase 8e Phone Review Checks', () => {
       .toEqual({ launch: null, showsNow: false, showsAtStart: false, animations: 0 });
 
     // In the installed app: the overlay shows from the first paint, over the first content.
+    // The page's clock is held, so the script's own timer runs only when this check moves the clock.
     await asInstalledApp(page);
     await page.evaluate(() => sessionStorage.clear());
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
     await page.goto('/', { waitUntil: 'commit' });
     await page.waitForFunction(() => !!document.getElementById('mw-launch') && !!document.querySelector('[data-testid="music-world"] main'));
     const installed = await overlayState(page);
@@ -4169,10 +4172,13 @@ test.describe('Phase 8e Phone Review Checks', () => {
     expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeGreaterThanOrEqual(600);
     expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeLessThanOrEqual(900);
 
-    // Gone 1.2 s after load, or sooner.
+    // Gone 1.2 s after load, or sooner: also when the first paint came late and the fade is not at its end.
     await page.waitForLoadState('load');
-    await page.waitForTimeout(1200);
-    expect((await overlayState(page))!.showsNow, 'the overlay is gone 1.2 s after load').toBe(false);
+    await page.clock.runFor(1200);
+    const afterLoad = await overlayState(page);
+    expect({ launch: afterLoad!.launch, showsNow: afterLoad!.showsNow, showsAtStart: afterLoad!.showsAtStart }, 'the overlay is gone 1.2 s after load')
+      .toEqual({ launch: null, showsNow: false, showsAtStart: false });
+    await page.clock.resume();
     // The app under it works.
     await waitForHydration(page);
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
