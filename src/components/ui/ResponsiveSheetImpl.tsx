@@ -7,6 +7,7 @@ import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import { useIsLayerCovered, useOverlayLayer } from "@/context/OverlayStackContext";
 import { CloseIcon } from "@/components/music/icons";
 import { haptic } from "@/lib/haptics";
+import { trapTabWithinContainer } from "@/lib/focusTrap";
 import type { ResponsiveSheetInternalProps } from "./ResponsiveSheet";
 import { captureTapOrigin, isBackdropDoubleTap, swallowRepeatTriggerTap, type TapOrigin } from "./tapOrigin";
 
@@ -117,7 +118,7 @@ export function ResponsiveSheetImpl({
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
 
-  useOverlayLayer(sheetId, open, {
+  const { isTopLayer } = useOverlayLayer(sheetId, open, {
     lockBackground: open || isExiting,
     hideAppShell: open || isExiting,
     inertAppShell: isSettledOpen,
@@ -125,6 +126,19 @@ export function ResponsiveSheetImpl({
     dismissible,
     onClose: () => onOpenChangeRef.current(false),
   });
+
+  // Base UI's focus guards send focus back into the sheet one frame after Tab reaches them, so a
+  // second Tab in that frame left the sheet. Wrapping at the first and last stop on keydown keeps
+  // focus inside in the same frame. A nested sheet's keys bubble here through React: only the top
+  // sheet wraps, and only keys from inside its own popup.
+  const handlePopupKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLElement>) => {
+      const popup = popupRef.current;
+      if (e.defaultPrevented || !popup || !popup.contains(e.target as Node) || !isTopLayer()) return;
+      trapTabWithinContainer(popup, e);
+    },
+    [isTopLayer]
+  );
 
   // A repeat tap can only land on something that slid under the finger while the sheet opens.
   // Once it has settled open, a tap at the trigger point is a real tap (e.g. Cancel).
@@ -226,6 +240,7 @@ export function ResponsiveSheetImpl({
           <Drawer.Popup
             ref={popupRef}
             onClickCapture={handlePopupClickCapture}
+            onKeyDown={handlePopupKeyDown}
             initialFocus={resolvedInitialFocus}
             finalFocus={finalFocus}
             aria-label={ariaLabel}
@@ -381,6 +396,7 @@ export function ResponsiveSheetImpl({
           <Dialog.Popup
             ref={popupRef}
             onClickCapture={handlePopupClickCapture}
+            onKeyDown={handlePopupKeyDown}
             initialFocus={resolvedInitialFocus as DialogPopup.Props["initialFocus"]}
             finalFocus={finalFocus as DialogPopup.Props["finalFocus"]}
             aria-label={ariaLabel}
