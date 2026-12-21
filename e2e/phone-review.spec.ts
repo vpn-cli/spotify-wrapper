@@ -2442,17 +2442,37 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     return queue;
   }
 
-  /** Running animations on the Now Playing vinyl and on the 14 bars. */
+  /**
+   * Running animations on the Now Playing vinyl, and the tide waves behind it.
+   * The waves are a canvas (21 Dec 2026: they were 14 bars before). They move if the picture changes:
+   * this reads the picture, then reads it again up to 4 times in 600 ms.
+   */
   const nowPlayingMotion = (page: Page) =>
-    page.evaluate(() => {
+    page.evaluate(async () => {
       const panel = document.querySelector('.mw-now-playing-panel');
       const running = (el: Element) => el.getAnimations().filter((a) => a.playState === 'running');
       const img = panel?.querySelector('.vinyl-face img');
-      const bars = Array.from(panel?.querySelectorAll('.soundwave-bar') ?? []);
+      const canvas = panel?.querySelector<HTMLCanvasElement>('canvas.soundwave-tide') ?? null;
+      const picture = () => {
+        if (!canvas || !canvas.width || !canvas.height) return 0;
+        const data = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+        if (!data) return 0;
+        let sum = 0;
+        for (let i = 3; i < data.length; i += 4) sum = (sum * 31 + data[i]) | 0;
+        return sum;
+      };
+      const first = picture();
+      let changed = false;
+      for (let i = 0; i < 4 && !changed; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        changed = picture() !== first;
+      }
       return {
         sheet: panel?.getAttribute('data-sheet-state') ?? null,
         vinyl: img ? running(img).filter((a) => (a as CSSAnimation).animationName === 'vinyl-spin').length : 0,
-        bars: bars.filter((bar) => running(bar).length > 0).length,
+        waves: changed ? 'move' : 'still',
+        // an empty canvas does not count as waves at rest
+        drawn: first !== 0,
       };
     });
 
@@ -2468,16 +2488,17 @@ test.describe('Live-test fixes Phone Review Checks', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
 
-  test('PR-38 vinyl and bars move while a song plays @phone-review', async ({ page }) => {
+  test('PR-38 vinyl and waves move while a song plays @phone-review', async ({ page }) => {
     test.setTimeout(120_000);
     await loadMobile(page);
     const panel = panelOf(page);
     const moves = (label: string) =>
-      expect.poll(() => nowPlayingMotion(page), { message: `${label}: vinyl and 14 bars run`, timeout: 6_000 })
-        .toEqual({ sheet: 'open', vinyl: 1, bars: 14 });
+      expect.poll(() => nowPlayingMotion(page), { message: `${label}: the vinyl runs and the waves move`, timeout: 6_000 })
+        .toEqual({ sheet: 'open', vinyl: 1, waves: 'move', drawn: true });
+    // While the panel is open, the waves at rest are one still picture: drawn, and it does not change.
     const still = (label: string, sheet: string) =>
       expect.poll(() => nowPlayingMotion(page), { message: `${label}: nothing runs`, timeout: 6_000 })
-        .toEqual({ sheet, vinyl: 0, bars: 0 });
+        .toMatchObject(sheet === 'open' ? { sheet, vinyl: 0, waves: 'still', drawn: true } : { sheet, vinyl: 0, waves: 'still' });
 
     await still('closed', 'closed');
 
