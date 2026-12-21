@@ -215,7 +215,8 @@ function MemoriesGrid({
 }) {
   const staggerMemories = useFirstMountStagger(memoriesWithDecor.length);
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 px-3 sm:px-4">
+    // Two columns only where each card gets 300px or more: the scrapbook card does not fit a narrower cell.
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-6 pt-3 px-3 sm:px-4">
       {memoriesWithDecor.map(({ memory, decor }, idx) => {
         const entity = entityMap.get(memory.spotifyUri);
         return (
