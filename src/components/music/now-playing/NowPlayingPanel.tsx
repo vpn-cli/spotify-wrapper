@@ -414,9 +414,11 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         const startX = miniRect.left + miniRect.width / 2 - baseW / 2;
         const startY = miniRect.top + miniRect.height / 2 - baseH / 2;
         const startScale = miniRect.width / baseW;
-        cloneX.set(startX);
-        cloneY.set(startY);
-        cloneScale.set(startScale);
+        // jump(), not set(): set() makes Motion read the move from the old place as a speed, so the
+        // spring started at up to 15,000 px/s away from the record on the first open.
+        cloneX.jump(startX);
+        cloneY.jump(startY);
+        cloneScale.jump(startScale);
         cloneOpacity.set(1);
       } else {
         const opAnim = animate(cloneOpacity, 1, morphCrossfade);
@@ -499,9 +501,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       const startX = recordRect.left + recordRect.width / 2 - baseW / 2;
       const startY = recordRect.top + recordRect.height / 2 - baseH / 2;
       const startScale = recordRect.width / baseW;
-      cloneX.set(startX);
-      cloneY.set(startY);
-      cloneScale.set(startScale);
+      // jump(), as in the open: after a drag down, set() gave the close a false speed down the screen.
+      cloneX.jump(startX);
+      cloneY.jump(startY);
+      cloneScale.jump(startScale);
       cloneOpacity.set(1);
     } else {
       const opAnim = animate(cloneOpacity, 1, morphCrossfade);
