@@ -678,3 +678,36 @@
     animation: none !important;
   }
 }
+
+/* ── Phones: the bars behind the record move as smooth waves (rule 3: desktop keeps its equalizer) ──
+   The same animation names get phone keyframes here. Each bar makes one smooth rise and fall for
+   each cycle, and it slides, so its round top keeps its shape. SoundWaves.tsx sets the cycle and the
+   start of each bar (WAVE_CONFIGS). */
+@media (max-width: 1023.98px) {
+  @keyframes eq-bar-1 {
+    0%, 100% { transform: translateY(74%); }
+    50% { transform: translateY(6%); }
+  }
+
+  @keyframes eq-bar-2 {
+    0%, 100% { transform: translateY(68%); }
+    50% { transform: translateY(14%); }
+  }
+
+  @keyframes eq-bar-3 {
+    0%, 100% { transform: translateY(58%); }
+    50% { transform: translateY(30%); }
+  }
+
+  @keyframes eq-bar-4 {
+    0%, 100% { transform: translateY(62%); }
+    50% { transform: translateY(38%); }
+  }
+
+  /* A like: all bars jump up one time and come down. */
+  @keyframes soundwave-ripple {
+    0% { transform: translateY(70%); }
+    45% { transform: translateY(0%); }
+    100% { transform: translateY(60%); }
+  }
+}

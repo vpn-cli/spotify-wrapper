@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
 import { usePlayerVolumeStore } from '@/providers/volumeStore';
 import { StickerIcon } from '../StickerIcon';
+import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import './now-playing.css';
 
 export interface SoundWavesProps {
@@ -18,6 +19,7 @@ interface BarConfig {
   delayMs: number;
 }
 
+// Desktop: an equalizer. Each bar steps between five or six heights on its own beat.
 const BAR_CONFIGS: BarConfig[] = [
   { keyframe: 'eq-bar-1', durationMs: 820, delayMs: -650 },
   { keyframe: 'eq-bar-3', durationMs: 1140, delayMs: -1900 },
@@ -35,6 +37,28 @@ const BAR_CONFIGS: BarConfig[] = [
   { keyframe: 'eq-bar-3', durationMs: 1220, delayMs: -2100 },
 ];
 
+// Phones: smooth waves (rule 3: desktop keeps its equalizer). Two wave trains share the 14 bars: a tall
+// swell on the even bars and a small ripple on the odd bars. Each bar rises and falls one time per cycle.
+// In one train every bar has the same cycle, and each bar starts a little later than the bar on its left,
+// so the crest moves left to right. The two cycles differ, so the trains drift and the shape does not
+// repeat soon. The phone keyframes with these names are in now-playing.css.
+const WAVE_CONFIGS: BarConfig[] = [
+  { keyframe: 'eq-bar-1', durationMs: 1300, delayMs: -1300 },
+  { keyframe: 'eq-bar-3', durationMs: 1120, delayMs: -392 },
+  { keyframe: 'eq-bar-2', durationMs: 1300, delayMs: -1066 },
+  { keyframe: 'eq-bar-4', durationMs: 1120, delayMs: -269 },
+  { keyframe: 'eq-bar-1', durationMs: 1300, delayMs: -832 },
+  { keyframe: 'eq-bar-3', durationMs: 1120, delayMs: -146 },
+  { keyframe: 'eq-bar-2', durationMs: 1300, delayMs: -598 },
+  { keyframe: 'eq-bar-4', durationMs: 1120, delayMs: -22 },
+  { keyframe: 'eq-bar-1', durationMs: 1300, delayMs: -364 },
+  { keyframe: 'eq-bar-3', durationMs: 1120, delayMs: -1019 },
+  { keyframe: 'eq-bar-2', durationMs: 1300, delayMs: -130 },
+  { keyframe: 'eq-bar-4', durationMs: 1120, delayMs: -896 },
+  { keyframe: 'eq-bar-1', durationMs: 1300, delayMs: -1196 },
+  { keyframe: 'eq-bar-3', durationMs: 1120, delayMs: -773 },
+];
+
 export const SoundWaves = memo(function SoundWaves({
   currentTrack,
   isPaused,
@@ -42,6 +66,7 @@ export const SoundWaves = memo(function SoundWaves({
   isPanelInactive = false,
 }: SoundWavesProps) {
   const volume = usePlayerVolumeStore((s) => s.volume);
+  const barConfigs = useIsBelowBreakpoint('lg') ? WAVE_CONFIGS : BAR_CONFIGS;
 
   const [isDocHidden, setIsDocHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -167,7 +192,7 @@ export const SoundWaves = memo(function SoundWaves({
           } as React.CSSProperties
         }
       >
-        {BAR_CONFIGS.map((config, i) => {
+        {barConfigs.map((config, i) => {
           return (
             <div
               key={i}
