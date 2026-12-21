@@ -3152,4 +3152,32 @@ test.describe('Live-test fixes Phone Review Checks', () => {
       }
     }
   });
+
+  // Vipin, 21 Dec: on phones the playback error banner covered "Back to Playlists" and stayed until
+  // closed. It now sits above the mini player and hides itself after 6s; desktop keeps it at the top.
+  test('Error banner sits above the mini player and hides itself @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    await page.route(/\/api\/spotify\/proxy\/me\/player\/(shuffle|play)/, (route) =>
+      route.fulfill({ status: 501, contentType: 'application/json', body: JSON.stringify({ error: 'mock endpoint not implemented' }) }),
+    );
+    await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Playlists' }).click();
+    await page.locator('.mw-content-column').getByText(/^My Favorites$/).first().click();
+    const back = page.getByRole('button', { name: /Back to Playlists/i });
+    await expect(back).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(600);
+
+    await page.getByRole('button', { name: 'Shuffle', exact: true }).click();
+    const close = page.getByRole('button', { name: 'Dismiss error notice' });
+    await expect(close).toBeVisible({ timeout: 10_000 });
+    const banner = await close.locator('..').boundingBox();
+    const mini = await page.locator('[data-testid="mobile-mini-player"]').boundingBox();
+    const backBox = await back.boundingBox();
+    expect(banner && mini && backBox, 'banner, mini player and Back are on screen').toBeTruthy();
+    expect(banner!.y + banner!.height, 'the banner ends above the mini player').toBeLessThanOrEqual(mini!.y);
+    expect(banner!.y, 'the banner is clear of Back to Playlists').toBeGreaterThan(backBox!.y + backBox!.height);
+    expect(banner!.height, 'a short message stays on one line').toBeLessThan(50);
+
+    // It hides itself after 6s (the test allows 9s for a slow runner).
+    await expect(close).toBeHidden({ timeout: 9_000 });
+  });
 });

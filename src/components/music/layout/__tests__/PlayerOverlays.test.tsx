@@ -1,6 +1,6 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { PlayerOverlays } from '../PlayerOverlays';
 import { useSpotifyLockStore } from '@/store/spotifyLockStore';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
@@ -112,10 +112,73 @@ describe('PlayerOverlays', () => {
       />
     );
 
-    const wrapper = screen.getByText('Not Implemented').closest('.absolute') as HTMLElement;
+    const wrapper = screen.getByText('Not Implemented').closest('.left-1\\/2') as HTMLElement;
     expect(wrapper).not.toBeNull();
     const classes = wrapper.className.split(/\s+/);
     expect(classes).toContain('w-max');
     expect(classes).toContain('max-w-[calc(100vw-2rem)]');
+  });
+});
+
+// Vipin, 21 Dec: on phones the error banner covered "Back to Playlists" and stayed until closed.
+// It now sits above the mini player, like the free-tier notice, and hides itself after 6s.
+describe('PlayerOverlays error banner placement', () => {
+  const origMatchMedia = window.matchMedia;
+  const setLayout = (phone: boolean) => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(min-width: 1024px)' ? !phone : false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+  };
+  afterEach(() => {
+    window.matchMedia = origMatchMedia;
+    vi.useRealTimers();
+  });
+
+  const renderError = (onDismiss = vi.fn()) => {
+    render(
+      <PlayerOverlays
+        isReconnecting={false}
+        recoveryError="Not Implemented"
+        onDismissRecoveryError={onDismiss}
+        isSessionExpired={false}
+        token="test-token"
+      />
+    );
+    return (screen.getByText('Not Implemented').closest('.left-1\\/2') as HTMLElement).className.split(/\s+/);
+  };
+
+  it('sits above the mini player on phones and keeps its top place on desktop', () => {
+    setLayout(true);
+    const classes = renderError();
+    expect(classes).toContain('fixed');
+    expect(classes).toContain('bottom-[calc(var(--mobile-bottom-offset,140px)+0.5rem)]');
+    expect(classes).toContain('lg:absolute');
+    expect(classes).toContain('lg:top-[calc(4rem+env(safe-area-inset-top))]');
+    expect(classes).toContain('lg:bottom-auto');
+  });
+
+  it('hides itself after 6s on phones', () => {
+    setLayout(true);
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    renderError(onDismiss);
+    act(() => { vi.advanceTimersByTime(5_999); });
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays until closed on desktop', () => {
+    setLayout(false);
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    renderError(onDismiss);
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 });
