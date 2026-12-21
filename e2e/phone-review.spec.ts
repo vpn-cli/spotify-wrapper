@@ -3161,7 +3161,8 @@ test.describe('Live-test fixes Phone Review Checks', () => {
       route.fulfill({ status: 501, contentType: 'application/json', body: JSON.stringify({ error: 'mock endpoint not implemented' }) }),
     );
     await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Playlists' }).click();
-    await page.locator('.mw-content-column').getByText(/^My Favorites$/).first().click();
+    // This file's mock playlists: a 47-song one (Shuffle is on) and a 1-song one.
+    await page.locator('.mw-content-column').getByText(/^hooks, no snares baby/).first().click();
     const back = page.getByRole('button', { name: /Back to Playlists/i });
     await expect(back).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(600);
