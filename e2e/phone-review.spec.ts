@@ -4060,3 +4060,140 @@ test.describe('Round 3 Checks', () => {
     await settled(card, { cardLift: -3, coverLift: 0, boxShadowShows: true }, '1440: keyboard focus lifts the card');
   });
 });
+
+/**
+ * Phase 8e task 3: the launch overlay (PR-2, part 2). It shows only in the installed app
+ * (display-mode: standalone), once for each start of the app.
+ */
+test.describe('Phase 8e Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  /** Makes the page read as the installed app: `(display-mode: standalone)` matches. */
+  const asInstalledApp = (page: Page) =>
+    page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (query: string) => {
+        const list = real(query);
+        if (!/display-mode:\s*standalone/.test(query)) return list;
+        return new Proxy(list, {
+          get: (target, key) => {
+            if (key === 'matches') return true;
+            const value = Reflect.get(target, key, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+      };
+    });
+
+  /**
+   * The overlay's state. Its timing is read from the animations themselves, and "at the start" is
+   * read with the fade-out set back to time 0, so no result depends on how fast the page loaded.
+   */
+  const overlayState = (page: Page) =>
+    page.evaluate(() => {
+      const el = document.getElementById('mw-launch');
+      if (!el) return null;
+      const shows = () => {
+        const s = getComputedStyle(el);
+        return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0.01;
+      };
+      const image = el.querySelector<HTMLElement>('.mw-launch-image');
+      const animated = (a: Animation) =>
+        Array.from(new Set(((a.effect as KeyframeEffect | null)?.getKeyframes() ?? []).flatMap((f) => Object.keys(f))))
+          .filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k))
+          .sort();
+      const own = el.getAnimations();
+      const all = el.getAnimations({ subtree: true });
+      const endsAtMs = Math.max(0, ...all.map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0)));
+      const showsNow = shows();
+      // Set every animation back to its start, read, then put the times back.
+      const times = all.map((a) => a.currentTime);
+      all.forEach((a) => { a.currentTime = 0; });
+      const showsAtStart = shows();
+      all.forEach((a, i) => { a.currentTime = times[i]; });
+      const s = getComputedStyle(el);
+      return {
+        launch: document.documentElement.getAttribute('data-launch'),
+        showsNow,
+        showsAtStart,
+        fixed: s.position === 'fixed',
+        background: s.backgroundColor,
+        takesInput: s.pointerEvents !== 'none',
+        endsAtMs,
+        overlayAnimates: own.flatMap(animated),
+        imageAnimates: image ? image.getAnimations().flatMap(animated) : [],
+        imageHasSize: !!image && image.getBoundingClientRect().width > 0,
+        // The first content is in the same document, under the overlay, and not inside it.
+        contentUnderIt: !!document.querySelector('[data-testid="music-world"] main') && !el.contains(document.querySelector('[data-testid="music-world"]')),
+        animations: all.length,
+      };
+    });
+
+  test('PR-2 launch overlay: only in the installed app, gone in 1.2 s, content under it @phone-review', async ({ page, request }) => {
+    const manifest = await (await request.get('/manifest.webmanifest')).json();
+    const toRgb = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+    };
+    const winkRequests: string[] = [];
+    page.on('request', (r) => { if (/kitty-wink/.test(r.url())) winkRequests.push(r.url()); });
+    await setupMockE2ERoutes(page);
+
+    // In a browser tab there is no launch overlay, and nothing of it animates.
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const inTab = await overlayState(page);
+    expect(inTab, 'the overlay element is in the page').not.toBeNull();
+    expect({ launch: inTab!.launch, showsNow: inTab!.showsNow, showsAtStart: inTab!.showsAtStart, animations: inTab!.animations }, 'browser tab')
+      .toEqual({ launch: null, showsNow: false, showsAtStart: false, animations: 0 });
+
+    // In the installed app: the overlay shows from the first paint, over the first content.
+    await asInstalledApp(page);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.waitForFunction(() => !!document.getElementById('mw-launch') && !!document.querySelector('[data-testid="music-world"] main'));
+    const installed = await overlayState(page);
+    expect({
+      launch: installed!.launch, showsAtStart: installed!.showsAtStart, fixed: installed!.fixed,
+      takesInput: installed!.takesInput, imageHasSize: installed!.imageHasSize, contentUnderIt: installed!.contentUnderIt,
+    }, 'installed app').toEqual({ launch: '1', showsAtStart: true, fixed: true, takesInput: false, imageHasSize: true, contentUnderIt: true });
+    expect(installed!.background, 'the overlay has the manifest background color').toBe(toRgb(manifest.background_color));
+    expect(manifest.background_color.toLowerCase()).toBe(manifest.theme_color.toLowerCase());
+    // Only opacity and transform move. (The fade-out also ends with visibility: hidden, so the overlay is gone.)
+    expect(installed!.overlayAnimates.filter((p) => p !== 'visibility'), 'the overlay fades').toEqual(['opacity']);
+    expect(Array.from(new Set(installed!.imageAnimates)).filter((p) => p !== 'opacity'), 'the image moves with transform').toEqual(['transform']);
+    expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeGreaterThanOrEqual(600);
+    expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeLessThanOrEqual(900);
+
+    // Gone 1.2 s after load, or sooner.
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(1200);
+    expect((await overlayState(page))!.showsNow, 'the overlay is gone 1.2 s after load').toBe(false);
+    // The app under it works.
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+
+    // Once for each start: a reload in the same session shows no overlay.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const reloaded = await overlayState(page);
+    expect({ showsNow: reloaded!.showsNow, showsAtStart: reloaded!.showsAtStart }, 'no overlay on a reload in the same session')
+      .toEqual({ showsNow: false, showsAtStart: false });
+
+    // Without public/splash/kitty-wink.png, no wink frame is requested.
+    const hasWink = fs.existsSync(path.join(process.cwd(), 'public', 'splash', 'kitty-wink.png'));
+    if (!hasWink) expect(winkRequests, 'no wink frame is requested').toEqual([]);
+
+    // Reduced motion: no overlay and no animation.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.waitForFunction(() => !!document.getElementById('mw-launch'));
+    const reduced = await overlayState(page);
+    expect({ showsNow: reduced!.showsNow, showsAtStart: reduced!.showsAtStart, animations: reduced!.animations }, 'reduced motion: nothing shows and nothing animates')
+      .toEqual({ showsNow: false, showsAtStart: false, animations: 0 });
+  });
+});
