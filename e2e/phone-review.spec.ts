@@ -3637,3 +3637,83 @@ test.describe('Phase 8d Phone Review Checks', () => {
     expect(await layoutBoxes(page), 'no lyrics: the same layout as with a line').toEqual(before);
   });
 });
+
+/**
+ * Round 3 (Vipin, 21 Dec 2026: the Home card hover was not correct). On phone widths the card box is
+ * not drawn: the cover is a sticker and the title stands on the page. The hover shadow filled the
+ * whole box, so a shadowed rectangle showed around the sticker and its title. The lift also stayed
+ * after a press, because the button keeps the focus and the lift was on :focus-within.
+ */
+test.describe('Round 3 Checks', () => {
+  test('PR-41 Home card hover: the sticker lifts, no box shows, no lift stays @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Hover needs a mouse: the desktop project, at a phone width and at 1440');
+    await setupPhoneReviewRoutes(page);
+
+    const state = (card: Locator) =>
+      card.evaluate((el) => {
+        const cover = el.querySelector('.mw-sticker-card-cover');
+        const lift = (node: Element | null) =>
+          node ? Math.round(new DOMMatrixReadOnly(getComputedStyle(node).transform).m42 * 10) / 10 : 0;
+        const after = getComputedStyle(el, '::after');
+        return {
+          cardLift: lift(el),
+          coverLift: lift(cover),
+          // the shadow that fills the whole card box (cover and title)
+          boxShadowShows: after.display !== 'none' && after.boxShadow !== 'none' && Number(after.opacity) > 0.01,
+        };
+      });
+    const settled = async (card: Locator, expected: Awaited<ReturnType<typeof state>>, message: string) => {
+      await expect.poll(() => state(card), { message, timeout: 3_000 }).toEqual(expected);
+    };
+    const pressAndLeave = async (card: Locator) => {
+      const box = await card.boundingBox();
+      expect(box, 'the card is on the screen').toBeTruthy();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await page.mouse.down();
+      // Let go outside the card: the button has the focus, and no click follows.
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height + 160, { steps: 4 });
+      await page.mouse.up();
+      await expect(card).toBeFocused();
+    };
+    const focusWithKeyboard = async (card: Locator) => {
+      await page.keyboard.press('Tab');
+      await card.focus();
+      expect(await card.evaluate((el) => el.matches(':focus-visible')), 'the card has keyboard focus').toBe(true);
+    };
+    const rest = { cardLift: 0, coverLift: 0, boxShadowShows: false };
+
+    // Phone width with a mouse (a narrow window on a PC): the cover is the sticker.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await waitForStill(page);
+    let card = page.locator('.mw-sticker-card').first();
+    await settled(card, rest, '390: at rest');
+    await card.hover();
+    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '390: hover lifts the sticker only, with no box');
+    await page.mouse.move(380, 830);
+    await settled(card, rest, '390: back at rest after the mouse leaves');
+    await pressAndLeave(card);
+    await settled(card, rest, '390: no lift stays after a press');
+    await focusWithKeyboard(card);
+    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '390: keyboard focus lifts the sticker');
+
+    // Desktop: the card is the sticker (white paper), so the card lifts with its shadow.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await waitForStill(page);
+    card = page.locator('.mw-sticker-card').first();
+    await settled(card, rest, '1440: at rest');
+    await card.hover();
+    await settled(card, { cardLift: -3, coverLift: 0, boxShadowShows: true }, '1440: hover lifts the card with its shadow');
+    await page.mouse.move(700, 880);
+    await settled(card, rest, '1440: back at rest after the mouse leaves');
+    await pressAndLeave(card);
+    await settled(card, rest, '1440: no lift stays after a press');
+    await focusWithKeyboard(card);
+    await settled(card, { cardLift: -3, coverLift: 0, boxShadowShows: true }, '1440: keyboard focus lifts the card');
+  });
+});
