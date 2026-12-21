@@ -1112,17 +1112,15 @@ html.custom-cursor-active * {
 
 /* Film grain over the whole screen. Locked values (Vipin): z-index 9999, no pointer events, a 200px tile,
    an SVG feTurbulence data URI, multiply at 0.06 on light surfaces. The dark values (screen at 0.09) have
-   no use yet, because the app has no dark surface. Below lg only: desktop stays as it is (rule 3). */
-@media (max-width: 1023px) {
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-film-grain);
-    pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)'/%3E%3C/svg%3E");
-    background-size: 200px;
-    mix-blend-mode: multiply;
-    opacity: 0.06;
-  }
+   no use yet, because the app has no dark surface. Every width has it. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-film-grain);
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 200px;
+  mix-blend-mode: multiply;
+  opacity: 0.06;
 }
