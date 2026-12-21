@@ -3639,6 +3639,310 @@ test.describe('Phase 8d Phone Review Checks', () => {
 });
 
 /**
+ * Phase 8c.5: floating Back and More on detail pages (PR-28) and the sticky bar (PR-29).
+ */
+test.describe('Phase 8c.5 Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  const PALETTES = [
+    { name: 'pink', base: '#C2185B' },
+    { name: 'yellow', base: '#FFEB3B' },
+    { name: 'blue-gray', base: '#607D8B' },
+    { name: 'dark', base: '#121212' },
+  ];
+
+  const applyPalette = (page: Page, base: string) => {
+    const pal = generatePalette(base);
+    return page.evaluate((vars) => {
+      for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+    }, {
+      '--color-bg': pal.bg, '--color-light': pal.light, '--color-muted': pal.muted, '--color-dark': pal.dark,
+      '--color-vibrant': pal.vibrant, '--on-vibrant': pal.onVibrant, '--color-text-muted': pal.textMuted,
+    });
+  };
+
+  /**
+   * Contrast of an element's own color against the pixels drawn behind it (as PR-26): the element is
+   * made transparent, the place is read from a screenshot, and the worst pixel counts.
+   */
+  async function renderedContrast(page: Page, target: Locator, inset = 0): Promise<number> {
+    const fg = await target.evaluate((el) => {
+      const color = getComputedStyle(el).color;
+      (el as HTMLElement).style.setProperty('color', 'transparent', 'important');
+      return color;
+    });
+    const box = await target.boundingBox();
+    expect(box, 'the measured element is on the screen').toBeTruthy();
+    const clip = { x: box!.x + inset, y: box!.y + inset, width: box!.width - 2 * inset, height: box!.height - 2 * inset };
+    const png = await page.screenshot({ clip, animations: 'disabled', scale: 'css' });
+    await target.evaluate((el) => (el as HTMLElement).style.removeProperty('color'));
+    return page.evaluate(async ({ b64, fgColor }) => {
+      const toRgb = (color: string) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 1;
+        const ctx = c.getContext('2d', { willReadFrequently: true })!;
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const d = ctx.getImageData(0, 0, 1, 1).data;
+        return [d[0], d[1], d[2]];
+      };
+      const lum = (r: number, g: number, b: number) => {
+        const f = (v: number) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const fgRgb = toRgb(fgColor);
+      const l1 = lum(fgRgb[0], fgRgb[1], fgRgb[2]);
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const c = document.createElement('canvas');
+      c.width = bitmap.width; c.height = bitmap.height;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(bitmap, 0, 0);
+      const px = ctx.getImageData(0, 0, c.width, c.height).data;
+      let worst = Infinity;
+      for (let i = 0; i < px.length; i += 4) {
+        const l2 = lum(px[i], px[i + 1], px[i + 2]);
+        worst = Math.min(worst, (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05));
+      }
+      return worst;
+    }, { b64: png.toString('base64'), fgColor: fg });
+  }
+
+  const contentColOf = (page: Page) => page.locator('.mw-content-column');
+  const navOf = (page: Page) => page.getByRole('navigation', { name: 'Mobile Navigation' });
+
+  /** Opens each detail page in turn and runs `check` on it. */
+  async function onEachDetailPage(page: Page, check: (label: string, hasMenu: boolean) => Promise<void>) {
+    const contentCol = contentColOf(page);
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    const headerReady = async () => {
+      await expect(contentCol.locator('[data-testid="detail-header"] h1')).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(600);
+      await waitForStill(page);
+    };
+
+    await navOf(page).getByRole('button', { name: 'Playlists' }).click();
+    await contentCol.getByText(/hooks, no snares baby/i).first().click();
+    await headerReady();
+    await check('Playlist', true);
+
+    await searchInput.fill('OK Computer');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /OK Computer/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play album' }).first()).toBeVisible({ timeout: 10_000 });
+    await headerReady();
+    await check('Album', false);
+
+    await searchInput.fill('Radiohead');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play artist' }).first()).toBeVisible({ timeout: 10_000 });
+    await headerReady();
+    await check('Artist', false);
+
+    await navOf(page).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /Vibes Genres/i }).click();
+    await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
+    await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
+    await headerReady();
+    await check('Vibe', false);
+  }
+
+  // The sizes of the Review 4 table, with the two sizes that the checks used before.
+  const REVIEW_4_SIZES = [
+    { width: 360, height: 689 }, { width: 360, height: 740 }, { width: 360, height: 800 }, { width: 375, height: 667 },
+    { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 402, height: 680 }, { width: 402, height: 874 },
+    { width: 420, height: 912 }, { width: 440, height: 956 },
+  ];
+
+  test('PR-28 floating Back and More on detail pages @phone-review', async ({ page }) => {
+    test.setTimeout(240_000);
+    await loadMobile(page);
+
+    await onEachDetailPage(page, async (label, hasMenu) => {
+      const header = contentColOf(page).locator('[data-testid="detail-header"]');
+      const back = header.getByTestId('detail-back');
+      const more = header.getByTestId('detail-more');
+
+      // No "Back to ..." text row: the Back button shows an icon only, and keeps its name.
+      await expect(back, `${label}: Back`).toBeVisible();
+      expect((await back.innerText()).trim(), `${label}: Back has no text`).toBe('');
+      expect(await back.getAttribute('aria-label'), `${label}: Back keeps a name`).toMatch(/^(Back to .+|Go back)$/);
+      await expect(more, `${label}: the More button shows only where the page has a menu`).toHaveCount(hasMenu ? 1 : 0);
+      // The action row holds no second menu button.
+      await expect(header.locator('button[aria-label="Playlist actions"]'), `${label}: one menu button`).toHaveCount(hasMenu ? 1 : 0);
+
+      for (const size of REVIEW_4_SIZES) {
+        const at = `${label} at ${size.width}x${size.height}`;
+        await page.setViewportSize(size);
+        await page.waitForTimeout(80);
+        const m = await header.evaluate((el) => {
+          const rect = (selector: string) => {
+            const node = el.querySelector(selector);
+            if (!node) return null;
+            const r = node.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+          };
+          const head = el.getBoundingClientRect();
+          return { screen: window.innerWidth, head: { top: head.top }, back: rect('[data-testid="detail-back"]'), more: rect('[data-testid="detail-more"]'), cover: rect('[data-testid="detail-cover"]') };
+        });
+        expect(m.back && m.cover, `${at}: Back and the cover are there`).toBeTruthy();
+        expect(Math.min(m.back!.width, m.back!.height), `${at}: Back touch area`).toBeGreaterThanOrEqual(44);
+        // The round surface is about 40px in a 44px touch area, 16px from the side of the screen.
+        expect(Math.abs(m.back!.left - 14), `${at}: Back is ${m.back!.left}px from the left side`).toBeLessThanOrEqual(2);
+        expect(Math.abs(m.back!.top - m.head.top), `${at}: Back is at the top`).toBeLessThanOrEqual(4);
+        expect(m.cover!.top - m.head.top, `${at}: the cover is at the top, with no Back row above it`).toBeLessThanOrEqual(4);
+        expect(m.back!.right, `${at}: Back does not cover the cover`).toBeLessThanOrEqual(m.cover!.left);
+        if (hasMenu) {
+          expect(Math.min(m.more!.width, m.more!.height), `${at}: More touch area`).toBeGreaterThanOrEqual(44);
+          expect(Math.abs(m.screen - m.more!.right - 14), `${at}: More is ${m.screen - m.more!.right}px from the right side`).toBeLessThanOrEqual(2);
+          expect(Math.abs(m.more!.top - m.head.top), `${at}: More is at the top`).toBeLessThanOrEqual(4);
+          expect(m.more!.left, `${at}: More does not cover the cover`).toBeGreaterThanOrEqual(m.cover!.right);
+        }
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(80);
+
+      // The icons have at least 3:1 against their round surface, on the four palettes.
+      for (const palette of PALETTES) {
+        await applyPalette(page, palette.base);
+        const backRatio = await renderedContrast(page, back, 12);
+        expect(backRatio, `${label}, ${palette.name}: Back icon contrast ${backRatio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+        if (hasMenu) {
+          const moreRatio = await renderedContrast(page, more, 12);
+          expect(moreRatio, `${label}, ${palette.name}: More icon contrast ${moreRatio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+  });
+
+  test('PR-28 the detail header is at least 32px shorter, and Back and More still work @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const contentCol = contentColOf(page);
+    await navOf(page).getByRole('button', { name: 'Playlists' }).click();
+    await contentCol.getByText(/hooks, no snares baby/i).first().click();
+    const header = contentCol.locator('[data-testid="detail-header"]');
+    await expect(header.locator('h1')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(600);
+    await waitForStill(page);
+
+    // End of 8c.4, same page and size: the header was HEIGHT_AT_8C4 tall, with its 40px Back row above the cover.
+    const HEIGHT_AT_8C4 = 383.3; // measured in the red run (pixel)
+    const height = (await header.boundingBox())!.height;
+    expect(height, `detail header height ${height}px`).toBeLessThanOrEqual(HEIGHT_AT_8C4 - 32);
+
+    // More opens the playlist menu (PR-15 keeps its own check); Back goes to the Playlists tab.
+    await header.getByTestId('detail-more').click();
+    const menu = page.getByRole('dialog').filter({ hasText: 'Add to queue' });
+    await expect(menu).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden({ timeout: 5_000 });
+    await header.getByTestId('detail-back').click();
+    await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('PR-29 sticky bar on detail pages @phone-review', async ({ page }) => {
+    test.setTimeout(180_000);
+    await loadMobile(page);
+    const contentCol = contentColOf(page);
+    await navOf(page).getByRole('button', { name: 'Playlists' }).click();
+    await contentCol.getByText(/hooks, no snares baby/i).first().click();
+    const header = contentCol.locator('[data-testid="detail-header"]');
+    const title = header.locator('h1');
+    await expect(title).toBeVisible({ timeout: 10_000 });
+    await expect(contentCol.locator('[data-testid="mobile-list-row"]').first()).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(600);
+    await waitForStill(page);
+
+    const bar = page.getByTestId('detail-sticky-bar');
+    const barState = () =>
+      bar.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { inert: el.hasAttribute('inert'), ariaHidden: el.getAttribute('aria-hidden'), opacity: Number(s.opacity), slide: new DOMMatrixReadOnly(s.transform).m42 };
+      });
+    const HIDDEN = { inert: true, ariaHidden: 'true', opacity: 0, slide: -8 };
+    const SHOWN = { inert: false, ariaHidden: null, opacity: 1, slide: 0 };
+    const scrollTo = (top: number) => contentCol.evaluate((el, y) => { el.scrollTop = y; }, top);
+    // Where a row is in the page, whatever the scroll position: this must never change.
+    const rowPlace = () =>
+      contentCol.evaluate((el) => {
+        const row = el.querySelectorAll('[data-testid="mobile-list-row"]')[8];
+        return Math.round((row.getBoundingClientRect().top + el.scrollTop) * 10) / 10;
+      });
+
+    // At the top of the page: hidden, inert and not in the accessibility tree.
+    await expect.poll(barState).toEqual(HIDDEN);
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toHaveCount(1);
+    await expect(bar.getByRole('button')).toHaveCount(0);
+    const placeAtTop = await rowPlace();
+
+    // Only transform and opacity animate.
+    const transitions = await bar.evaluate((el) => getComputedStyle(el).transitionProperty.split(',').map((p) => p.trim()).sort());
+    expect(transitions).toEqual(['opacity', 'transform']);
+
+    // After the title leaves the screen: Back, the title on one line, and Play.
+    await scrollTo(520);
+    await expect.poll(barState, { timeout: 5_000 }).toEqual(SHOWN);
+    expect(await rowPlace(), 'showing the bar moves no content').toBe(placeAtTop);
+    // The bar's buttons have their own names, so the page's "Back to Playlists" and "Play playlist" each still find one button.
+    const barBack = bar.getByRole('button', { name: 'Back', exact: true });
+    const barPlay = bar.getByRole('button', { name: /^Play / });
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Play playlist' })).toHaveCount(1);
+    const barTitle = bar.getByTestId('detail-sticky-title');
+    await expect(barTitle).toHaveText((await title.innerText()).trim());
+    expect(await barTitle.evaluate((el) => getComputedStyle(el).whiteSpace), 'the bar title is one line').toBe('nowrap');
+    for (const [name, button] of [['Back', barBack], ['Play', barPlay]] as const) {
+      const box = await button.boundingBox();
+      expect(box, `bar ${name} is on the screen`).toBeTruthy();
+      expect(Math.min(box!.width, box!.height), `bar ${name} touch area`).toBeGreaterThanOrEqual(44);
+    }
+    const barBox = await bar.boundingBox();
+    const colBox = await contentCol.boundingBox();
+    expect(Math.abs(barBox!.y - colBox!.y), 'the bar is at the top of the content column').toBeLessThanOrEqual(1);
+    expect(barBox!.height, 'the bar is not taller than the app header bar').toBeLessThanOrEqual(56);
+    expect(await bar.evaluate((el) => getComputedStyle(el).backdropFilter), 'no backdrop blur').toBe('none');
+
+    // Its text has at least 4.5:1 on the four palettes.
+    for (const palette of PALETTES) {
+      await applyPalette(page, palette.base);
+      const ratio = await renderedContrast(page, barTitle);
+      expect(ratio, `${palette.name}: bar title contrast ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // Play does the same as the page's own Play: the same request.
+    const isPlayCall = (request: { url: () => string; method: () => string }) =>
+      request.method() === 'PUT' && /\/me\/player\/play/.test(request.url());
+    const [fromBar] = await Promise.all([page.waitForRequest(isPlayCall), barPlay.click()]);
+    await scrollTo(0);
+    await expect.poll(barState, { timeout: 5_000 }).toEqual(HIDDEN);
+    expect(await rowPlace(), 'hiding the bar moves no content').toBe(placeAtTop);
+    const [fromPage] = await Promise.all([
+      page.waitForRequest(isPlayCall),
+      header.getByRole('button', { name: 'Play playlist' }).click(),
+    ]);
+    expect(fromBar.postData(), 'the bar Play sends the same request as the page Play').toBe(fromPage.postData());
+
+    // Reduced motion: the bar appears with no movement.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await bar.evaluate((el) => { const s = getComputedStyle(el); return { slide: new DOMMatrixReadOnly(s.transform).m42, animates: s.transitionProperty }; }))
+      .toEqual({ slide: 0, animates: 'opacity' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Back does the same as the page's Back.
+    await scrollTo(520);
+    await expect.poll(barState, { timeout: 5_000 }).toEqual(SHOWN);
+    await barBack.click();
+    await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible({ timeout: 10_000 });
+    await expect(bar).toHaveCount(0);
+  });
+});
+
+/**
  * Round 3 (Vipin, 21 Dec 2026: the Home card hover was not correct). On phone widths the card box is
  * not drawn: the cover is a sticker and the title stands on the page. The hover shadow filled the
  * whole box, so a shadowed rectangle showed around the sticker and its title. The lift also stayed
