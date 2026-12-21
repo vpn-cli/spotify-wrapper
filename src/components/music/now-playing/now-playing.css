@@ -565,3 +565,52 @@
     animation: none !important;
   }
 }
+
+/* Now Playing layout (PR-6, PR-11, PR-30).
+   The lyric slot always has this height, with or without lyrics, so nothing moves when a line comes. */
+.mw-np-lyric-slot {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  height: 2.75rem; /* 44px: the touch height of the line too */
+}
+.mw-np-lyric-button {
+  text-align: left;
+  border-radius: var(--radius-thumb);
+  outline: none;
+  cursor: pointer;
+}
+.mw-np-lyric-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-vibrant);
+}
+
+/* Snoopy menu items: keyboard focus shows as a ring on the round disc. */
+.mw-snoopy-item:focus-visible .mw-snoopy-item-disc {
+  box-shadow: 0 0 0 2px var(--color-light), 0 0 0 4px var(--color-vibrant);
+}
+
+/* Phones: the sheet fits the screen without scrolling, and the controls rest at the bottom, in
+   reach of the thumb. The record stage takes the room that is left: it grows to the column width
+   and, on a short screen, it shrinks first. --np-rest is the height of all the other parts
+   (top bar 72, lyric line 44, a two-line title with the artist 96, progress 78, controls 90,
+   bottom row 68, paddings 32), measured on 21 Dec 2026 at 390x844. */
+@media (max-width: 1023.98px) {
+  .mw-np-column {
+    flex: 1 0 auto;
+  }
+  .mw-np-track {
+    flex: 1 0 auto;
+  }
+  .mw-np-stage {
+    width: min(
+      100%,
+      380px,
+      calc(100svh - var(--np-rest, 480px) - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 20px))
+    );
+    min-width: 140px;
+    max-width: none;
+    margin-top: auto;
+    margin-bottom: auto;
+  }
+}

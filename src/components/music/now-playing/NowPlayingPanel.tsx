@@ -33,6 +33,8 @@ import { ProgressBar, ProgressBarHandle } from './ProgressBar';
 import { PlaybackControls } from './PlaybackControls';
 import { VolumeButton } from './VolumeButton';
 import { QueuePanel } from './QueuePanel';
+import { NowPlayingLyricLine } from './NowPlayingLyricLine';
+import { SnoopyMenu } from './SnoopyMenu';
 import { ChevronDownIcon, MusicNoteIcon, QuoteIcon } from '../icons';
 import { TrackActionsMenu } from '../TrackActionsMenu';
 import { LikeButton } from '../LikeButton';
@@ -414,9 +416,11 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         const startX = miniRect.left + miniRect.width / 2 - baseW / 2;
         const startY = miniRect.top + miniRect.height / 2 - baseH / 2;
         const startScale = miniRect.width / baseW;
-        cloneX.set(startX);
-        cloneY.set(startY);
-        cloneScale.set(startScale);
+        // jump(), not set(): set() makes Motion read the move from the old place as a speed, so the
+        // spring started at up to 15,000 px/s away from the record on the first open.
+        cloneX.jump(startX);
+        cloneY.jump(startY);
+        cloneScale.jump(startScale);
         cloneOpacity.set(1);
       } else {
         const opAnim = animate(cloneOpacity, 1, morphCrossfade);
@@ -499,9 +503,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       const startX = recordRect.left + recordRect.width / 2 - baseW / 2;
       const startY = recordRect.top + recordRect.height / 2 - baseH / 2;
       const startScale = recordRect.width / baseW;
-      cloneX.set(startX);
-      cloneY.set(startY);
-      cloneScale.set(startScale);
+      // jump(), as in the open: after a drag down, set() gave the close a false speed down the screen.
+      cloneX.jump(startX);
+      cloneY.jump(startY);
+      cloneScale.jump(startScale);
       cloneOpacity.set(1);
     } else {
       const opAnim = animate(cloneOpacity, 1, morphCrossfade);
@@ -565,6 +570,11 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       setLikeTrigger((n) => n + 1);
     }
   }, [isSaved, toggleSaveTrack]);
+
+  // The lyric line opens Lyrics; it never closes it.
+  const openLyrics = useCallback(() => {
+    if (!showLyrics) onToggleLyrics();
+  }, [showLyrics, onToggleLyrics]);
 
   const handleDragPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -681,7 +691,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             : 'visible'
         }`}
       >
-        <div className="flex flex-col pt-1.5 px-3.5 pb-3 sm:p-5 relative shrink-0">
+        <div className="mw-np-column flex flex-col pt-1.5 px-3.5 pb-3 sm:p-5 relative shrink-0">
           {/* Grab Handle + Header (Section 0) */}
           <m.div
             initial={false}
@@ -693,7 +703,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             <div className="lg:hidden flex justify-center pb-1.5" aria-hidden="true">
               <div className="w-10 h-1 rounded-full bg-[var(--color-muted)]" />
             </div>
-            <div className="flex items-center justify-between mb-3 gap-1.5 sm:gap-2">
+            <div data-testid="np-top-bar" className="flex items-center justify-between mb-3 gap-1.5 sm:gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
                 {onMobileClose && (
                   <button
@@ -702,7 +712,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                       haptic();
                       onMobileClose();
                     }}
-                    className="lg:hidden mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs shrink-0"
+                    className="lg:hidden mw-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs shrink-0"
                     aria-label="Minimize Now Playing"
                     title="Minimize Now Playing"
                   >
@@ -713,7 +723,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {!isFree && <VolumeButton />}
-                {currentTrack && (
+                {/* Desktop only: on phones Lyrics is in the bottom row, in reach of the thumb (PR-11). */}
+                {currentTrack && !isMobile && (
                   <button
                     onClick={onToggleLyrics}
                     className={`font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
@@ -729,7 +740,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                 )}
                 <button
                   onClick={() => onExpandQueue('queue')}
-                  className="font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
+                  className="font-pixel text-caption sm:text-meta min-h-[44px] lg:min-h-[32px] min-w-[44px] lg:min-w-[32px] px-3 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
                   title="Open Queue"
                   aria-label="Open Queue"
                 >
@@ -741,9 +752,9 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           </m.div>
 
           {currentTrack ? (
-            <div className="flex flex-col">
+            <div className="mw-np-track flex flex-col">
               {/* Art, Vinyl & Frequencies (morph target stays stationary) */}
-              <div className="relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-none mx-auto aspect-square mb-3 flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
+              <div className="mw-np-stage relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-none mx-auto aspect-square flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
                 {/* Sound Waves behind record */}
                 <SoundWaves
                   currentTrack={currentTrack}
@@ -762,7 +773,23 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                 />
               </div>
 
-              {/* Track Info (Section 1) */}
+              {/* Current lyric line (PR-30) and Track Info (Section 1) */}
+              <m.div
+                initial={false}
+                animate={sectionMotion(1).animate}
+                transition={sectionMotion(1).transition}
+              >
+                <NowPlayingLyricLine
+                  trackId={currentTrack.id}
+                  trackName={currentTrack.name}
+                  artistName={currentTrack.artists?.[0]?.name}
+                  getPositionMs={getPositionMs}
+                  isPaused={isPaused}
+                  isActive={!isPanelInactive && !isPanelAriaHidden}
+                  reducedMotion={prefersReducedMotion}
+                  onOpenLyrics={openLyrics}
+                />
+              </m.div>
               <m.div
                 initial={false}
                 animate={sectionMotion(1).animate}
@@ -794,7 +821,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     isSaved={isSaved}
                     onToggle={handleToggleLike}
                     disableSnoopyPop
-                    className="w-10 h-10 sm:w-8 sm:h-8 min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px]"
+                    className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px]"
                   />
 
                   <TrackActionsMenu
@@ -804,6 +831,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     onAddMemory={onAddMemory}
                     onOpenArtist={onOpenArtist}
                     onOpenAlbum={onOpenAlbum}
+                    buttonClassName="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px] flex items-center justify-center text-title text-[var(--color-dark)] hover:text-[var(--color-vibrant)] pb-1 font-bold transition-transform hover:scale-110 active:scale-95"
                   />
                 </div>
               </m.div>
@@ -841,6 +869,32 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   isPanelInactive={isPanelInactive}
                 />
               </m.div>
+
+              {/* Bottom row, phones only (Section 4): Lyrics on the left, Snoopy's menu on the right (PR-11) */}
+              {isMobile && (
+                <m.div
+                  initial={false}
+                  animate={sectionMotion(4).animate}
+                  transition={sectionMotion(4).transition}
+                  data-testid="np-bottom-row"
+                  className="mw-np-bottom-row flex items-center justify-between mt-3"
+                >
+                  <button
+                    type="button"
+                    onClick={onToggleLyrics}
+                    aria-label="Toggle Lyrics"
+                    title="Lyrics"
+                    className="mw-btn font-pixel text-meta font-bold min-h-[48px] min-w-[48px] px-4 rounded-full flex items-center justify-center gap-1.5 border border-[var(--color-muted)] bg-white text-[var(--color-dark)] shadow-xs transition-transform duration-150 ease-out active:scale-95"
+                  >
+                    <QuoteIcon size={14} /> Lyrics
+                  </button>
+                  <SnoopyMenu
+                    onChoose={onExpandQueue}
+                    reducedMotion={prefersReducedMotion}
+                    disabled={isPanelInactive || isPanelAriaHidden}
+                  />
+                </m.div>
+              )}
             </div>
           ) : (
             <div className="flex flex-col mb-4">
@@ -940,22 +994,19 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           )}
         </div>
 
-        {/* Queue Panel (Section 4) */}
-        <m.div
-          initial={false}
-          animate={sectionMotion(4).animate}
-          transition={sectionMotion(4).transition}
-          className="flex flex-col flex-1 min-h-0"
-        >
-          <QueuePanel
-            onExpand={onExpandQueue}
-            playQueueItem={playQueueItem}
-            playTrack={playTrack}
-            playContextTrack={playContextTrack}
-            handleAddToQueue={handleAddToQueue}
-            token={token}
-          />
-        </m.div>
+        {/* Queue Panel: the desktop side panel only. On phones the Queue opens from the top bar and from Snoopy's menu (PR-11). */}
+        {!isMobile && (
+          <div className="flex flex-col flex-1 min-h-0">
+            <QueuePanel
+              onExpand={onExpandQueue}
+              playQueueItem={playQueueItem}
+              playTrack={playTrack}
+              playContextTrack={playContextTrack}
+              handleAddToQueue={handleAddToQueue}
+              token={token}
+            />
+          </div>
+        )}
       </m.div>
 
       {isMobile &&

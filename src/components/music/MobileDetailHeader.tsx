@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeftIcon, MusicNoteIcon, PersonIcon, PlayIcon, ShuffleIcon, StarIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { CushionCover } from './CushionShape';
+import { DetailStickyBar } from './DetailStickyBar';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import type { MorphKind } from '@/lib/motion/morphStore';
 
@@ -32,6 +33,12 @@ export interface MobileDetailHeaderProps {
   moreAriaLabel?: string;
   onMorePointerDown?: () => void;
 }
+
+/** PR-28: a round palette surface of 40px inside a 44px touch area. The icon takes the button's color. */
+const FLOATING_BUTTON_CLASS =
+  'absolute top-0 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full text-[var(--color-dark)] cursor-pointer flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]';
+const FLOATING_SURFACE_CLASS =
+  'w-10 h-10 rounded-full bg-[var(--color-surface)] border border-[var(--color-muted)] shadow-xs flex items-center justify-center';
 
 export function MobileDetailHeader({
   backLabel,
@@ -62,6 +69,7 @@ export function MobileDetailHeader({
   const [descExpanded, setDescExpanded] = useState(false);
   const [descOverflows, setDescOverflows] = useState(false);
   const descRef = useRef<HTMLParagraphElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   // "more" shows only when the 2-line clamp actually hides text.
   useLayoutEffect(() => {
@@ -83,20 +91,21 @@ export function MobileDetailHeader({
   );
 
   return (
-    <div data-testid="detail-header" className="flex flex-col shrink-0 px-0 pb-[var(--mobile-detail-actions-gap)]">
-      {/* Back row: 40px tall, 44px touch area */}
-      <div className="h-10 shrink-0 flex items-center">
-        <button
-          ref={backButtonRef}
-          type="button"
-          onClick={handleBackClick}
-          className="-my-0.5 text-[length:var(--text-mobile-label)] text-[var(--color-dark)] cursor-pointer font-pixel font-medium flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[44px] px-1 transition-[scale] duration-(--motion-fast) ease-(--ease-out) scale-100 active:scale-[0.96]"
-          aria-label={backAriaLabel ?? backLabel}
-        >
-          <ChevronLeftIcon size={18} />
-          <span>{backLabel}</span>
-        </button>
-      </div>
+    <div data-testid="detail-header" className="relative flex flex-col shrink-0 px-0 pb-[var(--mobile-detail-actions-gap)]">
+      {/* PR-28: Back floats at the top-left, beside the cover. There is no "Back to ..." row; the
+          button keeps that name for screen readers. */}
+      <button
+        ref={backButtonRef}
+        type="button"
+        data-testid="detail-back"
+        onClick={handleBackClick}
+        className={`${FLOATING_BUTTON_CLASS} left-0`}
+        aria-label={backAriaLabel ?? backLabel}
+      >
+        <span className={FLOATING_SURFACE_CLASS}>
+          <ChevronLeftIcon size={20} />
+        </span>
+      </button>
 
       {/* Centered cover (--mobile-detail-cover: ~42% of the width, at most 160px, smaller on short screens). Artists stay round; everything else gets the PR-24 cushion,
           with its shadow as a drop-shadow on this wrapper so it follows the shape. */}
@@ -125,6 +134,7 @@ export function MobileDetailHeader({
 
         {/* Title (22px bold, up to 2 lines) */}
         <h1
+          ref={titleRef}
           className="mt-3 w-full text-center font-pixel text-[length:var(--text-mobile-xl)] font-bold text-[var(--color-dark)] line-clamp-2 text-balance leading-[1.2]"
           title={title}
         >
@@ -199,19 +209,24 @@ export function MobileDetailHeader({
                 <StarIcon size={20} filled={!!isSaved} />
               </button>
             )}
+            {/* PR-28: More floats at the top-right of the header (the header is its positioned
+                parent). It keeps its place in the tab order, before Shuffle and Play. */}
             {onMore && (
               <button
                 type="button"
+                data-testid="detail-more"
                 onPointerDown={onMorePointerDown}
                 onClick={onMore}
                 aria-label={moreAriaLabel}
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2"
+                className={`${FLOATING_BUTTON_CLASS} right-0`}
               >
-                <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <circle cx="5" cy="12" r="1.75" />
-                  <circle cx="12" cy="12" r="1.75" />
-                  <circle cx="19" cy="12" r="1.75" />
-                </svg>
+                <span className={FLOATING_SURFACE_CLASS}>
+                  <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1.75" />
+                    <circle cx="12" cy="12" r="1.75" />
+                    <circle cx="12" cy="19" r="1.75" />
+                  </svg>
+                </span>
               </button>
             )}
           </div>
@@ -242,6 +257,8 @@ export function MobileDetailHeader({
           </div>
         </div>
       </div>
+
+      <DetailStickyBar titleRef={titleRef} title={title} onBack={onBack} onPlay={onPlay} playDisabled={playDisabled} />
     </div>
   );
 }

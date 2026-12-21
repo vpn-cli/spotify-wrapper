@@ -402,8 +402,12 @@ html.custom-cursor-active * {
     .mw-card:hover::after { opacity: 1; }
   }
 
-  .mw-card:focus-within { transform: translateY(-3px); }
-  .mw-card:focus-within::after { opacity: 1; }
+  /* Keyboard focus only. With :focus-within the lift stayed after a tap or a click, because the
+     button keeps the focus (PR-41). */
+  .mw-card:focus-visible { transform: translateY(-3px); }
+  .mw-card:focus-visible::after { opacity: 1; }
+  .mw-card:has(:focus-visible) { transform: translateY(-3px); }
+  .mw-card:has(:focus-visible)::after { opacity: 1; }
   /* The press goes in fast. The release uses the slower card curve. */
   .mw-card:active { transform: scale(0.97); transition-duration: var(--motion-fast); }
 
@@ -436,7 +440,8 @@ html.custom-cursor-active * {
   @media (hover: hover) {
     .mw-card:hover .mw-card-play { opacity: 1; transform: translateY(0); }
   }
-  .mw-card:focus-within .mw-card-play { opacity: 1; transform: translateY(0); }
+  .mw-card:focus-visible .mw-card-play { opacity: 1; transform: translateY(0); }
+  .mw-card:has(:focus-visible) .mw-card-play { opacity: 1; transform: translateY(0); }
 
   @media (hover: none), (pointer: coarse) {
     .mw-card-play { opacity: 1; transform: translateY(0); }
@@ -871,8 +876,9 @@ html.custom-cursor-active * {
   .mw-row-eq[data-state="playing"] .mw-row-eq-bar:nth-child(3) { animation-delay: -600ms; }
 
   @media (prefers-reduced-motion: reduce) {
-    .mw-card, .mw-card:hover, .mw-card:focus-within, .mw-card:active,
-    .mw-card-play, .mw-card:hover .mw-card-play, .mw-card:focus-within .mw-card-play,
+    .mw-card, .mw-card:hover, .mw-card:focus-visible, .mw-card:active,
+    .mw-card-play, .mw-card:hover .mw-card-play, .mw-card:focus-visible .mw-card-play,
+    .mw-sticker-card-cover,
     .mw-memory-card, .mw-memory-card:hover, .mw-memory-card:focus-within, .mw-memory-card:active,
     .mw-btn, .mw-btn:hover, .mw-btn:active, .mw-btn:focus-visible,
     .mw-btn-primary, .mw-btn-primary:hover, .mw-btn-primary:active, .mw-btn-primary:focus-visible,
@@ -1051,7 +1057,7 @@ html.custom-cursor-active * {
   clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 3px) 100%, 3px 100%, 0 80%, 3px 60%, 0 40%, 3px 20%);
 }
 
-/* Home playlist cards on phones: a die-cut sticker. A white paper edge and a thicker lower lip around the ring. */
+/* Home playlist cards: a die-cut sticker at every width. A white paper edge and a thicker lower lip around the ring. */
 .mw-cushion-lip {
   background: var(--color-muted);
   translate: 0 3px;
@@ -1059,19 +1065,130 @@ html.custom-cursor-active * {
 .mw-cushion-paper {
   background: #ffffff;
 }
-/* Home playlist cards on desktop: the card keeps its shape and is the sticker. White paper around the
-   cover, a ring on the cover and a thicker lower lip. */
-@media (min-width: 1024px) {
-  .mw-sticker-card {
-    padding: 4px;
-    background: #ffffff;
-    border-color: var(--color-muted);
-    border-bottom-width: 4px;
+
+/* Launch overlay (PR-2, Phase 8e task 3). It shows only when the script in LaunchOverlay.tsx set
+   data-launch on <html>: in the installed app, once for each start. The color is the manifest's
+   background_color, and the image is the app icon, so it takes over from Android's splash.
+   Timeline (0.85 s): hold 100 ms, bounce 420 ms, then a 300 ms fade that starts at 550 ms. The fade
+   ends with visibility: hidden, so the overlay is gone and not only clear. It takes no input.
+   --launch-image-size and --launch-image-shift set the size and the vertical place of the image. */
+.mw-launch {
+  display: none;
+}
+html[data-launch] .mw-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-blocking);
+  background-color: #FAEDF2;
+  pointer-events: none;
+  animation: mw-launch-out 300ms var(--ease-out) 550ms forwards;
+}
+html[data-launch] .mw-launch-image {
+  width: var(--launch-image-size, 192px);
+  height: var(--launch-image-size, 192px);
+  margin-top: var(--launch-image-shift, 0px);
+  background: url('/icons/app/icon-maskable-512.png') center / contain no-repeat;
+  animation: mw-launch-bounce 420ms var(--ease-soft) 100ms both;
+}
+/* With a wink frame: open, wink, open. The image does not bounce then. */
+html[data-launch] .mw-launch[data-wink] .mw-launch-image {
+  animation: none;
+}
+html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
+  position: absolute;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: mw-launch-wink 420ms steps(1, end) 100ms both;
+}
+@keyframes mw-launch-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes mw-launch-bounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  75% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+@keyframes mw-launch-wink {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  70% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-launch] .mw-launch {
+    display: none;
+    animation: none;
   }
-  .mw-sticker-card-cover {
-    border-radius: calc(var(--radius-card) - 5px);
-    box-shadow: 0 0 0 1px var(--color-muted);
+}
+
+/* Detail pages on phones: the sticky bar (PR-29). It lies over the top of the content column, so it
+   moves no content. Only transform and opacity change. Under reduced motion it does not move. */
+.mw-detail-sticky-bar {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+}
+.mw-detail-sticky-bar[data-shown="true"] {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-detail-sticky-bar,
+  .mw-detail-sticky-bar[data-shown="true"] {
+    transform: none;
+    transition: opacity var(--motion-fast) linear;
   }
+}
+/* Keyboard focus: a row that the browser scrolls into view stops below the bar's place (52px), so the
+   bar does not cover the focused row. */
+@media (max-width: 1023.98px) {
+  .mw-content-column { scroll-padding-top: 56px; }
+}
+
+/* Home playlist cards, at every width: the card box is not drawn, so the cover is the sticker. The
+   cover lifts, the box does not, and the box shadow of .mw-card::after is off (PR-41). The press
+   shrink of .mw-card:active stays. */
+.mw-sticker-card:hover:not(:active),
+.mw-sticker-card:focus-visible:not(:active) { transform: none; }
+.mw-sticker-card::after { display: none; }
+.mw-sticker-card-cover { transition: transform var(--motion-hover) var(--ease-soft); }
+.mw-sticker-card:focus-visible .mw-sticker-card-cover { transform: translateY(-3px); }
+@media (hover: hover) {
+  .mw-sticker-card:hover .mw-sticker-card-cover { transform: translateY(-3px); }
+}
+
+/* The hover shadow of that sticker follows the cushion, not the card box (PR-42). The layer sits
+   behind the sticker, in the place of the lip, with the drop-shadow of the detail header cover
+   (.mw-cushion-shadow). The drop-shadow is fixed: only the opacity of the layer fades (rule 5).
+   At rest the layer is hidden. A filter on a layer of opacity 0 still changes the edge smoothing of
+   the sticker in Chromium (measured: 2971 pixels of the PR-24 picture), and a hidden layer does not.
+   The layer stays visible until the fade out ends: that is the delay on visibility. */
+.mw-sticker-shadow {
+  translate: 0 3px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.12));
+  transition: opacity var(--motion-hover) var(--ease-soft),
+              visibility 0s linear var(--motion-hover);
+}
+.mw-sticker-shadow-shape {
+  background: var(--color-muted);
+}
+.mw-sticker-card:focus-visible .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
+@media (hover: hover) {
+  .mw-sticker-card:hover .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-sticker-shadow { transition: none; }
 }
 
 /* Playlists tab: each cover is a small sticker, and neighbours lean opposite ways. */

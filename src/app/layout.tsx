@@ -7,6 +7,7 @@ import { CursorProvider } from "@/context/CursorContext";
 import { MotionProvider } from "@/providers/MotionProvider";
 import HelloKittyCursor from "@/components/ui/HelloKittyCursor";
 import { HydrationMarker } from "@/components/HydrationMarker";
+import { LaunchOverlay, LaunchScript } from "@/components/pwa/LaunchOverlay";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,7 +30,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
+      <head>
+        <LaunchScript />
+      </head>
       <body className="min-h-full antialiased">
+        <LaunchOverlay />
         <QueryProvider>
           <SpotifyPlayerProvider>
             <CursorProvider>

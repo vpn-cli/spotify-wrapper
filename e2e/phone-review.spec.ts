@@ -3203,3 +3203,1214 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     await expect(close).toBeHidden({ timeout: 9_000 });
   });
 });
+
+/**
+ * Phase 8d: the Now Playing layout (PR-6, PR-11) and the lyric line under the record (PR-30).
+ * The lyric texts come from the mock route at run time; this file holds none of them.
+ */
+test.describe('Phase 8d Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  const panelOf = (page: Page) => page.locator('.mw-now-playing-panel');
+
+  // iOS ignores a volume that a script sets: the value always reads back 1 (Phase 8d, Review 3).
+  const ignoreVolumeChanges = () => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'volume', { configurable: true, get: () => 1, set: () => {} });
+  };
+
+  /** The parts of the sheet slide up in a stagger: wait until the bottom row stands still. */
+  async function waitForSheetStill(page: Page) {
+    const row = panelOf(page).getByTestId('np-bottom-row');
+    await expect
+      .poll(
+        async () => {
+          const a = await row.boundingBox();
+          await page.waitForTimeout(120);
+          const b = await row.boundingBox();
+          return a && b ? Math.abs(a.y - b.y) + Math.abs(a.height - b.height) : 99;
+        },
+        { message: 'the Now Playing sheet still moves', timeout: 10_000 }
+      )
+      .toBeLessThan(0.5);
+  }
+
+  async function openNowPlaying(page: Page) {
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panelOf(page)).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+    await waitForSheetStill(page);
+  }
+
+  /** The boxes that must not move when a lyric line comes, changes or is absent. */
+  const layoutBoxes = (page: Page) =>
+    panelOf(page).evaluate((el) => {
+      const box = (selector: string) => {
+        const node = el.querySelector(selector);
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(',');
+      };
+      return {
+        stage: box('.mw-np-stage'),
+        lyricSlot: box('[data-testid="np-lyric-line"]'),
+        title: box('h3'),
+        progress: box('[role="slider"]'),
+        controls: box('[data-testid="np-main-controls"]'),
+        bottomRow: box('[data-testid="np-bottom-row"]'),
+      };
+    });
+
+  /** A press on the progress bar at the place of `ms`. */
+  async function seekTo(page: Page, ms: number) {
+    const slider = panelOf(page).getByRole('slider', { name: 'Playback progress' });
+    const max = Number(await slider.getAttribute('aria-valuemax'));
+    expect(max, 'the song has a duration').toBeGreaterThan(ms);
+    const box = await slider.boundingBox();
+    expect(box, 'the progress bar is on the screen').toBeTruthy();
+    await page.mouse.click(box!.x + box!.width * (ms / max), box!.y + box!.height / 2);
+    await expect
+      .poll(async () => Math.abs(Number(await slider.getAttribute('aria-valuenow')) - ms), {
+        message: `the song did not go to ${ms} ms`,
+        timeout: 5_000,
+      })
+      .toBeLessThan(4_000);
+  }
+
+  for (const iphoneVolumeCase of [false, true]) {
+    test(`PR-6 Now Playing layout${iphoneVolumeCase ? ', iPhone volume case' : ''} @phone-review`, async ({ page }) => {
+      if (iphoneVolumeCase) await page.addInitScript(ignoreVolumeChanges);
+      await loadMobile(page, { width: 360, height: 740 });
+      await openNowPlaying(page);
+      const panel = panelOf(page);
+
+      for (const size of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
+        const label = `${size.width}x${size.height}`;
+        await page.setViewportSize(size);
+        await waitForSheetStill(page);
+
+        const m = await panel.evaluate((el) => {
+          const shown = (selector: string) =>
+            Array.from(el.querySelectorAll<HTMLElement>(selector)).filter(
+              (node) => !node.closest('[aria-hidden="true"], [inert]') && node.getBoundingClientRect().width > 0
+            );
+          const top = (selector: string) => el.querySelector(selector)?.getBoundingClientRect().top ?? -1;
+          const play = el.querySelector<HTMLElement>(
+            '[data-testid="np-main-controls"] button[aria-label="Pause"], [data-testid="np-main-controls"] button[aria-label="Play"]'
+          );
+          return {
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight,
+            // offsetWidth: the size of the box itself, without the pulse of the play button
+            playSize: play ? Math.min(play.offsetWidth, play.offsetHeight) : 0,
+            controlsTop: top('[data-testid="np-main-controls"]'),
+            bottomRowTop: top('[data-testid="np-bottom-row"]'),
+            topBar: shown('[data-testid="np-top-bar"] button').map((b) => b.getAttribute('aria-label') ?? ''),
+            queuePills: shown('button[aria-label="Open Queue"]').length,
+            snoopyButtons: shown('[data-testid="snoopy-menu-button"]').length,
+            inlineQueueLists: el.querySelectorAll('.mw-queue-panel-container').length,
+          };
+        });
+
+        expect(m.scrollHeight, `${label}: Now Playing does not scroll`).toBeLessThanOrEqual(m.clientHeight);
+        expect(m.playSize, `${label}: play/pause size`).toBeGreaterThanOrEqual(64);
+        expect(m.controlsTop, `${label}: the main controls are in the bottom half`).toBeGreaterThanOrEqual(size.height / 2);
+        expect(m.bottomRowTop, `${label}: the bottom row is in the bottom half`).toBeGreaterThanOrEqual(size.height / 2);
+        expect(m.topBar.length, `${label}: top bar controls ${JSON.stringify(m.topBar)}`).toBeLessThanOrEqual(3);
+        expect(
+          { queuePills: m.queuePills, snoopyButtons: m.snoopyButtons, inlineQueueLists: m.inlineQueueLists },
+          `${label}: two Queue entry points and no queue list on the sheet`
+        ).toEqual({ queuePills: 1, snoopyButtons: 1, inlineQueueLists: 0 });
+
+        const small = await findSmallTargets(page, '.mw-now-playing-panel');
+        expect(small, `${label}: controls smaller than 44x44: ${JSON.stringify(small)}`).toEqual([]);
+      }
+    });
+  }
+
+  test('PR-11 Now Playing: top bar, bottom row and Snoopy menu @phone-review', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    // Chromium: keep the CloseWatcher objects, so the test can send the close of Android back.
+    await page.addInitScript(() => {
+      const Original = (window as unknown as { CloseWatcher?: new () => unknown }).CloseWatcher;
+      if (typeof Original !== 'function') return;
+      const log: Array<{ destroyed: boolean; instance: { close: () => void } }> = [];
+      (window as unknown as { __cwLog: typeof log }).__cwLog = log;
+      class Tracked extends (Original as new () => { close: () => void; destroy: () => void }) {
+        constructor() {
+          super();
+          const entry = { destroyed: false, instance: this };
+          log.push(entry);
+          const destroy = this.destroy.bind(this);
+          this.destroy = () => {
+            entry.destroyed = true;
+            return destroy();
+          };
+        }
+      }
+      (window as unknown as { CloseWatcher: unknown }).CloseWatcher = Tracked;
+    });
+
+    const size = { width: 360, height: 740 };
+    await loadMobile(page, size);
+    await openNowPlaying(page);
+    const panel = panelOf(page);
+
+    // Top bar: Minimize, Volume and the Queue pill. No Lyrics.
+    const topBar = panel.getByTestId('np-top-bar');
+    await expect(topBar.getByRole('button', { name: 'Minimize Now Playing' })).toBeVisible();
+    await expect(topBar.getByRole('button', { name: 'Volume', exact: true })).toBeVisible();
+    await expect(topBar.getByRole('button', { name: 'Open Queue' })).toBeVisible();
+    await expect(topBar.getByRole('button', { name: /Lyrics/i })).toHaveCount(0);
+
+    // Bottom row: Lyrics in the left half, Snoopy in the right half.
+    const snoopy = panel.getByTestId('snoopy-menu-button');
+    const rowBox = await panel.getByTestId('np-bottom-row').boundingBox();
+    const lyricsBox = await panel.getByRole('button', { name: 'Toggle Lyrics' }).boundingBox();
+    const snoopyBox = await snoopy.boundingBox();
+    expect(rowBox && lyricsBox && snoopyBox, 'the bottom row, Lyrics and Snoopy are on the screen').toBeTruthy();
+    const rowMiddle = rowBox!.x + rowBox!.width / 2;
+    expect(lyricsBox!.x + lyricsBox!.width, 'Lyrics is in the left half').toBeLessThanOrEqual(rowMiddle);
+    expect(snoopyBox!.x, 'Snoopy is in the right half').toBeGreaterThanOrEqual(rowMiddle);
+    expect(Math.min(lyricsBox!.width, lyricsBox!.height), 'Lyrics is at least 48px').toBeGreaterThanOrEqual(48);
+    expect(Math.min(snoopyBox!.width, snoopyBox!.height), 'Snoopy is at least 48px').toBeGreaterThanOrEqual(48);
+
+    // No Up Next list, "+ Up Next" or "Clear" on Now Playing.
+    await expect(panel.locator('.mw-queue-panel-container')).toHaveCount(0);
+    await expect(panel.getByText('+ Up Next')).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'Clear', exact: true })).toHaveCount(0);
+
+    // Snoopy at rest: a closed menu button.
+    const image = snoopy.locator('img');
+    const imageAtRest = { src: await image.getAttribute('src'), box: await image.boundingBox() };
+    await expect(snoopy).toHaveAttribute('aria-haspopup', 'menu');
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.getByRole('menuitem')).toHaveCount(0);
+
+    const itemBoxes = () =>
+      panel.locator('[data-snoopy-item]').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { name: (el.textContent ?? '').trim(), x: r.x, y: r.y, width: r.width, height: r.height };
+        })
+      );
+    const restingBoxes = async () => {
+      let last = '';
+      await expect
+        .poll(
+          async () => {
+            const now = JSON.stringify(await itemBoxes());
+            const same = now === last;
+            last = now;
+            return same;
+          },
+          { message: 'the menu items still move', timeout: 5_000, intervals: [150] }
+        )
+        .toBe(true);
+      return itemBoxes();
+    };
+
+    // A tap opens a menu of exactly 2 items; the focus goes to the first one.
+    const closedBoxes = await restingBoxes();
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    const items = panel.getByRole('menuitem');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toBeFocused();
+    const openBoxes = await restingBoxes();
+    expect(openBoxes.map((b) => b.name)).toEqual(['Queue', 'Recent']);
+    for (const box of openBoxes) {
+      expect(Math.min(box.width, box.height), `${box.name}: at least 44x44`).toBeGreaterThanOrEqual(44);
+      expect(box.x, `${box.name}: inside the screen (left)`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${box.name}: inside the screen (right)`).toBeLessThanOrEqual(size.width);
+      expect(box.y, `${box.name}: inside the screen (top)`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${box.name}: inside the screen (bottom)`).toBeLessThanOrEqual(size.height);
+    }
+    expect(
+      openBoxes.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`),
+      'without reduced motion the items fan out from Snoopy'
+    ).not.toEqual(closedBoxes.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`));
+
+    // While it is open: the Snoopy image is the same, and the x badge shows.
+    expect({ src: await image.getAttribute('src'), box: await image.boundingBox() }).toEqual(imageAtRest);
+    await expect(panel.getByTestId('snoopy-menu-badge')).toHaveCSS('opacity', '1');
+
+    // Escape closes the menu only, and the focus goes back to Snoopy.
+    await page.keyboard.press('Escape');
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    await expect(snoopy).toBeFocused();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    await expect(panel.getByTestId('snoopy-menu-badge')).toHaveCSS('opacity', '0');
+
+    // Keyboard: Enter on Snoopy opens the menu, and only the focused item shows a focus ring (on its disc).
+    await page.keyboard.press('Enter');
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    await expect(items.nth(0)).toBeFocused();
+    const rings = await items.evaluateAll((els) =>
+      els.map((el) => ({
+        keyboardFocus: el.matches(':focus-visible'),
+        // A ring is a shadow with no offset and no blur, 2px wide or more.
+        ring: /0px 0px 0px [2-9]px/.test(getComputedStyle(el.querySelector('.mw-snoopy-item-disc')!).boxShadow),
+      }))
+    );
+    expect(rings, 'the focused item shows a ring, the other item does not').toEqual([
+      { keyboardFocus: true, ring: true },
+      { keyboardFocus: false, ring: false },
+    ]);
+    await page.keyboard.press('Escape');
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    await expect(snoopy).toBeFocused();
+
+    // An outside tap closes it.
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    await page.mouse.click(size.width / 2, 220);
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+
+    // A tap on Snoopy closes it.
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+
+    // Android back closes the menu and leaves Now Playing open (CloseWatcher: Chromium only).
+    if (testInfo.project.name === 'pixel') {
+      await snoopy.click();
+      await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+      await page.evaluate(() => {
+        const open = (window as unknown as { __cwLog: Array<{ destroyed: boolean; instance: { close: () => void } }> }).__cwLog
+          .filter((entry) => !entry.destroyed);
+        open[open.length - 1].instance.close();
+      });
+      await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+      await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    }
+
+    // Each item opens the Queue at full height, on its tab.
+    const queue = page.getByRole('dialog', { name: /Queue/i });
+    const openFromMenu = async (item: 'Queue' | 'Recent', tab: RegExp) => {
+      await snoopy.click();
+      await panel.getByRole('menuitem', { name: item, exact: true }).click();
+      await expect(queue).toBeVisible({ timeout: 10_000 });
+      await expect(queue.getByTestId('queue-tabs').locator('button[aria-pressed="true"]')).toHaveText(tab);
+      await expect
+        .poll(
+          async () => {
+            const a = await queue.boundingBox();
+            await page.waitForTimeout(120);
+            const b = await queue.boundingBox();
+            return a && b ? Math.abs(a.y - b.y) : 99;
+          },
+          { timeout: 5_000 }
+        )
+        .toBeLessThan(0.5);
+      const box = await queue.boundingBox();
+      expect(box!.y, `${item}: the Queue opens at full height`).toBeLessThanOrEqual(64);
+      await page.keyboard.press('Escape');
+      await expect(queue).toBeHidden({ timeout: 5_000 });
+      await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+      await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    };
+    await openFromMenu('Recent', /^Recently Played/);
+    await openFromMenu('Queue', /^Up Next/);
+
+    // Reduced motion: the items appear in their place; they do not move.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reducedClosed = await restingBoxes();
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    const reducedFirst = await itemBoxes();
+    const reducedOpen = await restingBoxes();
+    expect(reducedFirst, 'reduced motion: the items are in place at once').toEqual(reducedClosed);
+    expect(reducedOpen, 'reduced motion: the items stay in place').toEqual(reducedClosed);
+    await expect(panel.getByRole('menuitem')).toHaveCount(2);
+  });
+
+  test('PR-11 iPhone case: no Volume control, the Queue pill keeps its place @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    await openNowPlaying(page);
+    const queuePill = () => panelOf(page).getByTestId('np-top-bar').getByRole('button', { name: 'Open Queue' });
+    const volume = () => panelOf(page).getByTestId('np-top-bar').getByRole('button', { name: 'Volume', exact: true });
+    await expect(volume()).toBeVisible();
+    const withVolume = await queuePill().boundingBox();
+
+    await page.addInitScript(ignoreVolumeChanges);
+    await loadMobile(page);
+    await openNowPlaying(page);
+    await expect(volume()).toHaveCount(0);
+    const withoutVolume = await queuePill().boundingBox();
+    expect(withVolume && withoutVolume, 'the Queue pill is on the screen in both cases').toBeTruthy();
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(withVolume![key] - withoutVolume![key]), `the Queue pill keeps its ${key}`).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  test('PR-30 lyric line on Now Playing @phone-review', async ({ page }) => {
+    test.setTimeout(240_000);
+    await loadMobile(page);
+    await openNowPlaying(page);
+    const panel = panelOf(page);
+    const line = panel.getByTestId('np-lyric-line');
+    const squeeze = (text: string | null) => (text ?? '').replace(/\s+/g, '');
+
+    // The lines of the mock route, in time order.
+    const lyrics: { synced: Array<{ timeMs: number; text: string }> } = await page.evaluate(async () =>
+      (await fetch('/api/lyrics?probe=pr30')).json()
+    );
+    const lines = lyrics.synced;
+    expect(lines.length, 'the mock route gives synced lines').toBeGreaterThanOrEqual(4);
+
+    // The line that plays now: one line, 16px, weight 600, in the text color of the title.
+    await expect(line).toHaveAttribute('data-lyric-index', '0', { timeout: 10_000 });
+    await expect(line).toHaveText(lines[0].text);
+    const style = await line.locator('[data-lyric-text]').first().evaluate((el) => {
+      const s = getComputedStyle(el);
+      const title = el.closest('.mw-now-playing-panel')?.querySelector('h3');
+      return {
+        fontSize: s.fontSize,
+        fontWeight: s.fontWeight,
+        whiteSpace: s.whiteSpace,
+        textOverflow: s.textOverflow,
+        sameColorAsTitle: !!title && s.color === getComputedStyle(title).color,
+        height: Math.round(el.getBoundingClientRect().height),
+      };
+    });
+    expect(style).toEqual({
+      fontSize: '16px',
+      fontWeight: '600',
+      whiteSpace: 'nowrap',
+      textOverflow: 'ellipsis',
+      sameColorAsTitle: true,
+      height: 24,
+    });
+    const before = await layoutBoxes(page);
+
+    // It changes as the song plays, and the new line moves nothing.
+    await seekTo(page, lines[1].timeMs - 3_000);
+    await expect(line).toHaveAttribute('data-lyric-index', '1', { timeout: 12_000 });
+    await expect(line).toHaveText(lines[1].text);
+    expect(await layoutBoxes(page), 'a new line causes no layout shift').toEqual(before);
+
+    // A tap opens Lyrics, and Lyrics marks the same line (one line more or less while it changes).
+    await line.click();
+    const activeLine = page.locator('.lyric-line-active').first();
+    await expect(activeLine).toBeVisible({ timeout: 10_000 });
+    const near = [lines[0], lines[1], lines[2]].map((l) => squeeze(l.text));
+    expect(near, 'Lyrics marks the line of the sheet').toContain(squeeze(await activeLine.textContent()));
+    await page.keyboard.press('Escape');
+    await expect(activeLine).toBeHidden({ timeout: 5_000 });
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    await waitForSheetStill(page);
+
+    // While Now Playing is closed, the line does not update.
+    await seekTo(page, lines[1].timeMs + 3_000);
+    await expect(line).toHaveAttribute('data-lyric-index', '1');
+    await panel.getByRole('button', { name: 'Minimize Now Playing' }).click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 10_000 });
+    await page.waitForTimeout(lines[2].timeMs - lines[1].timeMs - 3_000 + 2_500);
+    await expect(line, 'closed: the line of the last open stays').toHaveAttribute('data-lyric-index', '1');
+    await openNowPlaying(page);
+    await expect(line).toHaveAttribute('data-lyric-index', '2', { timeout: 5_000 });
+
+    // Reduced motion: the text changes with no animation (one text element at all times).
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seekTo(page, lines[3].timeMs - 2_500);
+    await expect(line).toHaveAttribute('data-lyric-index', '2');
+    await line.evaluate((el) => {
+      const probe = { most: el.querySelectorAll('[data-lyric-text]').length, animations: 0 };
+      (window as unknown as { __lyricProbe: typeof probe }).__lyricProbe = probe;
+      new MutationObserver(() => {
+        probe.most = Math.max(probe.most, el.querySelectorAll('[data-lyric-text]').length);
+        probe.animations = Math.max(probe.animations, el.getAnimations({ subtree: true }).length);
+      }).observe(el, { childList: true, subtree: true, characterData: true });
+    });
+    await expect(line).toHaveAttribute('data-lyric-index', '3', { timeout: 12_000 });
+    await expect(line).toHaveText(lines[3].text);
+    expect(
+      await page.evaluate(() => (window as unknown as { __lyricProbe: { most: number; animations: number } }).__lyricProbe),
+      'reduced motion: one text element and no animation'
+    ).toEqual({ most: 1, animations: 0 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Without synced lyrics the slot is empty, and nothing else moves.
+    await page.route('**/api/lyrics*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...lyrics, synced: null, plain: 'la la la' }),
+      })
+    );
+    await page.reload();
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(450);
+    await waitForStill(page);
+    await openNowPlaying(page);
+    await expect(line).toHaveText('');
+    expect(await line.evaluate((el) => el.tagName), 'the empty slot is not a button').toBe('DIV');
+    expect(await layoutBoxes(page), 'no lyrics: the same layout as with a line').toEqual(before);
+  });
+});
+
+/**
+ * Phase 8c.5: floating Back and More on detail pages (PR-28) and the sticky bar (PR-29).
+ */
+test.describe('Phase 8c.5 Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  const PALETTES = [
+    { name: 'pink', base: '#C2185B' },
+    { name: 'yellow', base: '#FFEB3B' },
+    { name: 'blue-gray', base: '#607D8B' },
+    { name: 'dark', base: '#121212' },
+  ];
+
+  const applyPalette = (page: Page, base: string) => {
+    const pal = generatePalette(base);
+    return page.evaluate((vars) => {
+      for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+    }, {
+      '--color-bg': pal.bg, '--color-light': pal.light, '--color-muted': pal.muted, '--color-dark': pal.dark,
+      '--color-vibrant': pal.vibrant, '--on-vibrant': pal.onVibrant, '--color-text-muted': pal.textMuted,
+    });
+  };
+
+  /**
+   * Contrast of an element's own color against the pixels drawn behind it (as PR-26): the element is
+   * made transparent, the place is read from a screenshot, and the worst pixel counts.
+   */
+  async function renderedContrast(page: Page, target: Locator, inset = 0): Promise<number> {
+    const fg = await target.evaluate((el) => {
+      const color = getComputedStyle(el).color;
+      (el as HTMLElement).style.setProperty('color', 'transparent', 'important');
+      return color;
+    });
+    const box = await target.boundingBox();
+    expect(box, 'the measured element is on the screen').toBeTruthy();
+    const clip = { x: box!.x + inset, y: box!.y + inset, width: box!.width - 2 * inset, height: box!.height - 2 * inset };
+    const png = await page.screenshot({ clip, animations: 'disabled', scale: 'css' });
+    await target.evaluate((el) => (el as HTMLElement).style.removeProperty('color'));
+    return page.evaluate(async ({ b64, fgColor }) => {
+      const toRgb = (color: string) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 1;
+        const ctx = c.getContext('2d', { willReadFrequently: true })!;
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const d = ctx.getImageData(0, 0, 1, 1).data;
+        return [d[0], d[1], d[2]];
+      };
+      const lum = (r: number, g: number, b: number) => {
+        const f = (v: number) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const fgRgb = toRgb(fgColor);
+      const l1 = lum(fgRgb[0], fgRgb[1], fgRgb[2]);
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const c = document.createElement('canvas');
+      c.width = bitmap.width; c.height = bitmap.height;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(bitmap, 0, 0);
+      const px = ctx.getImageData(0, 0, c.width, c.height).data;
+      let worst = Infinity;
+      for (let i = 0; i < px.length; i += 4) {
+        const l2 = lum(px[i], px[i + 1], px[i + 2]);
+        worst = Math.min(worst, (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05));
+      }
+      return worst;
+    }, { b64: png.toString('base64'), fgColor: fg });
+  }
+
+  const contentColOf = (page: Page) => page.locator('.mw-content-column');
+  const navOf = (page: Page) => page.getByRole('navigation', { name: 'Mobile Navigation' });
+
+  /** Opens each detail page in turn and runs `check` on it. */
+  async function onEachDetailPage(page: Page, check: (label: string, hasMenu: boolean) => Promise<void>) {
+    const contentCol = contentColOf(page);
+    const searchInput = page.getByPlaceholder(/Search/i).first();
+    const headerReady = async () => {
+      await expect(contentCol.locator('[data-testid="detail-header"] h1')).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(600);
+      await waitForStill(page);
+    };
+
+    await navOf(page).getByRole('button', { name: 'Playlists' }).click();
+    await contentCol.getByText(/hooks, no snares baby/i).first().click();
+    await headerReady();
+    await check('Playlist', true);
+
+    await searchInput.fill('OK Computer');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /OK Computer/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play album' }).first()).toBeVisible({ timeout: 10_000 });
+    await headerReady();
+    await check('Album', false);
+
+    await searchInput.fill('Radiohead');
+    await searchInput.press('Enter');
+    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
+    await expect(page.getByRole('button', { name: 'Play artist' }).first()).toBeVisible({ timeout: 10_000 });
+    await headerReady();
+    await check('Artist', false);
+
+    await navOf(page).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /Vibes Genres/i }).click();
+    await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
+    await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
+    await headerReady();
+    await check('Vibe', false);
+  }
+
+  // The sizes of the Review 4 table, with the two sizes that the checks used before.
+  const REVIEW_4_SIZES = [
+    { width: 360, height: 689 }, { width: 360, height: 740 }, { width: 360, height: 800 }, { width: 375, height: 667 },
+    { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 402, height: 680 }, { width: 402, height: 874 },
+    { width: 420, height: 912 }, { width: 440, height: 956 },
+  ];
+
+  test('PR-28 floating Back and More on detail pages @phone-review', async ({ page }) => {
+    test.setTimeout(240_000);
+    await loadMobile(page);
+
+    await onEachDetailPage(page, async (label, hasMenu) => {
+      const header = contentColOf(page).locator('[data-testid="detail-header"]');
+      const back = header.getByTestId('detail-back');
+      const more = header.getByTestId('detail-more');
+
+      // No "Back to ..." text row: the Back button shows an icon only, and keeps its name.
+      await expect(back, `${label}: Back`).toBeVisible();
+      expect((await back.innerText()).trim(), `${label}: Back has no text`).toBe('');
+      expect(await back.getAttribute('aria-label'), `${label}: Back keeps a name`).toMatch(/^(Back to .+|Go back)$/);
+      await expect(more, `${label}: the More button shows only where the page has a menu`).toHaveCount(hasMenu ? 1 : 0);
+      // The action row holds no second menu button.
+      await expect(header.locator('button[aria-label="Playlist actions"]'), `${label}: one menu button`).toHaveCount(hasMenu ? 1 : 0);
+
+      for (const size of REVIEW_4_SIZES) {
+        const at = `${label} at ${size.width}x${size.height}`;
+        await page.setViewportSize(size);
+        await page.waitForTimeout(80);
+        const m = await header.evaluate((el) => {
+          const rect = (selector: string) => {
+            const node = el.querySelector(selector);
+            if (!node) return null;
+            const r = node.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+          };
+          const head = el.getBoundingClientRect();
+          return { screen: window.innerWidth, head: { top: head.top }, back: rect('[data-testid="detail-back"]'), more: rect('[data-testid="detail-more"]'), cover: rect('[data-testid="detail-cover"]') };
+        });
+        expect(m.back && m.cover, `${at}: Back and the cover are there`).toBeTruthy();
+        expect(Math.min(m.back!.width, m.back!.height), `${at}: Back touch area`).toBeGreaterThanOrEqual(44);
+        // The round surface is about 40px in a 44px touch area, 16px from the side of the screen.
+        expect(Math.abs(m.back!.left - 14), `${at}: Back is ${m.back!.left}px from the left side`).toBeLessThanOrEqual(2);
+        expect(Math.abs(m.back!.top - m.head.top), `${at}: Back is at the top`).toBeLessThanOrEqual(4);
+        expect(m.cover!.top - m.head.top, `${at}: the cover is at the top, with no Back row above it`).toBeLessThanOrEqual(4);
+        expect(m.back!.right, `${at}: Back does not cover the cover`).toBeLessThanOrEqual(m.cover!.left);
+        if (hasMenu) {
+          expect(Math.min(m.more!.width, m.more!.height), `${at}: More touch area`).toBeGreaterThanOrEqual(44);
+          expect(Math.abs(m.screen - m.more!.right - 14), `${at}: More is ${m.screen - m.more!.right}px from the right side`).toBeLessThanOrEqual(2);
+          expect(Math.abs(m.more!.top - m.head.top), `${at}: More is at the top`).toBeLessThanOrEqual(4);
+          expect(m.more!.left, `${at}: More does not cover the cover`).toBeGreaterThanOrEqual(m.cover!.right);
+        }
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(80);
+
+      // The icons have at least 3:1 against their round surface, on the four palettes.
+      for (const palette of PALETTES) {
+        await applyPalette(page, palette.base);
+        const backRatio = await renderedContrast(page, back, 12);
+        expect(backRatio, `${label}, ${palette.name}: Back icon contrast ${backRatio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+        if (hasMenu) {
+          const moreRatio = await renderedContrast(page, more, 12);
+          expect(moreRatio, `${label}, ${palette.name}: More icon contrast ${moreRatio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+  });
+
+  test('PR-28 the detail header is at least 32px shorter, and Back and More still work @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const contentCol = contentColOf(page);
+    await navOf(page).getByRole('button', { name: 'Playlists' }).click();
+    await contentCol.getByText(/hooks, no snares baby/i).first().click();
+    const header = contentCol.locator('[data-testid="detail-header"]');
+    await expect(header.locator('h1')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(600);
+    await waitForStill(page);
+
+    // End of 8c.4, same page and size: the header was HEIGHT_AT_8C4 tall, with its 40px Back row above the cover.
+    const HEIGHT_AT_8C4 = 383.3; // measured in the red run (pixel)
+    const height = (await header.boundingBox())!.height;
+    expect(height, `detail header height ${height}px`).toBeLessThanOrEqual(HEIGHT_AT_8C4 - 32);
+
+    // More opens the playlist menu (PR-15 keeps its own check); Back goes to the Playlists tab.
+    await header.getByTestId('detail-more').click();
+    const menu = page.getByRole('dialog').filter({ hasText: 'Add to queue' });
+    await expect(menu).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden({ timeout: 5_000 });
+    await header.getByTestId('detail-back').click();
+    await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('PR-29 sticky bar on detail pages @phone-review', async ({ page }) => {
+    test.setTimeout(180_000);
+    await loadMobile(page);
+    const contentCol = contentColOf(page);
+    await navOf(page).getByRole('button', { name: 'Playlists' }).click();
+    await contentCol.getByText(/hooks, no snares baby/i).first().click();
+    const header = contentCol.locator('[data-testid="detail-header"]');
+    const title = header.locator('h1');
+    await expect(title).toBeVisible({ timeout: 10_000 });
+    await expect(contentCol.locator('[data-testid="mobile-list-row"]').first()).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(600);
+    await waitForStill(page);
+
+    const bar = page.getByTestId('detail-sticky-bar');
+    const barState = () =>
+      bar.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { inert: el.hasAttribute('inert'), ariaHidden: el.getAttribute('aria-hidden'), opacity: Number(s.opacity), slide: new DOMMatrixReadOnly(s.transform).m42 };
+      });
+    const HIDDEN = { inert: true, ariaHidden: 'true', opacity: 0, slide: -8 };
+    const SHOWN = { inert: false, ariaHidden: null, opacity: 1, slide: 0 };
+    const scrollTo = (top: number) => contentCol.evaluate((el, y) => { el.scrollTop = y; }, top);
+    // Where a row is in the page, whatever the scroll position: this must never change.
+    const rowPlace = () =>
+      contentCol.evaluate((el) => {
+        const row = el.querySelectorAll('[data-testid="mobile-list-row"]')[8];
+        return Math.round((row.getBoundingClientRect().top + el.scrollTop) * 10) / 10;
+      });
+
+    // At the top of the page: hidden, inert and not in the accessibility tree.
+    await expect.poll(barState).toEqual(HIDDEN);
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toHaveCount(1);
+    await expect(bar.getByRole('button')).toHaveCount(0);
+    const placeAtTop = await rowPlace();
+
+    // Only transform and opacity animate.
+    const transitions = await bar.evaluate((el) => getComputedStyle(el).transitionProperty.split(',').map((p) => p.trim()).sort());
+    expect(transitions).toEqual(['opacity', 'transform']);
+
+    // After the title leaves the screen: Back, the title on one line, and Play.
+    await scrollTo(520);
+    await expect.poll(barState, { timeout: 5_000 }).toEqual(SHOWN);
+    expect(await rowPlace(), 'showing the bar moves no content').toBe(placeAtTop);
+    // The bar's buttons have their own names, so the page's "Back to Playlists" and "Play playlist" each still find one button.
+    const barBack = bar.getByRole('button', { name: 'Back', exact: true });
+    const barPlay = bar.getByRole('button', { name: /^Play / });
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Play playlist' })).toHaveCount(1);
+    const barTitle = bar.getByTestId('detail-sticky-title');
+    await expect(barTitle).toHaveText((await title.innerText()).trim());
+    expect(await barTitle.evaluate((el) => getComputedStyle(el).whiteSpace), 'the bar title is one line').toBe('nowrap');
+    for (const [name, button] of [['Back', barBack], ['Play', barPlay]] as const) {
+      const box = await button.boundingBox();
+      expect(box, `bar ${name} is on the screen`).toBeTruthy();
+      expect(Math.min(box!.width, box!.height), `bar ${name} touch area`).toBeGreaterThanOrEqual(44);
+    }
+    const barBox = await bar.boundingBox();
+    const colBox = await contentCol.boundingBox();
+    expect(Math.abs(barBox!.y - colBox!.y), 'the bar is at the top of the content column').toBeLessThanOrEqual(1);
+    expect(barBox!.height, 'the bar is not taller than the app header bar').toBeLessThanOrEqual(56);
+    expect(await bar.evaluate((el) => getComputedStyle(el).backdropFilter), 'no backdrop blur').toBe('none');
+
+    // Its text has at least 4.5:1 on the four palettes.
+    for (const palette of PALETTES) {
+      await applyPalette(page, palette.base);
+      const ratio = await renderedContrast(page, barTitle);
+      expect(ratio, `${palette.name}: bar title contrast ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // Play does the same as the page's own Play: the same request.
+    const isPlayCall = (request: { url: () => string; method: () => string }) =>
+      request.method() === 'PUT' && /\/me\/player\/play/.test(request.url());
+    const [fromBar] = await Promise.all([page.waitForRequest(isPlayCall), barPlay.click()]);
+    await scrollTo(0);
+    await expect.poll(barState, { timeout: 5_000 }).toEqual(HIDDEN);
+    expect(await rowPlace(), 'hiding the bar moves no content').toBe(placeAtTop);
+    const [fromPage] = await Promise.all([
+      page.waitForRequest(isPlayCall),
+      header.getByRole('button', { name: 'Play playlist' }).click(),
+    ]);
+    expect(fromBar.postData(), 'the bar Play sends the same request as the page Play').toBe(fromPage.postData());
+
+    // Reduced motion: the bar appears with no movement.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await bar.evaluate((el) => { const s = getComputedStyle(el); return { slide: new DOMMatrixReadOnly(s.transform).m42, animates: s.transitionProperty }; }))
+      .toEqual({ slide: 0, animates: 'opacity' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Keyboard focus: with the bar shown, a row that the browser brings fully into view is not behind the bar.
+    // (A row that is fully out of view goes to the middle of the list. The case is a row that is partly cut off at the top.)
+    await scrollTo(1400);
+    await expect.poll(barState, { timeout: 5_000 }).toEqual(SHOWN);
+    const focusedRowTop = await contentCol.evaluate((el) => {
+      const colTop = el.getBoundingClientRect().top;
+      const rowButtons = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="mobile-list-row"] button.mw-row-main'));
+      const row = rowButtons.find((b) => b.getBoundingClientRect().top > colTop)!;
+      // Cut off the first 10px of this row, then give it the focus.
+      el.scrollTop += row.getBoundingClientRect().top - colTop + 10;
+      row.focus();
+      return row.getBoundingClientRect().top - colTop;
+    });
+    const barHeight = (await bar.boundingBox())!.height;
+    expect(focusedRowTop, `the focused row starts ${focusedRowTop}px from the top, below the ${barHeight}px bar`).toBeGreaterThanOrEqual(barHeight);
+
+    // Back does the same as the page's Back.
+    await scrollTo(520);
+    await expect.poll(barState, { timeout: 5_000 }).toEqual(SHOWN);
+    await barBack.click();
+    await expect(page.getByPlaceholder('Filter playlists...')).toBeVisible({ timeout: 10_000 });
+    await expect(bar).toHaveCount(0);
+  });
+});
+
+/**
+ * Round 3 (Vipin, 21 Dec 2026: the Home card hover was not correct). On phone widths the card box is
+ * not drawn: the cover is a sticker and the title stands on the page. The hover shadow filled the
+ * whole box, so a shadowed rectangle showed around the sticker and its title. The lift also stayed
+ * after a press, because the button keeps the focus and the lift was on :focus-within.
+ *
+ * Wide windows (Vipin, 22 Dec 2026): "the shadow should be below the card and not below the
+ * rectangular component". He typed "yes" to the sticker look on the wide window, with changed 1440
+ * lines in PR-41 and PR-42. So the card box is not drawn at any width.
+ */
+test.describe('Round 3 Checks', () => {
+  test('PR-41 Home card hover: the sticker lifts, no box shows, no lift stays @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Hover needs a mouse: the desktop project, at a phone width and at 1440');
+    await setupPhoneReviewRoutes(page);
+
+    const state = (card: Locator) =>
+      card.evaluate((el) => {
+        const cover = el.querySelector('.mw-sticker-card-cover');
+        const lift = (node: Element | null) =>
+          node ? Math.round(new DOMMatrixReadOnly(getComputedStyle(node).transform).m42 * 10) / 10 : 0;
+        const after = getComputedStyle(el, '::after');
+        return {
+          cardLift: lift(el),
+          coverLift: lift(cover),
+          // the shadow that fills the whole card box (cover and title)
+          boxShadowShows: after.display !== 'none' && after.boxShadow !== 'none' && Number(after.opacity) > 0.01,
+        };
+      });
+    const settled = async (card: Locator, expected: Awaited<ReturnType<typeof state>>, message: string) => {
+      await expect.poll(() => state(card), { message, timeout: 3_000 }).toEqual(expected);
+    };
+    const pressAndLeave = async (card: Locator) => {
+      const box = await card.boundingBox();
+      expect(box, 'the card is on the screen').toBeTruthy();
+      // The press starts on the title. A press on the cover image starts a native image drag, and
+      // Chromium then keeps :hover and :active on the card until the next mouse move (measured).
+      const title = await card.locator('.mw-card-title').boundingBox();
+      expect(title, 'the card title is on the screen').toBeTruthy();
+      await page.mouse.move(title!.x + title!.width / 2, title!.y + title!.height / 2);
+      await page.mouse.down();
+      // Let go outside the card: the button has the focus, and no click follows.
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height + 160, { steps: 4 });
+      await page.mouse.up();
+      await expect(card).toBeFocused();
+    };
+    const focusWithKeyboard = async (card: Locator) => {
+      await page.keyboard.press('Tab');
+      await card.focus();
+      expect(await card.evaluate((el) => el.matches(':focus-visible')), 'the card has keyboard focus').toBe(true);
+    };
+    const rest = { cardLift: 0, coverLift: 0, boxShadowShows: false };
+
+    // Phone width with a mouse (a narrow window on a PC): the cover is the sticker.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await waitForStill(page);
+    let card = page.locator('.mw-sticker-card').first();
+    await settled(card, rest, '390: at rest');
+    await card.hover();
+    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '390: hover lifts the sticker only, with no box');
+    await page.mouse.move(380, 830);
+    await settled(card, rest, '390: back at rest after the mouse leaves');
+    await pressAndLeave(card);
+    await settled(card, rest, '390: no lift stays after a press');
+    await focusWithKeyboard(card);
+    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '390: keyboard focus lifts the sticker');
+
+    // Wide window: the same sticker. The card box is not drawn, so the box does not lift and has no shadow.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await waitForStill(page);
+    card = page.locator('.mw-sticker-card').first();
+    await settled(card, rest, '1440: at rest');
+    await card.hover();
+    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '1440: hover lifts the sticker only, with no box');
+    await page.mouse.move(700, 880);
+    await settled(card, rest, '1440: back at rest after the mouse leaves');
+    await pressAndLeave(card);
+    await settled(card, rest, '1440: no lift stays after a press');
+    await focusWithKeyboard(card);
+    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '1440: keyboard focus lifts the sticker');
+  });
+
+  /**
+   * Vipin, 22 Dec 2026: "the hover should be like the frame hover shadow not the container". After
+   * PR-41 the hover on phone widths drew no shadow at all. The hover shadow must follow the sticker
+   * (the cushion shape), like the shadow of the detail header cover. It is a fixed drop-shadow on a
+   * layer of its own, behind the sticker, and only the opacity of that layer fades (rule 5).
+   * At rest the layer is hidden: a filter on a layer of opacity 0 changes the edge smoothing of the
+   * sticker in Chromium (measured: 2971 pixels of the PR-24 picture `cushion-home-card.png`).
+   * The wide window has the same sticker and the same shadow (see the note above PR-41).
+   * The row of cards scrolls sideways, so it clips. It must leave room for the lift (3px up) and for
+   * the shadow (12px soft) of the first and the last card: on 22 Dec 2026 the lifted sticker was cut
+   * at its top edge on phone widths.
+   */
+  test('PR-42 Home card hover: the shadow follows the sticker, not the card box @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Hover needs a mouse: the desktop project, at a phone width and at 1440');
+    await setupPhoneReviewRoutes(page);
+
+    const shadowState = (card: Locator) =>
+      card.evaluate((el) => {
+        const layer = el.querySelector('[data-sticker-shadow]');
+        if (!layer) return null;
+        const style = getComputedStyle(layer);
+        return { opacity: Math.round(Number(style.opacity) * 100) / 100, visibility: style.visibility };
+      });
+    const SHOWN = { opacity: 1, visibility: 'visible' };
+    // Hidden, not only clear: the layer with its filter is out of the picture at rest.
+    const AT_REST = { opacity: 0, visibility: 'hidden' };
+    const settled = async (card: Locator, expected: typeof SHOWN, message: string) => {
+      await expect.poll(() => shadowState(card), { message, timeout: 3_000 }).toEqual(expected);
+    };
+    /** Records each CSS transition that starts on the shadow layer, from now on. */
+    const recordTransitions = (card: Locator) =>
+      card.evaluate((el) => {
+        const layer = el.querySelector('[data-sticker-shadow]');
+        const seen: string[] = [];
+        (window as unknown as { __stickerShadowRuns: string[] }).__stickerShadowRuns = seen;
+        layer?.addEventListener('transitionrun', (event) => {
+          if (event.target === layer) seen.push((event as TransitionEvent).propertyName);
+        });
+      });
+    const transitions = () =>
+      page.evaluate(() => (window as unknown as { __stickerShadowRuns: string[] }).__stickerShadowRuns.slice());
+    const facts = (card: Locator) =>
+      card.evaluate((el) => {
+        const layer = el.querySelector<HTMLElement>('[data-sticker-shadow]');
+        const shape = layer?.firstElementChild ?? null;
+        const cover = el.querySelector('.mw-sticker-card-cover');
+        const lip = el.querySelector('.mw-cushion-lip');
+        const title = el.querySelector('.mw-card-title');
+        if (!layer || !shape || !cover || !lip || !title) return null;
+        const box = (node: Element) => {
+          const r = node.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        const layerStyle = getComputedStyle(layer);
+        const shapeStyle = getComputedStyle(shape);
+        const after = getComputedStyle(el, '::after');
+        const fill = shapeStyle.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+        return {
+          liftsWithSticker: cover.contains(layer),
+          behindSticker: !!(layer.compareDocumentPosition(lip) & Node.DOCUMENT_POSITION_FOLLOWING),
+          filter: layerStyle.filter,
+          transitionProperty: layerStyle.transitionProperty,
+          transitionDuration: layerStyle.transitionDuration,
+          pointerEvents: layerStyle.pointerEvents,
+          shapeClip: shapeStyle.clipPath,
+          // rgb(r g b) has 3 numbers; with 4 the last is the alpha.
+          shapeFilled: fill.length === 3 || (fill.length === 4 && fill[3] > 0.5),
+          shape: box(shape),
+          lip: box(lip),
+          titleTop: title.getBoundingClientRect().top,
+          card: box(el),
+          boxShadowShows: after.display !== 'none' && after.boxShadow !== 'none' && Number(after.opacity) > 0.01,
+        };
+      });
+    const pressAndLeave = async (card: Locator) => {
+      // The press starts on the title: a press on the cover image starts a native image drag (PR-41).
+      const box = (await card.boundingBox())!;
+      const title = (await card.locator('.mw-card-title').boundingBox())!;
+      await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height + 160, { steps: 4 });
+      await page.mouse.up();
+      await expect(card).toBeFocused();
+    };
+    const load = async (width: number, height: number) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await waitForHydration(page);
+      await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+      await waitForStill(page);
+      return page.locator('.mw-sticker-card').first();
+    };
+
+    /**
+     * The room around the stickers inside every ancestor that clips: above and at the left with the
+     * row at its start, at the right with the row at its end.
+     */
+    const room = () =>
+      page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('.mw-sticker-card'));
+        const first = cards[0];
+        const last = cards[cards.length - 1];
+        const shapeOf = (card: Element | undefined) => card?.querySelector('[data-sticker-shadow]')?.firstElementChild ?? null;
+        const firstShape = shapeOf(first);
+        const lastShape = shapeOf(last);
+        const cover = first?.querySelector('.mw-sticker-card-cover');
+        if (!firstShape || !lastShape || !cover) return null;
+        const clips: Element[] = [];
+        for (let el = first.parentElement; el; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          if (style.overflowX !== 'visible' || style.overflowY !== 'visible') clips.push(el);
+        }
+        // The first ancestor that clips is the row of cards.
+        const row = clips[0];
+        if (!row) return null;
+        const clip = () => {
+          const edge = { left: -Infinity, top: -Infinity, right: Infinity };
+          for (const el of clips) {
+            const r = el.getBoundingClientRect();
+            edge.left = Math.max(edge.left, r.left + el.clientLeft);
+            edge.top = Math.max(edge.top, r.top + el.clientTop);
+            edge.right = Math.min(edge.right, r.left + el.clientLeft + el.clientWidth);
+          }
+          return edge;
+        };
+        const round = (value: number) => Math.round(value * 10) / 10;
+        row.scrollTo({ left: 0, behavior: 'instant' });
+        const start = clip();
+        const above = round(cover.getBoundingClientRect().top - start.top);
+        const left = round(firstShape.getBoundingClientRect().left - start.left);
+        row.scrollTo({ left: row.scrollWidth, behavior: 'instant' });
+        const right = round(clip().right - lastShape.getBoundingClientRect().right);
+        row.scrollTo({ left: 0, behavior: 'instant' });
+        return { above, left, right };
+      });
+
+    // The same sticker and the same shadow at a phone width (a narrow window on a PC) and on a wide window.
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+      const card = await load(width, height);
+      await settled(card, AT_REST, `${width}: no shadow at rest, and the layer is hidden`);
+      const atRest = await facts(card);
+      expect(atRest, `${width}: the sticker has a shadow layer, the lip and a title`).not.toBeNull();
+      await recordTransitions(card);
+      await card.hover();
+      await settled(card, SHOWN, `${width}: hover shows the shadow of the sticker`);
+
+      const hovered = (await facts(card))!;
+      expect(hovered.boxShadowShows, `${width}: no shadow on the card box (PR-41)`).toBe(false);
+      expect(hovered.liftsWithSticker, `${width}: the shadow layer is inside the cover, so it lifts with the sticker`).toBe(true);
+      expect(hovered.behindSticker, `${width}: the shadow layer comes before the sticker, so the sticker covers its shape`).toBe(true);
+      expect(hovered.pointerEvents, `${width}: the shadow layer takes no pointer events`).toBe('none');
+      expect(hovered.filter, `${width}: the shadow is a drop-shadow, so it follows the clipped shape`).toContain('drop-shadow');
+      expect(hovered.shapeClip, `${width}: the shadow shape is the cushion`).toContain('mw-cushion');
+      expect(hovered.shapeFilled, `${width}: the shadow shape has a fill (a drop-shadow needs one)`).toBe(true);
+      for (const side of ['x', 'y', 'width', 'height'] as const) {
+        expect(
+          Math.abs(hovered.shape[side] - hovered.lip[side]),
+          `${width}: the shadow shape has the outline of the sticker (${side})`
+        ).toBeLessThanOrEqual(0.5);
+      }
+      expect(hovered.shape.y + hovered.shape.height, `${width}: the shadow shape ends above the title`).toBeLessThan(hovered.titleTop);
+      expect(hovered.shape.height, `${width}: the shadow shape is not the card box`).toBeLessThan(hovered.card.height - 20);
+
+      // Rule 5: only the opacity of the layer fades. The drop-shadow itself stays the same. Visibility
+      // only switches the layer on at once, and off when the fade out ends.
+      expect(hovered.filter, `${width}: the drop-shadow is the same at rest and on hover`).toBe(atRest!.filter);
+      expect(hovered.transitionProperty, `${width}: the layer transitions its opacity, and visibility as the switch`).toBe('opacity, visibility');
+      const fadeIn = await transitions();
+      expect(fadeIn.length, `${width}: the shadow fades in with a transition`).toBeGreaterThan(0);
+      expect(fadeIn.every((property) => property === 'opacity'), `${width}: transitions of the fade in: ${fadeIn.join(', ')}`).toBe(true);
+
+      await page.mouse.move(width - 10, height - 14);
+      await settled(card, AT_REST, `${width}: no shadow after the mouse leaves, and the layer is hidden again`);
+      const fadeOut = await transitions();
+      expect(
+        fadeOut.every((property) => property === 'opacity' || property === 'visibility'),
+        `${width}: transitions of the fade in and the fade out: ${fadeOut.join(', ')}`
+      ).toBe(true);
+      await pressAndLeave(card);
+      await settled(card, AT_REST, `${width}: no shadow stays after a press`);
+      await page.keyboard.press('Tab');
+      await card.focus();
+      expect(await card.evaluate((el) => el.matches(':focus-visible')), `${width}: the card has keyboard focus`).toBe(true);
+      await settled(card, SHOWN, `${width}: keyboard focus shows the shadow of the sticker`);
+    }
+
+    // Reduced motion: the shadow shows at once, with no fade.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reduced = await load(390, 844);
+    await settled(reduced, AT_REST, '390, reduced motion: no shadow at rest');
+    await recordTransitions(reduced);
+    await reduced.hover();
+    await settled(reduced, SHOWN, '390, reduced motion: hover shows the shadow');
+    expect(await transitions(), '390, reduced motion: no transition runs on the shadow layer').toEqual([]);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Nothing cuts the lift or the shadow: the row of cards and the page column leave room.
+    for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const) {
+      await load(width, height);
+      const space = await room();
+      expect(space, `${width}: the first and the last card have a sticker with a shadow layer`).not.toBeNull();
+      expect(space!.above, `${width}: room above the sticker for the lift of 3px`).toBeGreaterThanOrEqual(4);
+      expect(space!.left, `${width}: room at the left of the first card for its shadow`).toBeGreaterThanOrEqual(12);
+      expect(space!.right, `${width}: room at the right of the last card for its shadow, with the row at its end`).toBeGreaterThanOrEqual(12);
+    }
+  });
+});
+
+/**
+ * Phase 8e task 3: the launch overlay (PR-2, part 2). It shows only in the installed app
+ * (display-mode: standalone), once for each start of the app.
+ */
+test.describe('Phase 8e Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  /** Makes the page read as the installed app: `(display-mode: standalone)` matches. */
+  const asInstalledApp = (page: Page) =>
+    page.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (query: string) => {
+        const list = real(query);
+        if (!/display-mode:\s*standalone/.test(query)) return list;
+        return new Proxy(list, {
+          get: (target, key) => {
+            if (key === 'matches') return true;
+            const value = Reflect.get(target, key, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+      };
+    });
+
+  /**
+   * The overlay's state. Its timing is read from the animations themselves, and "at the start" is
+   * read with the fade-out set back to time 0, so no result depends on how fast the page loaded.
+   */
+  const overlayState = (page: Page) =>
+    page.evaluate(() => {
+      const el = document.getElementById('mw-launch');
+      if (!el) return null;
+      const shows = () => {
+        const s = getComputedStyle(el);
+        return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0.01;
+      };
+      const image = el.querySelector<HTMLElement>('.mw-launch-image');
+      const animated = (a: Animation) =>
+        Array.from(new Set(((a.effect as KeyframeEffect | null)?.getKeyframes() ?? []).flatMap((f) => Object.keys(f))))
+          .filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k))
+          .sort();
+      const own = el.getAnimations();
+      const all = el.getAnimations({ subtree: true });
+      const endsAtMs = Math.max(0, ...all.map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0)));
+      const showsNow = shows();
+      // Set every animation back to its start, read, then put the times back.
+      const times = all.map((a) => a.currentTime);
+      all.forEach((a) => { a.currentTime = 0; });
+      const showsAtStart = shows();
+      all.forEach((a, i) => { a.currentTime = times[i]; });
+      const s = getComputedStyle(el);
+      return {
+        launch: document.documentElement.getAttribute('data-launch'),
+        showsNow,
+        showsAtStart,
+        fixed: s.position === 'fixed',
+        background: s.backgroundColor,
+        takesInput: s.pointerEvents !== 'none',
+        endsAtMs,
+        overlayAnimates: own.flatMap(animated),
+        imageAnimates: image ? image.getAnimations().flatMap(animated) : [],
+        imageHasSize: !!image && image.getBoundingClientRect().width > 0,
+        // The first content is in the same document, under the overlay, and not inside it.
+        contentUnderIt: !!document.querySelector('[data-testid="music-world"] main') && !el.contains(document.querySelector('[data-testid="music-world"]')),
+        animations: all.length,
+      };
+    });
+
+  test('PR-2 launch overlay: only in the installed app, gone in 1.2 s, content under it @phone-review', async ({ page, request }) => {
+    const manifest = await (await request.get('/manifest.webmanifest')).json();
+    const toRgb = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+    };
+    const winkRequests: string[] = [];
+    page.on('request', (r) => { if (/kitty-wink/.test(r.url())) winkRequests.push(r.url()); });
+    await setupMockE2ERoutes(page);
+
+    // In a browser tab there is no launch overlay, and nothing of it animates.
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const inTab = await overlayState(page);
+    expect(inTab, 'the overlay element is in the page').not.toBeNull();
+    expect({ launch: inTab!.launch, showsNow: inTab!.showsNow, showsAtStart: inTab!.showsAtStart, animations: inTab!.animations }, 'browser tab')
+      .toEqual({ launch: null, showsNow: false, showsAtStart: false, animations: 0 });
+
+    // In the installed app: the overlay shows from the first paint, over the first content.
+    // The page's clock is held, so the script's own timer runs only when this check moves the clock.
+    await asInstalledApp(page);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.waitForFunction(() => !!document.getElementById('mw-launch') && !!document.querySelector('[data-testid="music-world"] main'));
+    const installed = await overlayState(page);
+    expect({
+      launch: installed!.launch, showsAtStart: installed!.showsAtStart, fixed: installed!.fixed,
+      takesInput: installed!.takesInput, imageHasSize: installed!.imageHasSize, contentUnderIt: installed!.contentUnderIt,
+    }, 'installed app').toEqual({ launch: '1', showsAtStart: true, fixed: true, takesInput: false, imageHasSize: true, contentUnderIt: true });
+    expect(installed!.background, 'the overlay has the manifest background color').toBe(toRgb(manifest.background_color));
+    expect(manifest.background_color.toLowerCase()).toBe(manifest.theme_color.toLowerCase());
+    // Only opacity and transform move. (The fade-out also ends with visibility: hidden, so the overlay is gone.)
+    expect(installed!.overlayAnimates.filter((p) => p !== 'visibility'), 'the overlay fades').toEqual(['opacity']);
+    expect(Array.from(new Set(installed!.imageAnimates)).filter((p) => p !== 'opacity'), 'the image moves with transform').toEqual(['transform']);
+    expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeGreaterThanOrEqual(600);
+    expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeLessThanOrEqual(900);
+
+    // Gone 1.2 s after load, or sooner: also when the first paint came late and the fade is not at its end.
+    await page.waitForLoadState('load');
+    await page.clock.runFor(1200);
+    const afterLoad = await overlayState(page);
+    expect({ launch: afterLoad!.launch, showsNow: afterLoad!.showsNow, showsAtStart: afterLoad!.showsAtStart }, 'the overlay is gone 1.2 s after load')
+      .toEqual({ launch: null, showsNow: false, showsAtStart: false });
+    await page.clock.resume();
+    // The app under it works.
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+
+    // Once for each start: a reload in the same session shows no overlay.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const reloaded = await overlayState(page);
+    expect({ showsNow: reloaded!.showsNow, showsAtStart: reloaded!.showsAtStart }, 'no overlay on a reload in the same session')
+      .toEqual({ showsNow: false, showsAtStart: false });
+
+    // Without public/splash/kitty-wink.png, no wink frame is requested.
+    const hasWink = fs.existsSync(path.join(process.cwd(), 'public', 'splash', 'kitty-wink.png'));
+    if (!hasWink) expect(winkRequests, 'no wink frame is requested').toEqual([]);
+
+    // Reduced motion: no overlay and no animation.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.waitForFunction(() => !!document.getElementById('mw-launch'));
+    const reduced = await overlayState(page);
+    expect({ showsNow: reduced!.showsNow, showsAtStart: reduced!.showsAtStart, animations: reduced!.animations }, 'reduced motion: nothing shows and nothing animates')
+      .toEqual({ showsNow: false, showsAtStart: false, animations: 0 });
+  });
+});

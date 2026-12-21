@@ -27,6 +27,41 @@ async function performTouchDrag(
   await page.mouse.up();
 }
 
+type CoverSample = { scale: number; centerY: number };
+
+/** Records the flying cover's scale and vertical centre in every frame while it shows. */
+async function startCoverSampler(page: Page) {
+  await page.evaluate(() => {
+    const samples: Array<{ scale: number; centerY: number }> = [];
+    let running = true;
+    const tick = () => {
+      if (!running) return;
+      const el = document.querySelector<HTMLElement>('[data-testid="cover-morph-clone"]');
+      if (el) {
+        const cs = getComputedStyle(el);
+        if (cs.visibility === 'visible' && Number(cs.opacity) > 0 && cs.transform !== 'none') {
+          // translate then scale about the centre: the box's centre moves only with the translation.
+          const m = new DOMMatrixReadOnly(cs.transform);
+          samples.push({ scale: m.a, centerY: m.f + el.offsetHeight / 2 });
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    (window as unknown as { coverSampler: unknown }).coverSampler = { samples, stop: () => { running = false; } };
+  });
+}
+
+async function stopCoverSampler(page: Page): Promise<CoverSample[]> {
+  return page.evaluate(() => {
+    const sampler = (window as unknown as { coverSampler: { samples: CoverSample[]; stop: () => void } }).coverSampler;
+    sampler.stop();
+    return sampler.samples;
+  });
+}
+
+const centerYOf = (box: { y: number; height: number }) => box.y + box.height / 2;
+
 test.describe('Phase 3: Now Playing Sheet', () => {
   test('desktop: docked panel is unchanged and always visible', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Desktop-only check');
@@ -176,6 +211,56 @@ test.describe('Phase 3: Now Playing Sheet', () => {
       .first()
       .evaluate((el) => getComputedStyle(el.parentElement!).opacity);
     expect(miniCoverOpacity).toBe('1');
+  });
+
+  // The flying cover starts with no speed. On the first open after a page load it went down, off the
+  // screen and mirrored (scale -0.39) for about 150 ms, then came back up to the record: it was put at
+  // its start with set(), and Motion read the jump from 0 as a speed of about 15,000 px/s (21 Dec 2026).
+  // Frames are counted on pixel only: WebKit in Docker draws too few of them (e2e-webkit-docker-facts).
+  test('mobile: the first open after a page load flies the cover straight from the mini player to the record', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'pixel', 'Frame samples need Chromium; the morph is phone-only');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    const miniCover = page.locator('[data-testid="mobile-mini-player"] button').first().locator(':scope > div').first();
+    const miniBox = await miniCover.boundingBox();
+    expect(miniBox).not.toBeNull();
+
+    await startCoverSampler(page);
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+    const samples = await stopCoverSampler(page);
+
+    const cloneWidth = await page.locator('[data-testid="cover-morph-clone"]').evaluate((el) => (el as HTMLElement).offsetWidth);
+    const startScale = miniBox!.width / cloneWidth;
+    expect(samples.length, 'frames sampled during the flight').toBeGreaterThanOrEqual(5);
+    const lowestScale = Math.min(...samples.map((s) => s.scale));
+    const lowestPoint = Math.max(...samples.map((s) => s.centerY));
+    expect(lowestScale, 'the cover never gets smaller than the mini cover (or mirrored)').toBeGreaterThanOrEqual(startScale - 0.03);
+    expect(lowestPoint, 'the cover never goes below the mini cover').toBeLessThanOrEqual(centerYOf(miniBox!) + 4);
+  });
+
+  // The same set() was in the close. After a drag down, the record is lower than at the end of the
+  // open, so the close started with a false speed down the screen and could fly past the mini player.
+  // The flight ends on the mini cover (the last samples, during the fade), so no sample may be lower.
+  test('mobile: after a drag down, the cover flies to the mini player and not past it', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'pixel', 'Frame samples need Chromium; the morph is phone-only');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 5_000 });
+
+    await startCoverSampler(page);
+    // A slow drag well past the 25% line closes the sheet.
+    await performTouchDrag(page, 100, 32, 100, 480, 12, 25);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+    const samples = await stopCoverSampler(page);
+
+    expect(samples.length, 'frames sampled during the flight').toBeGreaterThanOrEqual(5);
+    const endY = samples[samples.length - 1].centerY;
+    const lowestPoint = Math.max(...samples.map((s) => s.centerY));
+    expect(lowestPoint, 'the cover never goes below where it lands').toBeLessThanOrEqual(endY + 4);
   });
 
   test('mobile: scrubbing ProgressBar and scrolling queue do not move the sheet', async ({ page }, testInfo) => {
