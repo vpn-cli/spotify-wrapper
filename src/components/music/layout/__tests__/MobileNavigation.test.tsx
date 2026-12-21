@@ -361,4 +361,29 @@ describe("Mobile Navigation & Mini Player", () => {
       proto.getBoundingClientRect = origGetBoundingClientRect;
     }
   });
+
+  it("leaves the lift animation of the More tiles and playlist rows to .mw-card", () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MobileBottomNav
+          activeTab="vibes"
+          onNavigate={vi.fn()}
+          onOpenPlaylist={vi.fn()}
+          onCreatePlaylist={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /More/i }));
+    const sheet = screen.getByRole("dialog", { name: /Explore & Library/i });
+    const cards = Array.from(sheet.querySelectorAll<HTMLElement>(".mw-card"));
+    // 4 tiles, the "New Playlist" row and 1 playlist row.
+    expect(cards).toHaveLength(6);
+    for (const card of cards) {
+      // A Tailwind transition utility replaces the .mw-card transition list. With a color-only list
+      // the lift and the press are not animated: the tile jumps.
+      const transitionUtilities = card.className.split(/\s+/).filter((name) => /^transition(-|$)/.test(name));
+      expect(transitionUtilities).toEqual([]);
+    }
+  });
 });

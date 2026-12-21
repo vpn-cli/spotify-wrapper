@@ -116,7 +116,8 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
         titleClassName="font-pixel text-title font-bold text-[var(--color-dark)]"
         bodyClassName="p-4 flex flex-col gap-5"
       >
-        {/* Secondary Sections */}
+        {/* Secondary Sections. The tiles take their transition from .mw-card (lift, shadow and colors):
+            a transition-colors utility here would replace it, and the lift would jump. */}
         <div className="grid grid-cols-2 gap-2.5">
           {MORE_TABS.map((item) => {
             const isActive = activeTab === item.id;
@@ -128,7 +129,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   onNavigate(item.id);
                   setIsMoreOpen(false);
                 }}
-                className={`mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] transition-colors ${
+                className={`mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] ${
                   isActive
                     ? "bg-[var(--color-light)] border-[var(--color-vibrant)]"
                     : "bg-white/90"
@@ -172,7 +173,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 setIsMoreOpen(false);
                 onCreatePlaylist();
               }}
-              className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] transition-colors bg-white/90"
+              className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] bg-white/90"
             >
               <div className="w-9 h-9 rounded-[var(--radius-thumb)] bg-[var(--color-light)] border border-[var(--color-muted)] flex items-center justify-center shrink-0 text-[var(--color-dark)]">
                 <span aria-hidden="true" className="text-lg font-bold leading-none">+</span>
@@ -209,7 +210,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                     onOpenPlaylist(p.id);
                     setIsMoreOpen(false);
                   }}
-                  className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] transition-colors bg-white/90"
+                  className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] bg-white/90"
                 >
                   <div className="w-[52px] h-[52px] rounded-[var(--radius-thumb)] overflow-hidden shrink-0 border border-[var(--color-muted)]/30">
                     <PlaylistCover images={p.images} playlistId={p.id} size={52} />
