@@ -171,7 +171,7 @@ Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs
 - 1 px muted border, 1rem radius.
 - Hover (with a mouse) and keyboard focus (`:focus-visible`): lift 3 px and fade in the card lift. Press: `scale(0.97)`.
 - The play button (`.mw-card-play`) fades in on hover and keyboard focus; it is always visible on touch.
-- Home playlist cards (`.mw-sticker-card`) draw no box at any width. Their sticker cover lifts 3 px and the cover cushion shadow fades in behind it (PR-41, PR-42). Their play badge is always visible.
+- Home playlist cards (`.mw-sticker-card`) draw no box at any width. Their sticker cover lifts 3 px and the cover cushion shadow fades in behind it (PR-41, PR-42). Their play badge is always visible. Their row runs to the edges of the page column, and keyboard focus scrolls a cut card into view (PR-42). The cover fills its cushion (PR-24).
 
 **Song rows (`.mw-row`, `MobileListRow`):** quiet until touched.
 - 64 px tall on phones.
