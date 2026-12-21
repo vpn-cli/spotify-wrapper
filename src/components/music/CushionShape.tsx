@@ -42,6 +42,8 @@ export function CushionCover({
   /**
    * A die-cut sticker edge around the ring: white paper and a thicker lower lip (styles below lg only).
    * The ring and the cover keep their 1px relation, 4px further in (PR-24).
+   * Behind them lies the hover shadow, in the box of the lip, so it has the outline of the sticker
+   * and not of the card (PR-42). It is inside the sticker, so it moves with the cover in a morph.
    */
   sticker?: boolean;
 }) {
@@ -56,6 +58,9 @@ export function CushionCover({
   if (!sticker) return <div className="relative h-full w-full">{ringAndCover}</div>;
   return (
     <div className="relative h-full w-full">
+      <div aria-hidden="true" data-sticker-shadow="" className="mw-sticker-shadow absolute -inset-px">
+        <div className="mw-cushion mw-sticker-shadow-shape h-full w-full" />
+      </div>
       <div aria-hidden="true" className="mw-cushion mw-cushion-lip absolute -inset-px" />
       <div aria-hidden="true" className="mw-cushion mw-cushion-paper absolute inset-0" />
       <div className="absolute inset-1">{ringAndCover}</div>

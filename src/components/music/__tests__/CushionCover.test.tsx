@@ -18,6 +18,7 @@ describe('CushionCover', () => {
     expect(cover?.className).toContain('inset-px');
     expect(cover?.parentElement).toBe(frame?.parentElement);
     expect(container.querySelector('.mw-cushion-paper')).toBeNull();
+    expect(container.querySelector('[data-sticker-shadow]')).toBeNull();
   });
 
   it('sticker mode adds the paper edge and the lip around the same ring and cover', () => {
@@ -33,5 +34,20 @@ describe('CushionCover', () => {
     expect(container.querySelectorAll('.mw-cushion-lip')).toHaveLength(1);
     expect(container.querySelectorAll('[data-cushion-frame]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-cushion]')).toHaveLength(1);
+  });
+
+  it('sticker mode puts the hover shadow behind the lip, in the same box (PR-42)', () => {
+    const { container } = render(<CushionCover sticker>cover</CushionCover>);
+    const shadow = container.querySelector('[data-sticker-shadow]');
+    const lip = container.querySelector('.mw-cushion-lip');
+    expect(container.querySelectorAll('[data-sticker-shadow]')).toHaveLength(1);
+    expect(shadow?.getAttribute('aria-hidden')).toBe('true');
+    // Before the lip in the same parent: the sticker covers the shape, and only the shadow shows.
+    expect(shadow?.nextElementSibling).toBe(lip);
+    expect(shadow?.className).toContain('-inset-px');
+    expect(lip?.className).toContain('-inset-px');
+    // The shape is clipped by the cushion. The drop-shadow is on the layer around it.
+    expect(shadow?.firstElementChild?.className).toContain('mw-cushion');
+    expect(shadow?.className).not.toContain('mw-cushion ');
   });
 });
