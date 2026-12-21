@@ -101,6 +101,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* syncActiveLineWordDelays leaves an inline wipe on a line after it stops being active. */
+  .lyric-word {
+    animation: none !important;
+  }
+
   .lyric-line-active .lyric-word {
     animation: none !important;
     background: none !important;
