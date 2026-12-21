@@ -64,7 +64,7 @@
   --motion-base: 180ms;
   --motion-slow: 240ms;
   --motion-burst: 400ms;
-  /* A card lift and its return on phones: slower than a press, with a long soft end. */
+  /* A card lift and its return: slower than a press, with a long soft end. */
   --motion-hover: 280ms;
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -375,11 +375,15 @@ html.custom-cursor-active * {
     filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.12));
   }
 
+  /* The lift and the colors are in this one transition. Do not put a color-only transition utility
+     (transition-colors) on a card: it replaces this list, and then the lift jumps. */
   .mw-card {
     position: relative;
     border: 1px solid var(--color-muted);
     border-radius: 1rem;
-    transition: transform var(--motion-base, 180ms) var(--ease-out);
+    transition: transform var(--motion-hover) var(--ease-soft),
+                background-color var(--motion-base) var(--ease-out),
+                border-color var(--motion-base) var(--ease-out);
   }
 
   .mw-card::after {
@@ -390,37 +394,18 @@ html.custom-cursor-active * {
     box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.12), 0 4px 8px -2px rgba(0, 0, 0, 0.06);
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--motion-base, 180ms) var(--ease-out);
+    transition: opacity var(--motion-hover) var(--ease-soft);
   }
 
   @media (hover: hover) {
-    .mw-card:hover { transform: translateY(-2px); }
+    .mw-card:hover { transform: translateY(-3px); }
     .mw-card:hover::after { opacity: 1; }
   }
 
-  .mw-card:focus-within { transform: translateY(-2px); }
+  .mw-card:focus-within { transform: translateY(-3px); }
   .mw-card:focus-within::after { opacity: 1; }
-  .mw-card:active { transform: scale(0.98); }
-
-  /* Phones: a softer lift and press (rule 3: desktop keeps its timing). The lift, the shadow and the
-     colors are in this one transition. Do not put a color-only transition utility (transition-colors)
-     on a card: it replaces this list, and then the lift jumps. */
-  @media (max-width: 1023.98px) {
-    .mw-card {
-      transition: transform var(--motion-hover) var(--ease-soft),
-                  background-color var(--motion-base) var(--ease-out),
-                  border-color var(--motion-base) var(--ease-out);
-    }
-    .mw-card::after {
-      transition: opacity var(--motion-hover) var(--ease-soft);
-    }
-    @media (hover: hover) {
-      .mw-card:hover { transform: translateY(-3px); }
-    }
-    .mw-card:focus-within { transform: translateY(-3px); }
-    /* The press goes in fast. The release uses the slower card curve. */
-    .mw-card:active { transform: scale(0.97); transition-duration: var(--motion-fast); }
-  }
+  /* The press goes in fast. The release uses the slower card curve. */
+  .mw-card:active { transform: scale(0.97); transition-duration: var(--motion-fast); }
 
   .mw-panel {
     background-color: var(--color-surface);
@@ -526,18 +511,14 @@ html.custom-cursor-active * {
     background-color: var(--color-surface);
     --memory-tilt: -1.2deg;
     transform: rotate(var(--memory-tilt));
-    transition: transform var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0, 0, 0.2, 1));
+    /* The same soft curve as the other cards. */
+    transition: transform var(--motion-hover) var(--ease-soft);
   }
   @media (hover: hover) {
     .mw-memory-card:hover { transform: translateY(-2px) rotate(0deg); }
   }
   .mw-memory-card:focus-within { transform: translateY(-2px) rotate(0deg); }
-  .mw-memory-card:active { transform: scale(0.98) rotate(0deg); }
-  /* Phones: the memory card uses the same soft curve as the other cards. */
-  @media (max-width: 1023.98px) {
-    .mw-memory-card { transition: transform var(--motion-hover) var(--ease-soft); }
-    .mw-memory-card:active { transition-duration: var(--motion-fast); }
-  }
+  .mw-memory-card:active { transform: scale(0.98) rotate(0deg); transition-duration: var(--motion-fast); }
 
   @keyframes mw-sticker-gentle-bob {
     0%, 100% { transform: translateY(0); }
