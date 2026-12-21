@@ -3,6 +3,7 @@
 import React, { memo, useState, useRef, useEffect, useCallback } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { usePlayerVolumeStore } from '@/providers/volumeStore';
+import { useCanSetVolume } from '@/hooks/useCanSetVolume';
 import { SpeakerIcon } from '../icons';
 import { VolumeControl } from './VolumeControl';
 import './now-playing.css';
@@ -83,7 +84,7 @@ const VolumeButtonInner = memo(function VolumeButtonInner({
         aria-label="Volume"
         aria-expanded={isOpen}
         title="Volume"
-        className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
+        className={`w-11 h-11 min-w-[44px] min-h-[44px] lg:w-9 lg:h-9 lg:min-w-[36px] lg:min-h-[36px] rounded-full flex items-center justify-center transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
           isOpen
             ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-[var(--color-vibrant)]'
             : 'border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]'
@@ -113,8 +114,10 @@ export const VolumeButton = memo(function VolumeButton({
   className = '',
 }: VolumeButtonProps) {
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
+  // An iPhone browser cannot change the volume, so the control would do nothing there (Phase 8d).
+  const canSetVolume = useCanSetVolume();
 
-  if (accountTier === 'free') {
+  if (accountTier === 'free' || !canSetVolume) {
     return null;
   }
 
