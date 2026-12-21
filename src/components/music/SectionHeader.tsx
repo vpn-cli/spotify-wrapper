@@ -16,7 +16,7 @@ export interface SectionHeaderProps {
   titleWeightClass?: string;
   subtitleWeightClass?: string;
   headingTag?: 'h1' | 'h2' | 'h3';
-  /** Below lg, the title sits on a strip of washi tape (.mw-tape). Desktop is unchanged. */
+  /** The title sits on a strip of washi tape (.mw-tape). */
   tape?: boolean;
 }
 

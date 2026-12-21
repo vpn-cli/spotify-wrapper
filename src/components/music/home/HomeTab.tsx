@@ -170,9 +170,9 @@ export const HomeTab = React.memo(function HomeTab({
                 if (!consumeContinueClick(playlist.id)) return;
                 onOpenPlaylist(playlist.id, e.currentTarget);
               }}
-              className="w-[156px] lg:w-[180px] shrink-0 group overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-bg)]/95 lg:border lg:border-[var(--color-muted)]/30 text-left mw-card max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible"
+              className="w-[156px] lg:w-[180px] shrink-0 group overflow-hidden rounded-[var(--radius-card)] max-lg:bg-transparent text-left mw-card mw-sticker-card max-lg:border-0 max-lg:overflow-visible"
             >
-              <div className="relative aspect-square w-full lg:overflow-hidden lg:rounded-[var(--radius-card)]">
+              <div className="mw-sticker-card-cover relative aspect-square w-full lg:overflow-hidden">
                 <MorphArtwork
                   kind="playlist"
                   entityId={playlist.id}
@@ -192,7 +192,7 @@ export const HomeTab = React.memo(function HomeTab({
                   </div>
                 </div>
               </div>
-              <div className="pt-2.5 pb-1 px-1 lg:p-3">
+              <div className="pt-2.5 pb-1 px-1 lg:px-2 lg:pt-2.5 lg:pb-2">
                 <div className="line-clamp-2 font-pixel text-[length:var(--text-mobile-base)] lg:text-body font-semibold lg:font-bold text-[var(--color-dark)] leading-snug mw-card-title">{playlist.name}</div>
                 <div className="mt-0.5 font-pixel text-[length:var(--text-mobile-sm)] lg:text-caption text-[var(--color-text-muted)] font-normal lg:font-medium">{formatCount(playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0))), 'song')}</div>
               </div>
