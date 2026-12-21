@@ -1057,27 +1057,13 @@ html.custom-cursor-active * {
   clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 3px) 100%, 3px 100%, 0 80%, 3px 60%, 0 40%, 3px 20%);
 }
 
-/* Home playlist cards on phones: a die-cut sticker. A white paper edge and a thicker lower lip around the ring. */
+/* Home playlist cards: a die-cut sticker at every width. A white paper edge and a thicker lower lip around the ring. */
 .mw-cushion-lip {
   background: var(--color-muted);
   translate: 0 3px;
 }
 .mw-cushion-paper {
   background: #ffffff;
-}
-/* Home playlist cards on desktop: the card keeps its shape and is the sticker. White paper around the
-   cover, a ring on the cover and a thicker lower lip. */
-@media (min-width: 1024px) {
-  .mw-sticker-card {
-    padding: 4px;
-    background: #ffffff;
-    border-color: var(--color-muted);
-    border-bottom-width: 4px;
-  }
-  .mw-sticker-card-cover {
-    border-radius: calc(var(--radius-card) - 5px);
-    box-shadow: 0 0 0 1px var(--color-muted);
-  }
 }
 
 /* Launch overlay (PR-2, Phase 8e task 3). It shows only when the script in LaunchOverlay.tsx set
@@ -1167,17 +1153,15 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
   .mw-content-column { scroll-padding-top: 56px; }
 }
 
-/* Home playlist cards on phone widths: the card box is not drawn, so the cover is the sticker. The
+/* Home playlist cards, at every width: the card box is not drawn, so the cover is the sticker. The
    cover lifts, the box does not, and the box shadow of .mw-card::after is off (PR-41). The press
    shrink of .mw-card:active stays. */
-@media (max-width: 1023.98px) {
-  .mw-sticker-card:hover:not(:active),
-  .mw-sticker-card:focus-visible:not(:active) { transform: none; }
-  .mw-sticker-card::after { display: none; }
-  .mw-sticker-card-cover { transition: transform var(--motion-hover) var(--ease-soft); }
-  .mw-sticker-card:focus-visible .mw-sticker-card-cover { transform: translateY(-3px); }
-}
-@media (max-width: 1023.98px) and (hover: hover) {
+.mw-sticker-card:hover:not(:active),
+.mw-sticker-card:focus-visible:not(:active) { transform: none; }
+.mw-sticker-card::after { display: none; }
+.mw-sticker-card-cover { transition: transform var(--motion-hover) var(--ease-soft); }
+.mw-sticker-card:focus-visible .mw-sticker-card-cover { transform: translateY(-3px); }
+@media (hover: hover) {
   .mw-sticker-card:hover .mw-sticker-card-cover { transform: translateY(-3px); }
 }
 
@@ -1199,10 +1183,8 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
 .mw-sticker-shadow-shape {
   background: var(--color-muted);
 }
-@media (max-width: 1023.98px) {
-  .mw-sticker-card:focus-visible .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
-}
-@media (max-width: 1023.98px) and (hover: hover) {
+.mw-sticker-card:focus-visible .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
+@media (hover: hover) {
   .mw-sticker-card:hover .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
 }
 @media (prefers-reduced-motion: reduce) {

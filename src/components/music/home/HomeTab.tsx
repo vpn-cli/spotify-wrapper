@@ -139,7 +139,9 @@ export const HomeTab = React.memo(function HomeTab({
             </button>
           }
         />
-        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar pb-2 lg:pb-4 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
+        {/* The row clips, because it scrolls. The padding leaves room for the lift (top) and for the
+            hover shadow of the first and the last sticker (sides). The negative margins keep the cards in place (PR-42). */}
+        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar -mt-1 pt-1 pb-2 lg:pb-4 -mx-3.5 px-3.5">
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
@@ -170,29 +172,25 @@ export const HomeTab = React.memo(function HomeTab({
                 if (!consumeContinueClick(playlist.id)) return;
                 onOpenPlaylist(playlist.id, e.currentTarget);
               }}
-              className="w-[156px] lg:w-[180px] shrink-0 group overflow-hidden rounded-[var(--radius-card)] max-lg:bg-transparent text-left mw-card mw-sticker-card max-lg:border-0 max-lg:overflow-visible"
+              className="w-[156px] lg:w-[180px] shrink-0 group rounded-[var(--radius-card)] bg-transparent text-left mw-card mw-sticker-card border-0 overflow-visible"
             >
-              <div className="mw-sticker-card-cover relative aspect-square w-full lg:overflow-hidden">
+              <div className="mw-sticker-card-cover relative aspect-square w-full">
                 <MorphArtwork
                   kind="playlist"
                   entityId={playlist.id}
                   morphId={morphId}
-                  className={isMobile ? "w-full h-full" : "w-full h-full overflow-hidden bg-[var(--color-light)]"}
+                  className="w-full h-full"
                 >
-                  {isMobile ? (
-                    <CushionCover sticker className="bg-[var(--color-light)]">{homeCover}</CushionCover>
-                  ) : (
-                    homeCover
-                  )}
+                  <CushionCover sticker className="bg-[var(--color-light)]">{homeCover}</CushionCover>
                 </MorphArtwork>
-                {/* The cushion curves in at the corners, and the sticker edge makes the cover 8px smaller, so on phones the badge sits further in (PR-27). */}
-                <div className={`absolute ${isMobile ? 'bottom-4 right-4' : 'bottom-1 right-1'} w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center pointer-events-none`}>
+                {/* The cushion curves in at the corners, and the sticker edge makes the cover 8px smaller, so the badge sits further in (PR-27). The wide card is larger, so its badge sits 4px further in still. */}
+                <div className="absolute bottom-4 right-4 lg:bottom-5 lg:right-5 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center pointer-events-none">
                   <div data-testid="home-card-play" className="w-10 h-10 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-md flex items-center justify-center">
                     <PlayIcon size={16} className="ml-0.5" />
                   </div>
                 </div>
               </div>
-              <div className="pt-2.5 pb-1 px-1 lg:px-2 lg:pt-2.5 lg:pb-2">
+              <div className="pt-2.5 pb-1 px-1">
                 <div className="line-clamp-2 font-pixel text-[length:var(--text-mobile-base)] lg:text-body font-semibold lg:font-bold text-[var(--color-dark)] leading-snug mw-card-title">{playlist.name}</div>
                 <div className="mt-0.5 font-pixel text-[length:var(--text-mobile-sm)] lg:text-caption text-[var(--color-text-muted)] font-normal lg:font-medium">{formatCount(playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : 0))), 'song')}</div>
               </div>

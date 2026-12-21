@@ -40,7 +40,7 @@ export function CushionCover({
   children: React.ReactNode;
   className?: string;
   /**
-   * A die-cut sticker edge around the ring: white paper and a thicker lower lip (styles below lg only).
+   * A die-cut sticker edge around the ring: white paper and a thicker lower lip, at every width.
    * The ring and the cover keep their 1px relation, 4px further in (PR-24).
    * Behind them lies the hover shadow, in the box of the lip, so it has the outline of the sticker
    * and not of the card (PR-42). It is inside the sticker, so it moves with the cover in a morph.
