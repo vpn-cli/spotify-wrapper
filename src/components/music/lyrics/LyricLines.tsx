@@ -20,7 +20,9 @@ export function LyricLines({
   onLineClick,
 }: LyricLinesProps) {
   return (
-    <div className="flex flex-col gap-4 w-full py-8">
+    // overflow-x-clip: the active line scales from its left edge, so its box can pass the right side.
+    // Clipped, it can't make the Lyrics box scroll sideways (the text itself stays inside).
+    <div className="flex flex-col gap-4 w-full py-8 overflow-x-clip">
       {lines.map((line, i) => {
         const prevLine = lines[i - 1];
         const isLongGap = i > 0 && prevLine && line.timeMs - prevLine.timeMs > 8000;
