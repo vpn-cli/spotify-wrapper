@@ -3725,19 +3725,26 @@ test.describe('Round 3 Checks', () => {
    * Vipin, 22 Dec 2026: "the hover should be like the frame hover shadow not the container". After
    * PR-41 the hover on phone widths drew no shadow at all. The hover shadow must follow the sticker
    * (the cushion shape), like the shadow of the detail header cover. It is a fixed drop-shadow on a
-   * layer of its own, behind the sticker, and only the opacity of that layer changes (rule 5).
+   * layer of its own, behind the sticker, and only the opacity of that layer fades (rule 5).
+   * At rest the layer is hidden: a filter on a layer of opacity 0 changes the edge smoothing of the
+   * sticker in Chromium (measured: 2971 pixels of the PR-24 picture `cushion-home-card.png`).
    */
   test('PR-42 Home card hover: the shadow follows the sticker, not the card box @phone-review', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Hover needs a mouse: the desktop project, at a phone width and at 1440');
     await setupPhoneReviewRoutes(page);
 
-    const shadowOpacity = (card: Locator) =>
+    const shadowState = (card: Locator) =>
       card.evaluate((el) => {
         const layer = el.querySelector('[data-sticker-shadow]');
-        return layer ? Math.round(Number(getComputedStyle(layer).opacity) * 100) / 100 : null;
+        if (!layer) return null;
+        const style = getComputedStyle(layer);
+        return { opacity: Math.round(Number(style.opacity) * 100) / 100, visibility: style.visibility };
       });
-    const settled = async (card: Locator, expected: number, message: string) => {
-      await expect.poll(() => shadowOpacity(card), { message, timeout: 3_000 }).toBe(expected);
+    const SHOWN = { opacity: 1, visibility: 'visible' };
+    // Hidden, not only clear: the layer with its filter is out of the picture at rest.
+    const AT_REST = { opacity: 0, visibility: 'hidden' };
+    const settled = async (card: Locator, expected: typeof SHOWN, message: string) => {
+      await expect.poll(() => shadowState(card), { message, timeout: 3_000 }).toEqual(expected);
     };
     /** Records each CSS transition that starts on the shadow layer, from now on. */
     const recordTransitions = (card: Locator) =>
@@ -3805,12 +3812,12 @@ test.describe('Round 3 Checks', () => {
 
     // Phone width with a mouse (a narrow window on a PC): the cover is the sticker.
     let card = await load(390, 844);
-    await settled(card, 0, '390: no shadow at rest');
+    await settled(card, AT_REST, '390: no shadow at rest, and the layer is hidden');
     const atRest = await facts(card);
     expect(atRest, '390: the sticker has a shadow layer, the lip and a title').not.toBeNull();
     await recordTransitions(card);
     await card.hover();
-    await settled(card, 1, '390: hover shows the shadow of the sticker');
+    await settled(card, SHOWN, '390: hover shows the shadow of the sticker');
 
     const hovered = (await facts(card))!;
     expect(hovered.boxShadowShows, '390: no shadow on the card box (PR-41)').toBe(false);
@@ -3829,29 +3836,35 @@ test.describe('Round 3 Checks', () => {
     expect(hovered.shape.y + hovered.shape.height, '390: the shadow shape ends above the title').toBeLessThan(hovered.titleTop);
     expect(hovered.shape.height, '390: the shadow shape is not the card box').toBeLessThan(hovered.card.height - 20);
 
-    // Rule 5: only the opacity of the layer changes. The drop-shadow itself stays the same.
+    // Rule 5: only the opacity of the layer fades. The drop-shadow itself stays the same. Visibility
+    // only switches the layer on at once, and off when the fade out ends.
     expect(hovered.filter, '390: the drop-shadow is the same at rest and on hover').toBe(atRest!.filter);
-    expect(hovered.transitionProperty, '390: the layer transitions its opacity only').toBe('opacity');
-    const runs = await transitions();
-    expect(runs.length, '390: the shadow fades in with a transition').toBeGreaterThan(0);
-    expect(runs.every((property) => property === 'opacity'), `390: transitions on the shadow layer: ${runs.join(', ')}`).toBe(true);
+    expect(hovered.transitionProperty, '390: the layer transitions its opacity, and visibility as the switch').toBe('opacity, visibility');
+    const fadeIn = await transitions();
+    expect(fadeIn.length, '390: the shadow fades in with a transition').toBeGreaterThan(0);
+    expect(fadeIn.every((property) => property === 'opacity'), `390: transitions of the fade in: ${fadeIn.join(', ')}`).toBe(true);
 
     await page.mouse.move(380, 830);
-    await settled(card, 0, '390: no shadow after the mouse leaves');
+    await settled(card, AT_REST, '390: no shadow after the mouse leaves, and the layer is hidden again');
+    const fadeOut = await transitions();
+    expect(
+      fadeOut.every((property) => property === 'opacity' || property === 'visibility'),
+      `390: transitions of the fade in and the fade out: ${fadeOut.join(', ')}`
+    ).toBe(true);
     await pressAndLeave(card);
-    await settled(card, 0, '390: no shadow stays after a press');
+    await settled(card, AT_REST, '390: no shadow stays after a press');
     await page.keyboard.press('Tab');
     await card.focus();
     expect(await card.evaluate((el) => el.matches(':focus-visible')), 'the card has keyboard focus').toBe(true);
-    await settled(card, 1, '390: keyboard focus shows the shadow of the sticker');
+    await settled(card, SHOWN, '390: keyboard focus shows the shadow of the sticker');
 
     // Reduced motion: the shadow shows at once, with no fade.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     card = await load(390, 844);
-    await settled(card, 0, '390, reduced motion: no shadow at rest');
+    await settled(card, AT_REST, '390, reduced motion: no shadow at rest');
     await recordTransitions(card);
     await card.hover();
-    await settled(card, 1, '390, reduced motion: hover shows the shadow');
+    await settled(card, SHOWN, '390, reduced motion: hover shows the shadow');
     expect(await transitions(), '390, reduced motion: no transition runs on the shadow layer').toEqual([]);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
