@@ -140,8 +140,9 @@ export const HomeTab = React.memo(function HomeTab({
           }
         />
         {/* The row clips, because it scrolls. The padding leaves room for the lift (top) and for the
-            hover shadow of the first and the last sticker (sides). The negative margins keep the cards in place (PR-42). */}
-        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar -mt-1 pt-1 pb-2 lg:pb-4 -mx-3.5 px-3.5">
+            hover shadow of the first and the last sticker (sides). The negative margins keep the cards in place.
+            The scroll padding does the same for a card that keyboard focus scrolls into view (PR-42). */}
+        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar -mt-1 pt-1 pb-2 lg:pb-4 -mx-3.5 px-3.5 scroll-px-3.5 sm:scroll-px-6">
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
@@ -171,6 +172,12 @@ export const HomeTab = React.memo(function HomeTab({
               onClick={(e) => {
                 if (!consumeContinueClick(playlist.id)) return;
                 onOpenPlaylist(playlist.id, e.currentTarget);
+              }}
+              onFocus={(e) => {
+                // Keyboard focus on a card that the row cuts: scroll the whole sticker into the row. The
+                // row's scroll padding leaves room for the shadow. Chromium doesn't scroll a part-visible
+                // card by itself. A tap or a click doesn't scroll, so the row doesn't jump under the finger.
+                if (e.currentTarget.matches(':focus-visible')) e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
               }}
               className="w-[156px] lg:w-[180px] shrink-0 group rounded-[var(--radius-card)] bg-transparent text-left mw-card mw-sticker-card border-0 overflow-visible"
             >
