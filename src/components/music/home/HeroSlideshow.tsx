@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { slideshowSlides, type SlideItem } from "@/config/slideshow";
+import { HERO_FIRST_SLIDE } from "@/config/heroFirstSlide";
 import { CurrentlyPlayingHero } from "./CurrentlyPlayingHero";
 import { SlideLayer } from "./SlideLayer";
 import { PlayIcon, PauseIcon, HeartIcon } from "../icons";
@@ -80,15 +81,15 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
     if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
   };
 
-  // Initialize slides: shuffle on mount, or pick one still image for reduced motion
+  // Initialize slides: the fixed first slide, then the rest shuffled; reduced motion shows only the
+  // first slide. The page preloads that slide, so it is already loading when Home first draws.
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     setReducedMotion(mediaQuery.matches);
 
     const setupSlides = (isReduced: boolean) => {
       if (isReduced) {
-        const still = slideshowSlides.filter((s) => !s.animated);
-        setSlides(still.length > 0 ? [still[Math.floor(Math.random() * still.length)]] : []);
+        setSlides(HERO_FIRST_SLIDE && !HERO_FIRST_SLIDE.animated ? [HERO_FIRST_SLIDE] : []);
       } else if (slideshowSlides.length > 0) {
         if (savedSlides && savedSlides.length === slideshowSlides.length) {
           setSlides(savedSlides);
@@ -97,11 +98,12 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
           setIsFading(false);
           return;
         }
-        const shuffled = [...slideshowSlides];
-        for (let i = shuffled.length - 1; i > 0; i--) {
+        const rest = slideshowSlides.filter((slide) => slide !== HERO_FIRST_SLIDE);
+        for (let i = rest.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          [rest[i], rest[j]] = [rest[j], rest[i]];
         }
+        const shuffled = [HERO_FIRST_SLIDE, ...rest];
         savedSlides = shuffled;
         savedCurrentIndex = 0;
         savedRemainingMs = null;
