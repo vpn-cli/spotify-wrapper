@@ -41,6 +41,24 @@ fi
 export SPOTIFY_LIVE=0
 export PLAYWRIGHT_HTML_OUTPUT_DIR=/out/playwright-report
 
+# WebKit draws with Mesa's software GL in this image, and a new container has no shader cache. The
+# first frames of each screen then wait for shader compiles: the first Now Playing open took 9-19 s,
+# against 2.8 s with a filled cache (21 Dec 2026), and the checks allow 5 s. So the cache stays in the volume.
+export MESA_SHADER_CACHE_DIR=/work/mesa-shader-cache
+mkdir -p "$MESA_SHADER_CACHE_DIR"
+
+# A new volume or a new Playwright image starts with an empty cache: fill it once before the tests.
+# The warm-up is not a check. If it does not finish, the tests still run.
+WARM_MARK="$MESA_SHADER_CACHE_DIR/.warm-$PW_IMAGE_VERSION"
+if [ ! -e "$WARM_MARK" ]; then
+  echo "e2e-docker: the shader cache is empty; one WebKit warm-up first"
+  if npx playwright test --config=e2e/docker/warmup.config.ts --output=/out/warmup-results; then
+    touch "$WARM_MARK"
+  else
+    echo "e2e-docker: the warm-up did not finish; the first WebKit screens are slow in this run" >&2
+  fi
+fi
+
 set +e
 npx playwright test --output=/out/test-results "$@"
 CODE=$?
