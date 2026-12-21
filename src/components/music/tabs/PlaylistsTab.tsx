@@ -9,6 +9,9 @@ import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
 import { formatCount } from "@/lib/plural";
+import { SectionHeader } from "../SectionHeader";
+import { StickerIcon } from "../StickerIcon";
+import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 
 export interface PlaylistsTabProps {
   onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
@@ -38,9 +41,21 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
   const [playlistSearch, setPlaylistSearch] = useState("");
   const { data: playlists = [], isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError } = usePlaylists({ enabled: true });
   const staggerPlaylists = useFirstMountStagger(playlists.length);
+  // Below lg: a sticker header, sticker covers and an end of list.
+  const isMobile = useIsBelowBreakpoint("lg");
 
   return (
     <div className="flex flex-col gap-2">
+      {isMobile && (
+        <SectionHeader
+          title="Your playlists"
+          tape
+          sticker="r3c1"
+          stickerSize={48}
+          titleClassName="text-[length:var(--text-mobile-lg)]"
+          className="!mb-0"
+        />
+      )}
       <div className="flex items-center gap-2 shrink-0">
         <input
           id="playlist-filter"
@@ -57,7 +72,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
           className="bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-2 border-transparent px-4 py-2 rounded-full font-pixel text-base sm:text-body font-bold hover:scale-105 active:scale-95 transition-transform shadow-xs flex items-center gap-1.5 shrink-0"
           title="Create Playlist"
         >
-          <PlusIcon size={14} /> NEW
+          <PlusIcon size={14} /> {isMobile ? "New" : "NEW"}
         </button>
       </div>
       {(() => {
@@ -69,7 +84,8 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
         if (filteredPlaylists.length === 0) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium">NO MATCHES FOUND</div>;
 
         return (
-          <div ref={listRef} className="flex flex-col gap-1.5">
+          <>
+          <div ref={listRef} className="mw-sticker-rows flex flex-col gap-1.5">
             {filteredPlaylists.map((p: any, idx: number) => {
               const trackCount =
                 p.items?.total ??
@@ -116,6 +132,35 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
               );
             })}
           </div>
+          {isMobile && playlistSearch.trim() === "" && (
+            <>
+              {/* An empty slot on the page: the next action stays clear when the list is short. */}
+              <button
+                type="button"
+                onClick={onCreatePlaylist}
+                className="mw-btn mt-1.5 w-full h-[var(--mobile-row-height)] flex items-center gap-2.5 text-left rounded-[var(--radius-thumb)] focus-visible:outline-2 focus-visible:outline-[var(--color-dark)] focus-visible:outline-offset-2"
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-[58px] h-[58px] shrink-0 rounded-[var(--radius-thumb)] border-2 border-dashed border-[var(--color-muted)] flex items-center justify-center text-[var(--color-text-muted)] -rotate-3"
+                >
+                  <PlusIcon size={20} />
+                </span>
+                <span className="flex flex-col min-w-0">
+                  <span className="font-pixel text-[length:var(--text-mobile-base)] font-semibold text-[var(--color-dark)] leading-snug">New playlist</span>
+                  <span className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] mt-0.5 leading-tight">Create a new mix</span>
+                </span>
+              </button>
+              {/* End of the list: a resting sticker and the count. */}
+              <div className="flex flex-col items-center gap-1.5 pt-7 pb-3">
+                <StickerIcon name="r5c3" size={84} />
+                <p className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)]">
+                  {formatCount(playlists.length, "playlist")}
+                </p>
+              </div>
+            </>
+          )}
+          </>
         );
       })()}
     </div>
