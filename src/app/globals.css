@@ -1080,6 +1080,67 @@ html.custom-cursor-active * {
   }
 }
 
+/* Launch overlay (PR-2, Phase 8e task 3). It shows only when the script in LaunchOverlay.tsx set
+   data-launch on <html>: in the installed app, once for each start. The color is the manifest's
+   background_color, and the image is the app icon, so it takes over from Android's splash.
+   Timeline (0.85 s): hold 100 ms, bounce 420 ms, then a 300 ms fade that starts at 550 ms. The fade
+   ends with visibility: hidden, so the overlay is gone and not only clear. It takes no input.
+   --launch-image-size and --launch-image-shift set the size and the vertical place of the image. */
+.mw-launch {
+  display: none;
+}
+html[data-launch] .mw-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-blocking);
+  background-color: #FAEDF2;
+  pointer-events: none;
+  animation: mw-launch-out 300ms var(--ease-out) 550ms forwards;
+}
+html[data-launch] .mw-launch-image {
+  width: var(--launch-image-size, 192px);
+  height: var(--launch-image-size, 192px);
+  margin-top: var(--launch-image-shift, 0px);
+  background: url('/icons/app/icon-maskable-512.png') center / contain no-repeat;
+  animation: mw-launch-bounce 420ms var(--ease-soft) 100ms both;
+}
+/* With a wink frame: open, wink, open. The image does not bounce then. */
+html[data-launch] .mw-launch[data-wink] .mw-launch-image {
+  animation: none;
+}
+html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
+  position: absolute;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: mw-launch-wink 420ms steps(1, end) 100ms both;
+}
+@keyframes mw-launch-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes mw-launch-bounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  75% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+@keyframes mw-launch-wink {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  70% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-launch] .mw-launch {
+    display: none;
+    animation: none;
+  }
+}
+
 /* Detail pages on phones: the sticky bar (PR-29). It lies over the top of the content column, so it
    moves no content. Only transform and opacity change. Under reduced motion it does not move. */
 .mw-detail-sticky-bar {
