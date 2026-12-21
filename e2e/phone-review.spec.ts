@@ -3445,6 +3445,25 @@ test.describe('Phase 8d Phone Review Checks', () => {
     await expect(panel).toHaveAttribute('data-sheet-state', 'open');
     await expect(panel.getByTestId('snoopy-menu-badge')).toHaveCSS('opacity', '0');
 
+    // Keyboard: Enter on Snoopy opens the menu, and only the focused item shows a focus ring (on its disc).
+    await page.keyboard.press('Enter');
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    await expect(items.nth(0)).toBeFocused();
+    const rings = await items.evaluateAll((els) =>
+      els.map((el) => ({
+        keyboardFocus: el.matches(':focus-visible'),
+        // A ring is a shadow with no offset and no blur, 2px wide or more.
+        ring: /0px 0px 0px [2-9]px/.test(getComputedStyle(el.querySelector('.mw-snoopy-item-disc')!).boxShadow),
+      }))
+    );
+    expect(rings, 'the focused item shows a ring, the other item does not').toEqual([
+      { keyboardFocus: true, ring: true },
+      { keyboardFocus: false, ring: false },
+    ]);
+    await page.keyboard.press('Escape');
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    await expect(snoopy).toBeFocused();
+
     // An outside tap closes it.
     await snoopy.click();
     await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
@@ -3932,6 +3951,22 @@ test.describe('Phase 8c.5 Phone Review Checks', () => {
     expect(await bar.evaluate((el) => { const s = getComputedStyle(el); return { slide: new DOMMatrixReadOnly(s.transform).m42, animates: s.transitionProperty }; }))
       .toEqual({ slide: 0, animates: 'opacity' });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Keyboard focus: with the bar shown, a row that the browser brings fully into view is not behind the bar.
+    // (A row that is fully out of view goes to the middle of the list. The case is a row that is partly cut off at the top.)
+    await scrollTo(1400);
+    await expect.poll(barState, { timeout: 5_000 }).toEqual(SHOWN);
+    const focusedRowTop = await contentCol.evaluate((el) => {
+      const colTop = el.getBoundingClientRect().top;
+      const rowButtons = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="mobile-list-row"] button.mw-row-main'));
+      const row = rowButtons.find((b) => b.getBoundingClientRect().top > colTop)!;
+      // Cut off the first 10px of this row, then give it the focus.
+      el.scrollTop += row.getBoundingClientRect().top - colTop + 10;
+      row.focus();
+      return row.getBoundingClientRect().top - colTop;
+    });
+    const barHeight = (await bar.boundingBox())!.height;
+    expect(focusedRowTop, `the focused row starts ${focusedRowTop}px from the top, below the ${barHeight}px bar`).toBeGreaterThanOrEqual(barHeight);
 
     // Back does the same as the page's Back.
     await scrollTo(520);
