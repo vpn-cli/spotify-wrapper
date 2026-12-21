@@ -147,12 +147,15 @@ export const HomeTab = React.memo(function HomeTab({
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
+            // The cover fills the cushion: the card (156px, 180px from lg) minus the sticker edge and the
+            // frame (5px each side). `size` picks the image; the important width and height beat the
+            // inline size of PlaylistCover, so the cover fills the cushion before hydration too (PR-24).
             const homeCover = (
               <PlaylistCover
                 images={playlist.images}
                 playlistId={playlist.id}
-                size={isMobile ? 156 : 180}
-                className="w-full h-full"
+                size={isMobile ? 146 : 170}
+                className="!w-full !h-full"
                 fallbackIcon={<MusicNoteIcon size={28} className="text-[var(--color-muted)]" />}
               />
             );
