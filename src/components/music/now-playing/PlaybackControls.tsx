@@ -33,12 +33,12 @@ export const PlaybackControls = memo(function PlaybackControls({
   const isFree = accountTier === 'free';
 
   return (
-    <div className="flex items-center justify-between w-full mt-3 px-3 py-1.5 rounded-full bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/40 shadow-xs">
-      {/* Shuffle Button: 40px */}
+    <div data-testid="np-main-controls" className="flex items-center justify-between w-full mt-3 px-3 py-1.5 rounded-full bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/40 shadow-xs">
+      {/* Shuffle Button: 44px on phones, 40px on desktop */}
       <button
         onClick={toggleShuffle}
         data-cursor="music"
-        className={`kitty-music-control relative w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
+        className={`kitty-music-control relative w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
           isShuffle
             ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs'
             : 'bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5'
@@ -58,11 +58,11 @@ export const PlaybackControls = memo(function PlaybackControls({
         )}
       </button>
 
-      {/* Previous Track: 40px */}
+      {/* Previous Track */}
       <button
         onClick={prevTrack}
         data-cursor="music"
-        className="kitty-music-control w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5 transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100"
+        className="kitty-music-control w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] rounded-full flex items-center justify-center bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5 transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100"
         disabled={!isReady && !token}
         aria-label="Previous track"
         title="Previous"
@@ -73,14 +73,14 @@ export const PlaybackControls = memo(function PlaybackControls({
         </svg>
       </button>
 
-      {/* Play / Pause: 56px with soft ring */}
+      {/* Play / Pause: 64px on phones (PR-6), 56px on desktop, with a soft ring */}
       <button
         onClick={() => {
           haptic();
           void togglePlay();
         }}
         data-cursor="music"
-        className={`kitty-music-control ${!isPaused && !isFree && !isLoading && !isPanelInactive ? 'kitty-play-pulse' : ''} w-14 h-14 min-w-[56px] min-h-[56px] rounded-full flex items-center justify-center text-[var(--on-vibrant)] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
+        className={`kitty-music-control ${!isPaused && !isFree && !isLoading && !isPanelInactive ? 'kitty-play-pulse' : ''} w-16 h-16 min-w-[64px] min-h-[64px] lg:w-14 lg:h-14 lg:min-w-[56px] lg:min-h-[56px] rounded-full flex items-center justify-center text-[var(--on-vibrant)] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
           isFree
             ? 'bg-[#1DB954] ring-4 ring-[#1DB954]/25 shadow-[0_4px_14px_rgba(29,185,84,0.4)]'
             : 'bg-[var(--color-vibrant)] ring-4 ring-[var(--color-vibrant)]/25 shadow-[0_4px_14px_var(--color-vibrant)]'
@@ -123,11 +123,11 @@ export const PlaybackControls = memo(function PlaybackControls({
         )}
       </button>
 
-      {/* Next Track: 40px */}
+      {/* Next Track */}
       <button
         onClick={nextTrack}
         data-cursor="music"
-        className="kitty-music-control w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5 transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100"
+        className="kitty-music-control w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] rounded-full flex items-center justify-center bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5 transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100"
         disabled={!isReady && !token}
         aria-label="Next track"
         title="Next"
@@ -138,11 +138,11 @@ export const PlaybackControls = memo(function PlaybackControls({
         </svg>
       </button>
 
-      {/* Repeat Button: 40px */}
+      {/* Repeat Button */}
       <button
         onClick={toggleRepeat}
         data-cursor="music"
-        className={`kitty-music-control relative w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
+        className={`kitty-music-control relative w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
           repeatMode !== 'off'
             ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs'
             : 'bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5'
