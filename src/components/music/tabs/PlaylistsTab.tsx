@@ -11,7 +11,6 @@ import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
 import { formatCount } from "@/lib/plural";
 import { SectionHeader } from "../SectionHeader";
 import { StickerIcon } from "../StickerIcon";
-import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 
 export interface PlaylistsTabProps {
   onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
@@ -41,21 +40,18 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
   const [playlistSearch, setPlaylistSearch] = useState("");
   const { data: playlists = [], isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError } = usePlaylists({ enabled: true });
   const staggerPlaylists = useFirstMountStagger(playlists.length);
-  // Below lg: a sticker header, sticker covers and an end of list.
-  const isMobile = useIsBelowBreakpoint("lg");
 
   return (
     <div className="flex flex-col gap-2">
-      {isMobile && (
-        <SectionHeader
-          title="Your playlists"
-          tape
-          sticker="r3c1"
-          stickerSize={48}
-          titleClassName="text-[length:var(--text-mobile-lg)]"
-          className="!mb-0"
-        />
-      )}
+      {/* A sticker header, sticker covers and an end of list, at every width. */}
+      <SectionHeader
+        title="Your playlists"
+        tape
+        sticker="r3c1"
+        stickerSize={48}
+        titleClassName="text-[length:var(--text-mobile-lg)] lg:text-heading"
+        className="!mb-0 lg:!mb-2"
+      />
       <div className="flex items-center gap-2 shrink-0">
         <input
           id="playlist-filter"
@@ -72,7 +68,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
           className="bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-2 border-transparent px-4 py-2 rounded-full font-pixel text-base sm:text-body font-bold hover:scale-105 active:scale-95 transition-transform shadow-xs flex items-center gap-1.5 shrink-0"
           title="Create Playlist"
         >
-          <PlusIcon size={14} /> {isMobile ? "New" : "NEW"}
+          <PlusIcon size={14} /> New
         </button>
       </div>
       {(() => {
@@ -133,7 +129,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
             })}
           </div>
           {/* End of the list: a resting sticker and the count. */}
-          {isMobile && playlistSearch.trim() === "" && (
+          {playlistSearch.trim() === "" && (
             <div className="flex flex-col items-center gap-1.5 pt-7 pb-3">
               <StickerIcon name="r5c3" size={84} />
               <p className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)]">

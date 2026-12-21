@@ -1086,17 +1086,15 @@ html.custom-cursor-active * {
   }
 }
 
-@media (max-width: 1023px) {
-  /* Playlists tab: each cover is a small sticker, and neighbours lean opposite ways. */
-  .mw-sticker-rows .mw-row-main > div:first-of-type {
-    border: 3px solid #ffffff;
-    border-bottom-width: 5px;
-    box-shadow: 0 0 0 1px var(--color-muted);
-    rotate: -3deg;
-  }
-  .mw-sticker-rows > :nth-child(even) .mw-row-main > div:first-of-type {
-    rotate: 2.5deg;
-  }
+/* Playlists tab: each cover is a small sticker, and neighbours lean opposite ways. */
+.mw-sticker-rows .mw-row-main > div:first-of-type {
+  border: 3px solid #ffffff;
+  border-bottom-width: 5px;
+  box-shadow: 0 0 0 1px var(--color-muted);
+  rotate: -3deg;
+}
+.mw-sticker-rows > :nth-child(even) .mw-row-main > div:first-of-type {
+  rotate: 2.5deg;
 }
 
 @media (max-width: 1023px) {
