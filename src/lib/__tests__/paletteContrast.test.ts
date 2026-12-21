@@ -43,6 +43,20 @@ describe('Music World Palette Generator - WCAG Contrast Guarantees', () => {
         expect(ratio).toBeGreaterThanOrEqual(4.5);
       });
 
+      // The film grain (body::after, multiply at 0.06) lies over every page. Its darkest specks make the
+      // background 6% darker, so text must still reach 4.5:1 there (PR-26 measures the rendered pixels).
+      const grained = (color: string) => mixColors('#000000', color, 0.06);
+
+      it('guarantees --color-text-muted is at least 4.5:1 on --color-bg and --color-light under the grain', () => {
+        expect(getContrastRatio(palette.textMuted, grained(palette.bg))).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(palette.textMuted, grained(palette.light))).toBeGreaterThanOrEqual(4.5);
+      });
+
+      it('guarantees --color-dark is at least 4.5:1 on --color-bg and --color-light under the grain', () => {
+        expect(getContrastRatio(palette.dark, grained(palette.bg))).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(palette.dark, grained(palette.light))).toBeGreaterThanOrEqual(4.5);
+      });
+
       it('guarantees --color-dark on --color-surface is at least 4.5:1', () => {
         // --color-surface: color-mix(in srgb, var(--color-bg) 50%, #ffffff)
         const surfaceColor = mixColors(palette.bg, '#ffffff', 0.5);

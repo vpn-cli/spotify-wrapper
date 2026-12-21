@@ -15,7 +15,7 @@ export interface DerivedPalette {
  * Guarantees:
  * - --color-dark on --color-light and on --color-bg is >= 4.5:1
  * - --on-vibrant on --color-vibrant is >= 4.5:1 (adjusting vibrant if necessary)
- * - --color-text-muted on both --color-light and --color-bg is >= 4.5:1
+ * - --color-text-muted on both --color-light and --color-bg is >= 4.5:1, also under the film grain
  */
 export function generatePalette(baseColorInput?: string): DerivedPalette {
   let vibrant = (baseColorInput || '#C2185B').trim();
@@ -71,20 +71,21 @@ export function generatePalette(baseColorInput?: string): DerivedPalette {
     }
   }
 
-  // 3. Derive --color-text-muted, guaranteed >= 4.5:1 on both bg and light
+  // 3. Derive --color-text-muted, guaranteed >= 4.5:1 on both bg and light, also under the film grain.
+  // The grain (body::after, multiply at 0.06) makes its darkest specks 6% darker: bg x 0.94.
+  const GRAIN_SHADE = 0.06;
+  const grounds = [bg, light, mixColors('#000000', bg, GRAIN_SHADE), mixColors('#000000', light, GRAIN_SHADE)];
+  const readable = (color: string) => grounds.every((ground) => getContrastRatio(color, ground) >= 4.5);
   // Start from a softer mixture of dark with light, and increase dark weight until >= 4.5:1
   let textMutedWeight = 0.60;
   let textMuted = mixColors(dark, bg, textMutedWeight);
 
-  while (
-    (getContrastRatio(textMuted, bg) < 4.5 || getContrastRatio(textMuted, light) < 4.5) &&
-    textMutedWeight < 1.0
-  ) {
+  while (!readable(textMuted) && textMutedWeight < 1.0) {
     textMutedWeight = Math.min(1.0, textMutedWeight + 0.02);
     textMuted = mixColors(dark, bg, textMutedWeight);
   }
 
-  if (getContrastRatio(textMuted, bg) < 4.5 || getContrastRatio(textMuted, light) < 4.5) {
+  if (!readable(textMuted)) {
     textMuted = dark;
   }
 
