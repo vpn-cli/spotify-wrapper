@@ -61,7 +61,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
         <div
           inert={isChromeInert ? true : undefined}
           aria-hidden={isChromeHidden ? true : undefined}
-          className="absolute top-[calc(4rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-(--z-banner) flex items-center justify-center pointer-events-none transition-all duration-300"
+          className="absolute top-[calc(4rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 w-max max-w-[calc(100vw-2rem)] z-(--z-banner) flex items-center justify-center pointer-events-none transition-all duration-300"
         >
           {isReconnecting && (
             <div className="pointer-events-auto bg-[#1DB954] text-white px-4 py-2 rounded-full font-pixel text-caption flex items-center gap-2 shadow-[0_4px_12px_rgba(29,185,84,0.4)] border border-white/20 animate-pulse">
