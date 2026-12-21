@@ -146,16 +146,19 @@ describe("ResponsiveSheet keeps Tab inside the sheet in the same frame", () => {
       expect(stops.length).toBeGreaterThanOrEqual(2);
 
       act(() => stops[stops.length - 1].focus());
+      pressTab();
+      expect(document.activeElement, `after Tab focus was on ${describeActive()}`).toBe(stops[0]);
       for (let i = 0; i < stops.length * 2; i++) {
         pressTab();
-        expect(nested.contains(document.activeElement), `Tab #${i + 1} left the nested sheet: ${describeActive()}`).toBe(true);
+        expect(nested.contains(document.activeElement), `Tab #${i + 2} left the nested sheet: ${describeActive()}`).toBe(true);
       }
-      expect(document.activeElement).not.toBe(stops[stops.length - 1]);
 
       act(() => stops[0].focus());
+      pressTab(true);
+      expect(document.activeElement, `after Shift+Tab focus was on ${describeActive()}`).toBe(stops[stops.length - 1]);
       for (let i = 0; i < stops.length * 2; i++) {
         pressTab(true);
-        expect(nested.contains(document.activeElement), `Shift+Tab #${i + 1} left the nested sheet: ${describeActive()}`).toBe(true);
+        expect(nested.contains(document.activeElement), `Shift+Tab #${i + 2} left the nested sheet: ${describeActive()}`).toBe(true);
       }
     });
   }
