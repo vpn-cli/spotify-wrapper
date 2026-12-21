@@ -402,8 +402,12 @@ html.custom-cursor-active * {
     .mw-card:hover::after { opacity: 1; }
   }
 
-  .mw-card:focus-within { transform: translateY(-3px); }
-  .mw-card:focus-within::after { opacity: 1; }
+  /* Keyboard focus only. With :focus-within the lift stayed after a tap or a click, because the
+     button keeps the focus (PR-41). */
+  .mw-card:focus-visible { transform: translateY(-3px); }
+  .mw-card:focus-visible::after { opacity: 1; }
+  .mw-card:has(:focus-visible) { transform: translateY(-3px); }
+  .mw-card:has(:focus-visible)::after { opacity: 1; }
   /* The press goes in fast. The release uses the slower card curve. */
   .mw-card:active { transform: scale(0.97); transition-duration: var(--motion-fast); }
 
@@ -436,7 +440,8 @@ html.custom-cursor-active * {
   @media (hover: hover) {
     .mw-card:hover .mw-card-play { opacity: 1; transform: translateY(0); }
   }
-  .mw-card:focus-within .mw-card-play { opacity: 1; transform: translateY(0); }
+  .mw-card:focus-visible .mw-card-play { opacity: 1; transform: translateY(0); }
+  .mw-card:has(:focus-visible) .mw-card-play { opacity: 1; transform: translateY(0); }
 
   @media (hover: none), (pointer: coarse) {
     .mw-card-play { opacity: 1; transform: translateY(0); }
@@ -871,8 +876,9 @@ html.custom-cursor-active * {
   .mw-row-eq[data-state="playing"] .mw-row-eq-bar:nth-child(3) { animation-delay: -600ms; }
 
   @media (prefers-reduced-motion: reduce) {
-    .mw-card, .mw-card:hover, .mw-card:focus-within, .mw-card:active,
-    .mw-card-play, .mw-card:hover .mw-card-play, .mw-card:focus-within .mw-card-play,
+    .mw-card, .mw-card:hover, .mw-card:focus-visible, .mw-card:active,
+    .mw-card-play, .mw-card:hover .mw-card-play, .mw-card:focus-visible .mw-card-play,
+    .mw-sticker-card-cover,
     .mw-memory-card, .mw-memory-card:hover, .mw-memory-card:focus-within, .mw-memory-card:active,
     .mw-btn, .mw-btn:hover, .mw-btn:active, .mw-btn:focus-visible,
     .mw-btn-primary, .mw-btn-primary:hover, .mw-btn-primary:active, .mw-btn-primary:focus-visible,
@@ -1072,6 +1078,20 @@ html.custom-cursor-active * {
     border-radius: calc(var(--radius-card) - 5px);
     box-shadow: 0 0 0 1px var(--color-muted);
   }
+}
+
+/* Home playlist cards on phone widths: the card box is not drawn, so the cover is the sticker. The
+   cover lifts, the box does not, and the box shadow of .mw-card::after is off (PR-41). The press
+   shrink of .mw-card:active stays. */
+@media (max-width: 1023.98px) {
+  .mw-sticker-card:hover:not(:active),
+  .mw-sticker-card:focus-visible:not(:active) { transform: none; }
+  .mw-sticker-card::after { display: none; }
+  .mw-sticker-card-cover { transition: transform var(--motion-hover) var(--ease-soft); }
+  .mw-sticker-card:focus-visible .mw-sticker-card-cover { transform: translateY(-3px); }
+}
+@media (max-width: 1023.98px) and (hover: hover) {
+  .mw-sticker-card:hover .mw-sticker-card-cover { transform: translateY(-3px); }
 }
 
 /* Playlists tab: each cover is a small sticker, and neighbours lean opposite ways. */
