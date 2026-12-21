@@ -61,6 +61,7 @@ import {
 } from "@/context/OverlayStackContext";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { CushionClipDefs } from "./CushionShape";
+import { DETAIL_STICKY_SLOT_ID } from "./DetailStickyBar";
 
 function TabLoadingSkeleton() {
   return (
@@ -182,6 +183,23 @@ function ScrollRestorer({
     }
   }, [columnRef, pendingScrollTop, navVersion]);
   return null;
+}
+
+/**
+ * PR-29: the place of the detail pages' sticky bar. It lies over the top of the content column, so
+ * the bar moves no content. It follows the column's inert and hidden states.
+ */
+function DetailStickySlot() {
+  const isBackgroundLocked = useIsBackgroundLocked();
+  const isContentInert = useIsContentInert();
+  return (
+    <div
+      id={DETAIL_STICKY_SLOT_ID}
+      inert={isContentInert ? true : undefined}
+      aria-hidden={isBackgroundLocked ? true : undefined}
+      className="lg:hidden absolute inset-x-0 top-0 h-0 z-(--z-content)"
+    />
+  );
 }
 
 function LockedContentColumn({
@@ -622,6 +640,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
               </div>
             </ViewTransition>
           </LockedContentColumn>
+          <DetailStickySlot />
 
           {/* Right Sidebar (Desktop) & Full-Screen Sheet (Mobile) */}
           {(!isMobile || isNowPlayingMounted || isMobilePlayerOpen) && (

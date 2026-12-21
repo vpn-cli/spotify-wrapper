@@ -1080,6 +1080,27 @@ html.custom-cursor-active * {
   }
 }
 
+/* Detail pages on phones: the sticky bar (PR-29). It lies over the top of the content column, so it
+   moves no content. Only transform and opacity change. Under reduced motion it does not move. */
+.mw-detail-sticky-bar {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+}
+.mw-detail-sticky-bar[data-shown="true"] {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-detail-sticky-bar,
+  .mw-detail-sticky-bar[data-shown="true"] {
+    transform: none;
+    transition: opacity var(--motion-fast) linear;
+  }
+}
+
 /* Home playlist cards on phone widths: the card box is not drawn, so the cover is the sticker. The
    cover lifts, the box does not, and the box shadow of .mw-card::after is off (PR-41). The press
    shrink of .mw-card:active stays. */
