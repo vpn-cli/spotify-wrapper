@@ -1029,3 +1029,36 @@ html.custom-cursor-active * {
     animation: none;
   }
 }
+
+/* ══════════ "Kept by hand" look (phones, below lg): washi tape, sticker edges ══════════ */
+
+@media (max-width: 1023px) {
+  /* A strip of washi tape behind a section title. The tint follows the album. */
+  .mw-tape {
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+    max-width: 100%;
+    padding: 1px 12px 2px;
+    rotate: -1.2deg;
+  }
+  .mw-tape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      repeating-linear-gradient(135deg, rgb(255 255 255 / 0.42) 0 5px, transparent 5px 10px),
+      color-mix(in srgb, var(--color-vibrant) 22%, #ffffff);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 3px) 100%, 3px 100%, 0 80%, 3px 60%, 0 40%, 3px 20%);
+  }
+
+  /* Home playlist cards: a die-cut sticker. A white paper edge and a thicker lower lip around the ring. */
+  .mw-cushion-lip {
+    background: var(--color-muted);
+    translate: 0 3px;
+  }
+  .mw-cushion-paper {
+    background: #ffffff;
+  }
+}

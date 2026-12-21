@@ -32,13 +32,33 @@ export const CushionClipDefs = React.memo(function CushionClipDefs() {
  * same shape, so a ring of about 1px shows. `className` goes on the clipped cover, so backgrounds
  * stay inside the shape.
  */
-export function CushionCover({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div className="relative h-full w-full">
+export function CushionCover({
+  children,
+  className = '',
+  sticker = false,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  /**
+   * A die-cut sticker edge around the ring: white paper and a thicker lower lip (styles below lg only).
+   * The ring and the cover keep their 1px relation, 4px further in (PR-24).
+   */
+  sticker?: boolean;
+}) {
+  const ringAndCover = (
+    <>
       <div data-cushion-frame="" aria-hidden="true" className="mw-cushion mw-cushion-ring absolute inset-0" />
       <div data-cushion="" className={`mw-cushion absolute inset-px overflow-hidden ${className}`}>
         {children}
       </div>
+    </>
+  );
+  if (!sticker) return <div className="relative h-full w-full">{ringAndCover}</div>;
+  return (
+    <div className="relative h-full w-full">
+      <div aria-hidden="true" className="mw-cushion mw-cushion-lip absolute -inset-px" />
+      <div aria-hidden="true" className="mw-cushion mw-cushion-paper absolute inset-0" />
+      <div className="absolute inset-1">{ringAndCover}</div>
     </div>
   );
 }

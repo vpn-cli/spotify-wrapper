@@ -47,4 +47,12 @@ describe('SectionHeader', () => {
     // Both heading and subtitle share the same parent container (flex-col)
     expect(heading.parentElement).toBe(subtitle.parentElement);
   });
+
+  it('puts the title on washi tape only when tape is set', () => {
+    const { container, rerender } = render(<SectionHeader title="Continue Listening" tape />);
+    const heading = screen.getByRole('heading', { name: 'Continue Listening' });
+    expect(heading.parentElement?.className).toContain('mw-tape');
+    rerender(<SectionHeader title="Continue Listening" />);
+    expect(container.querySelector('.mw-tape')).toBeNull();
+  });
 });

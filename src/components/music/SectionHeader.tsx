@@ -16,6 +16,8 @@ export interface SectionHeaderProps {
   titleWeightClass?: string;
   subtitleWeightClass?: string;
   headingTag?: 'h1' | 'h2' | 'h3';
+  /** Below lg, the title sits on a strip of washi tape (.mw-tape). Desktop is unchanged. */
+  tape?: boolean;
 }
 
 export const SectionHeader = React.memo(function SectionHeader({
@@ -29,6 +31,7 @@ export const SectionHeader = React.memo(function SectionHeader({
   titleWeightClass = 'font-bold',
   subtitleWeightClass = 'font-medium',
   headingTag: HeadingTag = 'h2',
+  tape = false,
 }: SectionHeaderProps) {
   const renderedSticker = React.useMemo(() => {
     if (!sticker) return null;
@@ -49,9 +52,17 @@ export const SectionHeader = React.memo(function SectionHeader({
       <div className="flex items-center gap-2 min-w-0">
         {renderedSticker}
         <div className="flex flex-col min-w-0">
-          <HeadingTag className={`font-pixel ${titleClassName} ${titleWeightClass} text-[var(--color-dark)] tracking-wide truncate`}>
-            {title}
-          </HeadingTag>
+          {tape ? (
+            <div className="mw-tape self-start">
+              <HeadingTag className={`font-pixel ${titleClassName} ${titleWeightClass} text-[var(--color-dark)] tracking-wide truncate`}>
+                {title}
+              </HeadingTag>
+            </div>
+          ) : (
+            <HeadingTag className={`font-pixel ${titleClassName} ${titleWeightClass} text-[var(--color-dark)] tracking-wide truncate`}>
+              {title}
+            </HeadingTag>
+          )}
           {subtitle && (
             <div className={`font-pixel text-caption text-[var(--color-text-muted)] mt-1 ${subtitleWeightClass} leading-relaxed`}>
               {subtitle}
