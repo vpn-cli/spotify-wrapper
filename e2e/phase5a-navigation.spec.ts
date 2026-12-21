@@ -332,6 +332,10 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
   });
 
   test('Task 6 screen moves (8e): tabs slide toward the tab, a detail page slides in, Back reverses it @phone-review', async ({ page }, testInfo) => {
+    // 6 screen moves, each waiting for its move to end: about 7s on Chromium, 26s on WebKit in Docker,
+    // and over 30s under the pre-push hook's 2 workers. Each step keeps its own 10s limit, so a stuck
+    // move still fails at that step.
+    test.slow();
     const project = testInfo.project.name;
     const desktop = project === 'desktop';
     const reduced = project === 'iphone-reduced';
