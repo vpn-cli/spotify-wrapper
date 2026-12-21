@@ -1100,6 +1100,11 @@ html.custom-cursor-active * {
     transition: opacity var(--motion-fast) linear;
   }
 }
+/* Keyboard focus: a row that the browser scrolls into view stops below the bar's place (52px), so the
+   bar does not cover the focused row. */
+@media (max-width: 1023.98px) {
+  .mw-content-column { scroll-padding-top: 56px; }
+}
 
 /* Home playlist cards on phone widths: the card box is not drawn, so the cover is the sticker. The
    cover lifts, the box does not, and the box shadow of .mw-card::after is off (PR-41). The press

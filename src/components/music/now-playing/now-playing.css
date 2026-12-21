@@ -585,6 +585,11 @@
   box-shadow: 0 0 0 2px var(--color-vibrant);
 }
 
+/* Snoopy menu items: keyboard focus shows as a ring on the round disc. */
+.mw-snoopy-item:focus-visible .mw-snoopy-item-disc {
+  box-shadow: 0 0 0 2px var(--color-light), 0 0 0 4px var(--color-vibrant);
+}
+
 /* Phones: the sheet fits the screen without scrolling, and the controls rest at the bottom, in
    reach of the thumb. The record stage takes the room that is left: it grows to the column width
    and, on a short screen, it shrinks first. --np-rest is the height of all the other parts
