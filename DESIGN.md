@@ -138,8 +138,8 @@ Weights in use: bold (700) by far the most, then medium (500) and semibold (600)
 Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs`, `shadow-2xs`) and appear on hover, not at rest.
 
 **Shadow Vocabulary**
-- **Card lift** (`0 10px 24px -4px rgba(0,0,0,0.12), 0 4px 8px -2px rgba(0,0,0,0.06)`): on a `::after` layer of `.mw-card`. Only its opacity animates, on hover and focus.
-- **Cover cushion** (`drop-shadow(0 8px 12px rgb(0 0 0 / 0.12))`): the detail-page cover only, and static.
+- **Card lift** (`0 10px 24px -4px rgba(0,0,0,0.12), 0 4px 8px -2px rgba(0,0,0,0.06)`): on a `::after` layer of `.mw-card`. Only its opacity animates, on hover and focus. The Home playlist stickers do not use it (PR-41).
+- **Cover cushion** (`drop-shadow(0 8px 12px rgb(0 0 0 / 0.12))`): static on the detail-page cover. On the Home playlist stickers it is a layer behind the sticker, at every width. Only its opacity animates, on hover and focus (PR-42).
 
 **Layers:** use the z-index tokens (`--z-content` 10, `--z-chrome` 30, `--z-banner` 35, `--z-player-sheet` 40, `--z-overlay` 50, `--z-modal` 60, `--z-popover` 70, `--z-blocking` 90). Never plain numbers.
 
