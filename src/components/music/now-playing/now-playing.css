@@ -162,10 +162,6 @@
   }
 }
 
-.vinyl-spin-running {
-  animation: vinyl-spin 10s linear infinite;
-}
-
 .vinyl-spin-paused {
   animation-play-state: paused;
 }
@@ -388,7 +384,6 @@
 }
 
 /* Paused when document / tab is hidden */
-.tab-hidden .vinyl-spin-running,
 .tab-hidden .vinyl-orbit-rotator,
 .tab-hidden .vinyl-sticker-hop,
 .tab-hidden .vinyl-sleeve-sticker,
@@ -418,10 +413,6 @@
     display: none !important;
     animation: none !important;
   }
-  /* PR-38: the record doesn't spin under reduced motion. */
-  .vinyl-spin-running {
-    animation: none !important;
-  }
   .vinyl-sticker-hop {
     display: none !important;
     animation: none !important;
@@ -439,7 +430,7 @@
   }
 }
 
-/* ── Toy record player (phones only: VinylRecord renders these parts below lg) ── */
+/* ── Toy record player (every width) ── */
 
 /* The spin has its own class. The record keeps its angle when it stops; VinylRecord plays, pauses
    and changes the speed of this one animation. */

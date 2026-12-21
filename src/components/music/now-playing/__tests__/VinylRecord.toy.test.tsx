@@ -210,38 +210,38 @@ describe('VinylRecord toy record player', () => {
     });
   });
 
-  describe('on desktop (rule 3: unchanged)', () => {
+  // Vipin, 21 Dec 2026: every UI change goes on desktop too. The record does not read the screen size.
+  describe('on desktop (the same record player)', () => {
     beforeEach(() => {
       screenSize.isPhone = false;
     });
 
-    it('renders no platter, grooves, tonearm or face, and keeps the 25% label', () => {
+    it('renders the platter, the grooves, the tonearm, the face and the 30% label', () => {
       const { container } = render(<VinylRecord currentTrack={trackWithMemory} isPaused={false} />);
-      expect(container.querySelector('.vinyl-platter')).toBeNull();
-      expect(container.querySelector('.vinyl-grooves')).toBeNull();
-      expect(container.querySelector('.vinyl-tonearm')).toBeNull();
-      expect(container.querySelector('.vinyl-label-face')).toBeNull();
-      expect(container.querySelector('.vinyl-label')).toBeNull();
+      expect(container.querySelector('.vinyl-platter')).not.toBeNull();
+      expect(container.querySelector('.vinyl-grooves')).not.toBeNull();
+      expect(container.querySelector('.vinyl-tonearm')?.getAttribute('data-state')).toBe('playing');
+      expect(container.querySelector('.vinyl-label-face')?.getAttribute('data-state')).toBe('awake');
+      expect(container.querySelector('.vinyl-label')).not.toBeNull();
       const root = container.firstElementChild as HTMLElement;
-      expect(root.style.getPropertyValue('--vinyl-label-size')).toBe('25%');
-      expect(screen.getByTitle('Memory saved').className).not.toContain('vinyl-label-mark');
+      expect(root.style.getPropertyValue('--vinyl-label-size')).toBe('30%');
+      expect(screen.getByTitle('Memory saved').className).toContain('vinyl-label-mark');
     });
 
-    it('spins with the old class and does not drive the animation from script', () => {
+    it('spins with one class and slows the record down from script on pause', () => {
       const spin = makeSpin();
       (HTMLImageElement.prototype as ImagePrototype).getAnimations = () => [spin];
       const { rerender } = render(<VinylRecord currentTrack={trackWithoutMemory} isPaused={false} />);
       const picture = screen.getByAltText('Album Cover');
-      expect(picture.className).toContain('vinyl-spin-running');
-      expect(picture.className).not.toMatch(/vinyl-spin(\s|$)/);
+      expect(picture.className).toMatch(/vinyl-spin(\s|$)/);
+      expect(picture.className).not.toContain('vinyl-spin-running');
 
       rerender(<VinylRecord currentTrack={trackWithoutMemory} isPaused={true} />);
-      expect(picture.className).not.toContain('vinyl-spin-running');
+      expect(picture.className).toMatch(/vinyl-spin(\s|$)/);
       act(() => {
         vi.advanceTimersByTime(VINYL_SPIN_DOWN_MS + 100);
       });
-      expect(spin.pause).not.toHaveBeenCalled();
-      expect(spin.updatePlaybackRate).not.toHaveBeenCalled();
+      expect(spin.pause).toHaveBeenCalledTimes(1);
     });
   });
 });

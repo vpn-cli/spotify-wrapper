@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { useMemoriesStore } from '@/store/useMemoriesStore';
 import { trackChange, SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
-import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { rampSpinRate, setSpinRate } from './vinylSpin';
 import './now-playing.css';
 
@@ -54,9 +53,6 @@ export const VinylRecord = memo(function VinylRecord({
   const sleeveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const likeTimerRef = useRef<NodeJS.Timeout | null>(null);
   const prevLikeTriggerRef = useRef(likeTrigger);
-  // Rule 3: the toy record player (tonearm, platter, face label, speed ramp) is for phones.
-  // Desktop keeps its record as it was.
-  const isToyPlayer = useIsBelowBreakpoint('lg');
   const discRef = useRef<HTMLImageElement | null>(null);
   const spinRef = useRef<Animation | null>(null);
   const spinRateRef = useRef(1);
@@ -233,10 +229,9 @@ export const VinylRecord = memo(function VinylRecord({
   // The arm rests on the record only while it turns. It lifts for a pause, a flip and a record change.
   const isArmDown = isSpinning && sleevePhase === 'idle';
 
-  // Phones: the record keeps its angle when it stops, and it changes speed like a real platter.
+  // The record keeps its angle when it stops, and it changes speed like a real platter.
   // The spin is one CSS animation; this effect only plays, pauses and changes its speed.
   useEffect(() => {
-    if (!isToyPlayer) return;
     const spin = (discRef.current?.getAnimations?.() ?? []).find(
       (animation) => (animation as CSSAnimation).animationName === 'vinyl-spin'
     );
@@ -276,7 +271,7 @@ export const VinylRecord = memo(function VinylRecord({
         if (to === 0) spin.pause();
       },
     });
-  }, [isToyPlayer, isSpinning, isSuspended, reducedMotion]);
+  }, [isSpinning, isSuspended, reducedMotion]);
 
   return (
     <div
@@ -286,7 +281,7 @@ export const VinylRecord = memo(function VinylRecord({
         '--vinyl-slide-in-duration': `${TRACK_CHANGE_SLIDE_IN_MS}ms`,
         '--vinyl-slide-out-duration': `${TRACK_CHANGE_SLIDE_OUT_MS}ms`,
         '--vinyl-track-change-duration': `${TRACK_CHANGE_TOTAL_MS}ms`,
-        '--vinyl-label-size': isToyPlayer ? '30%' : '25%',
+        '--vinyl-label-size': '30%',
       } as React.CSSProperties}
     >
       {/* Sleeve Jacket (square record sleeve showing album art) */}
@@ -323,7 +318,7 @@ export const VinylRecord = memo(function VinylRecord({
       </div>
 
       {/* Platter: the record sits on it, and it stays when the record goes into its sleeve. */}
-      {isToyPlayer && <span aria-hidden="true" className="vinyl-platter" />}
+      <span aria-hidden="true" className="vinyl-platter" />
 
       {/* Transform-free morph target wrapper around circular record container */}
       <div
@@ -361,9 +356,7 @@ export const VinylRecord = memo(function VinylRecord({
                   ? 'Flip record to side B to view memory'
                   : 'Flip record to side B to add a memory'
               }
-              className={`w-full h-full rounded-full cursor-pointer relative vinyl-face focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] transition-transform duration-300 hover:scale-[1.03] active:scale-95 ${
-                isToyPlayer ? 'vinyl-disc-glow' : ''
-              }`}
+              className="w-full h-full rounded-full cursor-pointer relative vinyl-face vinyl-disc-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] transition-transform duration-300 hover:scale-[1.03] active:scale-95"
             >
               {/* Album Cover disc */}
               <img
@@ -371,62 +364,46 @@ export const VinylRecord = memo(function VinylRecord({
                 alt="Album Cover"
                 ref={discRef}
                 onError={() => markBroken(rawAlbumArtUrl)}
-                className={`w-full h-full object-cover rounded-full border-4 border-[#FFFFFF] origin-center ${
-                  isToyPlayer
-                    ? 'vinyl-spin'
-                    : `shadow-[0_8px_24px_rgba(255,105,180,0.5)] ${isSpinning ? 'vinyl-spin-running' : ''}`
-                }`}
+                className="w-full h-full object-cover rounded-full border-4 border-[#FFFFFF] origin-center vinyl-spin"
               />
               {/* Grooves and a fixed shine: the light stays where it is while the picture turns under it. */}
-              {isToyPlayer && <span aria-hidden="true" className="vinyl-grooves" />}
+              <span aria-hidden="true" className="vinyl-grooves" />
 
             {/* Center Spindle Label */}
             <div
-              className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center ${
-                isToyPlayer
-                  ? 'vinyl-label'
-                  : 'bg-gradient-to-br from-[var(--color-light)] to-[var(--color-muted)] border-2 border-[#FFFFFF] shadow-inner'
-              }`}
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full flex items-center justify-center vinyl-label"
               style={{ width: 'var(--vinyl-label-size)', height: 'var(--vinyl-label-size)' }}
             >
-              {currentMemory ? (
+              {currentMemory && (
                 <span
                   aria-hidden="true"
                   title="Memory saved"
-                  className={`text-[var(--color-vibrant)] select-none flex items-center justify-center ${
-                    isToyPlayer ? 'vinyl-label-mark' : ''
-                  }`}
+                  className="text-[var(--color-vibrant)] select-none flex items-center justify-center vinyl-label-mark"
                 >
                   <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z" />
                   </svg>
                 </span>
-              ) : (
-                !isToyPlayer && (
-                  <div className="w-2.5 h-2.5 rounded-full bg-white/80 border border-[var(--color-muted)]" />
-                )
               )}
-              {/* Phones: a small face, awake while the record turns and asleep when it stops. */}
-              {isToyPlayer && (
-                <svg
-                  className="vinyl-label-face"
-                  data-state={isSpinning ? 'awake' : 'asleep'}
-                  viewBox="0 0 32 32"
-                  aria-hidden="true"
-                >
-                  <ellipse className="vinyl-face-blush" cx="7.6" cy="19.4" rx="2.7" ry="1.6" />
-                  <ellipse className="vinyl-face-blush" cx="24.4" cy="19.4" rx="2.7" ry="1.6" />
-                  <g className="vinyl-face-awake">
-                    <circle cx="11" cy="15" r="1.9" />
-                    <circle cx="21" cy="15" r="1.9" />
-                  </g>
-                  <g className="vinyl-face-asleep">
-                    <path d="M8.8 15.2q2.2 2 4.4 0" />
-                    <path d="M18.8 15.2q2.2 2 4.4 0" />
-                  </g>
-                  <path className="vinyl-face-mouth" d="M13.4 19.3q2.6 2.6 5.2 0" />
-                </svg>
-              )}
+              {/* A small face, awake while the record turns and asleep when it stops. */}
+              <svg
+                className="vinyl-label-face"
+                data-state={isSpinning ? 'awake' : 'asleep'}
+                viewBox="0 0 32 32"
+                aria-hidden="true"
+              >
+                <ellipse className="vinyl-face-blush" cx="7.6" cy="19.4" rx="2.7" ry="1.6" />
+                <ellipse className="vinyl-face-blush" cx="24.4" cy="19.4" rx="2.7" ry="1.6" />
+                <g className="vinyl-face-awake">
+                  <circle cx="11" cy="15" r="1.9" />
+                  <circle cx="21" cy="15" r="1.9" />
+                </g>
+                <g className="vinyl-face-asleep">
+                  <path d="M8.8 15.2q2.2 2 4.4 0" />
+                  <path d="M18.8 15.2q2.2 2 4.4 0" />
+                </g>
+                <path className="vinyl-face-mouth" d="M13.4 19.3q2.6 2.6 5.2 0" />
+              </svg>
             </div>
           </button>
 
@@ -434,22 +411,10 @@ export const VinylRecord = memo(function VinylRecord({
           <div
             inert={!isFlipped ? true : undefined}
             aria-hidden={!isFlipped ? true : undefined}
-            className={`absolute inset-0 w-full h-full rounded-full vinyl-face vinyl-back border-4 flex items-center justify-center overflow-hidden ${
-              isToyPlayer
-                ? 'vinyl-disc-glow bg-[var(--color-dark)] border-[#FFFFFF]'
-                : 'bg-[#1F2937] border-[#374151] shadow-[0_8px_24px_rgba(0,0,0,0.4)]'
-            }`}
+            className="absolute inset-0 w-full h-full rounded-full vinyl-face vinyl-back vinyl-disc-glow border-4 border-[#FFFFFF] bg-[var(--color-dark)] flex items-center justify-center overflow-hidden"
           >
-            <div
-              className={`absolute inset-3 rounded-full border pointer-events-none ${
-                isToyPlayer ? 'border-white/20' : 'border-gray-700/50'
-              }`}
-            />
-            <div
-              className={`absolute inset-6 rounded-full border pointer-events-none ${
-                isToyPlayer ? 'border-white/12' : 'border-gray-700/30'
-              }`}
-            />
+            <div className="absolute inset-3 rounded-full border border-white/20 pointer-events-none" />
+            <div className="absolute inset-6 rounded-full border border-white/12 pointer-events-none" />
 
             <button
               type="button"
@@ -461,9 +426,7 @@ export const VinylRecord = memo(function VinylRecord({
             />
 
             <div
-              className={`relative z-10 w-3/5 h-3/5 rounded-full border-2 border-[var(--color-muted)] shadow-md flex flex-col items-center justify-center p-3 text-center pointer-events-auto ${
-                isToyPlayer ? 'bg-white' : 'bg-[var(--color-light)]'
-              }`}
+              className="relative z-10 w-3/5 h-3/5 rounded-full border-2 border-[var(--color-muted)] bg-white shadow-md flex flex-col items-center justify-center p-3 text-center pointer-events-auto"
             >
               {currentMemory ? (
                 <div className="flex flex-col items-center justify-center max-w-full">
@@ -540,33 +503,31 @@ export const VinylRecord = memo(function VinylRecord({
         </div>
       </div>
 
-      {/* Phones: the tonearm is down on the record while it plays, and parked at the side when it does not. */}
-      {isToyPlayer && (
-        <div aria-hidden="true" className="vinyl-tonearm" data-state={isArmDown ? 'playing' : 'parked'}>
-          <span className="vinyl-tonearm-base" />
-          <svg className="vinyl-tonearm-arm" viewBox="0 0 40 104" focusable="false">
-            <rect className="vinyl-arm-keyline" x="12.5" y="0.5" width="15" height="13" rx="5.5" />
-            <rect className="vinyl-arm-weight" x="14" y="2" width="12" height="10" rx="4" />
-            <path className="vinyl-arm-edge" d="M20 20V66L15.5 82" />
-            <path className="vinyl-arm-tube" d="M20 20V66L15.5 82" />
-            <g transform="rotate(15.7 13.3 89.7)">
-              <path className="vinyl-arm-lift" d="M18 84.5h7" />
-              <rect className="vinyl-arm-keyline" x="5.3" y="78.2" width="16" height="23" rx="6.5" />
-              <rect className="vinyl-arm-paper" x="6.3" y="79.2" width="14" height="21" rx="5.5" />
-              <rect className="vinyl-arm-head" x="8.3" y="81.2" width="10" height="17" rx="3.8" />
-              <rect className="vinyl-arm-shine" x="10" y="83.2" width="2.2" height="6.5" rx="1.1" />
-            </g>
-          </svg>
-          <span className="vinyl-tonearm-cap" />
-          {/* Two sparkles where the needle lands. They play once for each needle drop. */}
-          <svg className="vinyl-spark" viewBox="0 0 20 20" focusable="false">
-            <path d="M10 1C10.7 6.4 13.6 9.3 19 10C13.6 10.7 10.7 13.6 10 19C9.3 13.6 6.4 10.7 1 10C6.4 9.3 9.3 6.4 10 1Z" />
-          </svg>
-          <svg className="vinyl-spark vinyl-spark-small" viewBox="0 0 20 20" focusable="false">
-            <path d="M10 1C10.7 6.4 13.6 9.3 19 10C13.6 10.7 10.7 13.6 10 19C9.3 13.6 6.4 10.7 1 10C6.4 9.3 9.3 6.4 10 1Z" />
-          </svg>
-        </div>
-      )}
+      {/* The tonearm is down on the record while it plays, and parked at the side when it does not. */}
+      <div aria-hidden="true" className="vinyl-tonearm" data-state={isArmDown ? 'playing' : 'parked'}>
+        <span className="vinyl-tonearm-base" />
+        <svg className="vinyl-tonearm-arm" viewBox="0 0 40 104" focusable="false">
+          <rect className="vinyl-arm-keyline" x="12.5" y="0.5" width="15" height="13" rx="5.5" />
+          <rect className="vinyl-arm-weight" x="14" y="2" width="12" height="10" rx="4" />
+          <path className="vinyl-arm-edge" d="M20 20V66L15.5 82" />
+          <path className="vinyl-arm-tube" d="M20 20V66L15.5 82" />
+          <g transform="rotate(15.7 13.3 89.7)">
+            <path className="vinyl-arm-lift" d="M18 84.5h7" />
+            <rect className="vinyl-arm-keyline" x="5.3" y="78.2" width="16" height="23" rx="6.5" />
+            <rect className="vinyl-arm-paper" x="6.3" y="79.2" width="14" height="21" rx="5.5" />
+            <rect className="vinyl-arm-head" x="8.3" y="81.2" width="10" height="17" rx="3.8" />
+            <rect className="vinyl-arm-shine" x="10" y="83.2" width="2.2" height="6.5" rx="1.1" />
+          </g>
+        </svg>
+        <span className="vinyl-tonearm-cap" />
+        {/* Two sparkles where the needle lands. They play once for each needle drop. */}
+        <svg className="vinyl-spark" viewBox="0 0 20 20" focusable="false">
+          <path d="M10 1C10.7 6.4 13.6 9.3 19 10C13.6 10.7 10.7 13.6 10 19C9.3 13.6 6.4 10.7 1 10C6.4 9.3 9.3 6.4 10 1Z" />
+        </svg>
+        <svg className="vinyl-spark vinyl-spark-small" viewBox="0 0 20 20" focusable="false">
+          <path d="M10 1C10.7 6.4 13.6 9.3 19 10C13.6 10.7 10.7 13.6 10 19C9.3 13.6 6.4 10.7 1 10C6.4 9.3 9.3 6.4 10 1Z" />
+        </svg>
+      </div>
     </div>
   );
 });
