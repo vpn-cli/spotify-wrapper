@@ -265,7 +265,7 @@ export interface ContrastPart {
  * every part transparent, so one screenshot of `clip` holds only what is drawn behind the text, film
  * grain included. For each pixel of a part's box, the text color at its effective alpha (color alpha
  * x opacity) is mixed over that pixel, and the ratio of the mix against the pixel counts. Returns the
- * worst ratio of each part (NaN when the box is not inside `clip`).
+ * worst ratio of each part (NaN when the box is not inside `clip` or the color can't be parsed).
  */
 export async function worstContrastOnRenderedBackground(
   page: Page,
@@ -287,9 +287,15 @@ export async function worstContrastOnRenderedBackground(
       const probe = document.createElement('canvas');
       probe.width = probe.height = 1;
       const probeCtx = probe.getContext('2d', { willReadFrequently: true })!;
+      // A color the canvas can't parse leaves fillStyle as it was. Two sentinels catch that: no color.
       const toRgba = (color: string) => {
+        const parsed = ['#010203', '#040506'].some((sentinel) => {
+          probeCtx.fillStyle = sentinel;
+          probeCtx.fillStyle = color;
+          return probeCtx.fillStyle !== sentinel;
+        });
+        if (!parsed) return null;
         probeCtx.clearRect(0, 0, 1, 1);
-        probeCtx.fillStyle = color;
         probeCtx.fillRect(0, 0, 1, 1);
         const d = probeCtx.getImageData(0, 0, 1, 1).data;
         return [d[0], d[1], d[2], d[3] / 255];
@@ -311,6 +317,7 @@ export async function worstContrastOnRenderedBackground(
       const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
       return measured.map((part) => {
         const fg = toRgba(part.color);
+        if (!fg) return { label: part.label, worst: NaN };
         const a = fg[3] * part.opacity;
         const x0 = clamp(Math.floor(part.box.x - origin.x), canvas.width);
         const x1 = clamp(Math.ceil(part.box.x + part.box.width - origin.x), canvas.width);

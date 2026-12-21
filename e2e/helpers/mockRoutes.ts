@@ -19,10 +19,11 @@ const MOCK_LYRICS = {
 };
 
 /**
- * PR-4 (Lyrics): 17 made-up lines, so the list fills a phone screen and several lines wrap.
+ * PR-4 (Lyrics): 25 made-up lines, so the list fills a phone screen and several lines wrap.
  * Lines 0-8 come 3 s apart (no interlude dots between them). Then a 180 s rest gives one dots row,
- * and lines 9-16 come 3 s apart again. So a seek to line 8 keeps it active for 180 s while the
- * song plays, and nothing moves while the check measures.
+ * and lines 9-24 come 3 s apart again (the last at 250 s, inside the 261 s mock song). So a seek to
+ * line 8 keeps it active for 180 s while the song plays, nothing moves while the check measures,
+ * and the end of the list holds lines up to 16 away from the active line.
  */
 const PR4_LYRIC_TEXTS = [
   'One short line',
@@ -41,7 +42,15 @@ const PR4_LYRIC_TEXTS = [
   'Fourteen is a middle sized line',
   'Fifteen',
   'Sixteen is the long one near the end of the song',
-  'Seventeen is the last line',
+  'Seventeen',
+  'Eighteen is a middle sized line',
+  'Nineteen',
+  'Twenty has enough words in it to wrap onto a second row',
+  'Twenty-one',
+  'Twenty-two is short',
+  'Twenty-three is long enough to need a second row on a phone',
+  'Twenty-four',
+  'Twenty-five is the last line',
 ];
 
 /** The line that stays active for 180 s (see PR4_LYRIC_TEXTS). */

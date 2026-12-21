@@ -394,10 +394,16 @@ interface LyricRow {
   wordSpacing: number;
   /** The left edge of each row of text (its first word). */
   rowStarts: number[];
+  /**
+   * The distance from each row of text to the next, in layout px (`offsetTop` of the first words,
+   * whole pixels), so the scale of the active line and the lift of the word-wipe don't count.
+   */
+  rowPitches: number[];
   wordsLeft: number;
   wordsRight: number;
   overflowX: number;
   overflowY: number;
+  transitionProperty: string;
   transitionDuration: string;
 }
 
@@ -415,11 +421,16 @@ function readLyricRows(page: Page): Promise<LyricsRead> {
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);
       const fontSize = parseFloat(s.fontSize);
-      const words = Array.from(el.querySelectorAll(':scope > .lyric-word')).map((w) => w.getBoundingClientRect());
+      const wordEls = Array.from(el.querySelectorAll<HTMLElement>(':scope > .lyric-word'));
+      const words = wordEls.map((w) => w.getBoundingClientRect());
       const isLine = words.length > 0;
       const rowStarts: number[] = [];
+      const rowTops: number[] = [];
       words.forEach((w, i) => {
-        if (i === 0 || Math.abs(w.top - words[i - 1].top) > fontSize / 2) rowStarts.push(w.left);
+        if (i === 0 || Math.abs(w.top - words[i - 1].top) > fontSize / 2) {
+          rowStarts.push(w.left);
+          rowTops.push(wordEls[i].offsetTop);
+        }
       });
       return {
         index: isLine ? lineIndex++ : -1,
@@ -434,10 +445,12 @@ function readLyricRows(page: Page): Promise<LyricsRead> {
         letterSpacing: parseFloat(s.letterSpacing),
         wordSpacing: parseFloat(s.wordSpacing),
         rowStarts,
+        rowPitches: rowTops.slice(1).map((top, i) => top - rowTops[i]),
         wordsLeft: isLine ? Math.min(...words.map((w) => w.left)) : NaN,
         wordsRight: isLine ? Math.max(...words.map((w) => w.right)) : NaN,
         overflowX: el.scrollWidth - el.clientWidth,
         overflowY: el.scrollHeight - el.clientHeight,
+        transitionProperty: s.transitionProperty,
         transitionDuration: s.transitionDuration,
       };
     });
@@ -479,6 +492,11 @@ async function anchorLyrics(page: Page, index: number) {
     lines[i].dispatchEvent(new MouseEvent('click', { bubbles: true }));
   }, index);
   await expect.poll(isActive, { message: `line ${index} becomes active`, timeout: 15_000 }).toBe(true);
+  await waitForLyricRowsStill(page);
+}
+
+/** No lyric row moves: every drawn row top is the same at 0, 150 and 300 ms. */
+async function waitForLyricRowsStill(page: Page) {
   await expect
     .poll(
       () =>
@@ -494,6 +512,119 @@ async function anchorLyrics(page: Page, index: number) {
       { message: 'the lyric rows still move', timeout: 10_000 }
     )
     .toBe(true);
+}
+
+/**
+ * Browses to the end of the lyrics: a 120px wheel event a frame until no row moves for 3 frames, then
+ * until the rows stand still. Then a 0px wheel event every 250 ms keeps the browsing on without moving
+ * the list ("Back to now" ends it 3 s after the last event), until stopBrowsingLyrics.
+ * page.mouse.wheel throws in mobile WebKit, so the events are sent.
+ */
+async function browseLyricsToEnd(page: Page) {
+  await page.evaluate(async () => {
+    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+    const container = document.querySelector<HTMLElement>('.lyrics-container')!;
+    const rows = Array.from(container.firstElementChild!.children);
+    const tops = () => rows.map((el) => Math.round(el.getBoundingClientRect().top * 10) / 10).join();
+    const wheel = (deltaY: number) =>
+      container.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+    let last = tops();
+    for (let k = 0, still = 0; k < 240 && still < 3; k++) {
+      wheel(120);
+      await frame();
+      const now = tops();
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+    (window as unknown as { __pr4Browsing?: number }).__pr4Browsing = window.setInterval(() => wheel(0), 250);
+  });
+  await waitForLyricRowsStill(page);
+}
+
+/** Ends the browsing of browseLyricsToEnd: a tap on the anchor line goes back to it. */
+async function stopBrowsingLyrics(page: Page) {
+  await page.evaluate(() => window.clearInterval((window as unknown as { __pr4Browsing?: number }).__pr4Browsing));
+  await anchorLyrics(page, PR4_ANCHOR_LINE);
+}
+
+/**
+ * PR-4: every inactive line on the screen has at least 3:1 against the real background, on the pink,
+ * yellow, blue-gray and dark palettes. Its color at its real alpha (color alpha x every opacity up to
+ * <html>) is mixed over each pixel drawn behind it. A blur or a mask would change the drawn text, so
+ * none may apply. Lines that show in part count, with the box cut to the Lyrics edges.
+ */
+async function expectInactiveLinesReadable(page: Page, state: string) {
+  for (const [n, palette] of CHECK_PALETTES.entries()) {
+    await applyCheckPalette(page, palette.base);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const shown = await page.evaluate(() => {
+      const container = document.querySelector('.lyrics-container')!;
+      const c = container.getBoundingClientRect();
+      const lines = Array.from(container.firstElementChild!.children).filter((el) => !!el.querySelector(':scope > .lyric-word'));
+      const parts: Array<ContrastPart & { effects: string[] }> = [];
+      lines.forEach((line, index) => {
+        if (line.classList.contains('lyric-line-active')) return;
+        const r = line.getBoundingClientRect();
+        const top = Math.max(r.top, c.top);
+        const bottom = Math.min(r.bottom, c.bottom);
+        if (bottom - top < 1) return;
+        const word = line.querySelector(':scope > .lyric-word')!;
+        const ws = getComputedStyle(word);
+        let opacity = 1;
+        const effects: string[] = [];
+        for (let node: Element | null = word; node; node = node.parentElement) {
+          const s = getComputedStyle(node);
+          opacity *= parseFloat(s.opacity);
+          if (s.filter !== 'none') effects.push(`filter ${s.filter}`);
+          const mask = s.maskImage || s.webkitMaskImage;
+          if (mask && mask !== 'none') {
+            effects.push(`mask on ${node.classList.contains('lyrics-container') ? '.lyrics-container' : node.tagName.toLowerCase()}`);
+          }
+        }
+        parts.push({
+          label: `line ${index}`,
+          box: { x: r.left, y: top, width: r.width, height: bottom - top },
+          color: ws.webkitTextFillColor || ws.color,
+          opacity,
+          effects,
+        });
+        line.setAttribute('data-pr4-measured', '');
+      });
+      // The measured text goes transparent by one style rule, so the app's own styles stay as they are.
+      const style = document.createElement('style');
+      style.id = 'pr4-transparent-text';
+      style.textContent =
+        '[data-pr4-measured], [data-pr4-measured] .lyric-word { color: transparent !important; -webkit-text-fill-color: transparent !important; }';
+      document.head.append(style);
+      return { clip: { x: c.left, y: c.top, width: c.width, height: c.height }, parts };
+    });
+    expect(shown.parts.length, `${state}, ${palette.name}: at least 4 inactive lines on the screen`).toBeGreaterThanOrEqual(4);
+    if (n === 0) {
+      expect
+        .soft(
+          shown.parts.filter((p) => p.effects.length > 0).map((p) => `${p.label}: ${p.effects.join(', ')}`),
+          `${state}: inactive lines have no blur and no mask`
+        )
+        .toEqual([]);
+    }
+    const worst = await worstContrastOnRenderedBackground(page, shown.clip, shown.parts);
+    await page.evaluate(() => {
+      document.getElementById('pr4-transparent-text')?.remove();
+      document.querySelectorAll('[data-pr4-measured]').forEach((el) => el.removeAttribute('data-pr4-measured'));
+    });
+    expect
+      .soft(
+        worst
+          .filter((w) => !(w.worst >= 3))
+          .map((w) => {
+            const part = shown.parts.find((p) => p.label === w.label)!;
+            return `${w.label}: ${round2(w.worst)} (${part.color}, opacity ${round2(part.opacity)})`;
+          }),
+        `${state}, ${palette.name}: every inactive line has at least 3:1`
+      )
+      .toEqual([]);
+  }
+  await clearCheckPalette(page);
 }
 
 /**
@@ -534,6 +665,17 @@ function expectLyricsLayout({ container, rows }: LyricsRead, label: string, phon
     .soft(
       lines.filter((r) => !(r.lineHeight / r.fontSize <= 1.301)).map((r) => `${rowName(r)}: ${round2(r.lineHeight / r.fontSize)}`),
       `${label}: line height is 1.3x the font size or less`
+    )
+    .toEqual([]);
+  // The same as laid out inside a wrapped line: padding or a line height of the words can't add space.
+  // offsetTop is in whole pixels, so 1px of slack.
+  expect(lines.some((r) => r.rowPitches.length > 0), `${label}: at least one line wraps`).toBe(true);
+  expect
+    .soft(
+      lines.flatMap((r) =>
+        r.rowPitches.filter((p) => p > 1.3 * r.fontSize + 1).map((p) => `${rowName(r)}: ${p}px (${round2(p / r.fontSize)}x)`)
+      ),
+      `${label}: the rows of text inside a line are 1.3x the font size apart or less`
     )
     .toEqual([]);
 
@@ -3893,7 +4035,7 @@ test.describe('Phase 8d Phone Review Checks', () => {
   });
 
   /**
-   * PR-4: Lyrics at 390x844 with the 17-line PR-4 lyrics. Line 8 stays active for 180 s, so the list
+   * PR-4: Lyrics at 390x844 with the 25-line PR-4 lyrics. Line 8 stays active for 180 s, so the list
    * stands still while the check measures.
    */
   test('PR-4 Lyrics: left-aligned lines, tight spacing, readable inactive lines @phone-review', async ({ page }) => {
@@ -3914,145 +4056,71 @@ test.describe('Phase 8d Phone Review Checks', () => {
     expect(anchor.rowStarts.length, 'the anchor line has at most 4 rows').toBeLessThanOrEqual(4);
     expectLyricsLayout(rest, '390x844', true);
 
-    // Every inactive line on the screen has at least 3:1 against the real background, on 4 palettes.
-    // Its color at its real alpha (color alpha x every opacity up to <html>) is mixed over each pixel
-    // drawn behind it. A blur or a mask would change the drawn text, so none may apply.
-    for (const [n, palette] of CHECK_PALETTES.entries()) {
-      await applyCheckPalette(page, palette.base);
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      const shown = await page.evaluate(() => {
-        const container = document.querySelector('.lyrics-container')!;
-        const c = container.getBoundingClientRect();
-        const lines = Array.from(container.firstElementChild!.children).filter((el): el is HTMLElement =>
-          !!el.querySelector(':scope > .lyric-word')
-        );
-        const parts: Array<ContrastPart & { effects: string[] }> = [];
-        lines.forEach((line, index) => {
-          if (line.classList.contains('lyric-line-active')) return;
-          const r = line.getBoundingClientRect();
-          const top = Math.max(r.top, c.top);
-          const bottom = Math.min(r.bottom, c.bottom);
-          if (bottom - top < 1) return;
-          const word = line.querySelector<HTMLElement>(':scope > .lyric-word')!;
-          const ws = getComputedStyle(word);
-          let opacity = 1;
-          const effects: string[] = [];
-          for (let node: Element | null = word; node; node = node.parentElement) {
-            const s = getComputedStyle(node);
-            opacity *= parseFloat(s.opacity);
-            if (s.filter !== 'none') effects.push(`filter ${s.filter}`);
-            const mask = s.maskImage || s.webkitMaskImage;
-            if (mask && mask !== 'none') {
-              effects.push(`mask on ${node.classList.contains('lyrics-container') ? '.lyrics-container' : node.tagName.toLowerCase()}`);
-            }
-          }
-          parts.push({
-            label: `line ${index}`,
-            box: { x: r.left, y: top, width: r.width, height: bottom - top },
-            color: ws.webkitTextFillColor || ws.color,
-            opacity,
-            effects,
-          });
-          for (const el of [line, ...Array.from(line.querySelectorAll<HTMLElement>('.lyric-word'))]) {
-            el.style.setProperty('color', 'transparent', 'important');
-            el.style.setProperty('-webkit-text-fill-color', 'transparent', 'important');
-          }
-        });
-        return { clip: { x: c.left, y: c.top, width: c.width, height: c.height }, parts };
-      });
-      expect(shown.parts.length, `${palette.name}: at least 4 inactive lines on the screen`).toBeGreaterThanOrEqual(4);
-      if (n === 0) {
-        expect
-          .soft(
-            shown.parts.filter((p) => p.effects.length > 0).map((p) => `${p.label}: ${p.effects.join(', ')}`),
-            'inactive lines: no blur and no mask'
-          )
-          .toEqual([]);
-      }
-      const worst = await worstContrastOnRenderedBackground(page, shown.clip, shown.parts);
-      await page.evaluate(() => {
-        document.querySelectorAll<HTMLElement>('.lyrics-container [style]').forEach((el) => {
-          el.style.removeProperty('color');
-          el.style.removeProperty('-webkit-text-fill-color');
-        });
-      });
-      expect
-        .soft(
-          worst
-            .filter((w) => !(w.worst >= 3))
-            .map((w) => {
-              const part = shown.parts.find((p) => p.label === w.label)!;
-              return `${w.label}: ${round2(w.worst)} (opacity ${round2(part.opacity)})`;
-            }),
-          `${palette.name}: every inactive line has at least 3:1`
-        )
-        .toEqual([]);
-    }
-    await clearCheckPalette(page);
+    await expectInactiveLinesReadable(page, 'at rest');
 
-    // At the end of the lyrics, "Back to now" overlaps no line. One evaluate: the button hides itself
-    // 3 s after the last scroll. page.mouse.wheel throws in mobile WebKit, so the wheel events are sent.
-    const end = await page.evaluate(async () => {
-      const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
-      const root = document.querySelector('[aria-label="Lyrics"]')!;
-      const container = root.querySelector<HTMLElement>('.lyrics-container')!;
-      const wheel = (deltaY: number) =>
-        container.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
-      let y = container.style.getPropertyValue('--lyrics-y');
-      for (let k = 0; k < 60; k++) {
-        wheel(400);
-        await frame();
-        const next = container.style.getPropertyValue('--lyrics-y');
-        if (k > 0 && next === y) break;
-        y = next;
-      }
-      wheel(0);
-      const button = Array.from(root.querySelectorAll('button')).find((b) => /Back to now/.test(b.textContent ?? ''));
-      if (!button) return null;
-      const wrap = button.parentElement!;
-      const shown = () => !wrap.hasAttribute('inert') && getComputedStyle(wrap).opacity === '1';
-      const t0 = performance.now();
-      while (!shown() && performance.now() - t0 < 2000) await frame();
-      const rect = (el: Element) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.x, y: r.y, width: r.width, height: r.height };
-      };
-      const c = container.getBoundingClientRect();
-      const lines = Array.from(container.firstElementChild!.children).filter((el) => el.querySelector(':scope > .lyric-word'));
-      const last = lines[lines.length - 1].getBoundingClientRect();
-      return {
-        shown: shown(),
-        lastToMiddle: (last.top + last.bottom) / 2 - (c.top + c.height / 2),
-        button: rect(button),
-        lines: lines.map(rect),
-      };
-    });
-    expect(end, 'the "Back to now" button is in Lyrics').not.toBeNull();
-    expect(end!.shown, '"Back to now" shows while browsing').toBe(true);
-    expect(Math.abs(end!.lastToMiddle), 'the list is at its end (the last line is in the middle)').toBeLessThanOrEqual(2);
+    // At the end of the lyrics, "Back to now" overlaps no line. The lines there are up to 16 away from
+    // the active line, and the browsing styles apply: every inactive line keeps 3:1 there too.
+    await browseLyricsToEnd(page);
+    const readEnd = () =>
+      page.evaluate(() => {
+        const root = document.querySelector('[aria-label="Lyrics"]')!;
+        const container = root.querySelector('.lyrics-container')!;
+        const button = Array.from(root.querySelectorAll('button')).find((b) => /Back to now/.test(b.textContent ?? ''));
+        if (!button) return null;
+        const wrap = button.parentElement!;
+        const rect = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        const c = container.getBoundingClientRect();
+        const lines = Array.from(container.firstElementChild!.children).filter((el) => el.querySelector(':scope > .lyric-word'));
+        const last = lines[lines.length - 1].getBoundingClientRect();
+        return {
+          shown: !wrap.hasAttribute('inert') && getComputedStyle(wrap).opacity === '1',
+          lastToMiddle: (last.top + last.bottom) / 2 - (c.top + c.height / 2),
+          button: rect(button),
+          lines: lines.map(rect),
+        };
+      });
+    await expect
+      .poll(async () => (await readEnd())?.shown, { message: '"Back to now" shows while browsing', timeout: 5_000 })
+      .toBe(true);
+    const end = (await readEnd())!;
+    expect(Math.abs(end.lastToMiddle), 'the list is at its end (the last line is in the middle)').toBeLessThanOrEqual(2);
     expect
       .soft(
-        end!.lines.flatMap((line, i) => (rectsOverlap(end!.button, line, 1) ? [`line ${i}`] : [])),
+        end.lines.flatMap((line, i) => (rectsOverlap(end.button, line, 1) ? [`line ${i}`] : [])),
         'at the end of the lyrics, "Back to now" overlaps no line'
       )
       .toEqual([]);
-    await anchorLyrics(page, PR4_ANCHOR_LINE);
+    await expectInactiveLinesReadable(page, 'browsing at the end');
+    await stopBrowsingLyrics(page);
 
     await expectForcedSpacingFits(page, '390x844');
 
-    // 8d task 4: under reduced motion the auto-scroll jumps. Nothing on a row animates.
+    // 8d task 4: under reduced motion the auto-scroll jumps. Rule 6: nothing else on a row animates.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect
-      .poll(() => page.locator('.lyric-line-active').evaluate((el) => (el as HTMLElement).style.transform), {
-        message: 'the app sees reduced motion (no scale on the active line)',
-        timeout: 10_000,
-      })
-      .not.toContain('scale(');
+      .poll(
+        () =>
+          page.locator('.lyric-line-active').evaluate((el) => {
+            const drawn = el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth;
+            return Math.round(drawn * 1000) / 1000;
+          }),
+        { message: 'the app sees reduced motion (the active line is drawn at scale 1)', timeout: 10_000 }
+      )
+      .toBeCloseTo(1, 2);
+    // A transition part counts when its property is not `none` and its duration is not 0.
     expect
       .soft(
-        (await readLyricRows(page)).rows
-          .filter((r) => r.transitionDuration.split(',').some((d) => d.trim() !== '0s'))
-          .map((r) => `${rowName(r)}: ${r.transitionDuration}`),
+        (await readLyricRows(page)).rows.flatMap((r) => {
+          const durations = r.transitionDuration.split(',').map((d) => parseFloat(d));
+          return r.transitionProperty
+            .split(',')
+            .map((property, i) => ({ property: property.trim(), seconds: durations[i % durations.length] }))
+            .filter(({ property, seconds }) => property !== 'none' && seconds > 0)
+            .map(({ property, seconds }) => `${rowName(r)}: ${property} ${seconds}s`);
+        }),
         'reduced motion: no row has a transition'
       )
       .toEqual([]);
@@ -4065,29 +4133,76 @@ test.describe('Phase 8d Phone Review Checks', () => {
       };
       const container = document.querySelector<HTMLElement>('.lyrics-container')!;
       const list = container.firstElementChild!;
-      const lines = Array.from(list.children).filter((el) => el.querySelector(':scope > .lyric-word'));
+      const rows = Array.from(list.children);
+      const lines = rows.filter((el) => el.querySelector(':scope > .lyric-word'));
+      // Where a motion runs. The dots inside a dots row are outside PR-4 (spec R10); the row itself counts.
+      const where = (target: Element | null): string | null => {
+        if (!target) return null;
+        if (target === container) return 'the Lyrics list box';
+        if (target === list) return 'the list';
+        const row = rows.find((el) => el.contains(target));
+        if (!row) return target.tagName.toLowerCase();
+        const at = lines.indexOf(row);
+        if (at === -1) return row === target ? 'dots row' : null;
+        return row === target ? `line ${at}` : `a word of line ${at}`;
+      };
+      const scroll = new Set<string>();
+      const other = new Set<string>();
+      const note = (target: Element | null, property: string) => {
+        const at = where(target);
+        if (at) (property === 'transform' || property === 'translate' ? scroll : other).add(`${at}: ${property}`);
+      };
       // A tap seeks to the line before. A seek moves the list at once anyway (data-instant), so the
       // check watches the next change, which comes by playback 3 s later.
       lines[before].dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await until(() => lines[before].classList.contains('lyric-line-active'), 5000);
       await new Promise((done) => setTimeout(done, 400));
-      const y = container.style.getPropertyValue('--lyrics-y');
-      const runs: string[] = [];
-      const onRun = (e: TransitionEvent) => {
-        const row = e.target as Element;
-        if (row.parentElement !== list) return;
-        const at = lines.indexOf(row);
-        runs.push(`${at === -1 ? 'dots' : `line ${at}`}: ${e.propertyName}`);
-      };
+      // Every frame: do the drawn row tops change, and does an animation run (CSS, or script through
+      // the Web Animations API)? transitionrun also catches a CSS transition shorter than a frame.
+      const tops = () => rows.map((el) => Math.round(el.getBoundingClientRect().top * 10) / 10).join();
+      const nextTop = () => lines[before + 1].getBoundingClientRect().top;
+      const topBefore = nextTop();
+      const onRun = (e: TransitionEvent) => note(e.target as Element, e.propertyName);
       container.addEventListener('transitionrun', onRun);
-      const active = await until(() => lines[before + 1].classList.contains('lyric-line-active'), 8000);
-      await new Promise((done) => setTimeout(done, 500));
+      let last = tops();
+      let moveFrames = 0;
+      let activeAt = -1;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 8000 && (activeAt < 0 || performance.now() - activeAt < 500)) {
+        await frame();
+        const now = tops();
+        if (now !== last) moveFrames++;
+        last = now;
+        for (const a of container.getAnimations({ subtree: true })) {
+          if (a.playState !== 'running') continue;
+          const name =
+            'transitionProperty' in a
+              ? (a as CSSTransition).transitionProperty
+              : 'animationName' in a
+                ? `animation ${(a as CSSAnimation).animationName}`
+                : 'script animation';
+          note((a.effect as KeyframeEffect | null)?.target ?? null, name);
+        }
+        if (activeAt < 0 && lines[before + 1].classList.contains('lyric-line-active')) activeAt = performance.now();
+      }
       container.removeEventListener('transitionrun', onRun);
-      return { active, moved: container.style.getPropertyValue('--lyrics-y') !== y, runs };
+      return {
+        active: activeAt >= 0,
+        moved: Math.round(Math.abs(nextTop() - topBefore) * 10) / 10,
+        moveFrames,
+        scroll: [...scroll],
+        other: [...other],
+      };
     }, PR4_ANCHOR_LINE - 1);
     expect(change.active, 'the next line comes as the song plays').toBe(true);
-    expect.soft(change.moved, 'reduced motion: the list moves to the new line').toBe(true);
-    expect.soft(change.runs, 'reduced motion: the auto-scroll jumps (no transition starts on a row)').toEqual([]);
+    expect.soft(change.moved, 'reduced motion: the list moves to the new line (px)').toBeGreaterThan(1);
+    expect
+      .soft(
+        [...(change.moveFrames > 1 ? [`the rows move in ${change.moveFrames} frames`] : []), ...change.scroll],
+        'reduced motion: the auto-scroll jumps (the rows move in one frame, no transform transition)'
+      )
+      .toEqual([]);
+    expect.soft(change.other, 'reduced motion: nothing else on a row animates (rule 6)').toEqual([]);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
   });
 });
