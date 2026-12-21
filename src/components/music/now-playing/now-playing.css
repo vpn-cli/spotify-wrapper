@@ -235,105 +235,7 @@
   animation: mw-sticker-gentle-bob 2s ease-in-out infinite;
 }
 
-/* Sound Waves Behind Record: Equalizer */
-.soundwave-container {
-  --wave-speed: 1;
-}
-
-@keyframes eq-bar-1 {
-  0%, 100% {
-    transform: scaleY(0.42);
-  }
-  20% {
-    transform: scaleY(0.88);
-  }
-  40% {
-    transform: scaleY(0.55);
-  }
-  60% {
-    transform: scaleY(0.96);
-  }
-  80% {
-    transform: scaleY(0.64);
-  }
-}
-
-@keyframes eq-bar-2 {
-  0%, 100% {
-    transform: scaleY(0.68);
-  }
-  18% {
-    transform: scaleY(0.44);
-  }
-  38% {
-    transform: scaleY(0.92);
-  }
-  58% {
-    transform: scaleY(0.58);
-  }
-  78% {
-    transform: scaleY(1);
-  }
-}
-
-@keyframes eq-bar-3 {
-  0%, 100% {
-    transform: scaleY(0.5);
-  }
-  16% {
-    transform: scaleY(0.82);
-  }
-  33% {
-    transform: scaleY(0.45);
-  }
-  50% {
-    transform: scaleY(0.74);
-  }
-  67% {
-    transform: scaleY(0.98);
-  }
-  84% {
-    transform: scaleY(0.62);
-  }
-}
-
-@keyframes eq-bar-4 {
-  0%, 100% {
-    transform: scaleY(0.85);
-  }
-  22% {
-    transform: scaleY(0.48);
-  }
-  42% {
-    transform: scaleY(0.78);
-  }
-  64% {
-    transform: scaleY(0.41);
-  }
-  82% {
-    transform: scaleY(0.94);
-  }
-}
-
-@keyframes soundwave-ripple {
-  0% {
-    transform: scaleY(0.3);
-  }
-  50% {
-    transform: scaleY(1.3);
-  }
-  100% {
-    transform: scaleY(0.4);
-  }
-}
-
-.soundwave-bar {
-  transform-origin: bottom center;
-}
-
-.soundwave-bar.is-rippling {
-  animation: soundwave-ripple 600ms ease-in-out !important;
-}
+/* The tide waves behind the record are a canvas (tideWaves.ts). They have no CSS animation. */
 
 /* Like Reaction: Sticker r2c1 feet rest on label rim, body pointing outward, rides one turn */
 @keyframes vinyl-orbit-rotate {
@@ -387,8 +289,7 @@
 .tab-hidden .vinyl-orbit-rotator,
 .tab-hidden .vinyl-sticker-hop,
 .tab-hidden .vinyl-sleeve-sticker,
-.tab-hidden .mw-sticker-bob,
-.tab-hidden .soundwave-bar {
+.tab-hidden .mw-sticker-bob {
   animation-play-state: paused !important;
 }
 
@@ -422,11 +323,6 @@
   }
   .mw-volume-popover {
     transition: none !important;
-  }
-  .soundwave-bar,
-  .soundwave-bar.is-rippling {
-    animation: none !important;
-    transform: scaleY(0.8) !important;
   }
 }
 
@@ -667,38 +563,5 @@
   }
   .vinyl-spark {
     animation: none !important;
-  }
-}
-
-/* ── Phones: the bars behind the record move as smooth waves (rule 3: desktop keeps its equalizer) ──
-   The same animation names get phone keyframes here. Each bar makes one smooth rise and fall for
-   each cycle, and it slides, so its round top keeps its shape. SoundWaves.tsx sets the cycle and the
-   start of each bar (WAVE_CONFIGS). */
-@media (max-width: 1023.98px) {
-  @keyframes eq-bar-1 {
-    0%, 100% { transform: translateY(74%); }
-    50% { transform: translateY(6%); }
-  }
-
-  @keyframes eq-bar-2 {
-    0%, 100% { transform: translateY(68%); }
-    50% { transform: translateY(14%); }
-  }
-
-  @keyframes eq-bar-3 {
-    0%, 100% { transform: translateY(58%); }
-    50% { transform: translateY(30%); }
-  }
-
-  @keyframes eq-bar-4 {
-    0%, 100% { transform: translateY(62%); }
-    50% { transform: translateY(38%); }
-  }
-
-  /* A like: all bars jump up one time and come down. */
-  @keyframes soundwave-ripple {
-    0% { transform: translateY(70%); }
-    45% { transform: translateY(0%); }
-    100% { transform: translateY(60%); }
   }
 }
