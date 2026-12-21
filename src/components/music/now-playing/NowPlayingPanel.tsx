@@ -501,7 +501,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       const startX = recordRect.left + recordRect.width / 2 - baseW / 2;
       const startY = recordRect.top + recordRect.height / 2 - baseH / 2;
       const startScale = recordRect.width / baseW;
-      // jump(), as in the open: after a scroll of the sheet, set() gave the close a speed up the screen.
+      // jump(), as in the open: after a drag down, set() gave the close a false speed down the screen.
       cloneX.jump(startX);
       cloneY.jump(startY);
       cloneScale.jump(startScale);
