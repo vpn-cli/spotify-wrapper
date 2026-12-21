@@ -98,4 +98,24 @@ describe('PlayerOverlays', () => {
     expect(screen.getByText(/Spotify is resting/i)).toBeDefined();
     expect(screen.getByTestId('free-tier-notice')).toBeDefined();
   });
+
+  // The banner is centered with left-1/2 and no width, so it could only use the right half of the
+  // screen: "Not Implemented" wrapped onto 2 lines on a 390px phone (Vipin's screenshot).
+  it('sizes the error banner to its text, up to the screen width', () => {
+    render(
+      <PlayerOverlays
+        isReconnecting={false}
+        recoveryError="Not Implemented"
+        onDismissRecoveryError={vi.fn()}
+        isSessionExpired={false}
+        token="test-token"
+      />
+    );
+
+    const wrapper = screen.getByText('Not Implemented').closest('.absolute') as HTMLElement;
+    expect(wrapper).not.toBeNull();
+    const classes = wrapper.className.split(/\s+/);
+    expect(classes).toContain('w-max');
+    expect(classes).toContain('max-w-[calc(100vw-2rem)]');
+  });
 });
