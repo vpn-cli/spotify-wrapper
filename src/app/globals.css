@@ -1097,19 +1097,17 @@ html.custom-cursor-active * {
   rotate: 2.5deg;
 }
 
-@media (max-width: 1023px) {
-  /* Memories: washi tape fasteners in the album tint. */
-  .mw-washi {
-    background:
-      repeating-linear-gradient(135deg, rgb(255 255 255 / 0.45) 0 4px, transparent 4px 8px),
-      color-mix(in srgb, var(--color-vibrant) 28%, #ffffff);
-    opacity: 0.92;
-  }
-  /* The tag and the date label show in sentence case, whatever case the user typed. */
-  .mw-memory-tag::first-letter,
-  .mw-memory-when::first-letter {
-    text-transform: uppercase;
-  }
+/* Memories: washi tape fasteners in the album tint. */
+.mw-washi {
+  background:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.45) 0 4px, transparent 4px 8px),
+    color-mix(in srgb, var(--color-vibrant) 28%, #ffffff);
+  opacity: 0.92;
+}
+/* The tag and the date label show in sentence case, whatever case the user typed. */
+.mw-memory-tag::first-letter,
+.mw-memory-when::first-letter {
+  text-transform: uppercase;
 }
 
 /* Film grain over the whole screen. Locked values (Vipin): z-index 9999, no pointer events, a 200px tile,

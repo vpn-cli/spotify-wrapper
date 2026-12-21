@@ -3,7 +3,7 @@ import { useMemoriesStore } from '@/store/useMemoriesStore';
 import { useQueries } from '@tanstack/react-query';
 import { proxyFetch } from '@/lib/spotifyClient';
 import { SectionHeader } from './SectionHeader';
-import { WarningIcon, CloseIcon, JournalIcon } from './icons';
+import { WarningIcon, CloseIcon } from './icons';
 import { MemoryCard } from './MemoryCard';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 import { getMemoryDecor, MemoryDecor } from './memoryDecor';
@@ -30,7 +30,7 @@ export function MemoriesSection({
   const deleteMemory = useMemoriesStore((state) => state.deleteMemory);
   const error = useMemoriesStore((state) => state.error);
   const clearError = useMemoriesStore((state) => state.clearError);
-  // Below lg, the empty state shows a sticker and says where Save Memory is.
+  // The empty state says where to save a memory. The way differs: a long press on phones, a menu on desktop.
   const isMobile = useIsBelowBreakpoint('lg');
 
   // Group IDs by entity type
@@ -123,31 +123,23 @@ export function MemoriesSection({
           tape
           sticker="r3c4"
           actions={
-            <span className="font-pixel text-caption font-bold text-[var(--color-dark)] px-2.5 py-1 bg-white border border-[var(--color-muted)] rounded-full max-lg:px-0 max-lg:bg-transparent max-lg:border-0 max-lg:font-normal max-lg:lowercase max-lg:text-[length:var(--text-mobile-sm)] max-lg:text-[var(--color-text-muted)]">
+            <span className="font-pixel text-[length:var(--text-mobile-sm)] font-normal lowercase text-[var(--color-text-muted)]">
               0 SAVED
             </span>
           }
         />
-        {isMobile ? (
-          <div className="flex flex-col items-center justify-center flex-1 min-h-[200px] gap-2 px-6 text-center">
-            <StickerIcon name="r4c3" size={96} />
-            <div className="font-pixel text-[length:var(--text-mobile-lg)] font-bold text-[var(--color-dark)] mt-1">No memories yet</div>
-            <p className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] max-w-[270px] leading-snug">
-              Save a song, artist, or playlist here when it means something special to you.
-            </p>
-            <p className="font-pixel text-[length:var(--text-mobile-sm)] font-medium text-[var(--color-dark)] max-w-[270px] leading-snug">
-              Hold a song, then choose Save Memory.
-            </p>
-          </div>
-        ) : (
-        <div className="flex flex-col items-center justify-center flex-1 opacity-80 min-h-[200px]">
-          <div className="mb-4 text-[var(--color-dark)]"><JournalIcon size={40} /></div>
-          <div className="text-[var(--color-dark)] font-pixel text-caption font-bold text-center">NO MEMORIES YET</div>
-          <div className="text-[var(--color-dark)] font-pixel text-caption mt-2 text-center max-w-[240px] font-medium">
+        <div className="flex flex-col items-center justify-center flex-1 min-h-[200px] gap-2 px-6 text-center">
+          <StickerIcon name="r4c3" size={96} />
+          <div className="font-pixel text-[length:var(--text-mobile-lg)] font-bold text-[var(--color-dark)] mt-1">No memories yet</div>
+          <p className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] max-w-[270px] leading-snug">
             Save a song, artist, or playlist here when it means something special to you.
-          </div>
+          </p>
+          <p className="font-pixel text-[length:var(--text-mobile-sm)] font-medium text-[var(--color-dark)] max-w-[270px] leading-snug">
+            {isMobile
+              ? 'Hold a song, then choose Save Memory.'
+              : 'Open the three-dot menu in Now Playing, then choose Add memory.'}
+          </p>
         </div>
-        )}
       </div>
     );
   }
@@ -159,7 +151,7 @@ export function MemoriesSection({
         tape
         sticker="r3c4"
         actions={
-          <span className="font-pixel text-caption font-bold text-[var(--color-dark)] px-2.5 py-1 bg-white border border-[var(--color-muted)] rounded-full max-lg:px-0 max-lg:bg-transparent max-lg:border-0 max-lg:font-normal max-lg:lowercase max-lg:text-[length:var(--text-mobile-sm)] max-lg:text-[var(--color-text-muted)]">
+          <span className="font-pixel text-[length:var(--text-mobile-sm)] font-normal lowercase text-[var(--color-text-muted)]">
             {memories.length} SAVED
           </span>
         }
