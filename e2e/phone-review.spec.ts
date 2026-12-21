@@ -3203,3 +3203,437 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     await expect(close).toBeHidden({ timeout: 9_000 });
   });
 });
+
+/**
+ * Phase 8d: the Now Playing layout (PR-6, PR-11) and the lyric line under the record (PR-30).
+ * The lyric texts come from the mock route at run time; this file holds none of them.
+ */
+test.describe('Phase 8d Phone Review Checks', () => {
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'iphone' && testInfo.project.name !== 'pixel',
+      'Phone review checks run on iphone and pixel projects'
+    );
+  });
+
+  const panelOf = (page: Page) => page.locator('.mw-now-playing-panel');
+
+  // iOS ignores a volume that a script sets: the value always reads back 1 (Phase 8d, Review 3).
+  const ignoreVolumeChanges = () => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'volume', { configurable: true, get: () => 1, set: () => {} });
+  };
+
+  /** The parts of the sheet slide up in a stagger: wait until the bottom row stands still. */
+  async function waitForSheetStill(page: Page) {
+    const row = panelOf(page).getByTestId('np-bottom-row');
+    await expect
+      .poll(
+        async () => {
+          const a = await row.boundingBox();
+          await page.waitForTimeout(120);
+          const b = await row.boundingBox();
+          return a && b ? Math.abs(a.y - b.y) + Math.abs(a.height - b.height) : 99;
+        },
+        { message: 'the Now Playing sheet still moves', timeout: 10_000 }
+      )
+      .toBeLessThan(0.5);
+  }
+
+  async function openNowPlaying(page: Page) {
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panelOf(page)).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+    await waitForSheetStill(page);
+  }
+
+  /** The boxes that must not move when a lyric line comes, changes or is absent. */
+  const layoutBoxes = (page: Page) =>
+    panelOf(page).evaluate((el) => {
+      const box = (selector: string) => {
+        const node = el.querySelector(selector);
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(',');
+      };
+      return {
+        stage: box('.mw-np-stage'),
+        lyricSlot: box('[data-testid="np-lyric-line"]'),
+        title: box('h3'),
+        progress: box('[role="slider"]'),
+        controls: box('[data-testid="np-main-controls"]'),
+        bottomRow: box('[data-testid="np-bottom-row"]'),
+      };
+    });
+
+  /** A press on the progress bar at the place of `ms`. */
+  async function seekTo(page: Page, ms: number) {
+    const slider = panelOf(page).getByRole('slider', { name: 'Playback progress' });
+    const max = Number(await slider.getAttribute('aria-valuemax'));
+    expect(max, 'the song has a duration').toBeGreaterThan(ms);
+    const box = await slider.boundingBox();
+    expect(box, 'the progress bar is on the screen').toBeTruthy();
+    await page.mouse.click(box!.x + box!.width * (ms / max), box!.y + box!.height / 2);
+    await expect
+      .poll(async () => Math.abs(Number(await slider.getAttribute('aria-valuenow')) - ms), {
+        message: `the song did not go to ${ms} ms`,
+        timeout: 5_000,
+      })
+      .toBeLessThan(4_000);
+  }
+
+  for (const iphoneVolumeCase of [false, true]) {
+    test(`PR-6 Now Playing layout${iphoneVolumeCase ? ', iPhone volume case' : ''} @phone-review`, async ({ page }) => {
+      if (iphoneVolumeCase) await page.addInitScript(ignoreVolumeChanges);
+      await loadMobile(page, { width: 360, height: 740 });
+      await openNowPlaying(page);
+      const panel = panelOf(page);
+
+      for (const size of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
+        const label = `${size.width}x${size.height}`;
+        await page.setViewportSize(size);
+        await waitForSheetStill(page);
+
+        const m = await panel.evaluate((el) => {
+          const shown = (selector: string) =>
+            Array.from(el.querySelectorAll<HTMLElement>(selector)).filter(
+              (node) => !node.closest('[aria-hidden="true"], [inert]') && node.getBoundingClientRect().width > 0
+            );
+          const top = (selector: string) => el.querySelector(selector)?.getBoundingClientRect().top ?? -1;
+          const play = el.querySelector<HTMLElement>(
+            '[data-testid="np-main-controls"] button[aria-label="Pause"], [data-testid="np-main-controls"] button[aria-label="Play"]'
+          );
+          return {
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight,
+            // offsetWidth: the size of the box itself, without the pulse of the play button
+            playSize: play ? Math.min(play.offsetWidth, play.offsetHeight) : 0,
+            controlsTop: top('[data-testid="np-main-controls"]'),
+            bottomRowTop: top('[data-testid="np-bottom-row"]'),
+            topBar: shown('[data-testid="np-top-bar"] button').map((b) => b.getAttribute('aria-label') ?? ''),
+            queuePills: shown('button[aria-label="Open Queue"]').length,
+            snoopyButtons: shown('[data-testid="snoopy-menu-button"]').length,
+            inlineQueueLists: el.querySelectorAll('.mw-queue-panel-container').length,
+          };
+        });
+
+        expect(m.scrollHeight, `${label}: Now Playing does not scroll`).toBeLessThanOrEqual(m.clientHeight);
+        expect(m.playSize, `${label}: play/pause size`).toBeGreaterThanOrEqual(64);
+        expect(m.controlsTop, `${label}: the main controls are in the bottom half`).toBeGreaterThanOrEqual(size.height / 2);
+        expect(m.bottomRowTop, `${label}: the bottom row is in the bottom half`).toBeGreaterThanOrEqual(size.height / 2);
+        expect(m.topBar.length, `${label}: top bar controls ${JSON.stringify(m.topBar)}`).toBeLessThanOrEqual(3);
+        expect(
+          { queuePills: m.queuePills, snoopyButtons: m.snoopyButtons, inlineQueueLists: m.inlineQueueLists },
+          `${label}: two Queue entry points and no queue list on the sheet`
+        ).toEqual({ queuePills: 1, snoopyButtons: 1, inlineQueueLists: 0 });
+
+        const small = await findSmallTargets(page, '.mw-now-playing-panel');
+        expect(small, `${label}: controls smaller than 44x44: ${JSON.stringify(small)}`).toEqual([]);
+      }
+    });
+  }
+
+  test('PR-11 Now Playing: top bar, bottom row and Snoopy menu @phone-review', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    // Chromium: keep the CloseWatcher objects, so the test can send the close of Android back.
+    await page.addInitScript(() => {
+      const Original = (window as unknown as { CloseWatcher?: new () => unknown }).CloseWatcher;
+      if (typeof Original !== 'function') return;
+      const log: Array<{ destroyed: boolean; instance: { close: () => void } }> = [];
+      (window as unknown as { __cwLog: typeof log }).__cwLog = log;
+      class Tracked extends (Original as new () => { close: () => void; destroy: () => void }) {
+        constructor() {
+          super();
+          const entry = { destroyed: false, instance: this };
+          log.push(entry);
+          const destroy = this.destroy.bind(this);
+          this.destroy = () => {
+            entry.destroyed = true;
+            return destroy();
+          };
+        }
+      }
+      (window as unknown as { CloseWatcher: unknown }).CloseWatcher = Tracked;
+    });
+
+    const size = { width: 360, height: 740 };
+    await loadMobile(page, size);
+    await openNowPlaying(page);
+    const panel = panelOf(page);
+
+    // Top bar: Minimize, Volume and the Queue pill. No Lyrics.
+    const topBar = panel.getByTestId('np-top-bar');
+    await expect(topBar.getByRole('button', { name: 'Minimize Now Playing' })).toBeVisible();
+    await expect(topBar.getByRole('button', { name: 'Volume', exact: true })).toBeVisible();
+    await expect(topBar.getByRole('button', { name: 'Open Queue' })).toBeVisible();
+    await expect(topBar.getByRole('button', { name: /Lyrics/i })).toHaveCount(0);
+
+    // Bottom row: Lyrics in the left half, Snoopy in the right half.
+    const snoopy = panel.getByTestId('snoopy-menu-button');
+    const rowBox = await panel.getByTestId('np-bottom-row').boundingBox();
+    const lyricsBox = await panel.getByRole('button', { name: 'Toggle Lyrics' }).boundingBox();
+    const snoopyBox = await snoopy.boundingBox();
+    expect(rowBox && lyricsBox && snoopyBox, 'the bottom row, Lyrics and Snoopy are on the screen').toBeTruthy();
+    const rowMiddle = rowBox!.x + rowBox!.width / 2;
+    expect(lyricsBox!.x + lyricsBox!.width, 'Lyrics is in the left half').toBeLessThanOrEqual(rowMiddle);
+    expect(snoopyBox!.x, 'Snoopy is in the right half').toBeGreaterThanOrEqual(rowMiddle);
+    expect(Math.min(lyricsBox!.width, lyricsBox!.height), 'Lyrics is at least 48px').toBeGreaterThanOrEqual(48);
+    expect(Math.min(snoopyBox!.width, snoopyBox!.height), 'Snoopy is at least 48px').toBeGreaterThanOrEqual(48);
+
+    // No Up Next list, "+ Up Next" or "Clear" on Now Playing.
+    await expect(panel.locator('.mw-queue-panel-container')).toHaveCount(0);
+    await expect(panel.getByText('+ Up Next')).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'Clear', exact: true })).toHaveCount(0);
+
+    // Snoopy at rest: a closed menu button.
+    const image = snoopy.locator('img');
+    const imageAtRest = { src: await image.getAttribute('src'), box: await image.boundingBox() };
+    await expect(snoopy).toHaveAttribute('aria-haspopup', 'menu');
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.getByRole('menuitem')).toHaveCount(0);
+
+    const itemBoxes = () =>
+      panel.locator('[data-snoopy-item]').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { name: (el.textContent ?? '').trim(), x: r.x, y: r.y, width: r.width, height: r.height };
+        })
+      );
+    const restingBoxes = async () => {
+      let last = '';
+      await expect
+        .poll(
+          async () => {
+            const now = JSON.stringify(await itemBoxes());
+            const same = now === last;
+            last = now;
+            return same;
+          },
+          { message: 'the menu items still move', timeout: 5_000, intervals: [150] }
+        )
+        .toBe(true);
+      return itemBoxes();
+    };
+
+    // A tap opens a menu of exactly 2 items; the focus goes to the first one.
+    const closedBoxes = await restingBoxes();
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    const items = panel.getByRole('menuitem');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toBeFocused();
+    const openBoxes = await restingBoxes();
+    expect(openBoxes.map((b) => b.name)).toEqual(['Queue', 'Recent']);
+    for (const box of openBoxes) {
+      expect(Math.min(box.width, box.height), `${box.name}: at least 44x44`).toBeGreaterThanOrEqual(44);
+      expect(box.x, `${box.name}: inside the screen (left)`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${box.name}: inside the screen (right)`).toBeLessThanOrEqual(size.width);
+      expect(box.y, `${box.name}: inside the screen (top)`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${box.name}: inside the screen (bottom)`).toBeLessThanOrEqual(size.height);
+    }
+    expect(
+      openBoxes.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`),
+      'without reduced motion the items fan out from Snoopy'
+    ).not.toEqual(closedBoxes.map((b) => `${Math.round(b.x)},${Math.round(b.y)}`));
+
+    // While it is open: the Snoopy image is the same, and the x badge shows.
+    expect({ src: await image.getAttribute('src'), box: await image.boundingBox() }).toEqual(imageAtRest);
+    await expect(panel.getByTestId('snoopy-menu-badge')).toHaveCSS('opacity', '1');
+
+    // Escape closes the menu only, and the focus goes back to Snoopy.
+    await page.keyboard.press('Escape');
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    await expect(snoopy).toBeFocused();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    await expect(panel.getByTestId('snoopy-menu-badge')).toHaveCSS('opacity', '0');
+
+    // An outside tap closes it.
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    await page.mouse.click(size.width / 2, 220);
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+
+    // A tap on Snoopy closes it.
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+
+    // Android back closes the menu and leaves Now Playing open (CloseWatcher: Chromium only).
+    if (testInfo.project.name === 'pixel') {
+      await snoopy.click();
+      await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+      await page.evaluate(() => {
+        const open = (window as unknown as { __cwLog: Array<{ destroyed: boolean; instance: { close: () => void } }> }).__cwLog
+          .filter((entry) => !entry.destroyed);
+        open[open.length - 1].instance.close();
+      });
+      await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+      await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    }
+
+    // Each item opens the Queue at full height, on its tab.
+    const queue = page.getByRole('dialog', { name: /Queue/i });
+    const openFromMenu = async (item: 'Queue' | 'Recent', tab: RegExp) => {
+      await snoopy.click();
+      await panel.getByRole('menuitem', { name: item, exact: true }).click();
+      await expect(queue).toBeVisible({ timeout: 10_000 });
+      await expect(queue.getByTestId('queue-tabs').locator('button[aria-pressed="true"]')).toHaveText(tab);
+      await expect
+        .poll(
+          async () => {
+            const a = await queue.boundingBox();
+            await page.waitForTimeout(120);
+            const b = await queue.boundingBox();
+            return a && b ? Math.abs(a.y - b.y) : 99;
+          },
+          { timeout: 5_000 }
+        )
+        .toBeLessThan(0.5);
+      const box = await queue.boundingBox();
+      expect(box!.y, `${item}: the Queue opens at full height`).toBeLessThanOrEqual(64);
+      await page.keyboard.press('Escape');
+      await expect(queue).toBeHidden({ timeout: 5_000 });
+      await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+      await expect(snoopy).toHaveAttribute('aria-expanded', 'false');
+    };
+    await openFromMenu('Recent', /^Recently Played/);
+    await openFromMenu('Queue', /^Up Next/);
+
+    // Reduced motion: the items appear in their place; they do not move.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reducedClosed = await restingBoxes();
+    await snoopy.click();
+    await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
+    const reducedFirst = await itemBoxes();
+    const reducedOpen = await restingBoxes();
+    expect(reducedFirst, 'reduced motion: the items are in place at once').toEqual(reducedClosed);
+    expect(reducedOpen, 'reduced motion: the items stay in place').toEqual(reducedClosed);
+    await expect(panel.getByRole('menuitem')).toHaveCount(2);
+  });
+
+  test('PR-11 iPhone case: no Volume control, the Queue pill keeps its place @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    await openNowPlaying(page);
+    const queuePill = () => panelOf(page).getByTestId('np-top-bar').getByRole('button', { name: 'Open Queue' });
+    const volume = () => panelOf(page).getByTestId('np-top-bar').getByRole('button', { name: 'Volume', exact: true });
+    await expect(volume()).toBeVisible();
+    const withVolume = await queuePill().boundingBox();
+
+    await page.addInitScript(ignoreVolumeChanges);
+    await loadMobile(page);
+    await openNowPlaying(page);
+    await expect(volume()).toHaveCount(0);
+    const withoutVolume = await queuePill().boundingBox();
+    expect(withVolume && withoutVolume, 'the Queue pill is on the screen in both cases').toBeTruthy();
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(withVolume![key] - withoutVolume![key]), `the Queue pill keeps its ${key}`).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  test('PR-30 lyric line on Now Playing @phone-review', async ({ page }) => {
+    test.setTimeout(240_000);
+    await loadMobile(page);
+    await openNowPlaying(page);
+    const panel = panelOf(page);
+    const line = panel.getByTestId('np-lyric-line');
+    const squeeze = (text: string | null) => (text ?? '').replace(/\s+/g, '');
+
+    // The lines of the mock route, in time order.
+    const lyrics: { synced: Array<{ timeMs: number; text: string }> } = await page.evaluate(async () =>
+      (await fetch('/api/lyrics?probe=pr30')).json()
+    );
+    const lines = lyrics.synced;
+    expect(lines.length, 'the mock route gives synced lines').toBeGreaterThanOrEqual(4);
+
+    // The line that plays now: one line, 16px, weight 600, in the text color of the title.
+    await expect(line).toHaveAttribute('data-lyric-index', '0', { timeout: 10_000 });
+    await expect(line).toHaveText(lines[0].text);
+    const style = await line.locator('[data-lyric-text]').first().evaluate((el) => {
+      const s = getComputedStyle(el);
+      const title = el.closest('.mw-now-playing-panel')?.querySelector('h3');
+      return {
+        fontSize: s.fontSize,
+        fontWeight: s.fontWeight,
+        whiteSpace: s.whiteSpace,
+        textOverflow: s.textOverflow,
+        sameColorAsTitle: !!title && s.color === getComputedStyle(title).color,
+        height: Math.round(el.getBoundingClientRect().height),
+      };
+    });
+    expect(style).toEqual({
+      fontSize: '16px',
+      fontWeight: '600',
+      whiteSpace: 'nowrap',
+      textOverflow: 'ellipsis',
+      sameColorAsTitle: true,
+      height: 24,
+    });
+    const before = await layoutBoxes(page);
+
+    // It changes as the song plays, and the new line moves nothing.
+    await seekTo(page, lines[1].timeMs - 3_000);
+    await expect(line).toHaveAttribute('data-lyric-index', '1', { timeout: 12_000 });
+    await expect(line).toHaveText(lines[1].text);
+    expect(await layoutBoxes(page), 'a new line causes no layout shift').toEqual(before);
+
+    // A tap opens Lyrics, and Lyrics marks the same line (one line more or less while it changes).
+    await line.click();
+    const activeLine = page.locator('.lyric-line-active').first();
+    await expect(activeLine).toBeVisible({ timeout: 10_000 });
+    const near = [lines[0], lines[1], lines[2]].map((l) => squeeze(l.text));
+    expect(near, 'Lyrics marks the line of the sheet').toContain(squeeze(await activeLine.textContent()));
+    await page.keyboard.press('Escape');
+    await expect(activeLine).toBeHidden({ timeout: 5_000 });
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    await waitForSheetStill(page);
+
+    // While Now Playing is closed, the line does not update.
+    await seekTo(page, lines[1].timeMs + 3_000);
+    await expect(line).toHaveAttribute('data-lyric-index', '1');
+    await panel.getByRole('button', { name: 'Minimize Now Playing' }).click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 10_000 });
+    await page.waitForTimeout(lines[2].timeMs - lines[1].timeMs - 3_000 + 2_500);
+    await expect(line, 'closed: the line of the last open stays').toHaveAttribute('data-lyric-index', '1');
+    await openNowPlaying(page);
+    await expect(line).toHaveAttribute('data-lyric-index', '2', { timeout: 5_000 });
+
+    // Reduced motion: the text changes with no animation (one text element at all times).
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seekTo(page, lines[3].timeMs - 2_500);
+    await expect(line).toHaveAttribute('data-lyric-index', '2');
+    await line.evaluate((el) => {
+      const probe = { most: el.querySelectorAll('[data-lyric-text]').length, animations: 0 };
+      (window as unknown as { __lyricProbe: typeof probe }).__lyricProbe = probe;
+      new MutationObserver(() => {
+        probe.most = Math.max(probe.most, el.querySelectorAll('[data-lyric-text]').length);
+        probe.animations = Math.max(probe.animations, el.getAnimations({ subtree: true }).length);
+      }).observe(el, { childList: true, subtree: true, characterData: true });
+    });
+    await expect(line).toHaveAttribute('data-lyric-index', '3', { timeout: 12_000 });
+    await expect(line).toHaveText(lines[3].text);
+    expect(
+      await page.evaluate(() => (window as unknown as { __lyricProbe: { most: number; animations: number } }).__lyricProbe),
+      'reduced motion: one text element and no animation'
+    ).toEqual({ most: 1, animations: 0 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Without synced lyrics the slot is empty, and nothing else moves.
+    await page.route('**/api/lyrics*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...lyrics, synced: null, plain: 'la la la' }),
+      })
+    );
+    await page.reload();
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(450);
+    await waitForStill(page);
+    await openNowPlaying(page);
+    await expect(line).toHaveText('');
+    expect(await line.evaluate((el) => el.tagName), 'the empty slot is not a button').toBe('DIV');
+    expect(await layoutBoxes(page), 'no lyrics: the same layout as with a line').toEqual(before);
+  });
+});
