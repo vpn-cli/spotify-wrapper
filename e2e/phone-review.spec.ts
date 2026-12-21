@@ -3668,7 +3668,11 @@ test.describe('Round 3 Checks', () => {
     const pressAndLeave = async (card: Locator) => {
       const box = await card.boundingBox();
       expect(box, 'the card is on the screen').toBeTruthy();
-      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      // The press starts on the title. A press on the cover image starts a native image drag, and
+      // Chromium then keeps :hover and :active on the card until the next mouse move (measured).
+      const title = await card.locator('.mw-card-title').boundingBox();
+      expect(title, 'the card title is on the screen').toBeTruthy();
+      await page.mouse.move(title!.x + title!.width / 2, title!.y + title!.height / 2);
       await page.mouse.down();
       // Let go outside the card: the button has the focus, and no click follows.
       await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height + 160, { steps: 4 });
