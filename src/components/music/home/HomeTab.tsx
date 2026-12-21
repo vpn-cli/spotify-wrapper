@@ -139,10 +139,11 @@ export const HomeTab = React.memo(function HomeTab({
             </button>
           }
         />
-        {/* The row clips, because it scrolls. The padding leaves room for the lift (top) and for the
-            hover shadow of the first and the last sticker (sides). The negative margins keep the cards in place.
-            The scroll padding does the same for a card that keyboard focus scrolls into view (PR-42). */}
-        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar -mt-1 pt-1 pb-2 lg:pb-4 -mx-3.5 px-3.5 scroll-px-3.5 sm:scroll-px-6">
+        {/* The row clips, because it scrolls. It runs to the edges of the page column: the negative margins
+            match the column padding (14px, 24px from sm), and the same padding keeps the cards in place. The
+            padding leaves room for the lift (top) and for the hover shadow of the first and the last sticker
+            (sides). The scroll padding does the same for a card that keyboard focus scrolls into view (PR-42). */}
+        <div ref={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar -mt-1 pt-1 pb-2 lg:pb-4 -mx-3.5 px-3.5 scroll-px-3.5 sm:-mx-6 sm:px-6 sm:scroll-px-6">
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
