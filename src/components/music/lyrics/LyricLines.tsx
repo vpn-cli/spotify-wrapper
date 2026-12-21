@@ -20,47 +20,15 @@ export function LyricLines({
   onLineClick,
 }: LyricLinesProps) {
   return (
-    <div className="flex flex-col gap-[3vh] sm:gap-[4vh] text-center w-full py-8">
+    <div className="flex flex-col gap-4 w-full py-8">
       {lines.map((line, i) => {
         const prevLine = lines[i - 1];
         const isLongGap = i > 0 && prevLine && line.timeMs - prevLine.timeMs > 8000;
         const isActive = i === activeLyricIndex;
         const distance = activeLyricIndex === -1 ? 0 : Math.abs(i - activeLyricIndex);
-        const isNearby = distance <= 6;
-
-        let opacity = 0.25;
-        let blurPx = 3;
-        let scale = 1;
-
-        if (isActive) {
-          opacity = 1;
-          blurPx = 0;
-          scale = isReducedMotion ? 1 : 1.06;
-        } else if (activeLyricIndex === -1) {
-          opacity = 0.5;
-          blurPx = 0;
-          scale = 1;
-        } else if (distance === 1) {
-          opacity = 0.5;
-          blurPx = 1;
-          scale = 1;
-        } else if (distance === 2) {
-          opacity = 0.35;
-          blurPx = 2;
-          scale = 1;
-        } else if (isNearby) {
-          opacity = 0.25;
-          blurPx = 3;
-          scale = 1;
-        } else {
-          opacity = isManualBrowsing ? 0.25 : 0;
-          blurPx = 0;
-          scale = 1;
-        }
-
-        if (isManualBrowsing) {
-          blurPx = 0;
-        }
+        // Every line is visible, so the lines that move with a transition must cover the screen.
+        const isNearby = distance <= 12;
+        const scale = isActive && !isReducedMotion ? 1.06 : 1;
 
         let delayMs = 0;
         if (!isReducedMotion && !isManualBrowsing && activeLyricIndex !== -1 && isNearby) {
@@ -76,12 +44,12 @@ export function LyricLines({
           <React.Fragment key={i}>
             {isLongGap && (
               <div
-                className="flex justify-center items-center gap-3 py-6 select-none"
+                className="flex justify-start items-center gap-3 py-6 select-none w-full max-w-[640px] mx-auto"
                 style={{
                   transform: 'translateY(var(--lyrics-y, 0px))',
                   transitionProperty: isNearby ? 'transform' : 'none',
                   transitionDuration: isNearby ? `${durationMs}ms` : '0ms',
-                  transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  transitionTimingFunction: 'var(--ease-soft)',
                   transitionDelay: isNearby ? `${delayMs}ms` : '0ms',
                 }}
               >
@@ -119,21 +87,17 @@ export function LyricLines({
                 lyricsLinesRef.current[i] = el;
               }}
               onClick={() => onLineClick(line.timeMs)}
-              className={`relative w-full max-w-[640px] mx-auto font-pixel font-bold text-center leading-relaxed origin-center cursor-pointer select-none hover:opacity-100 transition-opacity ${
-                isActive ? 'lyric-line-active' : ''
+              className={`relative w-full max-w-[640px] mx-auto pr-[6%] font-pixel font-bold text-left leading-tight origin-left cursor-pointer select-none ${
+                isActive ? 'lyric-line-active' : 'text-[var(--color-text-muted)]'
               }`}
               style={{
                 fontSize: 'clamp(1.5rem, 2.2vw, 2.25rem)',
                 transform: `translateY(var(--lyrics-y, 0px)) ${scale !== 1 ? `scale(${scale})` : ''}`,
-                opacity,
-                filter: isNearby && blurPx > 0 ? `blur(${blurPx}px)` : 'none',
-                transitionProperty: isNearby ? 'transform, opacity, filter' : 'none',
-                transitionDuration: isNearby ? `${durationMs}ms, ${durationMs}ms, 250ms` : '0ms',
-                transitionTimingFunction: isNearby
-                  ? 'cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), ease'
-                  : undefined,
-                transitionDelay: isNearby ? `${delayMs}ms, ${delayMs}ms, 0ms` : undefined,
-                willChange: isNearby ? 'transform, opacity' : undefined,
+                transitionProperty: isNearby ? 'transform' : 'none',
+                transitionDuration: isNearby ? `${durationMs}ms` : '0ms',
+                transitionTimingFunction: isNearby ? 'var(--ease-soft)' : undefined,
+                transitionDelay: isNearby ? `${delayMs}ms` : undefined,
+                willChange: isNearby ? 'transform' : undefined,
               }}
             >
               {line.words && line.words.length > 0 ? (

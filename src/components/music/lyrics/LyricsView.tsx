@@ -387,12 +387,6 @@ export const LyricsView = React.memo(
           }`}
           style={{
             position: 'relative',
-            maskImage: isSynced
-              ? 'linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)'
-              : 'none',
-            WebkitMaskImage: isSynced
-              ? 'linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)'
-              : 'none',
             animationPlayState: isPaused ? 'paused' : 'running',
             ['--lyrics-play-state' as string]: isPaused ? 'paused' : 'running',
           } as React.CSSProperties}
