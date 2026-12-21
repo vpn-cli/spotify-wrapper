@@ -132,33 +132,14 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
               );
             })}
           </div>
+          {/* End of the list: a resting sticker and the count. */}
           {isMobile && playlistSearch.trim() === "" && (
-            <>
-              {/* An empty slot on the page: the next action stays clear when the list is short. */}
-              <button
-                type="button"
-                onClick={onCreatePlaylist}
-                className="mw-btn mt-1.5 w-full h-[var(--mobile-row-height)] flex items-center gap-2.5 text-left rounded-[var(--radius-thumb)] focus-visible:outline-2 focus-visible:outline-[var(--color-dark)] focus-visible:outline-offset-2"
-              >
-                <span
-                  aria-hidden="true"
-                  className="w-[58px] h-[58px] shrink-0 rounded-[var(--radius-thumb)] border-2 border-dashed border-[var(--color-muted)] flex items-center justify-center text-[var(--color-text-muted)] -rotate-3"
-                >
-                  <PlusIcon size={20} />
-                </span>
-                <span className="flex flex-col min-w-0">
-                  <span className="font-pixel text-[length:var(--text-mobile-base)] font-semibold text-[var(--color-dark)] leading-snug">New playlist</span>
-                  <span className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] mt-0.5 leading-tight">Create a new mix</span>
-                </span>
-              </button>
-              {/* End of the list: a resting sticker and the count. */}
-              <div className="flex flex-col items-center gap-1.5 pt-7 pb-3">
-                <StickerIcon name="r5c3" size={84} />
-                <p className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)]">
-                  {formatCount(playlists.length, "playlist")}
-                </p>
-              </div>
-            </>
+            <div className="flex flex-col items-center gap-1.5 pt-7 pb-3">
+              <StickerIcon name="r5c3" size={84} />
+              <p className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)]">
+                {formatCount(playlists.length, "playlist")}
+              </p>
+            </div>
           )}
           </>
         );
