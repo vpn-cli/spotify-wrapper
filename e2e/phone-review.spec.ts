@@ -3205,8 +3205,8 @@ test.describe('Live-test fixes Phone Review Checks', () => {
           stacked: !!t && !!n && n.top >= t.bottom - 0.5,
           titleText: (title?.textContent ?? '').trim(),
           noteSmaller: !!title && !!note && parseFloat(getComputedStyle(note).fontSize) < parseFloat(getComputedStyle(title).fontSize),
-          // Round 3 (23 Dec 2026): the tab shows the count in a chip ("Up Next 20"); its name keeps the brackets.
-          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => tab.getAttribute('aria-label') ?? ''),
+          // Round 3 (23 Dec 2026): the tab shows the count in a chip, and its name is what it shows ("Up Next 20").
+          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => (tab.textContent ?? '').replace(/\s+/g, ' ').trim()),
           tabChips: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] [data-testid="count-pop"]')).map((chip) => (chip.textContent ?? '').trim()),
           heading: (dialog.querySelector('h1, h2')?.textContent ?? '').trim(),
         };
@@ -3217,13 +3217,13 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     expect(upNextHeader.noteSmaller, 'the note is smaller than the title').toBe(true);
     expect(upNextHeader.titleText, 'no count in the section title').not.toMatch(/\d/);
     expect(upNextHeader.heading, 'the header is "Queue" with no count pill').toBe('Queue');
-    expect(upNextHeader.tabs).toEqual(['Up Next (20)', 'Recently Played (20)']);
+    expect(upNextHeader.tabs).toEqual(['Up Next 20', 'Recently Played 20']);
     expect(upNextHeader.tabChips, 'each count shows in its tab chip').toEqual(['20', '20']);
 
     // Remove keeps today's behavior: the song leaves Up Next.
     await rows.first().getByRole('button', { name: 'Remove from queue', exact: true }).click();
     await expect(rows).toHaveCount(19);
-    await expect(queue.getByRole('button', { name: 'Up Next (19)', exact: true })).toBeVisible();
+    await expect(queue.getByRole('button', { name: 'Up Next 19', exact: true })).toBeVisible();
     await expect(queue.getByTestId('queue-tabs').getByTestId('count-pop').first()).toHaveText('19');
 
     // Recently Played: Add to queue and Add to playlist, with the time in line 2.

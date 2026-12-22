@@ -144,7 +144,7 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     // Live-test fixes (20 Dec 2026): the phone header is "Queue", and the count shows only in its tab.
     const queueDialog = page.getByRole('dialog', { name: /Queue/i });
     await expect(queueDialog).toBeVisible();
-    await expect(queueDialog.getByRole('button', { name: 'Up Next (4)', exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(queueDialog.getByRole('button', { name: 'Up Next 4', exact: true })).toBeVisible({ timeout: 10_000 });
     await waitForImages(page);
     await page.waitForTimeout(450);
 
