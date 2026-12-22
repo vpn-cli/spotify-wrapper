@@ -9,10 +9,12 @@ import {
   CHECK_PALETTES,
   applyCheckPalette,
   assertNoHorizontalOverflow,
+  bestDrawnContrast,
   assertNoNestedScroll,
   assertNoOverlap,
   assertZeroSeriousCriticalAxe,
   clearCheckPalette,
+  contrastShot,
   findSmallTargets,
   rectsOverlap,
   waitForHydration,
@@ -567,6 +569,8 @@ async function stopBrowsingLyrics(page: Page) {
  * yellow, blue-gray and dark palettes. Its color at its real alpha (color alpha x every opacity up to
  * <html>) is mixed over each pixel drawn behind it. A blur or a mask would change the drawn text, so
  * none may apply. Lines that show in part count, with the box cut to the Lyrics edges.
+ * And as drawn: every inactive word fully on the screen has a pixel at 3:1 or more against the same
+ * pixel with the text gone, so anything drawn over the text (an overlay, a fade) counts too.
  */
 async function expectInactiveLinesReadable(page: Page, state: string) {
   for (const [n, palette] of CHECK_PALETTES.entries()) {
@@ -577,6 +581,7 @@ async function expectInactiveLinesReadable(page: Page, state: string) {
       const c = container.getBoundingClientRect();
       const lines = Array.from(container.firstElementChild!.children).filter((el) => !!el.querySelector(':scope > .lyric-word'));
       const parts: Array<ContrastPart & { effects: string[] }> = [];
+      const words: Array<{ label: string; box: { x: number; y: number; width: number; height: number } }> = [];
       lines.forEach((line, index) => {
         if (line.classList.contains('lyric-line-active')) return;
         const r = line.getBoundingClientRect();
@@ -603,16 +608,25 @@ async function expectInactiveLinesReadable(page: Page, state: string) {
           opacity,
           effects,
         });
+        line.querySelectorAll(':scope > .lyric-word').forEach((el) => {
+          const w = el.getBoundingClientRect();
+          if (w.width < 1 || w.top < c.top - 0.5 || w.bottom > c.bottom + 0.5) return;
+          words.push({ label: `line ${index} "${el.textContent}"`, box: { x: w.left, y: w.top, width: w.width, height: w.height } });
+        });
         line.setAttribute('data-pr4-measured', '');
       });
-      // The measured text goes transparent by one style rule, so the app's own styles stay as they are.
+      return { clip: { x: c.left, y: c.top, width: c.width, height: c.height }, parts, words };
+    });
+    const drawn = await contrastShot(page, shown.clip);
+    // The measured text goes transparent by one style rule, so the app's own styles stay as they are.
+    await page.evaluate(() => {
       const style = document.createElement('style');
       style.id = 'pr4-transparent-text';
       style.textContent =
         '[data-pr4-measured], [data-pr4-measured] .lyric-word { color: transparent !important; -webkit-text-fill-color: transparent !important; }';
       document.head.append(style);
-      return { clip: { x: c.left, y: c.top, width: c.width, height: c.height }, parts };
     });
+    const background = await contrastShot(page, shown.clip);
     expect(shown.parts.length, `${state}, ${palette.name}: at least 4 inactive lines on the screen`).toBeGreaterThanOrEqual(4);
     if (n === 0) {
       expect
@@ -622,7 +636,8 @@ async function expectInactiveLinesReadable(page: Page, state: string) {
         )
         .toEqual([]);
     }
-    const worst = await worstContrastOnRenderedBackground(page, shown.clip, shown.parts);
+    const worst = await worstContrastOnRenderedBackground(page, background, shown.parts);
+    const best = await bestDrawnContrast(page, drawn, background, shown.words);
     await page.evaluate(() => {
       document.getElementById('pr4-transparent-text')?.remove();
       document.querySelectorAll('[data-pr4-measured]').forEach((el) => el.removeAttribute('data-pr4-measured'));
@@ -636,6 +651,13 @@ async function expectInactiveLinesReadable(page: Page, state: string) {
             return `${w.label}: ${round2(w.worst)} (${part.color}, opacity ${round2(part.opacity)})`;
           }),
         `${state}, ${palette.name}: every inactive line has at least 3:1`
+      )
+      .toEqual([]);
+    expect(shown.words.length, `${state}, ${palette.name}: at least 8 inactive words fully on the screen`).toBeGreaterThanOrEqual(8);
+    expect
+      .soft(
+        best.filter((b) => !(b.best >= 3)).map((b) => `${b.label}: ${round2(b.best)}`),
+        `${state}, ${palette.name}: every inactive word is drawn at 3:1 or more (whatever is drawn over it counts)`
       )
       .toEqual([]);
   }

@@ -260,18 +260,14 @@ export interface ContrastPart {
   opacity: number;
 }
 
-/**
- * WCAG contrast of text against the real rendered background. The caller first makes the text of
- * every part transparent, so one screenshot of `clip` holds only what is drawn behind the text, film
- * grain included. For each pixel of a part's box, the text color at its effective alpha (color alpha
- * x opacity) is mixed over that pixel, and the ratio of the mix against the pixel counts. Returns the
- * worst ratio of each part (NaN when the box is not inside `clip` or the color can't be parsed).
- */
-export async function worstContrastOnRenderedBackground(
-  page: Page,
-  clip: Rect,
-  parts: ContrastPart[]
-): Promise<Array<{ label: string; worst: number }>> {
+/** A screenshot in CSS pixels of a clip, cut to the viewport, for the contrast helpers below. */
+export interface ContrastShot {
+  b64: string;
+  /** The page position of the top-left pixel. */
+  origin: { x: number; y: number };
+}
+
+export async function contrastShot(page: Page, clip: Rect): Promise<ContrastShot> {
   const view = page.viewportSize();
   const x = Math.max(0, Math.floor(clip.x));
   const y = Math.max(0, Math.floor(clip.y));
@@ -282,6 +278,21 @@ export async function worstContrastOnRenderedBackground(
     animations: 'disabled',
     scale: 'css',
   });
+  return { b64: png.toString('base64'), origin: { x, y } };
+}
+
+/**
+ * WCAG contrast of text against the real rendered background. `background` is a contrastShot taken
+ * with the text of every part transparent, so it holds only what is drawn behind the text, film grain
+ * included. For each pixel of a part's box, the text color at its effective alpha (color alpha x
+ * opacity) is mixed over that pixel, and the ratio of the mix against the pixel counts. Returns the
+ * worst ratio of each part (NaN when the box is not inside the shot or the color can't be parsed).
+ */
+export async function worstContrastOnRenderedBackground(
+  page: Page,
+  background: ContrastShot,
+  parts: ContrastPart[]
+): Promise<Array<{ label: string; worst: number }>> {
   return page.evaluate(
     async ({ b64, origin, parts: measured }) => {
       const probe = document.createElement('canvas');
@@ -337,6 +348,61 @@ export async function worstContrastOnRenderedBackground(
         return { label: part.label, worst };
       });
     },
-    { b64: png.toString('base64'), origin: { x, y }, parts }
+    { ...background, parts }
+  );
+}
+
+/**
+ * Contrast of text as it is drawn. `drawn` and `background` are contrastShots of the same clip: the
+ * text shown, then the text transparent. For each box, the best ratio of a pixel in `drawn` against the
+ * same pixel in `background`, which is where a glyph covers the pixel fully. So anything drawn over
+ * the text counts (an overlay, a fade). A box whose text draws nothing gives 1; a box outside the
+ * shots gives NaN.
+ */
+export async function bestDrawnContrast(
+  page: Page,
+  drawn: ContrastShot,
+  background: ContrastShot,
+  boxes: Array<{ label: string; box: Rect }>
+): Promise<Array<{ label: string; best: number }>> {
+  return page.evaluate(
+    async ({ drawnB64, backgroundB64, origin, boxes: measured }) => {
+      const pixels = async (b64: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(bitmap, 0, 0);
+        return { width: bitmap.width, height: bitmap.height, data: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data };
+      };
+      const text = await pixels(drawnB64);
+      const back = await pixels(backgroundB64);
+      const lum = (px: Uint8ClampedArray, i: number) => {
+        const f = (v: number) => {
+          const s = v / 255;
+          return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * f(px[i]) + 0.7152 * f(px[i + 1]) + 0.0722 * f(px[i + 2]);
+      };
+      const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
+      return measured.map(({ label, box }) => {
+        const x0 = clamp(Math.floor(box.x - origin.x), text.width);
+        const x1 = clamp(Math.ceil(box.x + box.width - origin.x), text.width);
+        const y0 = clamp(Math.floor(box.y - origin.y), text.height);
+        const y1 = clamp(Math.ceil(box.y + box.height - origin.y), text.height);
+        let best = x1 > x0 && y1 > y0 ? 1 : NaN;
+        for (let row = y0; row < y1; row++) {
+          for (let col = x0; col < x1; col++) {
+            const i = (row * text.width + col) * 4;
+            const l1 = lum(text.data, i);
+            const l2 = lum(back.data, i);
+            best = Math.max(best, (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05));
+          }
+        }
+        return { label, best };
+      });
+    },
+    { drawnB64: drawn.b64, backgroundB64: background.b64, origin: drawn.origin, boxes }
   );
 }
