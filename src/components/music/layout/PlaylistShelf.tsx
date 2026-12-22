@@ -35,6 +35,11 @@ export interface PlaylistShelfProps {
    and .mw-card keeps the press. No transition utility on them (it would replace the .mw-card list). */
 const STICKER_CARD_CLASS = "mw-card mw-sticker-card bg-transparent border-0 overflow-visible text-left shrink-0";
 
+/* In the sheet, every line height is a whole pixel (22, 18, 15). The More sheet sits on the bottom edge, so
+   a shelf of 206.5px put the four PR-keep tiles above it on a half pixel and blurred their edges. */
+const SHEET_TITLE_LEADING = "leading-[22px]";
+const SHEET_NAME_LEADING = "leading-[18px]";
+
 /**
  * "Your playlists" as a shelf of sticker covers, then Logout as a small ink pill
  * (round 3, More option B, Vipin 23 Dec 2026). The four More tiles above stay as they are.
@@ -49,8 +54,8 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
       <section aria-labelledby={titleId} className={isSheet ? "flex flex-col gap-2" : "flex flex-col flex-1 min-h-0 gap-2"}>
         <h3
           id={titleId}
-          className={`font-pixel font-bold text-[var(--color-dark)] leading-tight ${
-            isSheet ? "pl-1 text-[length:var(--text-mobile-lg)]" : "px-4 pt-1 text-body"
+          className={`font-pixel font-bold text-[var(--color-dark)] ${
+            isSheet ? `pl-1 text-[length:var(--text-mobile-lg)] ${SHEET_TITLE_LEADING}` : "px-4 pt-1 text-body leading-tight"
           }`}
         >
           Your playlists
@@ -77,8 +82,8 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
               </CushionCover>
             </div>
             <div
-              className={`pt-2 px-0.5 font-pixel font-semibold text-[var(--color-dark)] leading-tight ${
-                isSheet ? "text-[length:var(--text-mobile-sm)]" : "text-caption font-bold"
+              className={`pt-2 px-0.5 font-pixel font-semibold text-[var(--color-dark)] ${
+                isSheet ? `text-[length:var(--text-mobile-sm)] ${SHEET_NAME_LEADING}` : "text-caption font-bold leading-tight"
               }`}
             >
               {isSheet ? "New playlist" : "New"}
@@ -101,8 +106,8 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
               </div>
               <div className="pt-2 px-0.5">
                 <div
-                  className={`font-pixel font-semibold text-[var(--color-dark)] leading-tight ${
-                    isSheet ? "line-clamp-2 text-[length:var(--text-mobile-sm)]" : "truncate text-caption font-bold"
+                  className={`font-pixel font-semibold text-[var(--color-dark)] ${
+                    isSheet ? `line-clamp-2 text-[length:var(--text-mobile-sm)] ${SHEET_NAME_LEADING}` : "truncate text-caption font-bold leading-tight"
                   }`}
                 >
                   {p.name}
