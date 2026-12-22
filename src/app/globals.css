@@ -1247,6 +1247,17 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
     0 0 0 1px var(--color-muted),
     0 4px 0 0 var(--deck-lip, color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark)));
 }
+/* Playlists tab (round 4): a paper text field, with the same ring and lip as the strip.
+   Keyboard focus draws a 2px ink ring in place of the album ring. */
+.mw-paper-field {
+  background: #ffffff;
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 2px 0 0 var(--color-muted);
+}
+.mw-paper-field:focus,
+.mw-paper-field:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-dark), 0 2px 0 0 var(--color-muted);
+}
 /* A short strip of washi tape that holds the strip to the page. */
 .mw-deck-tape {
   width: 40px;
