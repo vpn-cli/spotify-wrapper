@@ -24,6 +24,8 @@ const MOCK_LYRICS = {
  * and lines 9-24 come 3 s apart again (the last at 250 s, inside the 261 s mock song). So a seek to
  * line 8 keeps it active for 180 s while the song plays, nothing moves while the check measures,
  * and the end of the list holds lines up to 16 away from the active line.
+ * Line 10 is one drawn-out word, wider than a line at every checked width (550px at 24px): it must
+ * wrap inside its line, not run past the right edge.
  */
 const PR4_LYRIC_TEXTS = [
   'One short line',
@@ -36,7 +38,7 @@ const PR4_LYRIC_TEXTS = [
   'Eight is short too',
   'Nine is the line that stays: it is long enough to fill two rows',
   'Ten comes after the long rest',
-  'Eleven',
+  `Eleve${'n'.repeat(35)}`,
   'Twelve has an extraordinary number of syllables in it',
   'Thirteen',
   'Fourteen is a middle sized line',

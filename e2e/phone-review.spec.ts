@@ -409,6 +409,8 @@ interface LyricRow {
 
 interface LyricsRead {
   container: { left: number; right: number; top: number; bottom: number };
+  /** The list of rows. It clips sideways at its own edges, 24px inside the Lyrics box. */
+  list: { left: number; right: number };
   rows: LyricRow[];
 }
 
@@ -416,6 +418,7 @@ function readLyricRows(page: Page): Promise<LyricsRead> {
   return page.evaluate(() => {
     const container = document.querySelector('.lyrics-container')!;
     const c = container.getBoundingClientRect();
+    const l = container.firstElementChild!.getBoundingClientRect();
     let lineIndex = 0;
     const rows = Array.from(container.firstElementChild!.children).map((el) => {
       const r = el.getBoundingClientRect();
@@ -454,7 +457,11 @@ function readLyricRows(page: Page): Promise<LyricsRead> {
         transitionDuration: s.transitionDuration,
       };
     });
-    return { container: { left: c.left, right: c.right, top: c.top, bottom: c.bottom }, rows };
+    return {
+      container: { left: c.left, right: c.right, top: c.top, bottom: c.bottom },
+      list: { left: l.left, right: l.right },
+      rows,
+    };
   });
 }
 
@@ -706,7 +713,7 @@ async function expectForcedSpacingFits(page: Page, label: string) {
     content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
   });
   await anchorLyrics(page, PR4_ANCHOR_LINE);
-  const { container, rows } = await readLyricRows(page);
+  const { list, rows } = await readLyricRows(page);
   const lines = rows.filter((r) => r.isLine);
   expect(
     lines
@@ -725,14 +732,14 @@ async function expectForcedSpacingFits(page: Page, label: string) {
       `${label}, 1.4.12: no two lines overlap`
     )
     .toEqual([]);
+  // The list clips at its own edges, so a word drawn past them is cut. The words are read as drawn
+  // (the scale of the active line counts); the line's own overflow is in layout px.
   expect
     .soft(
       lines
-        .filter(
-          (r) => r.wordsLeft < container.left - 0.5 || r.wordsRight > container.right + 0.5 || r.overflowX > 1 || r.overflowY > 1
-        )
+        .filter((r) => r.wordsLeft < list.left - 0.5 || r.wordsRight > list.right + 0.5 || r.overflowX > 1 || r.overflowY > 1)
         .map((r) => `${rowName(r)}: words ${round2(r.wordsLeft)}-${round2(r.wordsRight)}, overflow ${r.overflowX}x${r.overflowY}`),
-      `${label}, 1.4.12: no line is clipped (Lyrics spans ${round2(container.left)}-${round2(container.right)})`
+      `${label}, 1.4.12: no line is clipped (the list spans ${round2(list.left)}-${round2(list.right)})`
     )
     .toEqual([]);
   await forced.evaluate((el) => (el as Element).remove());
