@@ -177,7 +177,9 @@ Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs
 - A transparent border, which turns Album Muted with a `--row-hover` fill on hover.
 - The row actions are always visible on touch.
 
-**Bottom nav and More drawer:** five tabs (Home, Playlists, Mix, Memories, More). More opens a bottom sheet with four tiles (Vibes, Library, Frequencies, Recent Plays) and Your Playlists.
+**Bottom nav and More drawer:** five tabs (Home, Playlists, Mix, Memories, More). More opens a bottom sheet with four tiles (Vibes, Library, Frequencies, Recent Plays), then "Your playlists" as a sticker shelf: a row of 104px sticker covers that scrolls sideways, "New playlist" first. Logout is a small ink pill with a door icon under it. The desktop sidebar shows the same playlists as a grid of three stickers, with the same Logout pill.
+
+**Queue:** the tabs are pills on a soft track, each with its count in a round chip. Up Next starts with a paper card for the song that plays: a sticker cover, a still record that peeks out of the sleeve, and "Now playing" on washi tape. The songs of each tab sit in one paper panel with thin lines between rows. Desktop has the same tabs, card and panels.
 
 **Signature: the vinyl (`VinylRecord`, `SoundWaves`):**
 - The record spins (10 s a turn) only while a song plays, the sheet is open and the page is visible.

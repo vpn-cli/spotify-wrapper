@@ -32,8 +32,8 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │   ├── PlayerSidebar (hidden lg:flex, --sidebar-width: 256px / 296px at xl)
 │   │   ├── Brand card (StickerIcon "kawaiiCard" + SIDEBAR_CARD_TITLE/SUBTITLE)
 │   │   ├── 7 Nav buttons (/icons/nav/{id}.png): home, playlists, mix, vibes, library, memories, frequencies
-│   │   ├── "Your Playlists" scrollable MediaRow list + "+" create button
-│   │   └── Logout button
+│   │   ├── PlaylistShelf (place="sidebar"): "Your playlists" grid of 3 sticker covers, "New" first, scrolls
+│   │   └── Logout pill (LogoutIcon)
 │   ├── Main Content Column (.mw-content-column, flex-1 min-w-0 overflow-y-auto)
 │   │   └── Tab transition wrapper (.mw-view-enter, keyed by activeTab + selected IDs)
 │   │       ├── home → HomeTab (HeroSlideshow / CurrentlyPlayingHero, Continue Listening, Recently Played)
@@ -62,9 +62,9 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │       └── "Back to now" floating pill (when manually scrolled)
 ├── MobileMiniPlayer (lg:hidden, sticky bar above bottom nav: 3px top progress hairline, art, title/artist, Like, Play/Pause; tap opens NowPlayingPanel sheet)
 ├── MobileBottomNav (lg:hidden, 5-tab bar: Home, Playlists, Mix, Memories, More)
-│   └── More Drawer Sheet (fixed inset-0 z-50 bottom sheet: Vibes, Library, Frequencies, Recent Plays, Your Playlists + New Playlist, Logout)
+│   └── More Drawer Sheet (fixed inset-0 z-50 bottom sheet: Vibes, Library, Frequencies, Recent Plays, then PlaylistShelf (place="sheet"): "Your playlists" sticker row that scrolls sideways, "New playlist" first, and the Logout pill)
 └── Modals
-    ├── QueueModal (bottom-sheet on < sm, centered modal on >= sm; Up Next / Recently Played, drag & arrow reorder)
+    ├── QueueModal (bottom-sheet on < sm, centered modal on >= sm; Up Next / Recently Played pill tabs with count chips, QueueNowCard (sticker cover, still record, washi tape), rows in one .mw-panel-rows panel, drag & arrow reorder)
     ├── MemoryEditorModal (bottom-sheet on < sm; note, category, dateLabel)
     ├── AddToPlaylistModal / CreatePlaylistModal / RemovePlaylistModal
     └── AddLyricsModal (inside LyricsView)
