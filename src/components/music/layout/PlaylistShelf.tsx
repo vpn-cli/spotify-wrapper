@@ -31,9 +31,13 @@ export interface PlaylistShelfProps {
   place: "sheet" | "sidebar";
 }
 
-/* The sticker cards use the Home card hover (.mw-sticker-card): the cover lifts, the box is not drawn,
-   and .mw-card keeps the press. No transition utility on them (it would replace the .mw-card list). */
-const STICKER_CARD_CLASS = "mw-card mw-sticker-card bg-transparent border-0 overflow-visible text-left shrink-0";
+/* The sticker cards use the Home card hover: the cover lifts, the box is not drawn, and .mw-card keeps
+   the press. In the More sheet that is .mw-sticker-card (PR-3 checks it). The desktop sidebar has the
+   same rules under .mw-shelf-card (globals.css): the Home checks PR-41 and PR-42 take the first
+   .mw-sticker-card on the page, and the sidebar comes before Home.
+   No transition utility on them (it would replace the .mw-card list). */
+const stickerCardClass = (isSheet: boolean) =>
+  `mw-card ${isSheet ? "mw-sticker-card" : "mw-shelf-card"} bg-transparent border-0 overflow-visible text-left shrink-0`;
 
 /* In the sheet, every line height is a whole pixel (22, 18, 15). The More sheet sits on the bottom edge, so
    a shelf of 206.5px put the four PR-keep tiles above it on a half pixel and blurred their edges. */
@@ -71,7 +75,7 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
             type="button"
             onClick={onCreate}
             aria-label="New playlist"
-            className={`${STICKER_CARD_CLASS} ${isSheet ? "snap-start" : ""}`}
+            className={`${stickerCardClass(isSheet)} ${isSheet ? "snap-start" : ""}`}
             style={cardStyle}
           >
             <div className="mw-sticker-card-cover relative aspect-square w-full">
@@ -83,7 +87,7 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
             </div>
             <div
               className={`pt-2 px-0.5 font-pixel font-semibold text-[var(--color-dark)] ${
-                isSheet ? `text-[length:var(--text-mobile-sm)] ${SHEET_NAME_LEADING}` : "text-caption font-bold leading-tight"
+                isSheet ? `text-[length:var(--text-mobile-sm)] ${SHEET_NAME_LEADING}` : "text-caption leading-tight"
               }`}
             >
               {isSheet ? "New playlist" : "New"}
@@ -96,7 +100,7 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
               type="button"
               data-testid={isSheet ? "more-playlist-tile" : undefined}
               onClick={() => onOpen(p.id)}
-              className={`${STICKER_CARD_CLASS} ${isSheet ? "snap-start" : ""}`}
+              className={`${stickerCardClass(isSheet)} ${isSheet ? "snap-start" : ""}`}
               style={cardStyle}
             >
               <div className="mw-sticker-card-cover relative aspect-square w-full">
@@ -107,7 +111,7 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
               <div className="pt-2 px-0.5">
                 <div
                   className={`font-pixel font-semibold text-[var(--color-dark)] ${
-                    isSheet ? `line-clamp-2 text-[length:var(--text-mobile-sm)] ${SHEET_NAME_LEADING}` : "truncate text-caption font-bold leading-tight"
+                    isSheet ? `line-clamp-2 text-[length:var(--text-mobile-sm)] ${SHEET_NAME_LEADING}` : "truncate text-caption leading-tight"
                   }`}
                 >
                   {p.name}
