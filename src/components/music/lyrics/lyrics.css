@@ -76,6 +76,11 @@
   line-height: inherit;
   /* A word wider than its line wraps inside it. The list clips at its edge, so it would be cut. */
   overflow-wrap: anywhere;
+  /* The word-wipe paints only inside the word box (background-clip: text). Marks above tall letters
+     (Ẫ, Devanagari, Thai) stand above a 1.25 line box, so the box gets room on top. The negative
+     margin keeps the layout as it is. Not below: that would make the line overflow its own box. */
+  padding-top: 0.25em;
+  margin-top: -0.25em;
 }
 
 .lyric-line-active .lyric-word {
