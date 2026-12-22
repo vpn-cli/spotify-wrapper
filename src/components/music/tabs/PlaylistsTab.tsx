@@ -43,8 +43,8 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Round 4: the header with its tape stays. The count is a small pill in the header, the filter is a
-          paper pill, "New playlist" is the first sticker row, and the moon Snoopy closes the list. */}
+      {/* Round 4: the header with its tape stays, with the count under the title. The filter is a paper
+          pill, "New" is a cushion sticker pill beside it (PR-9), and the moon Snoopy closes the list. */}
       <SectionHeader
         title="Your playlists"
         tape
@@ -69,6 +69,8 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
             onChange={(e) => setPlaylistSearch(e.target.value)}
             placeholder="Filter playlists..."
             aria-label="Filter playlists"
+            autoComplete="off"
+            spellCheck={false}
             className="mw-paper-field w-full min-h-[44px] rounded-full pl-11 pr-4 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] focus:outline-none"
           />
         </div>
@@ -144,7 +146,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
             <div className="flex flex-col items-center gap-2 pt-6 pb-3">
               <StickerIcon name="r5c3" size={84} />
               <p className="mw-tape font-pixel text-[length:var(--text-mobile-sm)] lg:text-caption font-semibold text-[var(--color-dark)]">
-                That&apos;s all your playlists
+                That’s all your playlists
               </p>
             </div>
           )}

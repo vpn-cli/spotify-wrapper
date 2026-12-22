@@ -280,8 +280,8 @@ export const HomeTab = React.memo(function HomeTab({
                       ) : (
                         <MusicNoteIcon size={18} className="text-[var(--color-text-muted)]" />
                       )}
-                      <span aria-hidden="true" className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity flex items-center justify-center">
-                        <PlayIcon size={16} className="text-white ml-0.5" />
+                      <span aria-hidden="true" className="absolute inset-0 bg-[var(--color-dark)]/45 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity motion-reduce:transition-none flex items-center justify-center">
+                        <PlayIcon size={16} className="text-[var(--color-surface)] ml-0.5" />
                       </span>
                     </span>
                     <span className="flex-1 min-w-0">

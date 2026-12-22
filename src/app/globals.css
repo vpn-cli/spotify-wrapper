@@ -317,6 +317,12 @@ html.custom-cursor-active * {
   transition-duration: 0.08s;
 }
 
+/* A disabled pill doesn't lift or press. */
+.kitty-interactive-btn:disabled,
+.kitty-pill-bounce:disabled {
+  transform: none;
+}
+
 .kitty-music-control:active {
   transform: scale(0.92);
   transition-duration: 0.08s;
@@ -1247,6 +1253,16 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
     0 0 0 1px var(--color-muted),
     0 4px 0 0 var(--deck-lip, color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark)));
 }
+/* This shadow wins over Tailwind's focus ring (a box-shadow in the utilities layer), so keyboard focus
+   draws an ink outline instead. */
+.mw-deck-play:focus-visible {
+  outline: 2px solid var(--color-dark);
+  outline-offset: 2px;
+}
+/* The free tier keeps the Spotify green, with a darker green lip. */
+.mw-deck-play-free {
+  --deck-lip: color-mix(in srgb, #1DB954 55%, var(--color-dark));
+}
 /* Playlists tab (round 4): a paper text field, with the same ring and lip as the strip.
    Keyboard focus draws a 2px ink ring in place of the album ring. */
 .mw-paper-field {
@@ -1257,6 +1273,8 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
 .mw-paper-field:focus,
 .mw-paper-field:focus-visible {
   box-shadow: 0 0 0 2px var(--color-dark), 0 2px 0 0 var(--color-muted);
+  /* Invisible here; forced colors (Windows High Contrast) remove the shadow and draw this outline. */
+  outline: 2px solid transparent;
 }
 /* Create and Edit Playlist (round 4): the description field is ruled paper. One line every 1.5rem, under
    each line of text (the field has 10px of top padding). The lines scroll with the text. */
@@ -1281,7 +1299,8 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
   margin: 0;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--color-muted) 55%, #ffffff);
-  box-shadow: inset 0 0 0 1px var(--color-muted);
+  /* Off: the track edge and the knob edge are in the muted text color, so both reach 3:1 (WCAG 1.4.11). */
+  box-shadow: inset 0 0 0 2px var(--color-text-muted);
   cursor: pointer;
 }
 .mw-switch::before {
@@ -1293,12 +1312,20 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
   height: 20px;
   border-radius: 9999px;
   background: #ffffff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  box-shadow: 0 0 0 1px var(--color-text-muted);
   transition: transform var(--motion-base) var(--ease-out);
 }
 .mw-switch:checked {
   background: var(--color-vibrant);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-vibrant) 70%, var(--color-dark));
+}
+.mw-switch:checked::before {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-dark) 25%, transparent);
+}
+@media (forced-colors: active) {
+  .mw-switch { border: 1px solid CanvasText; }
+  .mw-switch::before { background: CanvasText; }
+  .mw-switch:checked { background: Highlight; }
 }
 .mw-switch:checked::before {
   transform: translateX(18px);

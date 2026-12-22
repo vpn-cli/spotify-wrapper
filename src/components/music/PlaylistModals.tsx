@@ -247,7 +247,9 @@ export function CreatePlaylistForm({
 
   // Round 4: a sticker monogram of the name beside the field. Decoration only (aria-hidden): an edited
   // playlist shows its own cover; a new one shows the first letter, or a note until a name is typed.
-  const monogram = name.trim().charAt(0).toLocaleUpperCase();
+  // By code point, so an emoji at the start stays whole (charAt(0) would split it in two).
+  const firstCodePoint = name.trim().codePointAt(0);
+  const monogram = firstCodePoint === undefined ? '' : String.fromCodePoint(firstCodePoint).toLocaleUpperCase();
   const editCoverImages = playlistToEdit?.images?.length ? playlistToEdit.images : null;
 
   return (
@@ -258,7 +260,7 @@ export function CreatePlaylistForm({
             {editCoverImages ? (
               <PlaylistCover images={editCoverImages} playlistId={playlistToEdit?.id} size={68} className="w-full h-full" />
             ) : monogram ? (
-              <span className="font-pixel text-[34px] leading-none font-bold text-[var(--color-vibrant)]">{monogram}</span>
+              <span className="font-pixel text-heading leading-none font-bold text-[var(--color-vibrant)]">{monogram}</span>
             ) : (
               <MusicNoteIcon size={26} className="text-[var(--color-text-muted)]" />
             )}
@@ -274,8 +276,10 @@ export function CreatePlaylistForm({
             </label>
             <input
               id="playlist-name"
+              name="playlist-name"
               ref={nameInputRef}
               type="text"
+              autoComplete="off"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={100}
@@ -287,6 +291,7 @@ export function CreatePlaylistForm({
           <label htmlFor="isPublic" className="flex items-center gap-2.5 cursor-pointer min-h-[44px] select-none">
             <input
               type="checkbox"
+              role="switch"
               id="isPublic"
               checked={isPublic}
               onChange={(e) => setIsPublic(e.target.checked)}
@@ -306,11 +311,14 @@ export function CreatePlaylistForm({
             Description
           </label>
           <span id="playlist-description-count" className="font-pixel text-caption text-[var(--color-text-muted)] tabular-nums">
-            {description.length}/300
+            <span aria-hidden="true">{description.length}/300</span>
+            <span className="sr-only">{description.length} of 300 characters</span>
           </span>
         </div>
         <textarea
           id="playlist-description"
+          name="playlist-description"
+          autoComplete="off"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           maxLength={300}

@@ -84,7 +84,7 @@ export const PlaybackControls = memo(function PlaybackControls({
         data-cursor="music"
         className={`kitty-music-control mw-deck-play ${!isPaused && !isFree && !isLoading && !isPanelInactive ? 'kitty-play-pulse' : ''} w-16 h-16 min-w-[64px] min-h-[64px] lg:w-14 lg:h-14 lg:min-w-[56px] lg:min-h-[56px] rounded-full flex items-center justify-center text-[var(--on-vibrant)] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
           isFree
-            ? 'bg-[#1DB954] [--deck-lip:#15803d]'
+            ? 'bg-[#1DB954] mw-deck-play-free'
             : 'bg-[var(--color-vibrant)]'
         }`}
         disabled={isLoading || (!isReady && !token && accountTier === 'premium')}
