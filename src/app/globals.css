@@ -1233,6 +1233,32 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
   background-size: calc(100% - 32px) 1px;
 }
 
+/* Now Playing controls (round 4): a die-cut paper strip, like the cushion stickers. A white paper face,
+   a 1px ring in the album tint and a thicker lower lip. The lip is a fixed shadow: nothing animates here. */
+.mw-deck {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+/* Play: a cushion sticker in the album color, with a white paper edge and a darker lower lip.
+   The free tier sets --deck-lip to its own green. The pulse (.kitty-play-pulse) is unchanged (rule 4). */
+.mw-deck-play {
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 1px var(--color-muted),
+    0 4px 0 0 var(--deck-lip, color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark)));
+}
+/* A short strip of washi tape that holds the strip to the page. */
+.mw-deck-tape {
+  width: 40px;
+  height: 14px;
+  rotate: -9deg;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.5) 0 4px, transparent 4px 8px),
+    color-mix(in srgb, var(--color-vibrant) 48%, #ffffff);
+  opacity: 0.9;
+}
+
 /* Film grain over the whole screen. Locked values (Vipin): z-index 9999, no pointer events, a 200px tile,
    an SVG feTurbulence data URI, multiply at 0.06 on light surfaces. The dark values (screen at 0.09) have
    no use yet, because the app has no dark surface. Every width has it. */

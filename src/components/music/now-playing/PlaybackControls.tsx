@@ -33,7 +33,9 @@ export const PlaybackControls = memo(function PlaybackControls({
   const isFree = accountTier === 'free';
 
   return (
-    <div data-testid="np-main-controls" className="flex items-center justify-between w-full mt-3 px-3 py-1.5 rounded-full bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/40 shadow-xs">
+    <div data-testid="np-main-controls" className="mw-deck relative flex items-center justify-between w-full mt-3 px-3 py-1.5 rounded-full">
+      {/* The strip is a sticker taped to the page (round 4). Decoration only. */}
+      <span aria-hidden="true" className="mw-deck-tape absolute -top-2 left-6 rounded-[2px]" />
       {/* Shuffle Button: 44px on phones, 40px on desktop */}
       <button
         onClick={toggleShuffle}
@@ -80,10 +82,10 @@ export const PlaybackControls = memo(function PlaybackControls({
           void togglePlay();
         }}
         data-cursor="music"
-        className={`kitty-music-control ${!isPaused && !isFree && !isLoading && !isPanelInactive ? 'kitty-play-pulse' : ''} w-16 h-16 min-w-[64px] min-h-[64px] lg:w-14 lg:h-14 lg:min-w-[56px] lg:min-h-[56px] rounded-full flex items-center justify-center text-[var(--on-vibrant)] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
+        className={`kitty-music-control mw-deck-play ${!isPaused && !isFree && !isLoading && !isPanelInactive ? 'kitty-play-pulse' : ''} w-16 h-16 min-w-[64px] min-h-[64px] lg:w-14 lg:h-14 lg:min-w-[56px] lg:min-h-[56px] rounded-full flex items-center justify-center text-[var(--on-vibrant)] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100 ${
           isFree
-            ? 'bg-[#1DB954] ring-4 ring-[#1DB954]/25 shadow-[0_4px_14px_rgba(29,185,84,0.4)]'
-            : 'bg-[var(--color-vibrant)] ring-4 ring-[var(--color-vibrant)]/25 shadow-[0_4px_14px_var(--color-vibrant)]'
+            ? 'bg-[#1DB954] [--deck-lip:#15803d]'
+            : 'bg-[var(--color-vibrant)]'
         }`}
         disabled={isLoading || (!isReady && !token && accountTier === 'premium')}
         aria-label={
