@@ -181,6 +181,14 @@ Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs
 
 **Queue:** the tabs are pills on a soft track, each with its count in a round chip. Up Next starts with a paper card for the song that plays: a sticker cover, a still record that peeks out of the sleeve, and "Now playing" on washi tape. The songs of each tab sit in one paper panel with thin lines between rows. Desktop has the same tabs, card and panels.
 
+**Now Playing controls (round 4):** the five controls sit on a die-cut paper strip (`.mw-deck`): a white face, a 1px album ring and a thicker lower lip, held by a short washi tape. Play is a cushion sticker in Album Vibrant (`.mw-deck-play`): a white paper edge and a darker lip. It keeps its size (64 px on phones, 56 px on desktop) and the `kitty-play-pulse`. The docked desktop panel has the same strip.
+
+**Playlists tab (round 4):** the header with its tape stays, and the count sits under the title. The filter is a white paper pill with a magnifier (`.mw-paper-field`). "New" is a cushion sticker pill, the same shape and height as the header search (PR-9). The list ends with the moon Snoopy and a washi tape note.
+
+**Create and Edit Playlist (round 4):** a tilted sticker beside the name shows its first letter (Edit shows the playlist cover). The name is large; Public is a pill switch (`.mw-switch`, a real checkbox); the description is ruled paper (`.mw-ruled`) with a count to 300. Cancel and Save are pills; Save is a cushion sticker.
+
+**Desktop Home, Recently Played (round 4):** one paper panel with thin lines (`.mw-panel-rows`), as in the Queue. Each row has a small tilted sticker cover (`.mw-mini-sticker`), the title and artist, when it played (from `xl`) and its length. Phones keep their song rows.
+
 **Signature: the vinyl (`VinylRecord`, `SoundWaves`):**
 - The record spins (10 s a turn) only while a song plays, the sheet is open and the page is visible.
 - It flips to Side B in 500 ms and slides into its sleeve on a track change.

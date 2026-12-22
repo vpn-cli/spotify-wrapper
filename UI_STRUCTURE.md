@@ -36,8 +36,8 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │   │   └── Logout pill (LogoutIcon)
 │   ├── Main Content Column (.mw-content-column, flex-1 min-w-0 overflow-y-auto)
 │   │   └── Tab transition wrapper (.mw-view-enter, keyed by activeTab + selected IDs)
-│   │       ├── home → HomeTab (HeroSlideshow / CurrentlyPlayingHero, Continue Listening, Recently Played)
-│   │       ├── playlists → PlaylistsTab OR PlaylistDetail (PlaylistHeader + PlaylistTrackList)
+│   │       ├── home → HomeTab (HeroSlideshow / CurrentlyPlayingHero, Continue Listening, Recently Played: song rows on phones, one .mw-panel-rows paper panel on desktop)
+│   │       ├── playlists → PlaylistsTab (tape header with the count under it, paper filter + sticker "New" pill, sticker rows, moon Snoopy with a tape note) OR PlaylistDetail (PlaylistHeader + PlaylistTrackList)
 │   │       ├── recent → RecentTab
 │   │       ├── library → LibraryTab
 │   │       ├── mix → MixSection (Daily Birthday Mix, Top Tracks, Top Artists, SegmentedControl)
@@ -54,7 +54,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │   │       ├── Artwork stage: SoundWaves (14 EQ bars) + VinylRecord (3D flip + sleeve slide + Snoopy orbit)
 │   │       ├── Track meta: title, artists, LikeButton, TrackActionsMenu
 │   │       ├── ProgressBar (GPU scaleX fill + Snoopy scooter thumb)
-│   │       ├── PlaybackControls (Shuffle, Prev, Play/Pause, Next, Repeat)
+│   │       ├── PlaybackControls (Shuffle, Prev, Play/Pause, Next, Repeat) on a taped paper strip (.mw-deck); Play is a cushion sticker (.mw-deck-play)
 │   │       └── QueuePanel (.mw-queue-panel-container, Up Next / Recent tabs + drag/arrow reorder)
 │   └── LyricsView (overlay: fixed inset-0 z-50 on < lg; covers center content on >= lg)
 │       ├── Header: SyncOffsetControl (edit mode), EDIT MODE toggle, Close button
@@ -66,7 +66,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 └── Modals
     ├── QueueModal (bottom-sheet on < sm, centered modal on >= sm; Up Next / Recently Played pill tabs with count chips, QueueNowCard (sticker cover, still record, washi tape), rows in one .mw-panel-rows panel, drag & arrow reorder)
     ├── MemoryEditorModal (bottom-sheet on < sm; note, category, dateLabel)
-    ├── AddToPlaylistModal / CreatePlaylistModal / RemovePlaylistModal
+    ├── AddToPlaylistModal / CreatePlaylistModal / RemovePlaylistModal (CreatePlaylistForm, shared by Create, Edit and Add to playlist → New: sticker monogram, pill switch, ruled description with a 300 count)
     └── AddLyricsModal (inside LyricsView)
 ```
 
