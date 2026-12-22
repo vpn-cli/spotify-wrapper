@@ -884,50 +884,87 @@ test.describe('Phase 8a Phone Review Checks', () => {
     }
   });
 
+  // v33 (round 3, 23 Dec 2026): the playlists are a sticker shelf. Before v33 each playlist was a tile
+  // in the style of the four top tiles; Vipin approved the shelf ("ok i like this") and the new PR-3 row.
   test('PR-3 More drawer playlists @phone-review', async ({ page }) => {
     await loadMobile(page);
 
     await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'More', exact: true }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await expect(drawer.getByRole('heading', { name: 'Your playlists' })).toBeVisible();
 
-    const vibesTile = drawer.getByRole('button', { name: /Vibes/i }).first();
-    await expect(vibesTile).toBeVisible();
+    const playlistCards = drawer.locator('[data-testid="more-playlist-tile"]');
+    await expect(playlistCards.first()).toBeVisible({ timeout: 5_000 });
+    const newCard = drawer.getByRole('button', { name: /New playlist/i });
+    await expect(newCard).toBeVisible();
 
-    const playlistTiles = drawer.locator('[data-testid="more-playlist-tile"]');
-    await expect(playlistTiles.first()).toBeVisible({ timeout: 5_000 });
-
-    const getTileStyle = (loc: typeof vibesTile) =>
-      loc.evaluate((el) => {
-        const s = window.getComputedStyle(el);
-        const norm = (c: string) => {
-          const ctx = document.createElement('canvas').getContext('2d')!;
-          ctx.fillStyle = c;
-          return ctx.fillStyle;
+    await expect(async () => {
+      const facts = await drawer.evaluate((dialog) => {
+        const cards = Array.from(dialog.querySelectorAll<HTMLElement>('[data-testid="more-playlist-tile"]'));
+        const shelf = cards[0]?.parentElement;
+        const items = shelf ? Array.from(shelf.children) as HTMLElement[] : [];
+        const card = (el: HTMLElement) => {
+          const s = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return {
+            label: el.getAttribute('aria-label') ?? (el.textContent ?? '').trim(),
+            sticker: el.classList.contains('mw-card') && el.classList.contains('mw-sticker-card'),
+            stickerCover: !!el.querySelector('[data-sticker-shadow]'),
+            background: s.backgroundColor,
+            borderWidth: s.borderTopWidth,
+            width: r.width,
+            height: r.height,
+            text: (el.textContent ?? '').trim(),
+          };
         };
+        const logout = Array.from(dialog.querySelectorAll('button')).find((b) => (b.textContent ?? '').trim() === 'Logout');
+        const title = Array.from(dialog.querySelectorAll('h3')).find((h) => (h.textContent ?? '').trim() === 'Your playlists');
+        const lr = logout?.getBoundingClientRect();
         return {
-          borderRadius: s.borderRadius,
-          borderWidth: s.borderTopWidth,
-          borderColor: norm(s.borderTopColor),
-          backgroundColor: norm(s.backgroundColor),
-          paddingTop: s.paddingTop,
-          paddingLeft: s.paddingLeft,
+          shelfOverflowX: shelf ? getComputedStyle(shelf).overflowX : '',
+          itemTops: items.map((el) => Math.round(el.getBoundingClientRect().top)),
+          items: items.map(card),
+          playlistCount: cards.length,
+          pageFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+          dialogFits: (dialog as HTMLElement).scrollWidth <= (dialog as HTMLElement).clientWidth,
+          logout: logout && lr
+            ? {
+                height: lr.height,
+                round: parseFloat(getComputedStyle(logout).borderTopLeftRadius) >= lr.height / 2 - 0.5,
+                color: getComputedStyle(logout).color,
+                belowShelf: !!shelf && lr.top >= shelf.getBoundingClientRect().bottom - 0.5,
+              }
+            : null,
+          titleColor: title ? getComputedStyle(title).color : '',
         };
       });
 
-    const playlistCount = await playlistTiles.count();
-    expect(playlistCount).toBeGreaterThan(0);
+      // One row that scrolls sideways; the page and the drawer don't.
+      expect(facts.shelfOverflowX, 'the shelf scrolls sideways').toBe('auto');
+      expect(new Set(facts.itemTops).size, 'all cards in one row').toBe(1);
+      expect(facts.pageFits, 'the page does not scroll sideways').toBe(true);
+      expect(facts.dialogFits, 'the drawer does not scroll sideways').toBe(true);
 
-    await expect(async () => {
-      const refStyle = await getTileStyle(vibesTile);
-      for (let i = 0; i < playlistCount; i++) {
-        const tileStyle = await getTileStyle(playlistTiles.nth(i));
-        expect(tileStyle).toEqual(refStyle);
+      // "New playlist" first, then every playlist.
+      expect(facts.items.length).toBe(facts.playlistCount + 1);
+      expect(facts.items[0].label).toMatch(/New playlist/i);
+      for (const [i, item] of facts.items.entries()) {
+        expect(item.sticker, `card ${i}: the Home sticker card`).toBe(true);
+        expect(item.stickerCover, `card ${i}: a sticker cover`).toBe(true);
+        expect(item.background, `card ${i}: no card box`).toBe('rgba(0, 0, 0, 0)');
+        expect(item.borderWidth, `card ${i}: no border`).toBe('0px');
+        expect(item.width, `card ${i}: at least 104px wide`).toBeGreaterThanOrEqual(103.5);
+        expect(item.height, `card ${i}: at least 44px to tap`).toBeGreaterThanOrEqual(44);
+        if (i > 0) expect(item.text, `card ${i}: name and song count`).toMatch(/\S.*\d+ songs?$/);
       }
-      const newPlaylistTile = drawer.getByRole('button', { name: /New Playlist/i }).first();
-      await expect(newPlaylistTile).toBeVisible();
-      const newStyle = await getTileStyle(newPlaylistTile);
-      expect(newStyle).toEqual(refStyle);
+
+      // Logout: a round pill under the row, in the ink color of the title.
+      expect(facts.logout, 'Logout').not.toBeNull();
+      expect(facts.logout!.height).toBeGreaterThanOrEqual(44);
+      expect(facts.logout!.round, 'Logout is a pill').toBe(true);
+      expect(facts.logout!.belowShelf, 'Logout is under the row').toBe(true);
+      expect(facts.logout!.color, 'Logout text is ink, not pink').toBe(facts.titleColor);
     }).toPass({ timeout: 3000 });
   });
 
@@ -3168,7 +3205,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
           stacked: !!t && !!n && n.top >= t.bottom - 0.5,
           titleText: (title?.textContent ?? '').trim(),
           noteSmaller: !!title && !!note && parseFloat(getComputedStyle(note).fontSize) < parseFloat(getComputedStyle(title).fontSize),
-          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => (tab.textContent ?? '').trim()),
+          // Round 3 (23 Dec 2026): the tab shows the count in a chip ("Up Next 20"); its name keeps the brackets.
+          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => tab.getAttribute('aria-label') ?? ''),
+          tabChips: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] [data-testid="count-pop"]')).map((chip) => (chip.textContent ?? '').trim()),
           heading: (dialog.querySelector('h1, h2')?.textContent ?? '').trim(),
         };
       });
@@ -3179,11 +3218,13 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     expect(upNextHeader.titleText, 'no count in the section title').not.toMatch(/\d/);
     expect(upNextHeader.heading, 'the header is "Queue" with no count pill').toBe('Queue');
     expect(upNextHeader.tabs).toEqual(['Up Next (20)', 'Recently Played (20)']);
+    expect(upNextHeader.tabChips, 'each count shows in its tab chip').toEqual(['20', '20']);
 
     // Remove keeps today's behavior: the song leaves Up Next.
     await rows.first().getByRole('button', { name: 'Remove from queue', exact: true }).click();
     await expect(rows).toHaveCount(19);
-    await expect(queue.getByRole('button', { name: /^Up Next/ })).toHaveText('Up Next (19)');
+    await expect(queue.getByRole('button', { name: 'Up Next (19)', exact: true })).toBeVisible();
+    await expect(queue.getByTestId('queue-tabs').getByTestId('count-pop').first()).toHaveText('19');
 
     // Recently Played: Add to queue and Add to playlist, with the time in line 2.
     await queue.getByRole('button', { name: /^Recently Played/ }).click();
