@@ -1314,6 +1314,17 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
 @media (prefers-reduced-motion: reduce) {
   .mw-switch::before { transition: none; }
 }
+/* Desktop Home, Recently Played (round 4): a small cover drawn as a sticker (white paper edge, thicker
+   lower edge, an album ring). Neighbours lean opposite ways, as on the Playlists tab. */
+.mw-mini-sticker {
+  border: 3px solid #ffffff;
+  border-bottom-width: 5px;
+  box-shadow: 0 0 0 1px var(--color-muted);
+  rotate: -3deg;
+}
+.mw-panel-rows > :nth-child(even) .mw-mini-sticker {
+  rotate: 2.5deg;
+}
 /* A short strip of washi tape that holds the strip to the page. */
 .mw-deck-tape {
   width: 40px;
