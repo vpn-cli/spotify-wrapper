@@ -74,6 +74,8 @@
   display: inline-block;
   vertical-align: baseline;
   line-height: inherit;
+  /* A word wider than its line wraps inside it. The list clips at its edge, so it would be cut. */
+  overflow-wrap: anywhere;
 }
 
 .lyric-line-active .lyric-word {
