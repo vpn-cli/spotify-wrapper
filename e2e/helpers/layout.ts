@@ -406,3 +406,53 @@ export async function bestDrawnContrast(
     { drawnB64: drawn.b64, backgroundB64: background.b64, origin: drawn.origin, boxes }
   );
 }
+
+/**
+ * Text pixels of `reference` that `shot` leaves out. All three are contrastShots of the same clip;
+ * `empty` has the text gone. A pixel is text where it differs from `empty` by 2:1 or more, and holds
+ * nothing where it differs by less than 1.2:1, so edge pixels that only blend differently don't count.
+ * Returns the text pixels of `reference`, the missing ones, and the rows (from the top) that hold them.
+ */
+export async function missingInk(
+  page: Page,
+  shot: ContrastShot,
+  reference: ContrastShot,
+  empty: ContrastShot
+): Promise<{ reference: number; missing: number; rows: number[] }> {
+  return page.evaluate(
+    async ({ shotB64, referenceB64, emptyB64 }) => {
+      const pixels = async (b64: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(bitmap, 0, 0);
+        return { width: bitmap.width, data: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data };
+      };
+      const [drawn, wanted, none] = [await pixels(shotB64), await pixels(referenceB64), await pixels(emptyB64)];
+      const lum = (px: Uint8ClampedArray, i: number) => {
+        const f = (v: number) => {
+          const s = v / 255;
+          return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * f(px[i]) + 0.7152 * f(px[i + 1]) + 0.0722 * f(px[i + 2]);
+      };
+      const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      let reference = 0;
+      let missing = 0;
+      const rows = new Set<number>();
+      for (let i = 0; i < none.data.length; i += 4) {
+        const back = lum(none.data, i);
+        if (ratio(lum(wanted.data, i), back) < 2) continue;
+        reference++;
+        if (ratio(lum(drawn.data, i), back) < 1.2) {
+          missing++;
+          rows.add(Math.floor(i / 4 / none.width));
+        }
+      }
+      return { reference, missing, rows: [...rows].sort((a, b) => a - b) };
+    },
+    { shotB64: shot.b64, referenceB64: reference.b64, emptyB64: empty.b64 }
+  );
+}

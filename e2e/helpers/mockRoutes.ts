@@ -26,6 +26,8 @@ const MOCK_LYRICS = {
  * and the end of the list holds lines up to 16 away from the active line.
  * Line 10 is one drawn-out word, wider than a line at every checked width (550px at 24px): it must
  * wrap inside its line, not run past the right edge.
+ * Line 8 has letters with stacked marks (Ẫ Ỗ Ễ Ḯ Ṍ, drawn by the app's own Quicksand font, so the
+ * same in every browser). Their tops stand 2-4px above a 1.25 line box: the word-wipe must draw them.
  */
 const PR4_LYRIC_TEXTS = [
   'One short line',
@@ -36,7 +38,7 @@ const PR4_LYRIC_TEXTS = [
   'Six comes with quite a lot of words so that it needs two rows or three',
   'Seven',
   'Eight is short too',
-  'Nine is the line that stays: it is long enough to fill two rows',
+  'Nine stays: tall marks like Ẫ Ỗ Ễ Ḯ Ṍ, and it is long enough for two rows',
   'Ten comes after the long rest',
   `Eleve${'n'.repeat(35)}`,
   'Twelve has an extraordinary number of syllables in it',

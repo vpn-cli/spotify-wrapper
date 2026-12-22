@@ -16,6 +16,7 @@ import {
   clearCheckPalette,
   contrastShot,
   findSmallTargets,
+  missingInk,
   rectsOverlap,
   waitForHydration,
   worstContrastOnRenderedBackground,
@@ -780,6 +781,46 @@ async function expectForcedSpacingFits(page: Page, label: string) {
     .toEqual([]);
   await forced.evaluate((el) => (el as Element).remove());
   await anchorLyrics(page, PR4_ANCHOR_LINE);
+}
+
+/**
+ * 8d task 4: the active line keeps the word-wipe, and no line is clipped. The wipe paints the text
+ * only inside each word box (`background-clip: text`), and the anchor line has letters whose marks
+ * stand above a 1.25 line box (PR4_LYRICS). Sung to its end (`animations: 'disabled'`), the wiped line
+ * must draw every pixel that the same line draws as plain text in --color-dark.
+ */
+async function expectActiveLineDrawnInFull(page: Page, label: string) {
+  await page.evaluate(() => document.fonts.ready);
+  const clip = await page.evaluate(() => {
+    const line = document.querySelector('.lyric-line-active')!;
+    const c = document.querySelector('.lyrics-container')!.getBoundingClientRect();
+    const r = line.getBoundingClientRect();
+    const half = parseFloat(getComputedStyle(line).fontSize) / 2;
+    const top = Math.max(c.top, r.top - half);
+    return { x: c.left, y: top, width: c.width, height: Math.min(c.bottom, r.bottom + half) - top };
+  });
+  const wiped = await contrastShot(page, clip);
+  const plain = await page.addStyleTag({
+    content:
+      '.lyric-line-active .lyric-word { background: none !important; color: var(--color-dark) !important; -webkit-text-fill-color: var(--color-dark) !important; }',
+  });
+  const plainText = await contrastShot(page, clip);
+  await plain.evaluate((el) => (el as Element).remove());
+  const gone = await page.addStyleTag({
+    content:
+      '.lyric-line-active, .lyric-line-active .lyric-word { background: none !important; color: transparent !important; -webkit-text-fill-color: transparent !important; }',
+  });
+  const empty = await contrastShot(page, clip);
+  await gone.evaluate((el) => (el as Element).remove());
+  const ink = await missingInk(page, wiped, plainText, empty);
+  expect(ink.reference, `${label}: the active line draws text`).toBeGreaterThan(500);
+  // Edge pixels can blend differently through the wipe: a few may count, never a whole band.
+  expect
+    .soft(
+      ink.missing,
+      `${label}: the word-wipe draws every glyph of the active line (text pixels left out, of ${ink.reference}; rows ${ink.rows.join(', ')} of the shot)`
+    )
+    .toBeLessThanOrEqual(Math.ceil(ink.reference * 0.002));
 }
 
 /** 8c.4 task 5: the detail header cover is clamp(96px, min(42vw, 100svh − 620px), 160px). */
@@ -4098,6 +4139,7 @@ test.describe('Phase 8d Phone Review Checks', () => {
     expect(anchor.active, 'the anchor line is active').toBe(true);
     expect(anchor.rowStarts.length, 'the anchor line has at most 4 rows').toBeLessThanOrEqual(4);
     expectLyricsLayout(rest, '390x844', true);
+    await expectActiveLineDrawnInFull(page, '390x844');
 
     await expectInactiveLinesReadable(page, 'at rest');
 
@@ -4272,6 +4314,7 @@ test.describe('Phase 8d Desktop Checks', () => {
       await page.setViewportSize(size);
       await anchorLyrics(page, PR4_ANCHOR_LINE);
       expectLyricsLayout(await readLyricRows(page), label, false);
+      await expectActiveLineDrawnInFull(page, label);
       await expectForcedSpacingFits(page, label);
     }
   });
