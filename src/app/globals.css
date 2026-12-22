@@ -1215,6 +1215,24 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
   text-transform: uppercase;
 }
 
+/* Queue, Now Playing card: the record that peeks out of the cover's sleeve. It doesn't spin, so it costs
+   nothing while idle. Album colors, darkened for the grooves. */
+.mw-queue-record {
+  background:
+    radial-gradient(circle, var(--color-vibrant) 0 17%, color-mix(in srgb, var(--color-dark) 70%, black) 18% 21%, transparent 22%),
+    repeating-radial-gradient(circle, color-mix(in srgb, var(--color-dark) 82%, black) 0 2px, color-mix(in srgb, var(--color-dark) 92%, black) 2px 4px);
+}
+
+/* Queue lists: the songs sit in one paper panel, with a thin line between two rows, 16px in from each end.
+   A background image, not a border: the row's own border rules (.mw-row) win over divide-y, and a border
+   would bend with the row's round corners. */
+.mw-panel-rows > * + * {
+  background-image: linear-gradient(color-mix(in srgb, var(--color-muted) 80%, transparent), color-mix(in srgb, var(--color-muted) 80%, transparent));
+  background-repeat: no-repeat;
+  background-position: top center;
+  background-size: calc(100% - 32px) 1px;
+}
+
 /* Film grain over the whole screen. Locked values (Vipin): z-index 9999, no pointer events, a 200px tile,
    an SVG feTurbulence data URI, multiply at 0.06 on light surfaces. The dark values (screen at 0.09) have
    no use yet, because the app has no dark surface. Every width has it. */
