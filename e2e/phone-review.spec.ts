@@ -408,7 +408,8 @@ interface LyricRow {
 }
 
 interface LyricsRead {
-  container: { left: number; right: number; top: number; bottom: number };
+  /** `overflowX` is scrollWidth - clientWidth: how far the Lyrics box could scroll sideways. */
+  container: { left: number; right: number; top: number; bottom: number; overflowX: number; scrollLeft: number };
   /** The list of rows. It clips sideways at its own edges, 24px inside the Lyrics box. */
   list: { left: number; right: number };
   rows: LyricRow[];
@@ -458,7 +459,14 @@ function readLyricRows(page: Page): Promise<LyricsRead> {
       };
     });
     return {
-      container: { left: c.left, right: c.right, top: c.top, bottom: c.bottom },
+      container: {
+        left: c.left,
+        right: c.right,
+        top: c.top,
+        bottom: c.bottom,
+        overflowX: container.scrollWidth - container.clientWidth,
+        scrollLeft: container.scrollLeft,
+      },
       list: { left: l.left, right: l.right },
       rows,
     };
@@ -666,6 +674,12 @@ function expectLyricsLayout({ container, rows }: LyricsRead, label: string, phon
       `${label}: the text ends at least 24px before the right edge`
     )
     .toBeGreaterThanOrEqual(23.5);
+  // The scaled active line grows to the right (origin left). Its box must not make the Lyrics box
+  // scrollable sideways: a click there would scroll it and move the text off its 24px edge.
+  expect
+    .soft(container.overflowX, `${label}: the Lyrics box can't scroll sideways (scrollWidth - clientWidth)`)
+    .toBeLessThanOrEqual(1);
+  expect.soft(container.scrollLeft, `${label}: the Lyrics box is not scrolled sideways`).toBe(0);
 
   // Line height 1.3x the font size or less (`normal` fails).
   expect
