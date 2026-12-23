@@ -310,28 +310,22 @@ export const LyricsView = React.memo(
           }
         }}
         initial={
-          !isMobile
-            ? false
-            : isReducedMotion
+          isReducedMotion
             ? { opacity: 0 }
             : { opacity: 0, y: 24 }
         }
         animate={{ opacity: 1, y: 0 }}
         exit={
-          !isMobile
-            ? { opacity: 1, transition: { duration: 0 } }
-            : isReducedMotion
+          isReducedMotion
             ? { opacity: 0, transition: reducedFade }
             : { opacity: 0, y: 24, transition: exitTween }
         }
         transition={
-          !isMobile
-            ? { duration: 0 }
-            : isReducedMotion
+          isReducedMotion
             ? reducedFade
             : spring.sheet
         }
-        className="outline-none fixed lg:absolute top-0 bottom-0 z-(--z-overlay) lg:z-(--z-player-sheet) bg-[var(--color-bg)] flex flex-col pointer-events-auto lg:transition-all lg:duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]"
+        className="outline-none fixed lg:absolute top-0 bottom-0 z-(--z-overlay) lg:z-(--z-player-sheet) bg-[var(--color-bg)] flex flex-col pointer-events-auto lg:transition-[left,right] lg:duration-300 max-lg:inset-0 max-lg:w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0 lg:left-[var(--sidebar-width)] lg:right-[400px] xl:right-[420px] 2xl:right-[440px]"
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 sm:p-4 shrink-0 border-b-2 border-[var(--color-muted)] bg-[var(--color-light)]/50">
@@ -437,6 +431,12 @@ export const LyricsView = React.memo(
               isRechecking={isLyricsLoading}
             />
           )}
+          {isSynced && !isLyricsLoading && (
+            <>
+              <div aria-hidden="true" className="lyrics-edge lyrics-edge-top" />
+              <div aria-hidden="true" className="lyrics-edge lyrics-edge-bottom" />
+            </>
+          )}
         </div>
 
         {/* Back to now pill */}
@@ -451,9 +451,9 @@ export const LyricsView = React.memo(
           <button
             data-cursor="music"
             onClick={resumeToActive}
-            className="bg-[var(--color-dark)] text-[var(--on-vibrant)] font-pixel text-caption font-bold px-4 py-2 rounded-full shadow-lg hover:bg-[var(--color-vibrant)] transition-[color,background-color,border-color,scale] active:scale-95 flex items-center gap-1.5"
+            className="bg-[var(--color-dark)] text-[var(--color-bg)] hover:text-[var(--on-vibrant)] font-pixel text-caption font-bold px-4 py-2 rounded-full shadow-lg hover:bg-[var(--color-vibrant)] transition-[color,background-color,border-color,scale] active:scale-95 flex items-center gap-1.5"
           >
-            <ChevronDownIcon size={14} className="text-[var(--on-vibrant)]" /> Back to now
+            <ChevronDownIcon size={14} /> Back to now
           </button>
         </div>
 
