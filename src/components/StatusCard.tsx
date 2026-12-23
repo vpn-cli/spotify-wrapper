@@ -1,10 +1,10 @@
 import React from 'react';
 import { MomentSticker } from '@/components/music/MomentSticker';
 
-const ACTION_BASE = 'w-full font-pixel font-bold rounded-full transition-all cursor-pointer text-center';
+const ACTION_BASE = 'w-full font-pixel font-bold rounded-full cursor-pointer text-center';
 
-export const statusCardPrimaryAction = `${ACTION_BASE} mt-2 bg-[var(--color-vibrant)] text-[var(--on-vibrant)] text-title py-3 px-6 shadow-[0_8px_22px_var(--color-vibrant)] hover:scale-105 active:scale-95`;
-export const statusCardSecondaryAction = `${ACTION_BASE} bg-white/80 hover:bg-white text-[var(--color-dark)] border-2 border-[var(--color-muted)] hover:border-[var(--color-vibrant)] text-caption min-h-[44px] py-2.5 px-4`;
+export const statusCardPrimaryAction = `${ACTION_BASE} mt-2 bg-[var(--color-vibrant)] text-[var(--on-vibrant)] text-title py-3 px-6 shadow-[0_8px_22px_var(--color-vibrant)] transition-transform hover:scale-105 active:scale-95`;
+export const statusCardSecondaryAction = `${ACTION_BASE} bg-white/80 hover:bg-white text-[var(--color-dark)] border-2 border-[var(--color-muted)] hover:border-[var(--color-vibrant)] transition-colors text-caption min-h-[44px] py-2.5 px-4`;
 
 /** A whole page with one message, in the style of the login card: the not-found page and the error pages. */
 export function StatusCard({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
