@@ -219,7 +219,7 @@ export const HomeTab = React.memo(function HomeTab({
             <p className="font-pixel text-body text-[var(--color-dark)] font-bold text-[var(--color-text-muted)]">Nothing here yet! Start playing some tunes ~</p>
           </div>
         ) : isMobile ? (
-          <div className="flex flex-col">
+          <div className="mw-song-rows flex flex-col">
             {homeRecentOrLiked.map((track: any, idx: number) => {
               const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
               const dur = formatTime(track.duration_ms);

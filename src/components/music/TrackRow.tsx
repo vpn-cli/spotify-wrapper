@@ -35,7 +35,7 @@ export const TrackRow = React.memo(function TrackRow({
   className = '',
 }: TrackRowProps) {
   const isCompact = variant === 'compact';
-  const imageSize = isCompact ? 36 : 48;
+  const imageSize = 48;
   const imageUrl = pickImage(track?.album?.images, imageSize);
   const artistNames = track?.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
 

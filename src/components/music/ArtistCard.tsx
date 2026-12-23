@@ -31,7 +31,7 @@ export function ArtistCard({
 
   return (
     <div
-      className="group relative w-full flex items-center gap-3 p-2 rounded-xl mw-row text-left shrink-0 select-none"
+      className="group relative w-full flex items-center gap-3 px-0 py-1.5 lg:p-2 rounded-xl mw-row text-left shrink-0 select-none"
     >
       <button 
         ref={buttonRef}
@@ -41,14 +41,14 @@ export function ArtistCard({
           prefetchArtistDetail(queryClient, artist.id, avatarUrl);
         }}
         onClick={handleClick}
-        className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
+        className="mw-row-main flex-1 flex items-center gap-2.5 lg:gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open artist ${artist.name}`}
       >
         <MorphArtwork
           kind="artist"
           entityId={artist.id}
           morphId={morphId}
-          className={`${imgSize} rounded-full overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30`}
+          className={`mw-row-cover ${imgSize} rounded-full overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30`}
         >
           {avatarUrl ? (
             <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
@@ -60,12 +60,12 @@ export function ArtistCard({
         </MorphArtwork>
         <div className="flex-1 overflow-hidden min-w-0 flex flex-col justify-center">
           <div
-            className="font-pixel text-body font-bold text-[var(--color-dark)] truncate leading-snug"
+            className="font-pixel text-body font-semibold lg:font-bold text-[var(--color-dark)] truncate leading-snug"
             title={artist.name}
           >
             {artist.name}
           </div>
-          <div className="font-pixel text-meta font-medium text-[var(--color-text-muted)] truncate mt-0.5 leading-tight">
+          <div className="font-pixel text-meta font-normal lg:font-medium text-[var(--color-text-muted)] truncate mt-0.5 leading-tight">
             Artist
           </div>
         </div>
