@@ -2178,7 +2178,13 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     await nav.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog');
     await expect(more).toBeVisible();
-    expect(await more.locator('[data-cushion]').count(), 'More drawer tiles must not use the cushion').toBe(0);
+    // Only the four tiles: the playlist shelf under them has sticker covers with a cushion since round 3
+    // (Vipin, 23 Dec 2026: "yes, change both checks to match the approved shelf").
+    for (const name of [/Vibes Genres/i, /Library/i, /Frequencies/i, /Recent Plays/i]) {
+      const tile = more.getByRole('button', { name });
+      await expect(tile, `More drawer: one ${name} tile`).toHaveCount(1);
+      expect(await tile.locator('[data-cushion]').count(), `More drawer: the ${name} tile must not use the cushion`).toBe(0);
+    }
     await more.getByRole('button', { name: /Vibes Genres/i }).click();
     await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
     await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();

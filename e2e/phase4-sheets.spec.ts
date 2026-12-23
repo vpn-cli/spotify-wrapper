@@ -358,9 +358,9 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     expect(playlistFilterFont).toBeGreaterThanOrEqual(16);
     expect((await textFieldsUnder16()).under16).toEqual([]);
 
-    // Create playlist modal (More > + New Playlist): name and description
+    // Create playlist modal (More > New playlist, the first card of the round 3 shelf): name and description
     await nav.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('button', { name: /New Playlist/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'New playlist', exact: true }).click();
     const modal = page.getByRole('dialog').filter({ hasText: /create playlist/i });
     await expect(modal).toBeVisible();
     const inModal = await textFieldsUnder16();
