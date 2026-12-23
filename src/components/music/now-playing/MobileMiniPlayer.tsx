@@ -57,25 +57,31 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
     if (!el) return;
 
     if (!currentTrack || !duration || isFree) {
-      el.style.transition = "none";
       el.style.transform = "scaleX(0)";
       return;
     }
 
-    const sync = (disableTransition: boolean) => {
-      const target = hairlineFillRef.current;
-      if (!target) return;
-      const pos = getPositionMs();
-      const ratio = Math.max(0, Math.min(1, pos / duration));
-      target.style.transition = disableTransition ? "none" : "transform 300ms linear";
-      target.style.transform = `scaleX(${ratio})`;
+    // One step a second, about a pixel and a half. No glide: that would draw 13 more pictures each second.
+    const sync = () => {
+      const ratio = Math.max(0, Math.min(1, getPositionMs() / duration));
+      el.style.transform = `scaleX(${ratio})`;
+    };
+    let id: number | undefined;
+    const run = () => {
+      window.clearInterval(id);
+      // Nobody sees the line under Now Playing or on a hidden page. It is right again when it shows.
+      if (isChromeInert || document.hidden) return;
+      sync();
+      if (!isPaused) id = window.setInterval(sync, 1000);
     };
 
-    sync(true);
-    if (isPaused) return;
-    const id = window.setInterval(() => sync(false), 1000);
-    return () => window.clearInterval(id);
-  }, [currentTrack, duration, isPaused, isFree, getPositionMs]);
+    run();
+    document.addEventListener("visibilitychange", run);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", run);
+    };
+  }, [currentTrack, duration, isPaused, isFree, isChromeInert, getPositionMs]);
 
   const [imgError, setImgError] = useState(false);
 
