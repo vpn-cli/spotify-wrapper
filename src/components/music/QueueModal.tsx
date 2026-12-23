@@ -64,10 +64,10 @@ function queueTabClass(isSelected: boolean) {
   return `relative rounded-full flex items-center justify-center gap-1.5 font-pixel font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-dark)] duration-150 ${
     isSelected
       ? 'transition-[transform,scale,background-color,color,box-shadow] text-[var(--color-dark)]'
-      : 'transition-[transform,scale,background-color,color,box-shadow] text-[var(--color-text-muted)] hover:text-[var(--color-dark)] active:scale-95 motion-reduce:active:scale-100'
+      : 'z-[1] transition-[transform,scale,background-color,color,box-shadow] text-[var(--color-text-muted)] hover:text-[var(--color-dark)] active:scale-95 motion-reduce:active:scale-100'
   }`;
 }
-/** The white pill behind the picked tab. It glides from tab to tab. */
+/** The white pill behind the picked tab. It glides from tab to tab, under the words of the others (their z-[1]). */
 const QUEUE_TAB_PILL_CLASS = 'bg-white shadow-[0_1px_0_var(--color-muted),0_2px_8px_rgb(0_0_0/0.08)]';
 function queueCountChipClass(isSelected: boolean) {
   return `relative min-w-[22px] h-[22px] px-1.5 rounded-full leading-[22px] text-center ${
@@ -579,7 +579,7 @@ function QueueModalContent({
                       No songs match &quot;{searchFilter}&quot;
                     </div>
                   ) : (
-                    <div ref={rowsRef} className={`${QUEUE_ROW_PANEL_CLASS} relative px-1`}>
+                    <div ref={rowsRef} className={`${QUEUE_ROW_PANEL_CLASS} relative overflow-clip px-1`}>
                       {shownQueue.map(({ item, storeIndex }, idx) => (
                         <MobileListRow
                           key={queueKeys[idx]}

@@ -10,7 +10,7 @@ const lastPlaces = new WeakMap<Element, { left: number; width: number }>();
 /**
  * The pill behind the picked tab. Draw it inside the picked tab only (the tab is `relative`, its row has
  * `data-pill-track`): when another tab is picked, the pill glides over from the old one. It is part of
- * the tab, so it always fits, also after a resize.
+ * the tab, so it always fits, also after a resize. Give the other tabs `z-[1]`: their words stay above it.
  */
 export function GlidePill({ className }: { className: string }) {
   const ref = useRef<HTMLSpanElement>(null);

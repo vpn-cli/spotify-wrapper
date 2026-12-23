@@ -133,7 +133,7 @@ export const QueuePanel = memo(function QueuePanel({
             onClick={() => setRightPanelTab('queue')}
             className={`mw-tab kitty-pill-bounce relative flex-1 font-pixel text-meta min-h-[32px] py-1 rounded-full flex items-center justify-center gap-1 transition-all font-bold ${rightPanelTab === 'queue'
                 ? 'text-[var(--on-vibrant)]'
-                : 'text-[var(--color-dark)] hover:text-[var(--color-dark)]'
+                : 'z-[1] text-[var(--color-dark)] hover:text-[var(--color-dark)]'
               }`}
           >
             {rightPanelTab === 'queue' && <GlidePill className="bg-[var(--color-vibrant)] shadow-xs" />}
@@ -143,7 +143,7 @@ export const QueuePanel = memo(function QueuePanel({
             onClick={() => setRightPanelTab('recent')}
             className={`mw-tab kitty-pill-bounce relative flex-1 font-pixel text-meta min-h-[32px] py-1 rounded-full flex items-center justify-center gap-1 transition-all font-bold ${rightPanelTab === 'recent'
                 ? 'text-[var(--on-vibrant)]'
-                : 'text-[var(--color-dark)] hover:text-[var(--color-dark)]'
+                : 'z-[1] text-[var(--color-dark)] hover:text-[var(--color-dark)]'
               }`}
           >
             {rightPanelTab === 'recent' && <GlidePill className="bg-[var(--color-vibrant)] shadow-xs" />}
