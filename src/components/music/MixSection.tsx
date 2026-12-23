@@ -132,7 +132,7 @@ export function MixSection({
 
         {/* Search within Mix — always shown on mobile as a full-width pill; on desktop when expanded */}
         {(isMobile || isExpanded) && (
-          <div className="relative mt-2 mb-3 lg:mt-0">
+          <div className="relative mb-3">
             <SearchIcon
               size={18}
               aria-hidden="true"
@@ -254,7 +254,7 @@ export function MixSection({
           }
         />
         {isMobile && (
-          <div className="mt-1.5 mb-3 w-full">
+          <div className="mb-3 w-full">
             <SegmentedControl
               value={timeRange}
               onChange={(range) => setTimeRange(range as typeof timeRange)}
