@@ -155,8 +155,6 @@
 @starting-style {
   .pg-mark { opacity: 0; }
 }
-/* Album songs on a phone have no cover for the mark, so the row itself has a light tint. */
-.mw-row.pg-row-current { background-color: var(--row-hover); }
 
 /* ---------- Cards, shelves and buttons ---------- */
 

@@ -160,6 +160,7 @@ export const MobileListRow = React.memo(function MobileListRow({
           </div>
         )}
       </div>
+      {!artwork && <RowPlayMark state={playState} shapeClass="rounded-full" slotClass="w-8 h-8" />}
     </>
   );
 
@@ -168,7 +169,7 @@ export const MobileListRow = React.memo(function MobileListRow({
       ref={rowRef}
       data-testid="mobile-list-row"
       data-base-ui-swipe-ignore={onAddToQueue ? "" : undefined}
-      className={`mw-row group relative w-full h-[var(--mobile-row-height)] overflow-x-clip rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] flex items-center gap-1.5 px-0 bg-transparent !border-0 text-left shrink-0 ${!artwork && playState !== "none" ? "pg-row-current" : ""} ${className}`}
+      className={`mw-row group relative w-full h-[var(--mobile-row-height)] overflow-x-clip rounded-[var(--radius-thumb)] select-none [-webkit-touch-callout:none] flex items-center gap-1.5 px-0 bg-transparent !border-0 text-left shrink-0 ${className}`}
     >
       {onClick ? (
         <button

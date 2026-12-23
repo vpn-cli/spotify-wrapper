@@ -6,6 +6,7 @@ import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 vi.mock("@/hooks/useIsBelowBreakpoint", () => ({ useIsBelowBreakpoint: () => false }));
 
 import { MediaRow } from "../MediaRow";
+import { MobileListRow } from "../MobileListRow";
 
 const play = (uri: string | null, isPaused = false) =>
   act(() => useSpotifyPlayerStore.setState({ currentTrack: (uri ? { uri } : null) as never, isPaused }));
@@ -47,5 +48,12 @@ describe("MediaRow on a computer: the playing song", () => {
     expect(song.dataset.haptic).toBe("tap");
     expect(artist.dataset.haptic).toBeUndefined();
     expect(artist.querySelector(".pg-song-cover")).toBeNull();
+  });
+
+  it("gives a phone row without a cover its own place for the mark, but only when its song plays", () => {
+    render(<MobileListRow title="Karma Police" trackUri="spotify:track:k" hideCover onClick={vi.fn()} />);
+    expect(document.querySelector(".mw-row-eq")).toBeNull();
+    play("spotify:track:k");
+    expect(screen.getByTestId("row-playing").getAttribute("data-state")).toBe("playing");
   });
 });

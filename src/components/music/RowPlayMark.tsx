@@ -18,12 +18,13 @@ export function useRowPlayState(trackUri?: string): RowPlayState {
 /**
  * The mark of the playing song on its cover: a tint with three small bars. A row that never played draws
  * nothing. After that the mark stays in the row and fades, so it goes over from one row to the next.
+ * A row without a cover (album songs on a phone) gives the mark its own place with `slotClass`.
  */
-export function RowPlayMark({ state, shapeClass }: { state: RowPlayState; shapeClass: string }) {
+export function RowPlayMark({ state, shapeClass, slotClass }: { state: RowPlayState; shapeClass: string; slotClass?: string }) {
   const [hasPlayed, setHasPlayed] = useState(state !== "none");
   if (state !== "none" && !hasPlayed) setHasPlayed(true);
   if (!hasPlayed && state === "none") return null;
-  return (
+  const mark = (
     <span
       aria-hidden="true"
       data-testid={state === "none" ? undefined : "row-playing"}
@@ -35,4 +36,5 @@ export function RowPlayMark({ state, shapeClass }: { state: RowPlayState; shapeC
       <span className="mw-row-eq-bar" />
     </span>
   );
+  return slotClass ? <span className={`relative shrink-0 ${slotClass}`}>{mark}</span> : mark;
 }
