@@ -20,6 +20,8 @@ import {
   toQueueItem,
   extractTrack,
   executeContinuousPlayTrack,
+  recordPendingTrackId,
+  clearPendingTrackId,
   getNextRepeatMode,
 } from './playbackHelpers';
 import {
@@ -170,7 +172,19 @@ export function usePlaybackActions({
     if (PLAYBACK_DEBUG) {
       console.debug('[PLAYBACK_DEBUG] startList request:', requestBody);
     }
-    await runPlayRequest(() => mutationsRef.current.play.mutateAsync(requestBody));
+    const first = extractTrack(plan.queue[plan.index]);
+    // A tapped song shows at once, not after Spotify's answer. The old song can still report until then.
+    if (startIndex !== null && first?.name) {
+      recordPendingTrackId(first.id, first.uri);
+      useSpotifyPlayerStore.getState().setCurrentTrack(first);
+    }
+    try {
+      await runPlayRequest(() => mutationsRef.current.play.mutateAsync(requestBody));
+    } catch (e) {
+      // The player's next report then says what really plays.
+      clearPendingTrackId();
+      throw e;
+    }
     noteSentPart(inOwnOrder ? [] : plan.queue, plan.index);
 
     const store = useSpotifyPlayerStore.getState();
@@ -183,7 +197,6 @@ export function usePlaybackActions({
     // The app has put the list in order itself. Spotify's shuffle can still be on from an earlier visit.
     if (store.isShuffle !== isShuffle) store.setIsShuffle(isShuffle);
     if (getSpotifyShuffle()) void setSpotifyShuffle(false);
-    const first = extractTrack(plan.queue[plan.index]);
     if (first?.name) store.setCurrentTrack(first);
   }, []);
 

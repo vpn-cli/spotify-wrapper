@@ -245,6 +245,18 @@ describe('the queue on screen is the order that plays', () => {
     expect(upNext()).toEqual([uri(5)]);
   });
 
+  it('a tapped song shows at once, before Spotify answers', async () => {
+    const actions = start();
+    let answer = () => {};
+    const send = vi.spyOn(spotify, 'request').mockReturnValue(new Promise((resolve) => (answer = () => resolve({}))));
+    await act(async () => { void actions.current.playTrack(uri(2), undefined, tracks(6)[2], tracks(6)); });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(store().currentTrack.uri).toBe(uri(2));
+    await act(async () => answer());
+    expect(upNext()[0]).toBe(uri(3));
+    send.mockRestore();
+  });
+
   it('a list of more than 100 songs goes on after song 100', async () => {
     const actions = start();
     await act(async () => { await actions.current.playTracks(tracks(130).map((t) => t.uri), tracks(130), 0); });
