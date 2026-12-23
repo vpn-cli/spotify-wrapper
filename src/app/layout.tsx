@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import QueryProvider from "@/providers/QueryProvider";
 import { SpotifyPlayerProvider } from "@/providers/SpotifyPlayerProvider";
+import { ConnectionNotice } from "@/components/pwa/ConnectionNotice";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { SpotifyModeBadge } from "@/components/SpotifyModeBadge";
 import { CursorProvider } from "@/context/CursorContext";
@@ -40,6 +41,7 @@ export default function RootLayout({
             <CursorProvider>
               <MotionProvider>
                 <ServiceWorkerRegister />
+                <ConnectionNotice />
                 <HelloKittyCursor />
                 {children}
                 <HydrationMarker />
