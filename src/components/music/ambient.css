@@ -1,0 +1,11 @@
+/* The notes, the soft circles and the dots of MusicWorld lie behind the page. The page is solid, so once it
+   has come in nobody can see them, but they still made the phone draw 60 pictures a second, also with no
+   music. `content-visibility: hidden` stops their drawing and their animations and keeps their place.
+   Not `visibility: hidden`: with that, the page itself updates the style of each note in each frame. */
+.mw-ambient-covered { content-visibility: hidden; }
+
+/* An iPhone also gets a pause: it is not confirmed that Safari stops animations in a hidden part, and
+   Safari before 18 does not know the rule above. Other browsers that do not know it get the pause too. */
+@supports (-webkit-touch-callout: none) or (not (content-visibility: hidden)) {
+  .mw-ambient-covered :is(.animate-float, .animate-pulse) { animation-play-state: paused; }
+}

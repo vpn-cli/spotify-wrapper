@@ -11,6 +11,7 @@ import { useMusicView } from "./hooks/useMusicView";
 import { WidgetPlayer } from "./widget/WidgetPlayer";
 import { useMusicWorldMemories } from "./hooks/useMusicWorldMemories";
 import { MusicNoteIcon } from "./icons";
+import "./ambient.css";
 
 export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   useMusicWorldMemories();
@@ -18,6 +19,10 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   const prefersReducedMotion = usePrefersReducedMotion();
   const isMobile = useIsMobile();
   const [isAmbientPaused, setIsAmbientPaused] = useState(false);
+  // The notes and circles show only while the page fades in over them. After that the page covers them.
+  const [hasPageArrived, setHasPageArrived] = useState(false);
+  const isAmbientCovered = hasPageArrived || prefersReducedMotion;
+  if (isWidgetView && hasPageArrived) setHasPageArrived(false);
 
   interface FloatingNote {
     id: number;
@@ -64,7 +69,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
         aria-hidden="true"
         className={`mw-ambient absolute inset-0 pointer-events-none z-0 ${
           isAmbientPaused ? "mw-ambient-paused" : ""
-        }`}
+        } ${isAmbientCovered ? "mw-ambient-covered" : ""}`}
       >
         {/* Soft glowing orbs (radial gradients, no blur filter) */}
         <div
@@ -120,6 +125,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
         initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={prefersReducedMotion ? { duration: 0 } : spring.entrance}
+        onAnimationComplete={() => setHasPageArrived(true)}
         className="mw-world-main relative z-(--z-content) w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
