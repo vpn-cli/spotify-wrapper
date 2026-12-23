@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from 'react';
+import { haptic } from '@/lib/haptics';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
@@ -29,6 +30,11 @@ import { StickerIcon } from './StickerIcon';
 import { MomentSticker } from './MomentSticker';
 import { MobileListRow } from './MobileListRow';
 import { CountPop } from './motion/CountPop';
+import { GlidePill } from './motion/GlidePill';
+import { QueueAddButton } from './motion/QueueAddButton';
+import { SongSwap } from './motion/SongSwap';
+import { rowKeys, slideIn, useListMotion } from './motion/listMotion';
+import { useOnChange } from './motion/useOnChange';
 import { QueueNowCard } from './QueueNowCard';
 import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
@@ -55,14 +61,16 @@ function QueuePlayingIcon() {
 const QUEUE_TAB_TRACK_CLASS = 'bg-[var(--color-light)] p-1 rounded-full border border-[var(--color-muted)]/70';
 function queueTabClass(isSelected: boolean) {
   // The transition sits in each branch, next to the press shrink it eases (pressShrinks.test reads one string).
-  return `rounded-full flex items-center justify-center gap-1.5 font-pixel font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-dark)] duration-150 ${
+  return `relative rounded-full flex items-center justify-center gap-1.5 font-pixel font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-dark)] duration-150 ${
     isSelected
-      ? 'transition-[transform,scale,background-color,color,box-shadow] bg-white text-[var(--color-dark)] shadow-[0_1px_0_var(--color-muted),0_2px_8px_rgb(0_0_0/0.08)]'
+      ? 'transition-[transform,scale,background-color,color,box-shadow] text-[var(--color-dark)]'
       : 'transition-[transform,scale,background-color,color,box-shadow] text-[var(--color-text-muted)] hover:text-[var(--color-dark)] active:scale-95 motion-reduce:active:scale-100'
   }`;
 }
+/** The white pill behind the picked tab. It glides from tab to tab. */
+const QUEUE_TAB_PILL_CLASS = 'bg-white shadow-[0_1px_0_var(--color-muted),0_2px_8px_rgb(0_0_0/0.08)]';
 function queueCountChipClass(isSelected: boolean) {
-  return `min-w-[22px] h-[22px] px-1.5 rounded-full leading-[22px] text-center ${
+  return `relative min-w-[22px] h-[22px] px-1.5 rounded-full leading-[22px] text-center ${
     isSelected
       ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)]'
       : 'bg-white/80 text-[var(--color-dark)] border border-[var(--color-muted)]/70'
@@ -342,6 +350,7 @@ function QueueModalContent({
   };
 
   const handlePlayQueueItem = (index: number) => {
+    haptic('tap');
     ensureQueueInitialized();
     if (playQueueItem) {
       playQueueItem(index);
@@ -409,6 +418,13 @@ function QueueModalContent({
     return name.includes(q) || artist.includes(q);
   });
 
+  const listRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const shownQueue = filteredQueue.slice(0, QUEUE_ROWS_SHOWN);
+  const queueKeys = rowKeys(shownQueue.map(({ item }) => item));
+  useListMotion(rowsRef, queueKeys, queueIndex, searchFilter);
+  useOnChange(activeTab, (tab) => slideIn(listRef.current, tab === 'recent' ? 1 : -1));
+
   if (isMobile) {
     const isQueueTab = activeTab === 'queue';
     const tabs = [
@@ -453,7 +469,8 @@ function QueueModalContent({
             role="group"
             aria-label="Queue lists"
             data-testid="queue-tabs"
-            className={`grid grid-cols-2 gap-1 ${QUEUE_TAB_TRACK_CLASS}`}
+            data-pill-track
+            className={`relative grid grid-cols-2 gap-1 ${QUEUE_TAB_TRACK_CLASS}`}
           >
               {tabs.map((tab) => {
                 const isSelected = activeTab === tab.id;
@@ -465,7 +482,8 @@ function QueueModalContent({
                     onClick={() => setActiveTab(tab.id)}
                     className={`w-full min-h-[44px] py-1.5 px-2 text-[length:var(--text-mobile-sm)] leading-tight ${queueTabClass(isSelected)}`}
                   >
-                    <span>{tab.name}</span>
+                    {isSelected && <GlidePill className={QUEUE_TAB_PILL_CLASS} />}
+                    <span className="relative">{tab.name}</span>
                     {/* The name is what the tab shows, "Up Next 4" (Vipin, 23 Dec 2026): the space parts the words. */}
                     {' '}
                     <CountPop value={tab.count} chip className={`text-[11px] ${queueCountChipClass(isSelected)}`} />
@@ -493,18 +511,21 @@ function QueueModalContent({
 
         {/* The list. The footer is a separate row under it, so it never covers a song. */}
         <div
+          ref={listRef}
           data-testid="queue-list"
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-auto custom-scrollbar px-4 pt-1.5 pb-3"
         >
           {isQueueTab ? (
             <>
               {currentTrack && (
-                <QueueNowCard
-                  title={currentTrack.name}
-                  line2={[artistNames(currentTrack), formatTime(currentTrack.duration_ms)].filter(Boolean).join(' · ')}
-                  coverUrl={currentTrack.album?.images?.[0]?.url}
-                  playingIcon={<QueuePlayingIcon />}
-                />
+                <SongSwap songKey={currentTrack.id}>
+                  <QueueNowCard
+                    title={currentTrack.name}
+                    line2={[artistNames(currentTrack), formatTime(currentTrack.duration_ms)].filter(Boolean).join(' · ')}
+                    coverUrl={currentTrack.album?.images?.[0]?.url}
+                    playingIcon={<QueuePlayingIcon />}
+                  />
+                </SongSwap>
               )}
 
               {isPlayerQueueLoading && effectiveQueue.length === 0 ? (
@@ -558,10 +579,10 @@ function QueueModalContent({
                       No songs match &quot;{searchFilter}&quot;
                     </div>
                   ) : (
-                    <div className={`${QUEUE_ROW_PANEL_CLASS} px-1`}>
-                      {filteredQueue.slice(0, QUEUE_ROWS_SHOWN).map(({ item, storeIndex }) => (
+                    <div ref={rowsRef} className={`${QUEUE_ROW_PANEL_CLASS} relative px-1`}>
+                      {shownQueue.map(({ item, storeIndex }, idx) => (
                         <MobileListRow
-                          key={`${item.track?.id || item.track?.uri || 'queue'}-${storeIndex}`}
+                          key={queueKeys[idx]}
                           title={item.track?.name || 'Unknown Track'}
                           subtitle={[artistNames(item.track) || 'Unknown Artist', formatTime(item.track?.duration_ms)]
                             .filter(Boolean)
@@ -616,7 +637,14 @@ function QueueModalContent({
                           .join(' · ')}
                         imageUrl={track.album?.images?.[0]?.url}
                         onClick={() => onPlayTrack(track.uri, item.context?.uri, track)}
-                        onAddToQueue={isFree ? undefined : () => handleAddToQueue(track, item.context?.uri)}
+                        onAddToQueue={
+                          isFree
+                            ? undefined
+                            : () => {
+                                haptic('success');
+                                handleAddToQueue(track, item.context?.uri);
+                              }
+                        }
                         onAddToPlaylist={addToPlaylistFor(track.uri)}
                         className="mw-list-row-cv"
                       />
@@ -660,7 +688,7 @@ function QueueModalContent({
       {/* Toolbar & Tabs */}
       <div className="px-4 sm:px-6 py-2.5 border-b border-[var(--color-muted)] bg-[var(--color-light)]/80 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
         {/* Tabs: the same pills and count chips as on phones. */}
-        <div className={`flex items-center gap-1 ${QUEUE_TAB_TRACK_CLASS}`}>
+        <div data-pill-track className={`relative flex items-center gap-1 ${QUEUE_TAB_TRACK_CLASS}`}>
           {([
             { id: 'queue' as const, name: 'Up Next', count: upcomingQueue.length },
             { id: 'recent' as const, name: 'Recently Played', count: recentTracks.length },
@@ -674,7 +702,8 @@ function QueueModalContent({
                 onClick={() => setActiveTab(tab.id)}
                 className={`min-h-[34px] pl-4 pr-1.5 text-meta gap-2 ${queueTabClass(isSelected)}`}
               >
-                <span>{tab.name}</span>
+                {isSelected && <GlidePill className={QUEUE_TAB_PILL_CLASS} />}
+                <span className="relative">{tab.name}</span>
                 {/* The name is what the tab shows, "Up Next 4": the space parts the words. */}
                 {' '}
                 <CountPop value={tab.count} chip className={`text-caption ${queueCountChipClass(isSelected)}`} />
@@ -733,23 +762,25 @@ function QueueModalContent({
       </div>
 
       {/* Scrollable Content Area */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-auto custom-scrollbar px-5 py-3 space-y-2">
+      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-auto custom-scrollbar px-5 py-3 space-y-2">
         {activeTab === 'queue' ? (
           <>
             {/* Now Playing: the paper card, wide. */}
             {currentTrack && (
-              <QueueNowCard
-                wide
-                title={currentTrack.name}
-                line2={currentTrack.artists?.map((a: any) => a.name).join(', ') ?? ''}
-                coverUrl={currentTrack.album?.images?.[0]?.url}
-                playingIcon={<QueuePlayingIcon />}
-                trailing={
-                  <span className="font-pixel text-body font-bold text-[var(--color-dark)] pr-1 shrink-0 tabular-nums">
-                    {formatTime(currentTrack.duration_ms)}
-                  </span>
-                }
-              />
+              <SongSwap songKey={currentTrack.id}>
+                <QueueNowCard
+                  wide
+                  title={currentTrack.name}
+                  line2={currentTrack.artists?.map((a: any) => a.name).join(', ') ?? ''}
+                  coverUrl={currentTrack.album?.images?.[0]?.url}
+                  playingIcon={<QueuePlayingIcon />}
+                  trailing={
+                    <span className="font-pixel text-body font-bold text-[var(--color-dark)] pr-1 shrink-0 tabular-nums">
+                      {formatTime(currentTrack.duration_ms)}
+                    </span>
+                  }
+                />
+              </SongSwap>
             )}
 
             {/* Up Next List */}
@@ -796,15 +827,15 @@ function QueueModalContent({
                   <span className="font-pixel text-caption font-medium text-[var(--color-text-muted)]">Drag a song, or use the arrows, to change the order</span>
                 </div>
 
-                <div className={`${QUEUE_ROW_PANEL_CLASS} overflow-hidden`}>
-                  {filteredQueue.slice(0, QUEUE_ROWS_SHOWN).map(({ item, storeIndex }: { item: any; storeIndex: number }, idx: number) => {
+                <div ref={rowsRef} className={`${QUEUE_ROW_PANEL_CLASS} relative overflow-hidden`}>
+                  {shownQueue.map(({ item, storeIndex }: { item: any; storeIndex: number }, idx: number) => {
                     const minUpcomingIndex = !isLiveQueue && queueIndex >= 0 ? queueIndex + 1 : 0;
                     const maxQueueIndex = queue.length > 0 ? queue.length - 1 : effectiveQueue.length - 1;
                     const isCurrentlyActive = !isLiveQueue && storeIndex === queueIndex;
 
                     return (
                       <div
-                        key={`${item.track?.id || item.track?.uri || 'queue'}-${storeIndex}`}
+                        key={queueKeys[idx]}
                         draggable={canDragRows}
                         onDragStart={(e) => {
                           if (!canDragRows) return;
@@ -1072,14 +1103,11 @@ function QueueModalContent({
                           <PlayIcon size={13} />
                         </button>
                         {!isFree && (
-                          <button
-                            type="button"
-                            onClick={() => handleAddToQueue(track, item.context?.uri)}
+                          <QueueAddButton
+                            onAdd={() => handleAddToQueue(track, item.context?.uri)}
                             className="mw-btn min-h-[30px] px-3 py-1 rounded-full bg-white hover:bg-[var(--color-light)] border border-[var(--color-muted)] text-[var(--color-dark)] font-pixel text-meta font-bold shadow-2xs flex items-center gap-1"
                             title="Add to Up Next Queue"
-                          >
-                            <PlusIcon size={11} /> Queue
-                          </button>
+                          />
                         )}
                         {showAddToPlaylistButton && (
                           <button

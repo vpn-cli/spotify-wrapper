@@ -1,15 +1,21 @@
 "use client";
 
-import React, { useState, useMemo, memo } from 'react';
+import React, { useState, useMemo, useRef, memo } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice';
 import { formatTime } from '../playback/playbackHelpers';
 import { QUEUE_ROWS_SHOWN } from '../playback/queueOrder';
 import { MoreInQueue } from '../MoreInQueue';
-import { ChevronRightIcon, MusicNoteIcon, CloseIcon, PlusIcon, ClockIcon, ExpandIcon, FlowerIcon } from '../icons';
+import { ChevronRightIcon, MusicNoteIcon, CloseIcon, ClockIcon, ExpandIcon, FlowerIcon } from '../icons';
 import { StickerIcon } from '../StickerIcon';
 import { MomentSticker } from '../MomentSticker';
+import { GlidePill } from '../motion/GlidePill';
+import { QueueAddButton } from '../motion/QueueAddButton';
+import { rowKeys, slideIn, useListMotion } from '../motion/listMotion';
+import { pop } from '../motion/play';
+import { useOnChange } from '../motion/useOnChange';
+import '../motion/player-motion.css';
 
 export interface QueuePanelProps {
   onExpand: (tab: 'queue' | 'recent') => void;
@@ -109,28 +115,39 @@ export const QueuePanel = memo(function QueuePanel({
     return items;
   }, [isLiveQueue, effectiveQueue, queue, queueIndex]);
 
+  const listRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const countRef = useRef<HTMLSpanElement>(null);
+  const shownQueue = upcomingQueue.slice(0, QUEUE_ROWS_SHOWN);
+  const queueKeys = rowKeys(shownQueue.map(({ item }) => item));
+  useListMotion(rowsRef, queueKeys, queueIndex);
+  useOnChange(rightPanelTab, (tab) => slideIn(listRef.current, tab === 'recent' ? 1 : -1));
+  useOnChange(upcomingQueue.length, () => pop(countRef.current));
+
   return (
     <div className="mw-queue-panel-container flex flex-col flex-1 overflow-hidden px-4 pb-4">
       {/* Tab Switcher & Bow */}
       <div className="flex items-center justify-between bg-[var(--color-light)] rounded-full p-1 mb-2.5 shrink-0 border border-[var(--color-muted)]">
-        <div className="flex flex-1 gap-1">
+        <div className="relative flex flex-1 gap-1" data-pill-track>
           <button
             onClick={() => setRightPanelTab('queue')}
-            className={`kitty-pill-bounce flex-1 font-pixel text-meta min-h-[32px] py-1 rounded-full flex items-center justify-center gap-1 transition-all font-bold ${rightPanelTab === 'queue'
-                ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs'
+            className={`mw-tab kitty-pill-bounce relative flex-1 font-pixel text-meta min-h-[32px] py-1 rounded-full flex items-center justify-center gap-1 transition-all font-bold ${rightPanelTab === 'queue'
+                ? 'text-[var(--on-vibrant)]'
                 : 'text-[var(--color-dark)] hover:text-[var(--color-dark)]'
               }`}
           >
-            Queue ({upcomingQueue.length})
+            {rightPanelTab === 'queue' && <GlidePill className="bg-[var(--color-vibrant)] shadow-xs" />}
+            <span ref={countRef} className="relative">Queue ({upcomingQueue.length})</span>
           </button>
           <button
             onClick={() => setRightPanelTab('recent')}
-            className={`kitty-pill-bounce flex-1 font-pixel text-meta min-h-[32px] py-1 rounded-full flex items-center justify-center gap-1 transition-all font-bold ${rightPanelTab === 'recent'
-                ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-xs'
+            className={`mw-tab kitty-pill-bounce relative flex-1 font-pixel text-meta min-h-[32px] py-1 rounded-full flex items-center justify-center gap-1 transition-all font-bold ${rightPanelTab === 'recent'
+                ? 'text-[var(--on-vibrant)]'
                 : 'text-[var(--color-dark)] hover:text-[var(--color-dark)]'
               }`}
           >
-            <ClockIcon size={12} /> Recent
+            {rightPanelTab === 'recent' && <GlidePill className="bg-[var(--color-vibrant)] shadow-xs" />}
+            <span className="relative inline-flex items-center gap-1"><ClockIcon size={12} /> Recent</span>
           </button>
         </div>
         <StickerIcon name="queueTab" size={28} className="mx-2 object-contain select-none shrink-0" />
@@ -161,10 +178,10 @@ export const QueuePanel = memo(function QueuePanel({
       </div>
 
       {/* Tracks List */}
-      <div className="flex-1 overflow-y-auto overscroll-contain custom-scrollbar pr-1 flex flex-col gap-1 pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent_100%)]">
+      <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain custom-scrollbar pr-1 flex flex-col gap-1 pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent_100%)]">
         {rightPanelTab === 'queue' ? (
           upcomingQueue.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center px-2 py-4">
+            <div className="mw-item-in flex flex-col items-center justify-center text-center px-2 py-4">
               <MomentSticker
                 moment="queueEmpty"
                 size={64}
@@ -184,12 +201,13 @@ export const QueuePanel = memo(function QueuePanel({
             </div>
           ) : (
             <>
-            {upcomingQueue.slice(0, QUEUE_ROWS_SHOWN).map(({ item, storeIndex }, idx: number) => {
+            <div ref={rowsRef} className="relative flex flex-col gap-1">
+            {shownQueue.map(({ item, storeIndex }, idx: number) => {
               const isCurrentlyActive = !isLiveQueue && storeIndex === queueIndex;
               const minUpcomingIndex = !isLiveQueue && queueIndex >= 0 ? queueIndex + 1 : 0;
               return (
                 <div
-                  key={`${item.track?.id || item.track?.uri || 'queue'}-${storeIndex}`}
+                  key={queueKeys[idx]}
                   draggable={!isTouchDevice && effectiveQueue.length > 0}
                   data-cursor={!isTouchDevice ? 'grab' : undefined}
                   onDragStart={(e) => {
@@ -289,6 +307,7 @@ export const QueuePanel = memo(function QueuePanel({
                 </div>
               );
             })}
+            </div>
             <MoreInQueue total={upcomingQueue.length} />
             </>
           )
@@ -337,16 +356,11 @@ export const QueuePanel = memo(function QueuePanel({
                   </span>
                 </div>
                 {!isFree && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleAddToQueue(track, item.context?.uri);
-                    }}
+                  <QueueAddButton
+                    onAdd={() => void handleAddToQueue(track, item.context?.uri)}
                     className="mw-btn mw-row-action text-[var(--color-dark)] bg-white border border-[var(--color-muted)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)] min-h-[28px] px-2.5 py-1 rounded-full font-pixel text-meta font-bold shadow-xs shrink-0 flex items-center gap-1"
                     title="Add to queue"
-                  >
-                    <PlusIcon size={11} /> Queue
-                  </button>
+                  />
                 )}
               </div>
             );
