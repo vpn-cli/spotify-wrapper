@@ -34,6 +34,16 @@ const MORE_TABS: { id: MusicNavTab | "recent"; label: string; subtitle: string; 
   { id: "recent", label: "Recent Plays", subtitle: "History", icon: "/icons/nav/home.png" },
 ];
 
+/**
+ * A tap does not leave the focus on the tab: with the focus there, the next key press drew the keyboard
+ * outline on it. The focus still leaves the element that had it (the search field closes its keyboard),
+ * and the Tab key still reaches the tabs and shows the outline.
+ */
+function keepTapFromFocusing(event: React.MouseEvent) {
+  event.preventDefault();
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
 export const MobileBottomNav = React.memo(function MobileBottomNav({
   activeTab,
   onNavigate,
@@ -202,6 +212,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                 key={item.id}
                 type="button"
                 data-nav-tab={item.id}
+                onMouseDown={keepTapFromFocusing}
                 onClick={() => {
                   if (!consumeClick(item.id)) return;
                   setIsMoreOpen(false);
