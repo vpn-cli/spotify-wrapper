@@ -20,8 +20,26 @@ import {
   shouldIgnoreIncomingTrack,
   setDeferredApplyCallback,
 } from "../playback/playbackHelpers";
-import { nextTrackGlobal } from "../playback/globalPlaybackActions";
+import { nextTrackGlobal, playQueueItemGlobal, setSpotifyShuffle } from "../playback/globalPlaybackActions";
+import { computeNextQueueIndex } from "../playback/playbackHelpers";
+import {
+  getSpotifyShuffle,
+  isPlayRequestRunning,
+  isSameSong,
+  locateInQueue,
+  noteSpotifyShuffle,
+  runPlayRequest,
+  spotifyWouldStray,
+} from "../playback/queueOrder";
+import { setLiveQueueReader } from "../playback/liveQueue";
 import { getPlayerQueue } from "@/lib/spotify/player";
+
+/**
+ * How long before the end of a song the app starts the next one, when Spotify would play a different song.
+ * A hidden page gets its timers up to a second late, so it starts earlier.
+ */
+const TAKEOVER_LEAD_MS = 350;
+const TAKEOVER_LEAD_HIDDEN_MS = 1200;
 
 export interface UsePlayerStateSyncOptions {
   progressBarRef: RefObject<ProgressBarHandle | null>;
@@ -58,6 +76,7 @@ export function usePlayerStateSync({
   const setDuration = useSpotifyPlayerStore((s) => s.setDuration);
   const setQueueIndex = useSpotifyPlayerStore((s) => s.setQueueIndex);
   const setQueue = useSpotifyPlayerStore((s) => s.setQueue);
+  const clearQueue = useSpotifyPlayerStore((s) => s.clearQueue);
 
   const { play } = useSpotifyMutations();
 
@@ -69,6 +88,10 @@ export function usePlayerStateSync({
   const prevPositionRef = useRef(0);
   const queueDebounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const advanceRecoveryTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const takeoverTimerRef = useRef<NodeJS.Timeout | null>(null);
+  /** The last thing the player said, for the timer that starts the next song. */
+  const lastSeenRef = useRef<{ uri: string; duration: number; paused: boolean; hasNext: boolean } | null>(null);
+  const lastTrackRef = useRef<any>(null);
 
   const playerRef = useRef(player);
   playerRef.current = player;
@@ -119,8 +142,113 @@ export function usePlayerStateSync({
       if (advanceRecoveryTimerRef.current) {
         clearTimeout(advanceRecoveryTimerRef.current);
       }
+      if (takeoverTimerRef.current) {
+        clearTimeout(takeoverTimerRef.current);
+      }
     };
   }, []);
+
+  // Spotify's own list, for the screens and for an added song when the app has no list
+  useEffect(() => {
+    return setLiveQueueReader(
+      () => queryClient.getQueryData<{ queue?: any[] }>(['spotify', 'playerQueue'])?.queue ?? []
+    );
+  }, [queryClient]);
+
+  const refreshLiveQueueSoon = useCallback(() => {
+    if (queueDebounceTimerRef.current) {
+      clearTimeout(queueDebounceTimerRef.current);
+    }
+    queueDebounceTimerRef.current = setTimeout(async () => {
+      try {
+        const freshQueue = await getPlayerQueue(true);
+        if (freshQueue) {
+          queryClient.setQueryData(['spotify', 'playerQueue'], freshQueue);
+        }
+      } catch (e) {
+        console.error('Debounced queue refresh error:', e);
+      }
+    }, 1500);
+  }, [queryClient]);
+
+  /** Nothing is left in the list: go on with songs like the last one. */
+  const playSimilarSongs = useCallback(
+    async (track: any) => {
+      if (!track || isAutoplayingRef.current) return;
+      isAutoplayingRef.current = true;
+      try {
+        const { getRelevantTracks } = await import("@/lib/spotify/player");
+        const relevant = await getRelevantTracks(track, 10);
+        if (relevant.length === 0) return;
+        const targetDevice = selectedDevice || deviceIdRef?.current || deviceId;
+        const autoPayload = {
+          uris: relevant.map((t: any) => t.uri),
+          device_id: targetDevice || undefined,
+        };
+        if (PLAYBACK_DEBUG) {
+          console.debug("[PLAYBACK_DEBUG] auto-advance on track end request:", {
+            triggerTrack: track.name,
+            requestBody: autoPayload,
+          });
+        }
+        await runPlayRequest(() => play.mutateAsync(autoPayload));
+        setQueue(relevant.map((t: any) => ({ track: t })));
+        setQueueIndex(0);
+      } catch (e) {
+        console.error("Autoplay error:", e);
+      } finally {
+        setTimeout(() => {
+          isAutoplayingRef.current = false;
+        }, 3000);
+      }
+    },
+    [selectedDevice, deviceIdRef, deviceId, play, setQueue, setQueueIndex]
+  );
+
+  /** Plays what the app shows as next, for when Spotify would play something else. */
+  const playShownNext = useCallback(() => {
+    lastSeenRef.current = null;
+    const { repeatMode, queue, queueIndex, currentTrack: endingTrack } = useSpotifyPlayerStore.getState();
+    const nextIndex = computeNextQueueIndex(repeatMode, queue.length, queueIndex);
+    if (nextIndex === null) {
+      void playSimilarSongs(endingTrack);
+    } else {
+      void playQueueItemGlobal(nextIndex);
+    }
+  }, [playSimilarSongs]);
+
+  const planTakeover = useCallback(() => {
+    if (takeoverTimerRef.current) {
+      clearTimeout(takeoverTimerRef.current);
+      takeoverTimerRef.current = null;
+    }
+    const seen = lastSeenRef.current;
+    if (!seen || seen.paused || !seen.duration) return;
+    const store = useSpotifyPlayerStore.getState();
+    const nextIndex = computeNextQueueIndex(store.repeatMode, store.queue.length, store.queueIndex);
+    if (!spotifyWouldStray(store, seen.hasNext, nextIndex)) return;
+
+    const lead = document.visibilityState === 'hidden' ? TAKEOVER_LEAD_HIDDEN_MS : TAKEOVER_LEAD_MS;
+    const wait = Math.max(0, seen.duration - getSharedPositionMs() - lead);
+    takeoverTimerRef.current = setTimeout(() => {
+      takeoverTimerRef.current = null;
+      if (isPlayRequestRunning() || lastSeenRef.current?.uri !== seen.uri) return;
+      playShownNext();
+    }, wait);
+  }, [playShownNext]);
+
+  // The listener changes the list or the repeat mode in the middle of a song
+  useEffect(() => {
+    return useSpotifyPlayerStore.subscribe((state, before) => {
+      if (
+        state.orderChanged !== before.orderChanged ||
+        state.queue !== before.queue ||
+        state.repeatMode !== before.repeatMode
+      ) {
+        planTakeover();
+      }
+    });
+  }, [planTakeover]);
 
   // Apply queue cache updates and refresh when a deferred track is applied upon timer expiry
   useEffect(() => {
@@ -130,53 +258,50 @@ export function usePlayerStateSync({
         queue: nextTracks || [],
       });
 
-      if (queueDebounceTimerRef.current) {
-        clearTimeout(queueDebounceTimerRef.current);
-      }
-      queueDebounceTimerRef.current = setTimeout(async () => {
-        try {
-          const freshQueue = await getPlayerQueue(true);
-          if (freshQueue) {
-            queryClient.setQueryData(['spotify', 'playerQueue'], freshQueue);
-          }
-        } catch (e) {
-          console.error('Debounced queue refresh error:', e);
-        }
-      }, 1500);
+      refreshLiveQueueSoon();
     });
-  }, [queryClient]);
+  }, [queryClient, refreshLiveQueueSoon]);
 
   const applyPlayerState = useCallback(
     async (state: any) => {
       if (!state) return;
       const newTrack = state.track_window?.current_track;
+      const nextTracks = state.track_window?.next_tracks || [];
       const storeState = useSpotifyPlayerStore.getState();
 
-      if (newTrack?.id !== storeState.currentTrack?.id) {
-        const nextTracks = state.track_window?.next_tracks || [];
-        if (!shouldIgnoreIncomingTrack(newTrack, undefined, nextTracks)) {
-          setCurrentTrack(newTrack);
-          // Update queue from SDK's track_window.next_tracks instead of invalidating query
-          queryClient.setQueryData(['spotify', 'playerQueue'], {
-            currently_playing: newTrack,
-            queue: nextTracks,
-          });
+      // Asked for every event: the song that was waited for ends the wait, also when it is on screen already.
+      const isIgnored = shouldIgnoreIncomingTrack(newTrack, undefined, nextTracks);
+      const { queue: shownQueue, queueIndex: shownIndex } = storeState;
+      const previousTrack = lastTrackRef.current;
+      const changedByItself =
+        !isIgnored &&
+        Boolean(previousTrack && newTrack?.uri) &&
+        previousTrack?.uri !== newTrack?.uri &&
+        !isPlayRequestRunning() &&
+        isSameSong(shownQueue[shownIndex]?.track, previousTrack);
 
-          // Debounce remaining queue refresh by 1.5s after last track change (isPolling: true)
-          if (queueDebounceTimerRef.current) {
-            clearTimeout(queueDebounceTimerRef.current);
-          }
-          queueDebounceTimerRef.current = setTimeout(async () => {
-            try {
-              const freshQueue = await getPlayerQueue(true);
-              if (freshQueue) {
-                queryClient.setQueryData(['spotify', 'playerQueue'], freshQueue);
-              }
-            } catch (e) {
-              console.error('Debounced queue refresh error:', e);
-            }
-          }, 1500);
+      if (changedByItself) {
+        const nextIndex = computeNextQueueIndex(storeState.repeatMode, shownQueue.length, shownIndex);
+        const shownNext = nextIndex === null ? null : shownQueue[nextIndex].track;
+        const hadOtherOrder = spotifyWouldStray({ ...storeState, currentTrack: previousTrack }, true, nextIndex);
+        if (hadOtherOrder && !isSameSong(newTrack, shownNext)) {
+          // Spotify went on in its old order before the timer could act: play the song that the app shows.
+          lastTrackRef.current = newTrack;
+          playShownNext();
+          return;
         }
+      }
+
+      if (!isIgnored && newTrack?.id !== storeState.currentTrack?.id) {
+        setCurrentTrack(newTrack);
+        // Update queue from SDK's track_window.next_tracks instead of invalidating query
+        queryClient.setQueryData(['spotify', 'playerQueue'], {
+          currently_playing: newTrack,
+          queue: nextTracks,
+        });
+
+        // Debounce remaining queue refresh by 1.5s after last track change (isPolling: true)
+        refreshLiveQueueSoon();
       }
       if (storeState.isPaused !== state.paused) {
         setIsPaused(state.paused);
@@ -197,8 +322,16 @@ export function usePlayerStateSync({
         });
       }
 
-      if (typeof incomingShuffle === 'boolean' && storeState.isShuffle !== incomingShuffle) {
-        setIsShuffle(incomingShuffle);
+      if (typeof incomingShuffle === 'boolean') {
+        const before = getSpotifyShuffle();
+        noteSpotifyShuffle(incomingShuffle);
+        if (storeState.queue.length > 0) {
+          // The app puts its own list in order. With Spotify's shuffle on, another song would come next.
+          if (incomingShuffle && before !== true) void setSpotifyShuffle(false);
+        } else if (storeState.isShuffle !== incomingShuffle) {
+          setIsShuffle(incomingShuffle);
+          refreshLiveQueueSoon();
+        }
       }
       if (state.repeat_mode !== undefined) {
         let nextRepeat: "off" | "context" | "track" = "off";
@@ -246,17 +379,27 @@ export function usePlayerStateSync({
       }
 
       // Sync queue position if track is in store queue
-      if (newTrack?.uri) {
+      if (newTrack?.uri && !isIgnored) {
         lastActiveTrackUriRef.current = newTrack.uri;
-        const currentQueue = storeState.queue;
-        const idx = currentQueue.findIndex((item) => item.track?.uri === newTrack.uri);
-        if (idx !== -1 && storeState.queueIndex !== idx) {
-          setQueueIndex(idx);
+        lastTrackRef.current = newTrack;
+
+        const idx = locateInQueue(shownQueue, newTrack, shownIndex);
+        if (idx !== -1) {
+          if (shownIndex !== idx) setQueueIndex(idx);
+        } else if (changedByItself) {
+          // Something else plays now, for example started from another device: show Spotify's own list.
+          clearQueue();
         }
+        lastSeenRef.current = {
+          uri: newTrack.uri,
+          duration: state.duration,
+          paused: state.paused,
+          hasNext: nextTracks.length > 0,
+        };
+        planTakeover();
       }
 
       // Continuous playback: if playback legitimately ended (track was playing and reached end)
-      const nextTracks = state.track_window?.next_tracks || [];
       const didReachEnd =
         hasActuallyPlayedRef.current &&
         state.duration > 0 &&
@@ -287,36 +430,14 @@ export function usePlayerStateSync({
         }
       }
 
-      if (isEnded && nextTracks.length === 0 && !isAutoplayingRef.current) {
-        isAutoplayingRef.current = true;
-        try {
-          const trackForAutoplay = newTrack || currentTrack;
-          if (trackForAutoplay) {
-            const { getRelevantTracks } = await import("@/lib/spotify/player");
-            const relevant = await getRelevantTracks(trackForAutoplay, 10);
-            if (relevant.length > 0) {
-              const targetDevice = selectedDevice || deviceIdRef?.current || deviceId;
-              const autoPayload = {
-                uris: relevant.map((t: any) => t.uri),
-                device_id: targetDevice || undefined,
-              };
-              if (PLAYBACK_DEBUG) {
-                console.debug("[PLAYBACK_DEBUG] auto-advance on track end request:", {
-                  triggerTrack: trackForAutoplay.name,
-                  requestBody: autoPayload,
-                });
-              }
-              await play.mutateAsync(autoPayload);
-              setQueue(relevant.map((t: any) => ({ track: t })));
-              setQueueIndex(0);
-            }
-          }
-        } catch (e) {
-          console.error("Autoplay error:", e);
-        } finally {
-          setTimeout(() => {
-            isAutoplayingRef.current = false;
-          }, 3000);
+      if (isEnded && nextTracks.length === 0) {
+        const { queue, queueIndex, repeatMode } = useSpotifyPlayerStore.getState();
+        const endedTrack = newTrack || currentTrack;
+        if (computeNextQueueIndex(repeatMode, queue.length, queueIndex) === null) {
+          await playSimilarSongs(endedTrack);
+        } else if (endedTrack?.uri && lastAdvancedTrackUriRef.current !== endedTrack.uri) {
+          lastAdvancedTrackUriRef.current = endedTrack.uri;
+          nextTrackGlobal();
         }
       }
     },
@@ -327,12 +448,12 @@ export function usePlayerStateSync({
       setRepeatMode,
       setDuration,
       setQueueIndex,
+      clearQueue,
       currentTrack,
-      selectedDevice,
-      deviceId,
-      deviceIdRef,
-      play,
-      setQueue,
+      planTakeover,
+      playShownNext,
+      playSimilarSongs,
+      refreshLiveQueueSoon,
       userPausedRef,
       progressBarRef,
       lyricsViewRef,

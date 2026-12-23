@@ -9,6 +9,8 @@ import { ResponsiveSheet, type ResponsiveSheetHeaderProps } from '@/components/u
 import { AddToPlaylistModal } from './PlaylistModals';
 import { formatTime } from './playback/playbackHelpers';
 import { playQueueItemGlobal } from './playback/globalPlaybackActions';
+import { QUEUE_ROWS_SHOWN } from './playback/queueOrder';
+import { MoreInQueue } from './MoreInQueue';
 import {
   CloseIcon,
   SearchIcon,
@@ -314,10 +316,11 @@ function QueueModalContent({
     currentTrack,
     setQueueIndex,
     removeFromQueue,
-    clearQueue,
+    clearUpcoming,
     reorderQueue,
     addToQueue,
     setQueue,
+    editQueue,
     accountTier,
   } = useSpotifyPlayerStore();
   const isFree = accountTier === 'free';
@@ -359,7 +362,7 @@ function QueueModalContent({
       [upcoming[i], upcoming[j]] = [upcoming[j], upcoming[i]];
     }
     const combined = [...newQueue.slice(0, startIndex), ...upcoming];
-    setQueue(combined);
+    editQueue(combined);
   };
 
   const handleMoveUp = (index: number) => {
@@ -545,7 +548,7 @@ function QueueModalContent({
                       <button type="button" onClick={handleShuffleQueue} aria-label="Shuffle the queue" className={actionButtonClass}>
                         <ShuffleIcon size={14} /> Shuffle
                       </button>
-                      <button type="button" onClick={() => clearQueue()} aria-label="Clear the queue" className={actionButtonClass}>
+                      <button type="button" onClick={() => clearUpcoming()} aria-label="Clear the queue" className={actionButtonClass}>
                         Clear
                       </button>
                     </div>
@@ -556,7 +559,7 @@ function QueueModalContent({
                     </div>
                   ) : (
                     <div className={`${QUEUE_ROW_PANEL_CLASS} px-1`}>
-                      {filteredQueue.map(({ item, storeIndex }) => (
+                      {filteredQueue.slice(0, QUEUE_ROWS_SHOWN).map(({ item, storeIndex }) => (
                         <MobileListRow
                           key={`${item.track?.id || item.track?.uri || 'queue'}-${storeIndex}`}
                           title={item.track?.name || 'Unknown Track'}
@@ -574,6 +577,7 @@ function QueueModalContent({
                           className="mw-list-row-cv"
                         />
                       ))}
+                      <MoreInQueue total={filteredQueue.length} />
                     </div>
                   )}
                 </>
@@ -717,7 +721,7 @@ function QueueModalContent({
               </button>
               <button
                 type="button"
-                onClick={() => clearQueue()}
+                onClick={() => clearUpcoming()}
                 className="bg-white hover:bg-[var(--color-light)] border border-[var(--color-light)] text-[var(--color-dark)] hover:text-[var(--color-vibrant)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full transition-[transform,scale,background-color,color,box-shadow] duration-150 ease-in-out font-bold shadow-2xs active:scale-95 motion-reduce:active:scale-100"
                 title="Remove all tracks from queue"
               >
@@ -793,7 +797,7 @@ function QueueModalContent({
                 </div>
 
                 <div className={`${QUEUE_ROW_PANEL_CLASS} overflow-hidden`}>
-                  {filteredQueue.map(({ item, storeIndex }: { item: any; storeIndex: number }, idx: number) => {
+                  {filteredQueue.slice(0, QUEUE_ROWS_SHOWN).map(({ item, storeIndex }: { item: any; storeIndex: number }, idx: number) => {
                     const minUpcomingIndex = !isLiveQueue && queueIndex >= 0 ? queueIndex + 1 : 0;
                     const maxQueueIndex = queue.length > 0 ? queue.length - 1 : effectiveQueue.length - 1;
                     const isCurrentlyActive = !isLiveQueue && storeIndex === queueIndex;
@@ -982,6 +986,7 @@ function QueueModalContent({
                       </div>
                     );
                   })}
+                  <MoreInQueue total={filteredQueue.length} />
                 </div>
               </div>
             )}

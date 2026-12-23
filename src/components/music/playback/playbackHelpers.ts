@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { noteSentPart, runPlayRequest } from './queueOrder';
 
 export interface UsePlaybackActionsOptions {
   selectedDevice?: string;
@@ -12,8 +13,10 @@ export interface UsePlaybackActionsOptions {
 }
 
 export interface UsePlaybackActionsReturn {
-  playTrack: (uri: string, contextUri?: any, trackObj?: any) => Promise<void>;
-  playTracks: (uris: string[], tracksList?: any[], offsetPosition?: number) => Promise<void>;
+  /** With `list`, the songs after this one in the list play next. Without it, similar songs do. */
+  playTrack: (uri: string, contextUri?: any, trackObj?: any, list?: any[]) => Promise<void>;
+  /** `listName` names a list that is still loading, so that `extendQueue` can add the rest of it. */
+  playTracks: (uris: string[], tracksList?: any[], offsetPosition?: number, listName?: string) => Promise<void>;
   playPlaylist: (uri: string, playlistTracks?: any[]) => Promise<void>;
   playContextTrack: (contextUri: string, trackUri: string, tracksList?: any[]) => Promise<void>;
   playQueueItem: (index: number) => Promise<void>;
@@ -327,64 +330,14 @@ export async function executeContinuousPlayTrack(
       requestBody,
     });
   }
-  await playMutation.mutateAsync(requestBody);
+  await runPlayRequest(() => playMutation.mutateAsync(requestBody));
+  noteSentPart([], 0);
   const initialItems = resolvedTrack ? [{ track: resolvedTrack, contextUri: undefined }] : [];
   setStoreQueue([
     ...initialItems,
     ...relevant.map((t: any) => ({ track: t, contextUri: undefined })),
   ]);
   setStoreQueueIndex(0);
-}
-
-export async function executePlayTracks(
-  uris: string[],
-  tracksList: any[] | undefined,
-  offsetPosition: number | undefined,
-  targetDevice: string,
-  playMutation: any,
-  setStoreQueue: (queue: any[]) => void,
-  setStoreQueueIndex: (index: number) => void
-): Promise<void> {
-  const startIndex =
-    typeof offsetPosition === 'number' && offsetPosition >= 0 && offsetPosition < uris.length
-      ? offsetPosition
-      : 0;
-
-  const requestBody = {
-    uris,
-    offset: typeof offsetPosition === 'number' ? { position: offsetPosition } : undefined,
-    device_id: targetDevice || undefined,
-  };
-  if (PLAYBACK_DEBUG) {
-    console.debug('[PLAYBACK_DEBUG] executePlayTracks:', {
-      clickedUri: uris[startIndex],
-      requestBody,
-    });
-  }
-  if (playMutation?.mutateAsync) {
-    await playMutation.mutateAsync(requestBody);
-  } else {
-    let url = '/me/player/play';
-    if (targetDevice) url += `?device_id=${targetDevice}`;
-    const { proxyFetch } = await import('@/lib/spotifyClient');
-    await proxyFetch(url, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(requestBody),
-    });
-  }
-
-  if (tracksList && tracksList.length > 0) {
-    setStoreQueue(tracksList.map((t) => toQueueItem(t)));
-  } else {
-    setStoreQueue(uris.map((u) => ({ track: { uri: u } })));
-  }
-  setStoreQueueIndex(startIndex);
-
-  const selectedTrack = extractTrack(tracksList?.[startIndex]);
-  if (selectedTrack) {
-    useSpotifyPlayerStore.getState().setCurrentTrack(selectedTrack);
-  }
 }
 
 export function resolveQueueTrack(

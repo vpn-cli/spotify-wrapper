@@ -1,15 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
-import { useLikedTracks } from "@/hooks/useLikedTracks";
+import React, { useCallback, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchLikedTracks, useLikedTracks } from "@/hooks/useLikedTracks";
+import { addRestOfLikedSongs, LIKED_PER_PAGE, LIKED_SONGS } from "@/lib/spotify/likedQueue";
+import { LoadError } from "../LoadError";
 import { TrackList } from "../TrackList";
 import { PlayIcon } from "../icons";
 import { SectionHeader } from "../SectionHeader";
 import { Pagination } from "../Pagination";
 
 export interface LibraryTabProps {
-  playTrack: (uri: string, contextUri?: string, track?: any) => void;
-  playTracks: (uris: string[], tracks?: any[]) => void;
+  playTracks: (uris: string[], tracks?: any[], offsetPosition?: number, listName?: string) => Promise<void> | void;
   onAddToQueue: (track: any) => void;
   onAddToPlaylist: (uri: string) => void;
   onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
@@ -17,7 +19,6 @@ export interface LibraryTabProps {
 }
 
 export const LibraryTab = React.memo(function LibraryTab({
-  playTrack,
   playTracks,
   onAddToQueue,
   onAddToPlaylist,
@@ -25,7 +26,32 @@ export const LibraryTab = React.memo(function LibraryTab({
   rateLimitTimer,
 }: LibraryTabProps) {
   const [libraryPage, setLibraryPage] = useState(0);
-  const { data: likedData, isLoading: isLikedLoading, isError: isLikedError, error: likedError } = useLikedTracks(libraryPage, 50, { enabled: true });
+  const { data: likedData, isLoading: isLikedLoading, isError: isLikedError, error: likedError, refetch: refetchLiked } = useLikedTracks(libraryPage, LIKED_PER_PAGE, { enabled: true });
+
+  const queryClient = useQueryClient();
+  const loadPage = useCallback(
+    (page: number) =>
+      queryClient.ensureQueryData({
+        queryKey: ["spotify", "likedTracks", page, LIKED_PER_PAGE],
+        queryFn: () => fetchLikedTracks(page, LIKED_PER_PAGE),
+      }),
+    [queryClient]
+  );
+
+  /** Plays from a page on, and adds the pages after it to the queue. No song picked: from the first page. */
+  const playLiked = useCallback(
+    async (page: number, uri?: string) => {
+      try {
+        const { tracks, total } = await loadPage(page);
+        const index = uri ? tracks.findIndex((t: any) => t.uri === uri) : undefined;
+        await playTracks(tracks.map((t: any) => t.uri), tracks, index, LIKED_SONGS);
+        await addRestOfLikedSongs({ tracks, page, total, loadPage });
+      } catch (err) {
+        console.warn("Could not load all liked songs for the queue:", err);
+      }
+    },
+    [loadPage, playTracks]
+  );
 
   const totalPages = Math.max(1, Math.ceil((likedData?.total || 0) / 50));
   const currentPage = libraryPage + 1;
@@ -49,7 +75,7 @@ export const LibraryTab = React.memo(function LibraryTab({
             )}
             <button
               type="button"
-              onClick={() => playTracks(likedData?.tracks?.map((t: any) => t.uri) || [], likedData?.tracks || [])}
+              onClick={() => playLiked(0)}
               disabled={!likedData?.tracks?.length}
               className="mw-btn-primary"
             >
@@ -68,11 +94,12 @@ export const LibraryTab = React.memo(function LibraryTab({
             </div>
           );
         }
+        if (isLikedError && !likedData) return <LoadError what="your liked songs" onRetry={() => void refetchLiked()} />;
         return (
           <TrackList
             tracks={likedData?.tracks || []}
             isLoading={isLikedLoading}
-            onPlayTrack={playTrack}
+            onPlayTrack={(uri) => playLiked(libraryPage, uri)}
             onAddToQueue={onAddToQueue}
             onAddToPlaylist={onAddToPlaylist}
             onAddMemory={(track) => onAddMemory(track, 'track')}

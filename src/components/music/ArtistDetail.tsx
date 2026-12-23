@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useArtist, useArtistAlbums, useArtistFeaturedTracks } from '@/hooks/useArtist';
 import { ArtistHeader } from './ArtistHeader';
 import { AlbumCard } from './AlbumCard';
+import { shuffled } from './playback/queueOrder';
 import { TrackList } from './TrackList';
 import { SectionHeader } from './SectionHeader';
 
@@ -21,7 +22,7 @@ interface ArtistDetailProps {
   artistId: string;
   onBack: () => void;
   onClickAlbum: (id: string, sourceElement?: HTMLElement | null) => void;
-  onPlayTrack?: (uri: string, contextUri?: string, trackObj?: any) => void;
+  onPlayTrack?: (uri: string, contextUri?: string, trackObj?: any, list?: any[]) => void;
   onAddToQueue?: (track: any, contextUri?: string) => void;
   onAddToPlaylist?: (uri: string) => void;
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
@@ -101,14 +102,13 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
   const handlePlayArtist = () => {
     const first = featuredTracks[0];
     if (first && onPlayTrack) {
-      onPlayTrack(first.uri, undefined, first);
+      onPlayTrack(first.uri, undefined, first, featuredTracks);
     }
   };
   const handleShuffleArtist = () => {
     if (featuredTracks.length > 0 && onPlayTrack) {
-      const idx = Math.floor(Math.random() * featuredTracks.length);
-      const picked = featuredTracks[idx];
-      onPlayTrack(picked.uri, undefined, picked);
+      const list = shuffled<any>(featuredTracks);
+      onPlayTrack(list[0].uri, undefined, list[0], list);
     }
   };
 
@@ -154,7 +154,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
                   isLoading={isLoadingFeaturedTracks} 
                   onPlayTrack={(uri) => {
                     const trackObj = featuredTracksData?.tracks?.items?.find((t: any) => t.uri === uri);
-                    onPlayTrack?.(uri, undefined, trackObj);
+                    onPlayTrack?.(uri, undefined, trackObj, featuredTracks);
                   }} 
                   onAddToQueue={(track) => onAddToQueue && onAddToQueue(track)}
                   onAddToPlaylist={onAddToPlaylist}

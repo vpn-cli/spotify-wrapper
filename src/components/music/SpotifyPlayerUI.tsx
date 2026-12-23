@@ -279,7 +279,6 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
-  const isShuffle = useSpotifyPlayerStore((s) => s.isShuffle);
   const queue = useSpotifyPlayerStore((s) => s.queue);
   const queueIndex = useSpotifyPlayerStore((s) => s.queueIndex);
   const setCurrentTrack = useSpotifyPlayerStore((s) => s.setCurrentTrack);
@@ -443,6 +442,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   );
 
   const { data: playlists = [], error: playlistsError } = usePlaylists({ enabled: true });
+  const selectedPlaylist = playlists.find((pl: any) => pl.id === selectedPlaylistId);
   const { data: likedData, error: likedError } = useLikedTracks(0, 50, { enabled: activeTab === 'library' || activeTab === 'home' });
   const { data: birthdayMixTracks = [], error: mixError } = useBirthdayMix({ enabled: true });
   const { data: recentTracks = [], error: recentError } = useRecentlyPlayed({
@@ -487,6 +487,14 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     selectedDevice, setRecoveryError, birthdayMixTracks,
     likedTracks: likedData?.tracks, recentTracks, isSaved, effectiveQueue,
   });
+
+  const handleShufflePlay = useCallback(
+    (uri: string, tracks?: any[]) => {
+      useSpotifyPlayerStore.getState().setIsShuffle(true);
+      return playPlaylist(uri, tracks);
+    },
+    [playPlaylist]
+  );
 
   const handleModalPlayTrack = useCallback(
     (uri: string, contextUri?: string, track?: any) =>
@@ -569,15 +577,15 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
               selectedPlaylistId ? (
                 <PlaylistDetail
                   playlistId={selectedPlaylistId} onBack={handleBackFromPlaylist}
-                  onEdit={() => { const p = playlists.find((pl: any) => pl.id === selectedPlaylistId); if (p) useMusicModalsStore.getState().openEditPlaylist(p); }}
-                  onRemove={() => { const p = playlists.find((pl: any) => pl.id === selectedPlaylistId); if (p) useMusicModalsStore.getState().openRemovePlaylist(p); }}
+                  onEdit={selectedPlaylist?.canEdit === false ? undefined : () => { if (selectedPlaylist) useMusicModalsStore.getState().openEditPlaylist(selectedPlaylist); }}
+                  onRemove={() => { if (selectedPlaylist) useMusicModalsStore.getState().openRemovePlaylist(selectedPlaylist); }}
                   onPlayPlaylist={(uri, tracks) => playPlaylist(uri, tracks)}
                   onPlayTrack={(uri, contextUri, track, tracksList) => contextUri ? playContextTrack(contextUri, uri, tracksList) : playTrack(uri, undefined, track)}
                   onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
-                  onRemoveFromPlaylist={async (uri) => { if (selectedPlaylistId) await removeItems.mutateAsync({ playlistId: selectedPlaylistId, uri }); }}
+                  onRemoveFromPlaylist={(uri) => { if (selectedPlaylistId) removeItems.mutate({ playlistId: selectedPlaylistId, uri }); }}
                   onAddMemory={handleAddMemory}
-                  onReorder={async (rangeStart, insertBefore) => { if (selectedPlaylistId) await reorderItems.mutateAsync({ playlistId: selectedPlaylistId, range_start: rangeStart, insert_before: insertBefore }); }}
-                  onShufflePlay={async (uri, tracks) => { if (!isShuffle) await toggleShuffle(); playPlaylist(uri, tracks); }}
+                  onReorder={(rangeStart, insertBefore) => { if (selectedPlaylistId) reorderItems.mutate({ playlistId: selectedPlaylistId, range_start: rangeStart, insert_before: insertBefore }); }}
+                  onShufflePlay={handleShufflePlay}
                 />
               ) : (
                 <PlaylistsTab
@@ -595,7 +603,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
             {activeTab === 'library' && (
               <LibraryTab
-                playTrack={playTrack} playTracks={playTracks} onAddToQueue={handleAddToQueue}
+                playTracks={playTracks} onAddToQueue={handleAddToQueue}
                 onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory} rateLimitTimer={rateLimitTimer}
               />
             )}
@@ -651,14 +659,14 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
                 albumId={selectedAlbumId} onBack={handleBackFromAlbum}
                 onPlayAlbum={playPlaylist} onPlayTrack={(uri, contextUri, track, tracksList) => contextUri ? playContextTrack(contextUri, uri, tracksList) : playTrack(uri, undefined, track)}
                 onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
-                onShufflePlay={async (uri) => { if (!isShuffle) await toggleShuffle(); playPlaylist(uri); }}
+                onShufflePlay={handleShufflePlay}
               />
             )}
 
             {activeTab === 'artist' && selectedArtistId && (
               <ArtistDetail
                 artistId={selectedArtistId} onBack={handleBackFromArtist}
-                onClickAlbum={openAlbum} onPlayTrack={(uri, contextUri, track) => contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track)}
+                onClickAlbum={openAlbum} onPlayTrack={(uri, contextUri, track, list) => contextUri ? playContextTrack(contextUri, uri) : playTrack(uri, undefined, track, list)}
                 onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
                 onAddMemory={(track) => handleAddMemory(track, 'track')}
               />

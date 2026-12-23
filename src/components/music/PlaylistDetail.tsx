@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { usePlaylist, usePlaylistItems } from '@/hooks/usePlaylist';
 import { getPlaylistMove, normalizePlaylistItems } from '@/lib/spotify/library';
 import { PlaylistHeader } from './PlaylistHeader';
+import { LoadError } from './LoadError';
 import { PlaylistTrackList } from './PlaylistTrackList';
 
 interface PlaylistDetailProps {
@@ -21,7 +22,7 @@ interface PlaylistDetailProps {
 
 export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack, onAddToQueue, onShufflePlay, onAddToPlaylist, onRemoveFromPlaylist, onReorder, onEdit, onRemove, onAddMemory }: PlaylistDetailProps) {
   const { data: playlist, isLoading: isLoadingPlaylist, isError: isPlaylistError, error: playlistError } = usePlaylist(playlistId);
-  const { data: itemsData, isLoading: isLoadingItems, isError: isItemsError, error: itemsError } = usePlaylistItems(playlistId);
+  const { data: itemsData, isLoading: isLoadingItems, isError: isItemsError, error: itemsError, refetch: refetchItems, isRestError, refetchRest } = usePlaylistItems(playlistId);
 
   const [rateLimitTimer, setRateLimitTimer] = useState<number | null>(null);
   
@@ -103,7 +104,9 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
     }
   };
 
+  const isLoadFailure = isItemsError && (itemsError as any)?.status !== 403 && resolvedTracks.length === 0;
   const isRestricted = 
+    !isLoadFailure &&
     !isLoadingPlaylist &&
     !isLoadingItems &&
     resolvedTracks.length === 0 &&
@@ -135,6 +138,8 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
         <div className="flex-1 flex items-center justify-center text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">
           Rate limited by Spotify.<br/>Wait {rateLimitTimer || ((itemsError as any)?.retryAfter ?? 60)} seconds.
         </div>
+      ) : isLoadFailure ? (
+        <LoadError what="the songs of this playlist" onRetry={() => void refetchItems()} />
       ) : isRestricted ? (
         <div className="flex-1 flex flex-col items-center justify-center font-pixel text-caption text-center px-4 gap-2 text-[var(--color-dark)]">
           <span className="font-bold text-body">Track list unavailable</span>
@@ -160,6 +165,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
           onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
         />
       )}
+      {isRestError && <LoadError what="the other songs of this playlist" onRetry={() => void refetchRest()} />}
     </div>
   );
 }

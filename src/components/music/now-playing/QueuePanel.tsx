@@ -5,6 +5,8 @@ import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice';
 import { formatTime } from '../playback/playbackHelpers';
+import { QUEUE_ROWS_SHOWN } from '../playback/queueOrder';
+import { MoreInQueue } from '../MoreInQueue';
 import { ChevronRightIcon, MusicNoteIcon, CloseIcon, PlusIcon, ClockIcon, ExpandIcon, FlowerIcon } from '../icons';
 import { StickerIcon } from '../StickerIcon';
 import { MomentSticker } from '../MomentSticker';
@@ -64,7 +66,7 @@ export const QueuePanel = memo(function QueuePanel({
   const queueIndex = useSpotifyPlayerStore((s) => s.queueIndex);
   const setQueue = useSpotifyPlayerStore((s) => s.setQueue);
   const setQueueIndex = useSpotifyPlayerStore((s) => s.setQueueIndex);
-  const clearQueue = useSpotifyPlayerStore((s) => s.clearQueue);
+  const clearUpcoming = useSpotifyPlayerStore((s) => s.clearUpcoming);
   const reorderQueue = useSpotifyPlayerStore((s) => s.reorderQueue);
   const removeFromQueue = useSpotifyPlayerStore((s) => s.removeFromQueue);
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
@@ -142,7 +144,7 @@ export const QueuePanel = memo(function QueuePanel({
         <div className="flex items-center gap-2">
           {rightPanelTab === 'queue' && upcomingQueue.length > 0 && (
             <button
-              onClick={() => clearQueue()}
+              onClick={() => clearUpcoming()}
               className="kitty-interactive-btn font-pixel text-meta min-h-[24px] px-2 py-0.5 rounded flex items-center justify-center text-[var(--color-dark)] hover:text-[var(--color-dark)] transition-colors font-bold"
             >
               Clear
@@ -181,7 +183,8 @@ export const QueuePanel = memo(function QueuePanel({
               </button>
             </div>
           ) : (
-            upcomingQueue.map(({ item, storeIndex }, idx: number) => {
+            <>
+            {upcomingQueue.slice(0, QUEUE_ROWS_SHOWN).map(({ item, storeIndex }, idx: number) => {
               const isCurrentlyActive = !isLiveQueue && storeIndex === queueIndex;
               const minUpcomingIndex = !isLiveQueue && queueIndex >= 0 ? queueIndex + 1 : 0;
               return (
@@ -285,7 +288,9 @@ export const QueuePanel = memo(function QueuePanel({
                   </button>
                 </div>
               );
-            })
+            })}
+            <MoreInQueue total={upcomingQueue.length} />
+            </>
           )
         ) : recentTracks.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-32 text-center px-2 py-4">

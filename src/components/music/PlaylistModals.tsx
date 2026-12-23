@@ -5,11 +5,18 @@ import { usePlaylistMutations } from '@/hooks/usePlaylistMutations';
 import { useRetainedValue } from '@/hooks/useRetainedValue';
 import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 import { PlusIcon, CheckIcon, MusicNoteIcon, WarningIcon } from './icons';
+import { LoadError } from './LoadError';
 import { PlaylistCover } from './PlaylistCover';
 import { CushionCover } from './CushionShape';
 import { useToastStore } from '@/store/toastStore';
 import { useConfettiStore } from '@/store/confettiStore';
 import { haptic } from '@/lib/haptics';
+
+function showLikeError(wasLiked: boolean) {
+  useToastStore.getState().showToast({
+    message: wasLiked ? "Couldn't remove from Liked Songs" : "Couldn't save to Liked Songs",
+  });
+}
 
 interface AddToPlaylistModalProps {
   trackUri: string | null;
@@ -18,7 +25,9 @@ interface AddToPlaylistModalProps {
 }
 
 export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlaylistModalProps) {
-  const { data: playlists = [], isLoading } = usePlaylists();
+  const { data: allPlaylists = [], isLoading, isError, refetch } = usePlaylists();
+  // Spotify lets you add songs only to your own playlists and to shared ones.
+  const playlists = allPlaylists.filter((p: any) => p.canEdit !== false);
   const { data: likedData } = useLikedTracks(0, 50, { enabled: Boolean(trackUri) });
   const { addItems, removeItems } = usePlaylistMutations();
   const { toggleSave } = useSpotifyMutations();
@@ -60,13 +69,18 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
 
   const handleSelectPlaylist = (playlist: any) => {
     if (!activeTrackUri) return;
-    addItems.mutate({ playlistId: playlist.id, uris: [activeTrackUri] });
-    useToastStore.getState().showToast({
-      message: `Added to ${playlist.name}`,
-      onUndo: () => {
-        removeItems.mutate({ playlistId: playlist.id, uri: activeTrackUri });
-      },
-    });
+    // The message comes when Spotify has the song. A failure has its own message (usePlaylistMutations).
+    addItems
+      .mutateAsync({ playlistId: playlist.id, uris: [activeTrackUri] })
+      .then(() => {
+        useToastStore.getState().showToast({
+          message: `Added to ${playlist.name}`,
+          onUndo: () => {
+            removeItems.mutate({ playlistId: playlist.id, uri: activeTrackUri });
+          },
+        });
+      })
+      .catch(() => {});
     onClose();
   };
 
@@ -86,11 +100,13 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
       await toggleSave.mutateAsync({ trackId: activeTrackId, isSaved: wasLiked });
       useToastStore.getState().showToast({
         message: wasLiked ? 'Removed from Liked Songs' : 'Saved to Liked Songs',
-        onUndo: async () => {
-          await toggleSave.mutateAsync({ trackId: activeTrackId, isSaved: !wasLiked });
+        onUndo: () => {
+          toggleSave.mutateAsync({ trackId: activeTrackId, isSaved: !wasLiked }).catch(() => showLikeError(!wasLiked));
         },
       });
-    } catch {}
+    } catch {
+      showLikeError(wasLiked);
+    }
   };
 
   return (
@@ -156,7 +172,9 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
             )}
           </button>
 
-          {isLoading ? (
+          {isError && playlists.length === 0 ? (
+            <LoadError what="your playlists" onRetry={() => void refetch()} />
+          ) : isLoading ? (
             <div className="p-4 text-center font-pixel text-caption text-[var(--color-dark)] animate-pulse">Loading playlists…</div>
           ) : (
             playlists.map((playlist: any) => (

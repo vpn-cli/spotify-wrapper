@@ -65,12 +65,12 @@ export function normalizePlaylistItem(playlistItem: any) {
 
 /**
  * The playable songs of a playlist. The list leaves out podcasts and removed songs, but Spotify still
- * counts them, so each song keeps its place in the whole playlist.
+ * counts them, so each song keeps its place in the whole playlist. `startAt` is the place of the first item.
  */
-export function normalizePlaylistItems(playlistItems: any[]): any[] {
-  return playlistItems.flatMap((playlistItem, playlistPosition) => {
+export function normalizePlaylistItems(playlistItems: any[], startAt = 0): any[] {
+  return playlistItems.flatMap((playlistItem, index) => {
     const track = normalizePlaylistItem(playlistItem);
-    return track ? [{ ...track, playlistPosition }] : [];
+    return track ? [{ ...track, playlistPosition: startAt + index }] : [];
   });
 }
 

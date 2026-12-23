@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo } from "react";
 import { useRecentlyPlayed } from "@/hooks/useSpotify";
+import { LoadError } from "../LoadError";
 import { TrackList } from "../TrackList";
 import { SectionHeader } from "../SectionHeader";
+import { uniqueSongs } from "../playback/queueOrder";
 
 export interface RecentTabProps {
-  playTrack: (uri: string, contextUri?: string, track?: any) => void;
+  playTrack: (uri: string, contextUri?: string, track?: any, list?: any[]) => void;
   onAddToQueue: (track: any) => void;
   onAddToPlaylist: (uri: string) => void;
   onAddMemory: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
@@ -20,7 +22,7 @@ export const RecentTab = React.memo(function RecentTab({
   onAddMemory,
   rateLimitTimer,
 }: RecentTabProps) {
-  const { data: recentTracks = [], isLoading: isRecentLoading, isError: isRecentError, error: recentError } = useRecentlyPlayed({ enabled: true });
+  const { data: recentTracks = [], isLoading: isRecentLoading, isError: isRecentError, error: recentError, refetch: refetchRecent } = useRecentlyPlayed({ enabled: true });
 
   const tracks = useMemo(() => {
     // Keep each play time with its song, so phone rows can show "3h ago" (the Home convention).
@@ -28,6 +30,11 @@ export const RecentTab = React.memo(function RecentTab({
       .map((item: any) => (item.track && item.played_at ? { ...item.track, _playedAt: item.played_at } : item.track))
       .filter(Boolean);
   }, [recentTracks]);
+
+  const handlePlayTrack = useCallback(
+    (uri: string, _contextUri?: string, track?: any) => playTrack(uri, undefined, track, uniqueSongs(tracks)),
+    [playTrack, tracks]
+  );
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -44,11 +51,14 @@ export const RecentTab = React.memo(function RecentTab({
             </div>
           );
         }
+        if (isRecentError && tracks.length === 0) {
+          return <LoadError what="your recent songs" onRetry={() => void refetchRecent()} />;
+        }
         return (
           <TrackList
             tracks={tracks}
             isLoading={isRecentLoading}
-            onPlayTrack={playTrack}
+            onPlayTrack={handlePlayTrack}
             onAddToQueue={onAddToQueue}
             onAddToPlaylist={onAddToPlaylist}
             onAddMemory={(track) => onAddMemory(track, 'track')}

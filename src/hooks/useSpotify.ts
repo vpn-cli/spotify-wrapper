@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { proxyFetch, getSpotifySession, getLastSessionFailureReason } from '@/lib/spotifyClient';
 import { useSpotifyPlayerStore, type AccountTier } from '@/store/spotifyStore';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
+import { getMyPlaylists } from '@/lib/spotify/playlists';
 import { fetchLikedTracks } from './useLikedTracks';
 
 const FREE_SPOTIFY_PRODUCTS = new Set(['free', 'open']);
@@ -80,26 +81,26 @@ export function useSpotifyMe(options?: {
 
 export function usePlaylists(options?: { enabled?: boolean }) {
   const queryClient = useQueryClient();
+  const queryKey = ['spotify', 'playlists'];
   const { isSuccess, data: sessionData } = useSpotifySession();
   const isAuthenticated = isSuccess && !!sessionData?.accessToken;
   const isEnabled = options?.enabled !== false && isAuthenticated;
 
   return useQuery({
-    queryKey: ['spotify', 'playlists'],
+    queryKey,
     queryFn: async () => {
-      const [meData, playlistsData] = await Promise.all([
-        queryClient.ensureQueryData({
+      const userId = queryClient
+        .ensureQueryData({
           queryKey: ['spotify', 'me'],
           queryFn: fetchSpotifyMe,
           staleTime: 5 * 60 * 1000,
-        }).catch(() => null),
-        proxyFetch('/me/playlists?limit=50').catch(() => null)
-      ]);
-      const currentUserId = meData?.id;
-      const allPlaylists = playlistsData?.items || [];
-      if (!currentUserId) return allPlaylists;
-      const userPlaylists = allPlaylists.filter((p: any) => p?.owner?.id === currentUserId);
-      return userPlaylists.length > 0 ? userPlaylists : allPlaylists;
+        })
+        .then((me) => me?.id)
+        // Without the profile the list only can't tell which playlists are your own.
+        .catch(() => undefined);
+      return getMyPlaylists(userId, (firstPage) => {
+        if (!queryClient.getQueryData(queryKey)) queryClient.setQueryData(queryKey, firstPage);
+      });
     },
     enabled: isEnabled,
     staleTime: 60 * 1000,

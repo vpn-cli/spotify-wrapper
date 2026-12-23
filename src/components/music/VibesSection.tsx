@@ -22,7 +22,7 @@ interface VibesSectionProps {
   selectedVibeId?: string | null;
   onOpenVibe?: (id: string, sourceElement?: HTMLElement | null) => void;
   onBackFromVibe?: () => void;
-  onPlayTrack: (uri: string, contextUri?: string, trackObj?: any) => void;
+  onPlayTrack: (uri: string, contextUri?: string, trackObj?: any, list?: any[]) => void;
   onPlayTracks: (uris: string[], tracks?: any[]) => void;
   onAddToQueue: (track: any, contextUri?: string) => void;
   onAddToPlaylist: (uri: string) => void;
@@ -347,7 +347,7 @@ export function VibesSection({
                 tracks={selectedVibe.tracks} 
                 onPlayTrack={(uri, contextUri, trackObj) => {
                   const track = trackObj || selectedVibe.tracks.find((t: any) => t.uri === uri);
-                  onPlayTrack(uri, contextUri, track);
+                  onPlayTrack(uri, contextUri, track, selectedVibe.tracks);
                 }} 
                 onAddToQueue={(trackOrUri) => {
                   const track = typeof trackOrUri === 'object' ? trackOrUri : selectedVibe.tracks.find((t: any) => t.uri === trackOrUri);

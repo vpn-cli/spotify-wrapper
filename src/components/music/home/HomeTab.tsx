@@ -21,6 +21,7 @@ import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { formatCount } from "@/lib/plural";
 import { FALLBACK_COVER_URL, pickImage } from "@/lib/spotify/images";
 import { formatTime } from "../playback/playbackHelpers";
+import { uniqueSongs } from "../playback/queueOrder";
 import { PlaylistCover } from "../PlaylistCover";
 import { CushionCover } from "../CushionShape";
 import { formatAgo } from "@/lib/relativeTime";
@@ -29,7 +30,7 @@ export interface HomeTabProps {
   token?: string | null;
   onNavigate: (tab: any) => void;
   onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
-  playTrack: (uri: string, contextUri?: string, track?: any) => void;
+  playTrack: (uri: string, contextUri?: string, track?: any, list?: any[]) => void;
   playTracks: (uris: string[], tracks?: any[]) => void;
   togglePlay: () => void;
   onAddToQueue?: (track: any) => void;
@@ -237,7 +238,7 @@ export const HomeTab = React.memo(function HomeTab({
                     trackUri={track.uri}
                     subtitle={subtitle}
                     imageUrl={coverUrl}
-                    onClick={() => playTrack(track.uri)}
+                    onClick={() => playTrack(track.uri, undefined, track, uniqueSongs(homeRecentOrLiked))}
                     onAddToQueue={onAddToQueue ? () => onAddToQueue(track) : undefined}
                     onAddToPlaylist={onAddToPlaylist ? () => onAddToPlaylist(track.uri) : undefined}
                     onLongPress={() => {
@@ -271,7 +272,7 @@ export const HomeTab = React.memo(function HomeTab({
                 >
                   <button
                     type="button"
-                    onClick={() => playTrack(track.uri)}
+                    onClick={() => playTrack(track.uri, undefined, track, uniqueSongs(homeRecentOrLiked))}
                     className="group w-full flex items-center gap-3.5 px-4 py-2.5 text-left hover:bg-[var(--row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-dark)]"
                   >
                     <span className="mw-mini-sticker relative w-12 h-12 shrink-0 rounded-xl overflow-hidden bg-[var(--color-light)] flex items-center justify-center">

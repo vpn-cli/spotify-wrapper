@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { memoriesFetch } from '@/lib/memoriesClient';
+import { useToastStore } from './toastStore';
 
 export type EntityType = 'track' | 'artist' | 'playlist';
 
@@ -235,6 +236,7 @@ export const useMemoriesStore = create<MemoriesState>()((set, get) => ({
       } catch (err: any) {
         console.error('[addMemory] Server save failed, rolling back:', err);
         set({ memories: previousMemories, error: err?.message || 'Failed to save memory' });
+        useToastStore.getState().showToast({ message: "Couldn't save the memory" });
       }
     })();
   },
@@ -310,6 +312,7 @@ export const useMemoriesStore = create<MemoriesState>()((set, get) => ({
       } catch (err: any) {
         console.error('[updateMemory] Server update failed, rolling back:', err);
         set({ memories: previousMemories, error: err?.message || 'Failed to update memory' });
+        useToastStore.getState().showToast({ message: "Couldn't save the memory" });
       }
     })();
   },
@@ -337,6 +340,7 @@ export const useMemoriesStore = create<MemoriesState>()((set, get) => ({
       } catch (err: any) {
         console.error('[deleteMemory] Server delete failed, rolling back:', err);
         set({ memories: previousMemories, error: err?.message || 'Failed to delete memory' });
+        useToastStore.getState().showToast({ message: "Couldn't delete the memory" });
       }
     })();
   },

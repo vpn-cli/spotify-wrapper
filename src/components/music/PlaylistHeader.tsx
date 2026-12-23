@@ -8,8 +8,7 @@ import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
 import { MobileDetailHeader } from './MobileDetailHeader';
 import { PlaylistCover } from './PlaylistCover';
-import { queueTracksBatchWithUndo } from '@/lib/spotify/deferredQueue';
-import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { queueTracksBatchWithUndo } from '@/lib/spotify/queueWithUndo';
 
 interface PlaylistHeaderProps {
   playlist: any;
@@ -243,8 +242,7 @@ export function PlaylistHeader({
               type="button"
               onClick={() => {
                 setIsActionsOpen(false);
-                const deviceId = useSpotifyPlayerStore.getState().deviceId;
-                void queueTracksBatchWithUndo(tracks, playlist.uri, deviceId);
+                queueTracksBatchWithUndo(tracks, playlist.uri);
               }}
               className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[length:var(--text-mobile-base)] font-medium text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
             >

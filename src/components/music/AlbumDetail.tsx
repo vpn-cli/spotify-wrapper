@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAlbum, useAlbumTracks, useAlbumSavedStatus, useAlbumMutations } from '@/hooks/useAlbum';
 import { AlbumHeader } from './AlbumHeader';
 import { AlbumActions } from './AlbumActions';
+import { useToastStore } from '@/store/toastStore';
 import { AlbumTrackList } from './AlbumTrackList';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 
@@ -12,7 +13,7 @@ interface AlbumDetailProps {
   onPlayTrack: (uri: string, contextUri?: string, track?: any, tracksList?: any[]) => void;
   onAddToQueue?: (track: any, contextUri?: string) => void;
   onAddToPlaylist?: (uri: string) => void;
-  onShufflePlay?: (uri: string) => void;
+  onShufflePlay?: (uri: string, tracks?: any[]) => void;
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
 }
 
@@ -85,7 +86,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
 
   const handleShuffle = () => {
     if (onShufflePlay && album?.uri) {
-      onShufflePlay(album.uri);
+      onShufflePlay(album.uri, albumTracksWithAlbum);
     }
   };
   
@@ -94,6 +95,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
       await toggleSaveAlbum.mutateAsync({ albumId, isSaved });
     } catch (e: any) {
       console.error('Failed to toggle album save status', e);
+      useToastStore.getState().showToast({ message: isSaved ? "Couldn't remove the album" : "Couldn't save the album" });
     }
   };
 

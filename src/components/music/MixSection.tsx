@@ -18,7 +18,7 @@ import { PlaylistCover } from './PlaylistCover';
 import { formatCount } from '@/lib/plural';
 
 interface MixSectionProps {
-  onPlayTrack: (uri: string, contextUri?: string, track?: any) => void;
+  onPlayTrack: (uri: string, contextUri?: string, track?: any, list?: any[]) => void;
   onPlayTracks: (uris: string[], tracks?: any[], offsetPosition?: number) => void;
   onAddToQueue: (uri: string, track?: any) => void;
   onAddToPlaylist: (uri: string) => void;
@@ -273,7 +273,7 @@ export function MixSection({
                tracks={isMobile && !isTopTracksExpanded ? topTracks.slice(0, 10) : topTracks} 
                onPlayTrack={(uri) => {
                  const trackObj = topTracks.find((t: any) => t.uri === uri);
-                 onPlayTrack(uri, undefined, trackObj);
+                 onPlayTrack(uri, undefined, trackObj, topTracks);
                }} 
                onAddToQueue={(uri) => {
                  const trackObj = topTracks.find((t: any) => t.uri === uri);

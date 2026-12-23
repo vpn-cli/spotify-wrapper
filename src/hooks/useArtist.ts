@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { getArtist, getArtistAlbums } from '@/lib/spotify/artists';
+import { getArtist, getArtistAlbums, getArtistAlbumsPage } from '@/lib/spotify/artists';
 import { searchSpotify } from '@/lib/spotify/search';
 import { useSpotifySession } from './useSpotify';
+import { useRestOfList, useWholeList } from './useRestOfList';
+
+/** Some artists have hundreds of releases. The newest ones come first. */
+const MAX_RELEASES = 100;
 
 export function useArtist(id?: string) {
   const { isSuccess, data: sessionData } = useSpotifySession();
@@ -25,9 +29,10 @@ export function useArtist(id?: string) {
 export function useArtistAlbums(id?: string) {
   const { isSuccess, data: sessionData } = useSpotifySession();
   const isAuthenticated = isSuccess && !!sessionData?.accessToken;
+  const queryKey = ['spotify', 'artistAlbums', id];
 
-  return useQuery({
-    queryKey: ['spotify', 'artistAlbums', id],
+  const query = useQuery({
+    queryKey,
     queryFn: async () => {
       if (!id) return null;
       return await getArtistAlbums(id);
@@ -39,6 +44,15 @@ export function useArtistAlbums(id?: string) {
       return failureCount < 3;
     }
   });
+
+  const first = query.data;
+  const rest = useRestOfList({
+    firstPageKey: queryKey,
+    first: first?.items ? { count: first.items.length, total: first.total ?? 0 } : null,
+    loadPage: (offset) => getArtistAlbumsPage(id!, offset),
+    max: MAX_RELEASES,
+  });
+  return { ...query, data: useWholeList(first, rest.items) };
 }
 
 export function useArtistFeaturedTracks(artistName?: string) {

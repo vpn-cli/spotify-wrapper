@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { usePlaylists } from "@/hooks/useSpotify";
+import { LoadError } from "../LoadError";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon, SearchIcon } from "../icons";
@@ -38,7 +39,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
     },
   });
   const [playlistSearch, setPlaylistSearch] = useState("");
-  const { data: playlists = [], isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError } = usePlaylists({ enabled: true });
+  const { data: playlists = [], isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError, refetch: refetchPlaylists } = usePlaylists({ enabled: true });
   const staggerPlaylists = useFirstMountStagger(playlists.length);
 
   return (
@@ -87,6 +88,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
       {(() => {
         if (isPlaylistsError && (playlistsError as any)?.status === 429) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">RATE LIMITED BY SPOTIFY.<br />WAIT {rateLimitTimer || ((playlistsError as any)?.retryAfter ?? 60)} SECONDS.</div>;
         if (isPlaylistsLoading) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium animate-pulse">LOADING LIBRARY…</div>;
+        if (isPlaylistsError && playlists.length === 0) return <LoadError what="your playlists" onRetry={() => void refetchPlaylists()} />;
         if (playlists.length === 0) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium">NO PLAYLISTS FOUND</div>;
 
         const filteredPlaylists = playlists.filter((p: any) => p.name.toLowerCase().includes(playlistSearch.toLowerCase()));

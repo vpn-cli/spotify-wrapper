@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useSpotifyPlayer } from '@/providers/SpotifyPlayerProvider';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { useToastStore } from '@/store/toastStore';
 import {
   useSpotifyMutations,
   useSpotifySession,
@@ -19,19 +20,23 @@ import {
   toQueueItem,
   extractTrack,
   executeContinuousPlayTrack,
-  executePlayTracks,
-  executeQueueTrackAddition,
   getNextRepeatMode,
-  computeNextQueueIndex,
-  computePrevQueueIndex,
-  executeTogglePlay,
 } from './playbackHelpers';
 import {
   togglePlayGlobal,
   nextTrackGlobal,
   prevTrackGlobal,
   playQueueItemGlobal,
+  setSpotifyShuffle,
 } from './globalPlaybackActions';
+import {
+  buildUriRequest,
+  getSpotifyShuffle,
+  noteSentPart,
+  noteSpotifyShuffle,
+  planQueue,
+  runPlayRequest,
+} from './queueOrder';
 
 export function usePlaybackActions({
   selectedDevice,
@@ -89,7 +94,7 @@ export function usePlaybackActions({
     toggleRepeat: toggleRepeatMutation,
   });
 
-  const playTrackRef = useRef<(uri: string, contextUri?: any, trackObj?: any) => Promise<void>>(() => Promise.resolve());
+  const playTrackRef = useRef<(uri: string, contextUri?: any, trackObj?: any, list?: any[]) => Promise<void>>(() => Promise.resolve());
   const playContextTrackRef = useRef<(contextUri: string, trackUri: string) => Promise<void>>(() => Promise.resolve());
   const playQueueItemRef = useRef<(index: number) => Promise<void>>(() => Promise.resolve());
 
@@ -138,6 +143,64 @@ export function usePlaybackActions({
     return targetDevice || '';
   }, []);
 
+  /**
+   * Starts a list. The queue in the app and the request to Spotify come from the same plan, so the order on
+   * screen is the order that plays. A playlist or album in its own order goes to Spotify by name; every other
+   * list, and every shuffled one, goes as songs.
+   */
+  const startList = useCallback(async (list: {
+    tracks: any[];
+    startIndex: number | null;
+    targetDevice: string;
+    contextUri?: string;
+  }) => {
+    const { tracks, startIndex, targetDevice, contextUri } = list;
+    const { isShuffle } = useSpotifyPlayerStore.getState();
+    const plan = planQueue(tracks.map((t) => toQueueItem(t, contextUri)), startIndex, isShuffle);
+    const inOwnOrder = isValidContextUri(contextUri) && !isShuffle;
+    const requestBody = {
+      ...(inOwnOrder
+        ? {
+            context_uri: contextUri,
+            offset: startIndex === null ? undefined : { uri: plan.queue[plan.index]?.track?.uri },
+          }
+        : buildUriRequest(plan.queue, plan.index)),
+      device_id: targetDevice || undefined,
+    };
+    if (PLAYBACK_DEBUG) {
+      console.debug('[PLAYBACK_DEBUG] startList request:', requestBody);
+    }
+    await runPlayRequest(() => mutationsRef.current.play.mutateAsync(requestBody));
+    noteSentPart(inOwnOrder ? [] : plan.queue, plan.index);
+
+    const store = useSpotifyPlayerStore.getState();
+    store.startQueue({
+      queue: plan.queue,
+      index: plan.index,
+      contextUri: isShuffle ? null : contextUri,
+      original: plan.original,
+    });
+    // The app has put the list in order itself. Spotify's shuffle can still be on from an earlier visit.
+    if (store.isShuffle !== isShuffle) store.setIsShuffle(isShuffle);
+    if (getSpotifyShuffle()) void setSpotifyShuffle(false);
+    const first = extractTrack(plan.queue[plan.index]);
+    if (first?.name) store.setCurrentTrack(first);
+  }, []);
+
+  /** Starts a playlist or album whose songs the app does not know. Spotify then decides the order. */
+  const startContext = useCallback(async (contextUri: string, targetDevice: string, trackUri?: string) => {
+    await runPlayRequest(() =>
+      mutationsRef.current.play.mutateAsync({
+        context_uri: contextUri,
+        offset: trackUri ? { uri: trackUri } : undefined,
+        device_id: targetDevice || undefined,
+      })
+    );
+    const { clearQueue, isShuffle } = useSpotifyPlayerStore.getState();
+    clearQueue();
+    if (isShuffle !== Boolean(getSpotifyShuffle())) await setSpotifyShuffle(isShuffle);
+  }, []);
+
   const playContextTrack = useCallback(async (contextUri: string, trackUri: string, tracksList?: any[]) => {
     if (!isValidContextUri(contextUri)) {
       await playTrackRef.current(trackUri);
@@ -150,37 +213,19 @@ export function usePlaybackActions({
     if (targetDevice === null) return;
 
     try {
-      const requestBody = {
-        context_uri: contextUri,
-        offset: { uri: trackUri },
-        device_id: targetDevice || undefined,
-      };
-      if (PLAYBACK_DEBUG) {
-        console.debug('[PLAYBACK_DEBUG] playContextTrack request:', {
-          clickedUri: trackUri,
-          requestBody,
-        });
-      }
-      await mutationsRef.current.play.mutateAsync(requestBody);
-      const store = useSpotifyPlayerStore.getState();
-      if (tracksList && tracksList.length > 0) {
-        const clickedIdx = tracksList.findIndex((t: any) => (extractTrack(t)?.uri || t?.uri) === trackUri);
-        store.setQueue(tracksList.map((t) => toQueueItem(t, contextUri)));
-        store.setQueueIndex(clickedIdx >= 0 ? clickedIdx : 0);
-        const clickedTrack = clickedIdx >= 0 ? extractTrack(tracksList[clickedIdx]) : null;
-        if (clickedTrack) {
-          store.setCurrentTrack(clickedTrack);
-        }
+      const clickedIdx = (tracksList ?? []).findIndex((t: any) => (extractTrack(t)?.uri || t?.uri) === trackUri);
+      if (tracksList && clickedIdx >= 0) {
+        await startList({ tracks: tracksList, startIndex: clickedIdx, targetDevice, contextUri });
       } else {
-        store.clearQueue();
+        await startContext(contextUri, targetDevice, trackUri);
       }
     } catch (e: any) {
       console.error(`[${new Date().toISOString()}] [Play Context Track Error]`, e);
       optionsRef.current.setRecoveryError(e.message || 'Error playing track in context');
     }
-  }, [ensurePlaybackDevice]);
+  }, [ensurePlaybackDevice, startList, startContext]);
 
-  const playTrack = useCallback(async (uri: string, contextUri?: any, trackObj?: any) => {
+  const playTrack = useCallback(async (uri: string, contextUri?: any, trackObj?: any, list?: any[]) => {
     if (!tokenRef.current) return;
     sfx.select();
 
@@ -194,6 +239,12 @@ export function usePlaybackActions({
     try {
       if (isValidContextUri(contextUri)) {
         await playContextTrackRef.current(contextUri, uri);
+        return;
+      }
+
+      const listIndex = (list ?? []).findIndex((t: any) => extractTrack(t)?.uri === uri);
+      if (list && list.length > 1 && listIndex >= 0) {
+        await startList({ tracks: list, startIndex: listIndex, targetDevice });
         return;
       }
 
@@ -216,12 +267,13 @@ export function usePlaybackActions({
       console.error(`[${new Date().toISOString()}] [Play Track Error]`, e);
       optionsRef.current.setRecoveryError(e.message || 'Error playing track');
     }
-  }, [ensurePlaybackDevice]);
+  }, [ensurePlaybackDevice, startList]);
 
   const playTracks = useCallback(async (
     uris: string[],
     tracksList?: any[],
-    offsetPosition?: number
+    offsetPosition?: number,
+    listName?: string
   ) => {
     if (!tokenRef.current || uris.length === 0) return;
     sfx.select();
@@ -235,21 +287,17 @@ export function usePlaybackActions({
     if (targetDevice === null) return;
 
     try {
-      const store = useSpotifyPlayerStore.getState();
-      await executePlayTracks(
-        uris,
-        tracksList,
-        offsetPosition,
+      await startList({
+        tracks: tracksList && tracksList.length > 0 ? tracksList : uris.map((uri) => ({ uri })),
+        startIndex: typeof offsetPosition === 'number' ? startIndex : null,
         targetDevice,
-        mutationsRef.current.play,
-        store.setQueue,
-        store.setQueueIndex
-      );
+        contextUri: listName,
+      });
     } catch (e: any) {
       console.error(`[${new Date().toISOString()}] [Play Tracks Error]`, e);
       optionsRef.current.setRecoveryError(e.message || 'Error playing tracks');
     }
-  }, [ensurePlaybackDevice]);
+  }, [ensurePlaybackDevice, startList]);
 
   const playPlaylist = useCallback(async (uri: string, playlistTracks?: any[]) => {
     if (!tokenRef.current) return;
@@ -259,31 +307,16 @@ export function usePlaybackActions({
     if (targetDevice === null) return;
 
     try {
-      const requestBody = {
-        context_uri: uri,
-        device_id: targetDevice || undefined,
-      };
-      if (PLAYBACK_DEBUG) {
-        console.debug('[PLAYBACK_DEBUG] playPlaylist request:', {
-          clickedUri: uri,
-          requestBody,
-        });
-      }
-      await mutationsRef.current.play.mutateAsync(requestBody);
-      const store = useSpotifyPlayerStore.getState();
       if (playlistTracks && playlistTracks.length > 0) {
-        store.setQueue(playlistTracks.map((t) => toQueueItem(t, uri)));
-        store.setQueueIndex(0);
-        const first = extractTrack(playlistTracks[0]);
-        if (first) store.setCurrentTrack(first);
+        await startList({ tracks: playlistTracks, startIndex: null, targetDevice, contextUri: uri });
       } else {
-        store.clearQueue();
+        await startContext(uri, targetDevice);
       }
     } catch (e: any) {
       console.error(`[${new Date().toISOString()}] [Play Playlist Error]`, e);
       optionsRef.current.setRecoveryError(e.message || 'Error playing playlist');
     }
-  }, [ensurePlaybackDevice]);
+  }, [ensurePlaybackDevice, startList, startContext]);
 
   const playQueueItem = useCallback(async (index: number) => {
     await playQueueItemGlobal(index);
@@ -307,13 +340,22 @@ export function usePlaybackActions({
     const store = useSpotifyPlayerStore.getState();
     const targetDevice = optionsRef.current.selectedDevice || store.deviceId;
     const nextShuffle = !store.isShuffle;
+    // A list of the app: the app puts it in a new order, so the queue on screen shows what plays next.
+    if (store.queue.length > 0) {
+      store.setShuffleOrder(nextShuffle);
+      return;
+    }
     try {
       await mutationsRef.current.toggleShuffle.mutateAsync({
         state: nextShuffle,
         device_id: targetDevice || undefined,
       });
+      noteSpotifyShuffle(nextShuffle);
       store.setIsShuffle(nextShuffle);
-    } catch {}
+    } catch (e: any) {
+      console.error('Failed to toggle shuffle:', e);
+      useToastStore.getState().showToast({ message: "Couldn't change shuffle" });
+    }
   }, []);
 
   const toggleRepeat = useCallback(async () => {
@@ -334,6 +376,7 @@ export function usePlaybackActions({
     } catch (e: any) {
       console.error('Failed to toggle repeat mode:', e);
       store.setRepeatMode(prevMode);
+      useToastStore.getState().showToast({ message: "Couldn't change repeat" });
     }
   }, []);
 
@@ -348,14 +391,17 @@ export function usePlaybackActions({
         trackId: currentTrack.id,
         isSaved: wasSaved,
       });
-    } catch {}
+    } catch (e: any) {
+      console.error('Failed to change Liked Songs:', e);
+      useToastStore.getState().showToast({
+        message: wasSaved ? "Couldn't remove from Liked Songs" : "Couldn't save to Liked Songs",
+      });
+    }
   }, []);
 
   const handleAddToQueue = useCallback(async (trackOrUri: any, contextUri?: any) => {
-    const store = useSpotifyPlayerStore.getState();
-    const targetDevice = optionsRef.current.selectedDevice || providerRef.current.deviceIdRef.current || store.deviceId;
-    const { queueTrackWithUndo } = await import('@/lib/spotify/deferredQueue');
-    await queueTrackWithUndo(trackOrUri, contextUri, targetDevice);
+    const { queueTrackWithUndo } = await import('@/lib/spotify/queueWithUndo');
+    queueTrackWithUndo(trackOrUri, contextUri);
   }, []);
 
   useEffect(() => {

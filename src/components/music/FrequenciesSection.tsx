@@ -10,8 +10,8 @@ import { SectionHeader } from './SectionHeader';
 import { PlayIcon } from './icons';
 
 interface FrequenciesSectionProps {
-  onPlayTrack: (uri: string) => void;
-  onPlayTracks: (uris: string[]) => void;
+  onPlayTrack: (uri: string, contextUri?: string, track?: any, list?: any[]) => void;
+  onPlayTracks: (uris: string[], tracks?: any[]) => void;
   onAddToQueue: (uri: string) => void;
   onAddToPlaylist: (uri: string) => void;
   onClickArtist: (id: string, sourceElement?: HTMLElement | null) => void;
@@ -288,7 +288,7 @@ export function FrequenciesSection({
           actions={
             <button
               type="button"
-              onClick={() => topTracks && onPlayTracks(topTracks.map((t: any) => t.uri))}
+              onClick={() => topTracks && onPlayTracks(topTracks.map((t: any) => t.uri), topTracks)}
               disabled={!topTracks || topTracks.length === 0}
               className="mw-btn-primary"
             >
@@ -302,7 +302,7 @@ export function FrequenciesSection({
          topTracks && topTracks.length > 0 ? (
            <TrackList 
              tracks={topTracks.slice(0, 10)} 
-             onPlayTrack={onPlayTrack} 
+             onPlayTrack={(uri, _contextUri, track) => onPlayTrack(uri, undefined, track, topTracks)} 
              onAddToQueue={onAddToQueue} 
              onAddToPlaylist={onAddToPlaylist} 
              onAddMemory={(track) => onAddMemory(track, 'track')}
