@@ -3,6 +3,7 @@ import { m, useIsPresent } from 'motion/react';
 import './lyrics.css';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useIsMobile } from '@/hooks/useIsMobile';
+import { subscribeToClockJumps } from '../playback/playbackClock';
 import { exitTween, reducedFade, spring } from '@/lib/motion/presets';
 import { useLyrics } from './useLyrics';
 import { useLyricsScroll, findActiveLyricIndex, syncActiveLineWordDelays } from './useLyricsScroll';
@@ -13,6 +14,10 @@ import { SyncOffsetControl } from './SyncOffsetControl';
 import { useOverlayLayer } from '@/context/OverlayStackContext';
 import { trapTabWithinContainer } from '@/lib/focusTrap';
 import { CloseIcon, ChevronDownIcon, QuoteIcon } from '../icons';
+
+// The longest sleep between two looks at the clock. A seek wakes the lines at once (clock jump), so this
+// only bounds the error when the song or a timer does not run at its normal speed.
+const MAX_SLEEP_MS = 1000;
 
 export interface LyricsTrackDisplay {
   name?: string;
@@ -200,35 +205,52 @@ export const LyricsView = React.memo(
       syncDelays(activeLyricIndex, getPositionMs());
     }, [activeLyricIndex, getPositionMs, syncDelays]);
 
-    // Active-line detection rAF loop while mounted
+    // Finds the current line while the song plays, and sleeps until the next line starts.
     useEffect(() => {
-      if (isPaused) return;
-      let frameId: number;
+      const lines = lyricsData?.synced;
+      if (isPaused || !lines || lines.length === 0) return;
+      let frameId = 0;
+      let timer: number | undefined;
 
       const checkLine = () => {
-        if (lyricsData?.synced && lyricsData.synced.length > 0) {
-          if (lyricsLinesRef.current.length !== lyricsData.synced.length) {
-            lyricsLinesRef.current = new Array(lyricsData.synced.length).fill(null);
-            activeLyricIndexRef.current = -1;
-          }
+        if (document.hidden) return;
+        if (lyricsLinesRef.current.length !== lines.length) {
+          lyricsLinesRef.current = new Array(lines.length).fill(null);
+          activeLyricIndexRef.current = -1;
+        }
 
-          const currentPos = getPositionMs();
-          const activeIndex = findActiveLyricIndex(lyricsData.synced, currentPos);
+        const currentPos = getPositionMs();
+        const activeIndex = findActiveLyricIndex(lines, currentPos);
 
-          if (activeIndex !== activeLyricIndexRef.current) {
-            activeLyricIndexRef.current = activeIndex;
-            setActiveLyricIndex(activeIndex);
+        if (activeIndex !== activeLyricIndexRef.current) {
+          activeLyricIndexRef.current = activeIndex;
+          setActiveLyricIndex(activeIndex);
 
-            if (!isManualBrowsingRef.current) {
-              updateLyricsPosition(activeIndex, false);
-            }
+          if (!isManualBrowsingRef.current) {
+            updateLyricsPosition(activeIndex, false);
           }
         }
+        const next = lines[activeIndex + 1];
+        if (next) timer = window.setTimeout(checkLine, Math.min(MAX_SLEEP_MS, Math.ceil(next.timeMs - currentPos)));
+      };
+
+      // A seek, a new player state, or the page that comes back. The look waits for the next frame,
+      // so a seek places the list first (resync) and this only sets the next sleep.
+      const wake = () => {
+        window.clearTimeout(timer);
+        cancelAnimationFrame(frameId);
         frameId = requestAnimationFrame(checkLine);
       };
 
-      frameId = requestAnimationFrame(checkLine);
-      return () => cancelAnimationFrame(frameId);
+      wake();
+      const unsubscribe = subscribeToClockJumps(wake);
+      document.addEventListener('visibilitychange', wake);
+      return () => {
+        window.clearTimeout(timer);
+        cancelAnimationFrame(frameId);
+        unsubscribe();
+        document.removeEventListener('visibilitychange', wake);
+      };
     }, [
       isPaused,
       lyricsData,
