@@ -373,7 +373,12 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     await page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Open Queue' }).click();
     // On phones the Queue search field opens from the Search button in the header (PR-5, 20 Dec 2026).
-    await page.getByRole('button', { name: 'Search this list' }).click();
+    // Search sits where Open Queue was, and a sheet ignores a second tap there for 500 ms after it opens
+    // (isBackdropDoubleTap). A quick runner tapped inside that time and the field never opened.
+    const queueSearchButton = page.getByRole('button', { name: 'Search this list' });
+    await expect(queueSearchButton).toBeVisible();
+    await page.waitForTimeout(600);
+    await queueSearchButton.click();
     const queueSearchFont = await page.locator('#queue-search').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(queueSearchFont).toBeGreaterThanOrEqual(16);
     expect((await textFieldsUnder16()).under16).toEqual([]);
