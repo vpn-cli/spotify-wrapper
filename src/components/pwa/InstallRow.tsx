@@ -28,7 +28,7 @@ export function InstallRow({ onStart }: InstallRowProps) {
       <img src="/icons/app/icon-192.png" alt="" width={40} height={40} className="mw-install-icon" />
       <span className="mw-setting-words">
         <span className="mw-setting-name">Install punkrose</span>
-        <span className="mw-setting-note">Opens from your home screen, full screen</span>
+        <span className="mw-setting-note">Its own icon, full screen</span>
       </span>
       <span className="mw-install-badge mw-install-arrow" aria-hidden="true">
         <ArrowDownIcon size={16} />
