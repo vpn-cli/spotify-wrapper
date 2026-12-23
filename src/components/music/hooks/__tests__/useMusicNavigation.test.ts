@@ -332,6 +332,27 @@ describe('useMusicNavigation', () => {
     backSpy.mockRestore();
   });
 
+  it('goes back after a page refresh, when the browser still holds the old history number', () => {
+    // A refresh keeps history.state but starts the app from the beginning.
+    window.history.replaceState({ mwNavSeq: 7, mwNavRoot: 'home' }, '');
+    const pushSpy = vi.spyOn(window.history, 'pushState');
+    const { result } = renderHook(() => useMusicNavigation());
+
+    act(() => {
+      result.current.openAlbum('alb-after-refresh');
+    });
+    expect(result.current.activeTab).toBe('album');
+    expect((pushSpy.mock.calls[0][0] as { mwNavSeq: number }).mwNavSeq).toBe(8);
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: { mwNavSeq: 7, mwNavRoot: 'home' } }));
+    });
+    expect(result.current.activeTab).toBe('home');
+
+    pushSpy.mockRestore();
+    window.history.replaceState(null, '');
+  });
+
   it('sets skipTransition when popstate reports hasUAVisualTransition', () => {
     const pushStateSpy = vi.spyOn(window.history, 'pushState');
     const { result } = renderHook(() =>

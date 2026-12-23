@@ -192,6 +192,12 @@ export interface UseMusicNavigationOptions {
   enableHistory?: boolean;
 }
 
+/** The app's own number of a browser history entry; 0 for an entry the app did not add. */
+function readHistorySeq(state: unknown): number {
+  const seq = state && typeof state === "object" ? (state as { mwNavSeq?: unknown }).mwNavSeq : undefined;
+  return typeof seq === "number" ? seq : 0;
+}
+
 export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   const enableHistory = options?.enableHistory ?? true;
   const [navState, setNavState] = useState<NavState>(createInitialNavState);
@@ -233,7 +239,10 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
   const pushBrowserHistory = useCallback(
     (record: Omit<HistoryRecord, "seq">) => {
       if (!enableHistory || typeof window === "undefined") return;
-      const seq = nextHistorySeqRef.current++;
+      // A page refresh starts this counter again, but the browser keeps history.state. Count on from
+      // the number it holds: with a lower number, handlePopState took every Back for a step forward.
+      const seq = Math.max(nextHistorySeqRef.current, readHistorySeq(window.history.state) + 1);
+      nextHistorySeqRef.current = seq + 1;
       historyStackRef.current.push({ ...record, seq });
       try {
         const nextState = {
@@ -286,12 +295,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     if (!enableHistory || typeof window === "undefined") return;
 
     const handlePopState = (event: PopStateEvent) => {
-      const targetSeq =
-        event.state &&
-        typeof event.state === "object" &&
-        typeof (event.state as { mwNavSeq?: unknown }).mwNavSeq === "number"
-          ? (event.state as { mwNavSeq: number }).mwNavSeq
-          : 0;
+      const targetSeq = readHistorySeq(event.state);
 
       const mirror = historyStackRef.current;
       if (mirror.length === 0 || mirror[mirror.length - 1].seq <= targetSeq) {
