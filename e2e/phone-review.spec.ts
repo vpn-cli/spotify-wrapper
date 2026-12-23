@@ -4977,6 +4977,166 @@ test.describe('Round 3 Checks', () => {
 });
 
 /**
+ * PR-43 (Vipin, 23 Dec 2026): the round 4 look was only on the player, the Queue and the Playlists tab:
+ * "the revamped UI is not implemented in your top vibes, in the liked songs, ... listening profile, and in
+ * the ... daily birthday mix, because ... the buttons and the songs arrangement and the list is not updated
+ * to the newest UI, and this is the same case in multiple screens of phone itself".
+ * The checks read the drawn style (white edge, tilt, lip), not class names.
+ */
+test.describe('Round 4b Checks', () => {
+  /** A cover is a sticker: a white edge of 2px or more, and a small tilt. */
+  const rowsWithoutSticker = (col: Locator, rowSelector: string) =>
+    col.evaluate((root, selector) => {
+      const rows = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((r) => r.getBoundingClientRect().height > 0);
+      const isSticker = (el: Element) => {
+        const s = getComputedStyle(el);
+        return (
+          el.getBoundingClientRect().width >= 36 &&
+          s.borderTopColor === 'rgb(255, 255, 255)' &&
+          parseFloat(s.borderTopWidth) >= 2 &&
+          s.rotate !== 'none'
+        );
+      };
+      return {
+        rows: rows.length,
+        plain: rows.filter((r) => !Array.from(r.querySelectorAll('*')).some(isSticker)).map((r) => (r.textContent ?? '').slice(0, 40)),
+      };
+    }, rowSelector);
+
+  /** A primary button is a cushion sticker: a white edge and a darker lip under it. */
+  const isCushionSticker = (button: Locator) =>
+    button.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return s.borderTopColor === 'rgb(255, 255, 255)' && parseFloat(s.borderTopWidth) >= 2 && s.boxShadow !== 'none';
+    });
+
+  test('PR-43 phone screens share the round 4 look @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'The phone screens');
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const col = page.locator('.mw-content-column');
+    const fromMore = async (tile: RegExp) => {
+      await nav.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: tile }).first().click();
+      await expect(page.getByRole('dialog')).toBeHidden({ timeout: 10_000 });
+    };
+    const expectStickerRows = async (screen: string) => {
+      const row = col.locator('[data-testid="mobile-list-row"]').first();
+      await expect(row, `${screen}: a row shows`).toBeVisible({ timeout: 10_000 });
+      const look = await rowsWithoutSticker(col, '[data-testid="mobile-list-row"]');
+      expect(look.rows, `${screen}: rows found`).toBeGreaterThan(0);
+      expect(look.plain, `${screen}: rows with a plain cover`).toEqual([]);
+      // Phones: the rows lie on the page, without a box (PR-1).
+      const box = await row.evaluate((el) => {
+        for (let node = el.parentElement; node && !node.classList.contains('mw-content-column'); node = node.parentElement) {
+          const s = getComputedStyle(node);
+          if (parseFloat(s.borderTopWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor)) return node.className;
+        }
+        return null;
+      });
+      expect(box, `${screen}: a box around the rows`).toBeNull();
+    };
+
+    await expectStickerRows('Home');
+    expect(
+      await isCushionSticker(page.locator('[data-testid="mobile-mini-player"]').getByRole('button', { name: /^(Play|Pause)/i })),
+      'the mini player Play/Pause is a cushion sticker'
+    ).toBe(true);
+
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(col.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Mix');
+    expect(await isCushionSticker(col.getByRole('button', { name: /Play mix/i })), 'Mix: Play mix is a cushion sticker').toBe(true);
+
+    await fromMore(/Frequencies/i);
+    await expect(col.getByText('Listening Profile')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Frequencies');
+    expect(await isCushionSticker(col.getByRole('button', { name: 'Play All' })), 'Frequencies: Play All is a cushion sticker').toBe(true);
+
+    await fromMore(/Library/i);
+    await expect(col.getByText('Liked Songs').first()).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Liked Songs');
+
+    await fromMore(/Recent Plays/i);
+    await expect(col.getByRole('heading', { name: 'Recently Played' })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Recent Plays');
+
+    await fromMore(/Vibes Genres/i);
+    const vibe = col.getByRole('button', { name: /Open vibe/i }).first();
+    await expect(vibe).toBeVisible({ timeout: 10_000 });
+    expect(await vibe.locator('[data-cushion]').count(), 'Vibes: the cover is a cushion, as on Home').toBeGreaterThan(0);
+    await vibe.click();
+    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Vibe page');
+
+    const search = page.getByPlaceholder(/Search/i).first();
+    await search.fill('Radiohead');
+    await search.press('Enter');
+    const artist = col.getByRole('button', { name: /Open artist Radiohead/i }).first();
+    await expect(artist).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Search');
+    await artist.click();
+    await expect(col.locator('[data-testid="detail-header"]')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Artist page');
+
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await col.locator('[data-playlist-row-id] button').first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Playlist page');
+  });
+
+  test('PR-43 desktop screens share the round 4 look, and titles fit from 1024 wide @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The desktop screens');
+    const col = page.locator('.mw-content-column');
+    const nav = page.getByRole('navigation', { name: 'Main Navigation' });
+    await setupPhoneReviewRoutes(page);
+
+    for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await waitForHydration(page);
+      await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+
+      for (const [tab, ready] of [['Library', 'Liked Songs'], ['Mix', 'Top tracks'], ['Vibes', 'Your top vibes'], ['Frequencies', 'Top Tracks']] as const) {
+        const at = `${width}, ${tab}`;
+        await nav.getByRole('button', { name: tab, exact: true }).click();
+        await expect(col.getByRole('heading', { name: ready })).toBeVisible({ timeout: 10_000 });
+        if (tab !== 'Vibes') await expect(col.locator('.mw-row').first()).toBeVisible({ timeout: 10_000 });
+        // The mouse stays on the sidebar, so no row shows its hover state.
+        const active = nav.locator('[aria-current="page"]');
+        await expect(active, `${at}: one open page in the sidebar`).toHaveCount(1);
+        expect(await active.evaluate((el) => getComputedStyle(el).boxShadow), `${at}: the open page is a sticker (white inner edge)`).toMatch(/rgb\(255, 255, 255\)[^,]*inset/);
+
+        // A title is never cut to a few letters, and no button lies over it.
+        const headers = await col.evaluate((root) =>
+          Array.from(root.querySelectorAll<HTMLElement>('header')).filter((h) => h.querySelector('h1, h2, h3')).map((h) => {
+            const title = h.querySelector<HTMLElement>('h1, h2, h3')!;
+            const t = title.getBoundingClientRect();
+            const covered = Array.from(h.querySelectorAll('button')).some((b) => {
+              const r = b.getBoundingClientRect();
+              return r.left < t.right - 1 && r.right > t.left + 1 && r.top < t.bottom - 1 && r.bottom > t.top + 1;
+            });
+            return { title: title.textContent, cut: title.scrollWidth > title.clientWidth + 1, covered };
+          })
+        );
+        expect(headers.length, `${at}: section headers`).toBeGreaterThan(0);
+        expect(headers.filter((h) => h.cut || h.covered), `${at}: titles that are cut or covered`).toEqual([]);
+
+        if (tab === 'Vibes') continue;
+        const look = await rowsWithoutSticker(col, '.mw-row');
+        expect(look.plain, `${at}: rows with a plain cover`).toEqual([]);
+        const narrow = await col.evaluate((root) =>
+          Array.from(root.querySelectorAll<HTMLElement>('.mw-row .mw-row-main div[title]'))
+            .filter((t) => t.scrollWidth > t.clientWidth + 1 && t.clientWidth < 90)
+            .map((t) => `${t.title}: ${t.clientWidth}px`)
+        );
+        expect(narrow, `${at}: song titles with less than 90px`).toEqual([]);
+      }
+    }
+  });
+});
+
+/**
  * Phase 8e task 3: the launch overlay (PR-2, part 2). It shows only in the installed app
  * (display-mode: standalone), once for each start of the app.
  */
