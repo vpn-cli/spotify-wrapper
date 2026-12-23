@@ -29,8 +29,12 @@ export function canVibrate(): boolean {
   return typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 }
 
+/** The choice in this page, for a browser that refuses to store it. */
+let choice: boolean | null = null;
+
 /** On unless the person switched it off on this device. */
 export function isHapticsOn(): boolean {
+  if (choice !== null) return choice;
   try {
     return window.localStorage.getItem(STORAGE_KEY) !== "off";
   } catch {
@@ -39,11 +43,13 @@ export function isHapticsOn(): boolean {
 }
 
 export function setHapticsOn(on: boolean): void {
+  choice = null;
   try {
     if (on) window.localStorage.removeItem(STORAGE_KEY);
     else window.localStorage.setItem(STORAGE_KEY, "off");
   } catch {
     // Private windows can refuse storage: the choice then lasts until the page closes.
+    choice = on;
   }
 }
 
