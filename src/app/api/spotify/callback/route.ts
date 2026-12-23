@@ -4,23 +4,28 @@ const SPOTIFY_CLIENT_ID = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || "";
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
-  const code = url.searchParams.get('code');
-  
-  if (!code) {
-    return NextResponse.json({ error: 'Missing code' }, { status: 400 });
-  }
-
-  const codeVerifier = request.cookies.get('spotify_code_verifier')?.value;
-
-  if (!codeVerifier) {
-    return NextResponse.json({ error: 'Missing code_verifier cookie' }, { status: 400 });
-  }
-
   const host = request.headers.get('host') || url.host;
   const protocol = request.headers.get('x-forwarded-proto')
     ? `${request.headers.get('x-forwarded-proto')}:`
     : url.protocol;
   const redirectUri = `${protocol}//${host}/api/spotify/callback`;
+
+  // A login that does not finish goes back to the app, which tells the listener what happened.
+  const backToApp = (outcome: 'cancelled' | 'error') => {
+    const res = NextResponse.redirect(`${protocol}//${host}/?spotify_auth=${outcome}`);
+    res.cookies.delete('spotify_code_verifier');
+    return res;
+  };
+
+  const code = url.searchParams.get('code');
+  const spotifyError = url.searchParams.get('error');
+  const codeVerifier = request.cookies.get('spotify_code_verifier')?.value;
+
+  if (spotifyError === 'access_denied') return backToApp('cancelled');
+  if (!code || !codeVerifier) {
+    console.error('Spotify login did not finish:', spotifyError ?? (code ? 'the verifier cookie is gone' : 'no code'));
+    return backToApp('error');
+  }
 
   const payload = {
     method: 'POST',
@@ -94,11 +99,10 @@ export async function GET(request: NextRequest) {
       return res;
     } else {
       console.error("Spotify token exchange error:", response);
-      return NextResponse.redirect(`${protocol}//${host}/?spotify_auth=error`);
+      return backToApp('error');
     }
   } catch (error) {
     console.error("Token exchange failed:", error);
-    // TODO: Sentry.captureException(error)
-    return NextResponse.redirect(`${protocol}//${host}/?spotify_auth=error`);
+    return backToApp('error');
   }
 }

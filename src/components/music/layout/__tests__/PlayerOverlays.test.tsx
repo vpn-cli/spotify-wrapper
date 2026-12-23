@@ -55,6 +55,49 @@ describe('PlayerOverlays', () => {
     expect(screen.getByText('Connect Spotify')).toBeDefined();
   });
 
+  describe('after a Spotify login that did not finish', () => {
+    const renderCard = (props: { isSessionExpired?: boolean; token?: string | null } = {}) =>
+      render(
+        <PlayerOverlays
+          isReconnecting={false}
+          recoveryError={null}
+          onDismissRecoveryError={vi.fn()}
+          isSessionExpired={props.isSessionExpired ?? false}
+          token={props.token ?? null}
+        />
+      );
+
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it('says that the login was cancelled, and takes the note out of the address', () => {
+      window.history.replaceState({ mwNavSeq: 3 }, '', '/?spotify_auth=cancelled&view=widget');
+      renderCard();
+
+      expect(screen.getByRole('status').textContent).toMatch(/cancelled the Spotify login/i);
+      expect(window.location.search).toBe('?view=widget');
+      expect(window.history.state).toEqual({ mwNavSeq: 3 });
+    });
+
+    it('says that the login did not work, also on the SESSION EXPIRED card', () => {
+      window.history.replaceState(null, '', '/?spotify_auth=error');
+      renderCard({ isSessionExpired: true });
+
+      expect(screen.getByRole('status').textContent).toMatch(/login didn.t work/i);
+    });
+
+    it('says nothing after a login that worked, or when the listener is still logged in', () => {
+      window.history.replaceState(null, '', '/?spotify_auth=success');
+      const { unmount } = renderCard();
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(window.location.search).toBe('?spotify_auth=success');
+      unmount();
+
+      window.history.replaceState(null, '', '/?spotify_auth=cancelled');
+      renderCard({ token: 'test-token' });
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+  });
+
   it('renders reconnecting and recovery error banners', () => {
     const { rerender } = render(
       <PlayerOverlays

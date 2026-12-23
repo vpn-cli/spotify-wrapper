@@ -14,6 +14,39 @@ import { useMobileBottomOffset } from "@/hooks/useMobileBottomBarHeight";
 /** On phones the playback error banner hides itself after this long (Vipin, 21 Dec). */
 const PHONE_ERROR_BANNER_MS = 6000;
 
+const LOGIN_NOTES: Record<string, string> = {
+  cancelled: "You cancelled the Spotify login. Connect whenever you're ready.",
+  error: "The Spotify login didn't work. Please try again.",
+};
+
+/** What to say after a login that did not finish. The callback route puts the outcome in the address. */
+function useLoginNote(): string | null {
+  const [note, setNote] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcomeNote = LOGIN_NOTES[url.searchParams.get("spotify_auth") ?? ""];
+    if (!outcomeNote) return;
+    setNote(outcomeNote);
+    // Without this, the note would come back after every refresh.
+    url.searchParams.delete("spotify_auth");
+    window.history.replaceState(window.history.state, "", url.toString());
+  }, []);
+
+  return note;
+}
+
+function LoginNote({ children }: { children: string }) {
+  return (
+    <p
+      role="status"
+      className="w-full rounded-2xl border border-[var(--color-muted)] bg-[var(--color-light)] px-3 py-2 font-pixel text-caption text-[var(--color-dark)] leading-relaxed"
+    >
+      {children}
+    </p>
+  );
+}
+
 export interface PlayerOverlaysProps {
   isReconnecting: boolean;
   recoveryError: string | null;
@@ -56,6 +89,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
     const id = window.setTimeout(() => dismissRef.current(), PHONE_ERROR_BANNER_MS);
     return () => window.clearTimeout(id);
   }, [isPhone, errorShowing, recoveryError, isChromeHidden, isChromeInert]);
+  const loginNote = useLoginNote();
   const [isLocalhost, setIsLocalhost] = React.useState(false);
 
   React.useEffect(() => {
@@ -130,6 +164,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
             <p className="font-pixel text-caption text-[var(--color-dark)] leading-relaxed">
               Your music is still playing! But the controls need a fresh login to keep working.
             </p>
+            {loginNote && <LoginNote>{loginNote}</LoginNote>}
             <button
               onClick={onReLogin}
               className="w-full mt-2 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-title font-bold py-3 px-6 rounded-full shadow-[0_8px_22px_var(--color-vibrant)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
@@ -173,6 +208,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
             <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed font-medium">
               Connect Spotify to load your playlists, queue, and soundscape controls.
             </p>
+            {loginNote && <LoginNote>{loginNote}</LoginNote>}
             <button
               onClick={onConnect}
               className="w-full mt-2 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-title font-bold py-3 px-6 rounded-full shadow-[0_8px_22px_var(--color-vibrant)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
