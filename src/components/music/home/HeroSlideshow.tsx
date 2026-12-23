@@ -365,8 +365,14 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
     }
   };
 
+  // The server's HTML and the first render. The picture is the first slide, which the page preloads. The
+  // song's cover here made every start download the 206 KB fallback cover, and then not show it.
+  if (!hasInitialized) {
+    return <CurrentlyPlayingHero {...props} heroArt={HERO_FIRST_SLIDE.src} />;
+  }
+
   // If the slideshow list is empty, render the existing hero unchanged
-  if (!hasInitialized || slides.length === 0) {
+  if (slides.length === 0) {
     return <CurrentlyPlayingHero {...props} />;
   }
 
