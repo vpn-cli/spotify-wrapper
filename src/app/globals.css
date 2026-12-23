@@ -1495,6 +1495,11 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
     0 4px 0 0 var(--color-muted);
 }
 .mw-nav-item[aria-current="page"] .mw-nav-icon { rotate: -5deg; }
+/* Keyboard focus in the sidebar and the song lists is the ink outline of the stickers: the album pink on
+   white paper has too little contrast (WCAG 1.4.11, 3:1). */
+.mw-nav-item:focus-visible,
+.mw-song-rows .mw-row:has(> .mw-row-main:focus-visible) { outline-color: var(--color-dark); }
+.mw-song-rows .mw-row-action button:focus-visible { --tw-ring-color: var(--color-dark); }
 /* The card at the top of the sidebar: the same sticker, with a strip of tape. */
 .mw-side-card {
   background-color: var(--color-light);
