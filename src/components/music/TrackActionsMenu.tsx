@@ -5,8 +5,10 @@ import { AnimatePresence, m } from 'motion/react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { popoverIn, popoverOut, reducedFade } from '@/lib/motion/presets';
-import { shareSong, songLink } from '@/lib/shareSong';
+import { haptic } from '@/lib/haptics';
+import { prepareSongLink, shareSong, songLink } from '@/lib/shareSong';
 import { openInSpotify } from './playback/playbackHelpers';
+import './motion/player-motion.css';
 
 export interface TrackActionsMenuProps {
   track: any;
@@ -132,6 +134,11 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
 
   const trackUri = track?.uri || (track?.id ? `spotify:track:${track.id}` : '');
 
+  // The link of an opened menu is on its way before anybody taps Share.
+  useEffect(() => {
+    if (isOpen) prepareSongLink({ uri: trackUri });
+  }, [isOpen, trackUri]);
+
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
   const isFree = accountTier === 'free';
 
@@ -142,7 +149,10 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
     items.push({
       id: 'queue',
       label: 'Add to queue',
-      action: () => onAddToQueue(track),
+      action: () => {
+        haptic('success');
+        onAddToQueue(track);
+      },
     });
   }
 
@@ -266,7 +276,7 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
             style={{ transformOrigin: opensUp ? 'bottom right' : 'top right' }}
             className={`absolute right-0 ${opensUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-(--z-popover) min-w-[180px] w-max max-w-[240px] bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1`}
           >
-            {items.map((item) => (
+            {items.map((item, index) => (
               <button
                 key={item.id}
                 type="button"
@@ -276,7 +286,14 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
                   item.action();
                   setIsOpen(false);
                 }}
-                className="mw-btn w-full text-left font-pixel text-caption font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-white px-3 py-1.5 min-h-[32px] rounded-lg transition-colors flex items-center justify-between"
+                style={
+                  // The item next to the button comes first.
+                  {
+                    '--i': opensUp ? items.length - 1 - index : index,
+                    '--from': opensUp ? '6px' : '-6px',
+                  } as React.CSSProperties
+                }
+                className="mw-btn mw-item-in w-full text-left font-pixel text-caption font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-white px-3 py-1.5 min-h-[32px] rounded-lg transition-colors flex items-center justify-between"
               >
                 <span>{item.label}</span>
               </button>

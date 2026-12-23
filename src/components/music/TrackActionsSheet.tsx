@@ -1,18 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
 import { useRetainedValue } from "@/hooks/useRetainedValue";
 import { pickImage } from "@/lib/spotify/images";
 import { useSpotifyMutations, useTrackSavedStatus } from "@/hooks/useSpotify";
-import { shareSong, songLink } from "@/lib/shareSong";
+import { haptic } from "@/lib/haptics";
+import { prepareSongLink, shareSong, songLink } from "@/lib/shareSong";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useToastStore } from "@/store/toastStore";
 import { MusicNoteIcon } from "./icons";
+import "./motion/player-motion.css";
 
 const ACTION =
-  "w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors";
+  "w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-[scale,background-color] duration-150 active:scale-[0.98] motion-reduce:active:scale-100";
 
 interface TrackActionsSheetProps {
   onOpenArtist: (artistId: string) => void;
@@ -35,6 +37,11 @@ export function TrackActionsSheet({ onOpenArtist, onOpenAlbum }: TrackActionsShe
   const artistId = track?.artists?.[0]?.id;
   const albumId = track?.album?.id;
 
+  // The link of an opened sheet is on its way before anybody taps Share.
+  useEffect(() => {
+    if (payload) prepareSongLink(payload.track);
+  }, [payload]);
+
   const changeLiked = (trackId: string, wasSaved: boolean, withUndo = true) => {
     const { showToast } = useToastStore.getState();
     toggleSave.mutate(
@@ -45,8 +52,10 @@ export function TrackActionsSheet({ onOpenArtist, onOpenAlbum }: TrackActionsShe
             message: wasSaved ? "Removed from Liked Songs" : "Saved to Liked Songs",
             onUndo: withUndo ? () => changeLiked(trackId, !wasSaved, false) : undefined,
           }),
-        onError: () =>
-          showToast({ message: wasSaved ? "Couldn't remove from Liked Songs" : "Couldn't save to Liked Songs" }),
+        onError: () => {
+          haptic("warning");
+          showToast({ message: wasSaved ? "Couldn't remove from Liked Songs" : "Couldn't save to Liked Songs" });
+        },
       }
     );
   };
@@ -69,7 +78,7 @@ export function TrackActionsSheet({ onOpenArtist, onOpenAlbum }: TrackActionsShe
       popupClassName="lg:hidden rounded-t-3xl border-t-2 border-x-2 border-b-0 border-[var(--color-muted)] bg-[var(--color-bg)] shadow-[0_-12px_36px_rgba(32,35,63,0.2)]"
       headerClassName="pt-2.5 pb-2 px-4 border-b border-[var(--color-muted)]/40 bg-white/75"
       titleClassName="font-pixel text-title font-bold text-[var(--color-dark)] truncate"
-      bodyClassName="p-4 flex flex-col gap-2"
+      bodyClassName="mw-item-stagger p-4 flex flex-col gap-2"
     >
       {track && (
         <>
@@ -100,7 +109,10 @@ export function TrackActionsSheet({ onOpenArtist, onOpenAlbum }: TrackActionsShe
           {active?.onAddToQueue && !isFree && (
             <button
               type="button"
-              onClick={() => runAction(() => active.onAddToQueue?.(track))}
+              onClick={() => {
+                haptic("success");
+                runAction(() => active.onAddToQueue?.(track));
+              }}
               className={ACTION}
             >
               Add to Queue
@@ -155,7 +167,7 @@ export function TrackActionsSheet({ onOpenArtist, onOpenAlbum }: TrackActionsShe
             <button
               type="button"
               onClick={() => runAction(() => active.onRemoveFromPlaylist?.(track.uri))}
-              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-vibrant)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-vibrant)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-[scale,background-color] duration-150 active:scale-[0.98] motion-reduce:active:scale-100"
             >
               Remove from Playlist
             </button>
