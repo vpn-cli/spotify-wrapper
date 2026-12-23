@@ -5,6 +5,8 @@ import { haptic } from "@/lib/haptics";
 import { useConfettiStore } from "@/store/confettiStore";
 
 export interface LikeButtonProps {
+  /** Another song starts from its own state. The button itself stays, and the keyboard focus with it. */
+  trackId?: string;
   isSaved?: boolean;
   /** Gets the state that the person asks for. The star shows it at once and keeps it until this is done. */
   onToggle?: (save: boolean) => void | Promise<void>;
@@ -17,6 +19,7 @@ export interface LikeButtonProps {
 }
 
 export const LikeButton = React.memo(function LikeButton({
+  trackId,
   isSaved: savedState = false,
   onToggle,
   disabled = false,
@@ -34,6 +37,14 @@ export const LikeButton = React.memo(function LikeButton({
   const [isAnimating, setIsAnimating] = useState(false);
   // Un-saving: one small settle of the star, so the tap shows it landed (no sparkles).
   const [isSettling, setIsSettling] = useState(false);
+
+  const [shownTrackId, setShownTrackId] = useState(trackId);
+  if (shownTrackId !== trackId) {
+    setShownTrackId(trackId);
+    setWish(null);
+    setIsAnimating(false);
+    setIsSettling(false);
+  }
 
   const [reducedMotion, setReducedMotion] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);

@@ -69,6 +69,18 @@ describe("LikeButton: the star answers the tap itself", () => {
     expect(star()).toBe(EMPTY);
   });
 
+  it("keeps the keyboard focus when the song changes, and starts from the new song's state", () => {
+    const never = () => new Promise<void>(() => {});
+    const { rerender } = render(<LikeButton trackId="a" isSaved={false} onToggle={never} />);
+    const button = screen.getByRole("button");
+    button.focus();
+    fireEvent.click(button);
+    expect(star()).toBe(FULL);
+    rerender(<LikeButton trackId="b" isSaved={false} onToggle={never} />);
+    expect(star()).toBe(EMPTY);
+    expect(document.activeElement).toBe(button);
+  });
+
   it("gives the feeling of a like only when it fills", () => {
     render(<LikeButton isSaved={false} onToggle={() => new Promise<void>(() => {})} />);
     fireEvent.click(screen.getByRole("button"));

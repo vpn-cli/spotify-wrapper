@@ -4,13 +4,11 @@ import React from "react";
 import { useTrackSavedStatus } from "@/hooks/useSpotify";
 import { LikeButton, type LikeButtonProps } from "./LikeButton";
 
-export interface SongLikeButtonProps extends LikeButtonProps {
-  trackId?: string;
-}
+export type SongLikeButtonProps = LikeButtonProps;
 
 function StoredLikeButton({ trackId, ...rest }: SongLikeButtonProps) {
   const { data: isSaved = false } = useTrackSavedStatus(trackId);
-  return <LikeButton key={trackId} {...rest} isSaved={isSaved} />;
+  return <LikeButton {...rest} trackId={trackId} isSaved={isSaved} />;
 }
 
 /**
@@ -18,6 +16,6 @@ function StoredLikeButton({ trackId, ...rest }: SongLikeButtonProps) {
  * the screen around it. A view that already knows the state gives `isSaved`.
  */
 export function SongLikeButton({ trackId, isSaved, ...rest }: SongLikeButtonProps) {
-  if (isSaved !== undefined) return <LikeButton key={trackId} {...rest} isSaved={isSaved} />;
+  if (isSaved !== undefined) return <LikeButton {...rest} trackId={trackId} isSaved={isSaved} />;
   return <StoredLikeButton trackId={trackId} {...rest} />;
 }
