@@ -21,7 +21,7 @@ export interface TideWaves {
 }
 
 const TAU = Math.PI * 2;
-/** Cells inside this share of the stage width are behind the record and are not drawn. */
+/** Cells inside this share of the shorter side of the stage are behind the record and are not drawn. */
 const RECORD_RADIUS = 0.405;
 const CELL = 9.8; // px for one character
 const GAP = 5.6; // rows from one wave to the next: the air between two waves stays open
@@ -236,7 +236,7 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = color;
     // The record hides the middle. Sliding shapes go a little more under its edge.
-    const edge = RECORD_RADIUS * W - 1.1 * cellW;
+    const edge = RECORD_RADIUS * Math.min(W, H) - 1.1 * cellW;
     const hidden = edge * edge;
     const melt = dt < 0 ? 1 : 1 - Math.exp((-dt * 1000) / timing.fadeMs);
     for (let r = -1; r <= rows; r++) {

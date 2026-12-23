@@ -700,7 +700,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             : 'visible'
         }`}
       >
-        <div className="mw-np-column flex flex-col pt-1.5 px-3.5 pb-3 sm:p-5 relative shrink-0">
+        <div className="mw-np-column flex flex-col pt-1.5 px-3.5 pb-1 sm:p-5 relative shrink-0">
           {/* Grab Handle + Header (Section 0) */}
           <m.div
             initial={false}
@@ -712,7 +712,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             <div className="lg:hidden flex justify-center pb-1.5" aria-hidden="true">
               <div className="w-10 h-1 rounded-full bg-[var(--color-muted)]" />
             </div>
-            <div data-testid="np-top-bar" className="flex items-center justify-between mb-3 gap-1.5 sm:gap-2">
+            <div data-testid="np-top-bar" className="flex items-center justify-between mb-2 lg:mb-3 gap-1.5 sm:gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
                 {onMobileClose && (
                   <button
@@ -763,7 +763,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           {currentTrack ? (
             <div className="mw-np-track flex flex-col">
               {/* Art, Vinyl & Frequencies (morph target stays stationary) */}
-              <div className="mw-np-stage relative w-full max-w-[300px] sm:max-w-[340px] lg:max-w-none mx-auto aspect-square flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
+              <div className="mw-np-stage relative w-full aspect-square flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
                 {/* Sound Waves behind record */}
                 <SoundWaves
                   currentTrack={currentTrack}
@@ -771,18 +771,21 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   likeTrigger={likeTrigger}
                   isPanelInactive={isPanelInactive}
                 />
-                {/* Record */}
-                <VinylRecord
-                  currentTrack={currentTrack}
-                  isPaused={isPaused}
-                  onAddMemory={onAddMemory}
-                  likeTrigger={likeTrigger}
-                  isPanelInactive={isPanelInactive}
-                  morphTargetRef={recordTargetRef}
-                />
+                {/* Record: always square, also when the box is lower than it is wide (short phones) */}
+                <div className="mw-np-turntable">
+                  <VinylRecord
+                    currentTrack={currentTrack}
+                    isPaused={isPaused}
+                    onAddMemory={onAddMemory}
+                    likeTrigger={likeTrigger}
+                    isPanelInactive={isPanelInactive}
+                    morphTargetRef={recordTargetRef}
+                  />
+                </div>
               </div>
 
               {/* Current lyric line (PR-30) and Track Info (Section 1) */}
+              <div className="mw-np-words">
               <m.div
                 initial={false}
                 animate={sectionMotion(1).animate}
@@ -803,7 +806,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                 initial={false}
                 animate={sectionMotion(1).animate}
                 transition={sectionMotion(1).transition}
-                className="flex items-start justify-between mb-2"
+                className="mw-np-song flex items-start justify-between mb-2"
               >
                 <div className="flex flex-col overflow-hidden flex-1">
                   <h3
@@ -845,6 +848,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   />
                 </div>
               </m.div>
+              </div>
 
               {/* Progress Bar (Section 2) */}
               {!isFree && (
@@ -887,7 +891,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   animate={sectionMotion(4).animate}
                   transition={sectionMotion(4).transition}
                   data-testid="np-bottom-row"
-                  className="mw-np-bottom-row flex items-center justify-between mt-3"
+                  className="mw-np-bottom-row flex items-center justify-between mt-2.5"
                 >
                   <button
                     type="button"

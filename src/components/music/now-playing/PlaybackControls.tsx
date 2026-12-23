@@ -33,7 +33,7 @@ export const PlaybackControls = memo(function PlaybackControls({
   const isFree = accountTier === 'free';
 
   return (
-    <div data-testid="np-main-controls" className="mw-deck relative flex items-center justify-between w-full mt-3 px-3 py-1.5 rounded-full">
+    <div data-testid="np-main-controls" className="mw-deck relative flex items-center justify-between w-full mt-2.5 lg:mt-3 px-3 py-1.5 rounded-full">
       {/* The strip is a sticker taped to the page (round 4). Decoration only. */}
       <span aria-hidden="true" className="mw-deck-tape absolute -top-2 left-6 rounded-[2px]" />
       {/* Shuffle Button: 44px on phones, 40px on desktop */}

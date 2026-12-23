@@ -590,27 +590,62 @@
   box-shadow: 0 0 0 2px var(--color-light), 0 0 0 4px var(--color-vibrant);
 }
 
-/* Phones: the sheet fits the screen without scrolling, and the controls rest at the bottom, in
-   reach of the thumb. The record stage takes the room that is left: it grows to the column width
-   and, on a short screen, it shrinks first. --np-rest is the height of all the other parts
-   (top bar 72, lyric line 44, a two-line title with the artist 96, progress 78, controls 90,
-   bottom row 68, paddings 32), measured on 21 Dec 2026 at 390x844. */
+/* The record and its arm are always square and in the middle of the box. */
+.mw-np-turntable {
+  width: 100%;
+  height: 100%;
+}
+
+/* Phones: the sheet fits the screen without scrolling. The record box is always as wide as the
+   controls bar. It is square when the screen is tall enough; on a shorter screen it gets lower, not
+   narrower, and the record fills it. --np-rest is the height of all the other parts at their closest
+   (top bar 68, words 118, progress 62, controls 86, bottom row 66, bottom edge 24), measured on
+   24 Dec 2026. Room that is left over goes in equal parts between the rows. */
 @media (max-width: 1023.98px) {
   .mw-np-column {
     flex: 1 0 auto;
   }
   .mw-np-track {
     flex: 1 0 auto;
+    justify-content: space-evenly;
   }
   .mw-np-stage {
-    width: min(
-      100%,
-      380px,
-      calc(100svh - var(--np-rest, 480px) - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 20px))
+    container-type: size;
+    max-height: max(
+      140px,
+      calc(100svh - var(--np-rest, 426px) - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 20px))
     );
-    min-width: 140px;
-    max-width: none;
-    margin-top: auto;
-    margin-bottom: auto;
+  }
+  .mw-np-turntable {
+    width: min(100cqw, 108cqh);
+    height: min(100cqw, 108cqh);
+    flex: none;
+  }
+  /* The line keeps its 44px for the finger and shares a few of them with its neighbours. */
+  .mw-np-words .mw-np-lyric-slot {
+    margin: -4px 0 -6px;
+  }
+  /* Room for a two-line title, so the box keeps its size from song to song. */
+  .mw-np-song {
+    min-height: 80px;
+    margin-bottom: 4px;
+  }
+}
+/* Short phones (a browser with its bars): the title stays on one line, and the record gets that room. */
+@media (max-width: 1023.98px) and (max-height: 799.98px) {
+  .mw-np-column {
+    --np-rest: 398px;
+  }
+  .mw-np-song {
+    min-height: 52px;
+  }
+  .mw-np-song h3 {
+    -webkit-line-clamp: 1;
+  }
+}
+/* Tablets: the column has 20px of padding on every side. */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .mw-np-column {
+    --np-rest: 458px;
   }
 }

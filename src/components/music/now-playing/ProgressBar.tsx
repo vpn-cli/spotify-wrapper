@@ -300,7 +300,7 @@ export const ProgressBar = memo(
     };
 
     return (
-      <div className="w-full flex flex-col gap-1 mt-4 group/slider">
+      <div className="w-full flex flex-col gap-1 mt-2 lg:mt-4 group/slider">
         <div
           ref={progressBarRef}
           role="slider"
@@ -356,7 +356,7 @@ export const ProgressBar = memo(
             />
           </div>
         </div>
-        <div className="flex justify-between w-full mt-1">
+        <div className="flex justify-between w-full lg:mt-1">
           <span ref={positionLabelRef} className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">
             0:00
           </span>
