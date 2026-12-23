@@ -15,6 +15,9 @@ import { StickerIcon } from '../StickerIcon';
 import { SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
 import './now-playing.css';
 
+const KEY_STEP_MS = 5_000;
+const KEY_PAGE_MS = 30_000;
+
 /**
  * Distance from lowest non-transparent pixel in r5c2.png (129x160) to the bottom of the image:
  * Measured via alpha channel inspection: lowest non-transparent pixel is at row y=159 (out of 160 rows).
@@ -63,6 +66,16 @@ export const ProgressBar = memo(
     const [isDragging, setIsDragging] = useState(false);
     const lastPositionMsRef = useRef(0);
     const lastTrackIdRef = useRef(currentTrackId);
+
+    /** What a screen reader says: "0:46 of 4:21", not a number of milliseconds. */
+    const tellPosition = useCallback((positionMs: number) => {
+      const slider = progressBarRef.current;
+      if (!slider) return;
+      const durationMs = durationRef.current;
+      const position = Math.floor(durationMs > 0 ? Math.min(positionMs, durationMs) : positionMs);
+      slider.setAttribute('aria-valuenow', String(position));
+      if (durationMs > 0) slider.setAttribute('aria-valuetext', `${formatTime(position)} of ${formatTime(durationMs)}`);
+    }, []);
 
     // Render helper applying transform directly to fill and thumb
     const renderProgress = useCallback(
@@ -165,9 +178,10 @@ export const ProgressBar = memo(
           }
           isPausedRef.current = storeState.isPaused;
           renderProgress(ms, true);
+          tellPosition(ms);
         },
       }),
-      [getPositionMs, renderProgress]
+      [getPositionMs, renderProgress, tellPosition]
     );
 
     const updatePositionFromPointer = (clientX: number) => {
@@ -257,9 +271,7 @@ export const ProgressBar = memo(
           }
 
           if (now - lastAriaUpdate >= 1000) {
-            if (progressBarRef.current) {
-              progressBarRef.current.setAttribute('aria-valuenow', Math.floor(currentPos).toString());
-            }
+            tellPosition(currentPos);
             lastAriaUpdate = now;
           }
         }
@@ -269,7 +281,23 @@ export const ProgressBar = memo(
 
       frameId = requestAnimationFrame(updateClock);
       return () => cancelAnimationFrame(frameId);
-    }, [isActive, getPositionMs, renderProgress]);
+    }, [isActive, getPositionMs, renderProgress, tellPosition]);
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+      const durationMs = durationRef.current;
+      if (durationMs <= 0 || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      const now = getPositionMs();
+      const target = {
+        ArrowLeft: now - KEY_STEP_MS, ArrowDown: now - KEY_STEP_MS,
+        ArrowRight: now + KEY_STEP_MS, ArrowUp: now + KEY_STEP_MS,
+        PageDown: now - KEY_PAGE_MS, PageUp: now + KEY_PAGE_MS,
+        Home: 0, End: durationMs,
+      }[e.key];
+      if (target === undefined) return;
+      e.preventDefault();
+      // One second before the end, so the last key press does not jump into the next song.
+      onSeek(Math.min(Math.max(0, target), Math.max(0, durationMs - 1000)));
+    };
 
     return (
       <div className="w-full flex flex-col gap-1 mt-4 group/slider">
@@ -284,6 +312,7 @@ export const ProgressBar = memo(
           data-cursor="grab"
           data-precision="true"
           className="w-full h-8 min-h-[32px] relative flex items-center cursor-pointer touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
+          onKeyDown={handleKeyDown}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
