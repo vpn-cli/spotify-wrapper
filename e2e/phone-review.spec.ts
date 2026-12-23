@@ -751,7 +751,17 @@ async function expectForcedSpacingFits(page: Page, label: string) {
     content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
   });
   await anchorLyrics(page, PR4_ANCHOR_LINE);
-  const { list, rows } = await readLyricRows(page);
+  // The forced spacing makes the app place the list again. On a slow machine that starts after the rows
+  // stood still for a moment: rows up to 12 away glide, and rows further away jump, so they overlap
+  // until the glide ends. Read again until the rows are in place; an overlap that stays still fails.
+  const overlaps = (read: LyricsRead) =>
+    rowGaps(read.rows).filter((g) => g.gap < -0.5).map((g) => `${rowName(g.upper)} / ${rowName(g.lower)}: ${round2(g.gap)}`);
+  let read = await readLyricRows(page);
+  for (const end = Date.now() + 5_000; overlaps(read).length > 0 && Date.now() < end; ) {
+    await waitForLyricRowsStill(page);
+    read = await readLyricRows(page);
+  }
+  const { list, rows } = read;
   const lines = rows.filter((r) => r.isLine);
   expect(
     lines
@@ -765,10 +775,7 @@ async function expectForcedSpacingFits(page: Page, label: string) {
     `${label}, 1.4.12: the forced spacing applies to every line`
   ).toEqual([]);
   expect
-    .soft(
-      rowGaps(rows).filter((g) => g.gap < -0.5).map((g) => `${rowName(g.upper)} / ${rowName(g.lower)}: ${round2(g.gap)}`),
-      `${label}, 1.4.12: no two lines overlap`
-    )
+    .soft(overlaps(read), `${label}, 1.4.12: no two lines overlap`)
     .toEqual([]);
   // The list clips at its own edges, so a word drawn past them is cut. The words are read as drawn
   // (the scale of the active line counts); the line's own overflow is in layout px.
