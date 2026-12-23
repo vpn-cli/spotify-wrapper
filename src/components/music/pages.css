@@ -1,0 +1,277 @@
+/* The motion of the pages: Home, the tabs, the detail pages, Search and their dialogs.
+   Transform (also translate, rotate, scale) and opacity only. The resting look of each part is in
+   globals.css; nothing here changes it. Reduced motion is at the end of this file. */
+
+:root {
+  /* The CSS form of spring.playful in src/lib/motion/presets.ts (visualDuration 0.5, bounce 0.28),
+     from motion's spring(0.5, 0.28). It is at its place, to the eye, after about 350 ms. */
+  --spring-playful: 850ms linear(0, 0.0463, 0.1568, 0.2979, 0.4459, 0.5854, 0.7078, 0.809, 0.8883, 0.9472, 0.9884, 1.015, 1.0303, 1.0372, 1.0383, 1.0357, 1.031, 1.0254, 1.0198, 1.0146, 1.0101, 1.0064, 1.0036, 1.0015, 1.0001, 0.9992, 0.9987, 1);
+}
+
+/* ---------- Arriving on a page ---------- */
+
+/* The first 8 songs of a list (.pg-list) or lines of a header (.pg-lines) come in, one after the other.
+   The class is on the list, not on the rows: a list can have hundreds of rows. */
+.pg-list[data-arriving] .mw-song-rows > :nth-child(-n+8):not(.mw-stagger-item),
+.pg-lines[data-arriving] > :nth-child(-n+8) {
+  animation: mw-stagger-enter 220ms var(--ease-out) backwards;
+}
+:is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(2) { animation-delay: 40ms; }
+:is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(3) { animation-delay: 80ms; }
+:is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(4) { animation-delay: 120ms; }
+:is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(5) { animation-delay: 160ms; }
+:is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(6) { animation-delay: 200ms; }
+:is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(7) { animation-delay: 240ms; }
+:is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(8) { animation-delay: 280ms; }
+
+/* The placeholder fades out over the content that takes its place. */
+.pg-wait-out {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: pg-fade-out var(--motion-base) linear forwards;
+}
+@keyframes pg-fade-out { to { opacity: 0; } }
+
+.pg-wait-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--mobile-row-height);
+}
+@media (min-width: 1024px) {
+  .pg-wait-row { height: 68px; padding-inline: var(--space-4); }
+}
+.pg-wait-cover {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  background: color-mix(in srgb, var(--color-muted) 55%, var(--color-paper));
+}
+.pg-wait-line {
+  display: block;
+  height: 13px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-muted) 55%, var(--color-paper));
+}
+.pg-wait-title { height: 15px; }
+.pg-wait-line-2 { height: 10px; opacity: 0.6; }
+.pg-wait-fill { background: color-mix(in srgb, var(--color-muted) 45%, var(--color-paper)); }
+
+/* Desktop: a page that comes back from a detail page is there at once, with one soft fade. Phones have
+   their own way back (the page slides). */
+@media (min-width: 1024px) {
+  .pg-return { animation: pg-fade-in var(--motion-base) var(--ease-out) backwards; }
+}
+@keyframes pg-fade-in { from { opacity: 0; } }
+
+/* A picture that had to wait comes up slowly, as a polaroid does. */
+.pg-develop { animation: pg-fade-in var(--motion-burst) var(--ease-out) backwards; }
+
+/* ---------- Content that changes with a choice ---------- */
+
+@keyframes pg-swap-a { from { opacity: 0; transform: translate(var(--pg-dx, 0px), var(--pg-dy, 8px)); } }
+@keyframes pg-swap-b { from { opacity: 0; transform: translate(var(--pg-dx, 0px), var(--pg-dy, 8px)); } }
+.pg-swap { transition: opacity var(--motion-base) var(--ease-out); }
+.pg-swap[data-busy] { opacity: 0.5; }
+.pg-swap[data-swap="a"] { animation: pg-swap-a var(--motion-hover) var(--ease-out) backwards; }
+.pg-swap[data-swap="b"] { animation: pg-swap-b var(--motion-hover) var(--ease-out) backwards; }
+
+/* A line of text that is replaced comes up from below. --i sets its turn. */
+.pg-rise-a { animation: pg-swap-a var(--motion-hover) var(--ease-out) calc(var(--i, 0) * 50ms) backwards; }
+.pg-rise-b { animation: pg-swap-b var(--motion-hover) var(--ease-out) calc(var(--i, 0) * 50ms) backwards; }
+
+/* A small thing that answers a press or a change: an icon, a number, a letter, a card. */
+@keyframes pg-pop-a { from { scale: var(--pg-pop, 0.7); } }
+@keyframes pg-pop-b { from { scale: var(--pg-pop, 0.7); } }
+.pg-pop-a { animation: pg-pop-a var(--spring-playful); }
+.pg-pop-b { animation: pg-pop-b var(--spring-playful); }
+.pg-pop-soft { --pg-pop: 0.94; }
+
+/* A sticker that lands on an empty page. */
+@keyframes pg-land { from { opacity: 0; scale: 0.6; rotate: -14deg; } 30% { opacity: 1; } }
+.pg-land { animation: pg-land var(--spring-playful) backwards; }
+
+/* One full turn of the Re-mix icon for each press. */
+@keyframes pg-turn-a { from { rotate: -360deg; } }
+@keyframes pg-turn-b { from { rotate: -360deg; } }
+.pg-turn-a { animation: pg-turn-a var(--spring-playful); }
+.pg-turn-b { animation: pg-turn-b var(--spring-playful); }
+
+/* ---------- Song rows ---------- */
+
+/* The cover of a song row, on a computer. The tint and the play sign are drawn here and not in the page:
+   a list can have hundreds of rows. */
+.pg-song-cover { position: relative; display: inline-flex; flex-shrink: 0; }
+.pg-song-cover::before,
+.pg-song-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius-thumb) - 3px);
+  opacity: 0;
+  pointer-events: none;
+}
+.pg-song-cover::before {
+  background: color-mix(in srgb, var(--color-dark) 45%, transparent);
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+.pg-song-cover::after {
+  background: var(--color-paper);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='6 4 20 12 6 20 6 4'/%3E%3C/svg%3E") 53% 50% / 18px 18px no-repeat;
+  scale: 0.5;
+  transition: opacity var(--motion-fast) linear, scale var(--spring-playful);
+}
+.pg-play-sign { scale: 0.5; transition: scale var(--spring-playful); }
+
+/* The sticker straightens and lifts under the pointer, and gives a little under a press. */
+@media (prefers-reduced-motion: no-preference) {
+  .mw-content-column .mw-row-cover,
+  .mw-content-column .mw-mini-sticker {
+    transition: translate var(--spring-playful), rotate var(--spring-playful), scale var(--motion-base) var(--ease-out);
+  }
+  .mw-content-column .mw-row:not([data-swiping]):has(> .mw-row-main:active) .mw-row-cover,
+  .mw-content-column .pg-recent-row:active .mw-mini-sticker { scale: 0.92; transition-duration: var(--motion-fast); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .mw-content-column .mw-row:hover .mw-row-cover,
+  .mw-content-column .pg-recent-row:hover .mw-mini-sticker { translate: 0 -2px; rotate: 0deg; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .mw-row:hover .pg-song-cover:not([data-current])::before,
+  .mw-row:hover .pg-song-cover:not([data-current])::after { opacity: 1; }
+  .mw-row:hover .pg-song-cover::after,
+  .pg-recent-row:hover .pg-play-sign { scale: 1; }
+}
+.mw-row:has(> .mw-row-main:focus-visible) .pg-song-cover:not([data-current])::before,
+.mw-row:has(> .mw-row-main:focus-visible) .pg-song-cover:not([data-current])::after { opacity: 1; }
+.mw-row:has(> .mw-row-main:focus-visible) .pg-song-cover::after,
+.pg-recent-row:focus-visible .pg-play-sign { scale: 1; }
+
+/* The mark of the playing song fades in and out, so the mark goes from one row to the next. */
+.pg-mark { transition: opacity var(--motion-slow) var(--ease-out); }
+.pg-mark[data-state="none"] { opacity: 0; }
+@starting-style {
+  .pg-mark { opacity: 0; }
+}
+/* Album songs on a phone have no cover for the mark, so the row itself has a light tint. */
+.mw-row.pg-row-current { background-color: var(--row-hover); }
+
+/* ---------- Cards, shelves and buttons ---------- */
+
+/* The play badge of a Home card answers the pointer; a Vibe card shows its badge with the same spring. */
+.pg-badge { transition: scale var(--spring-playful); }
+.mw-card:active .pg-badge { scale: 0.88; transition-duration: var(--motion-fast); }
+@media (hover: hover) and (pointer: fine) {
+  .mw-card:hover:not(:active) .pg-badge { scale: 1.12; }
+  .mw-card .mw-card-play {
+    scale: 0.6;
+    transition: opacity var(--motion-fast) linear, transform var(--motion-base) var(--ease-out), scale var(--spring-playful);
+  }
+  .mw-card:is(:hover, :focus-visible, :has(:focus-visible)) .mw-card-play { scale: 1; }
+  .mw-card .mw-card-play:hover { scale: 1.1; }
+}
+.mw-card .mw-card-play:active { scale: 0.9; transition-duration: var(--motion-fast); }
+
+/* The arrow of "See all" and "Back" points the way. */
+.pg-more svg, .pg-back svg { transition: translate var(--spring-snappy); }
+@media (hover: hover) {
+  .pg-more:hover svg { translate: 4px 0; }
+  .pg-back:hover svg { translate: -4px 0; }
+}
+.pg-more:active svg { translate: 6px 0; transition-duration: var(--motion-fast); }
+.pg-back:active svg { translate: -6px 0; transition-duration: var(--motion-fast); }
+
+/* The arrows of a shelf, on a computer with a mouse. They show while the pointer is on the shelf, and
+   each one goes away at its end of the shelf. */
+.pg-shelf-arrow { display: none; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .pg-shelf .pg-shelf-arrow.mw-paper-btn {
+    position: absolute;
+    top: 74px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-pill);
+    color: var(--color-dark);
+    cursor: pointer;
+    opacity: 0;
+    scale: 0.7;
+    visibility: hidden;
+    transition: opacity var(--motion-base) var(--ease-out), scale var(--spring-playful), translate var(--spring-playful),
+                visibility 0s linear var(--motion-base);
+  }
+  .pg-shelf .pg-shelf-arrow-left.mw-paper-btn { left: -10px; translate: 10px 0; }
+  .pg-shelf .pg-shelf-arrow-right.mw-paper-btn { right: -10px; translate: -10px 0; }
+  .pg-shelf:hover .pg-shelf-arrow.mw-paper-btn[data-on="true"] {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .pg-shelf:hover .pg-shelf-arrow.mw-paper-btn[data-on="true"]:hover { scale: 1.08; }
+  .pg-shelf:hover .pg-shelf-arrow.mw-paper-btn[data-on="true"]:active { scale: 0.92; transition-duration: var(--motion-fast); }
+}
+
+/* The cushion and paper buttons are stickers with a lip: a press pushes them down onto it. The lip gets
+   shorter at once; only the transform moves. */
+.pg-lip,
+.mw-content-column .mw-paper-btn { transition: transform var(--motion-base) var(--ease-out), scale var(--motion-base) var(--ease-out), opacity var(--motion-base) var(--ease-out); }
+.mw-content-column .mw-btn-primary:active:not(:disabled),
+.pg-lip.mw-btn-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  transition-duration: 60ms;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 1px 0 0 var(--deck-lip, color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark)));
+}
+.mw-content-column .mw-paper-btn:active:not(:disabled),
+.pg-lip.mw-paper-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  transition-duration: 60ms;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 1px 0 0 var(--color-muted);
+}
+@media (hover: hover) {
+  .mw-content-column .mw-paper-btn:hover:not(:active, :disabled) { transform: translateY(-1px); }
+}
+
+/* A round icon button (edit, delete, close): it grows a little under the pointer and gives under a press. */
+.pg-icon-btn { transition: scale var(--spring-snappy), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out), opacity var(--motion-base) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .pg-icon-btn:hover { scale: 1.1; }
+}
+.pg-icon-btn:active { scale: 0.88; transition-duration: var(--motion-fast); }
+
+/* ---------- Dialogs and fields ---------- */
+
+/* A form that is refused shakes its head, once for each try. */
+@keyframes pg-shake-a { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(5px); } }
+@keyframes pg-shake-b { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(5px); } }
+.pg-shake-a { animation: pg-shake-a 360ms var(--ease-out); }
+.pg-shake-b { animation: pg-shake-b 360ms var(--ease-out); }
+
+/* A message under a field, or the next step of a dialog. */
+@keyframes pg-message { from { opacity: 0; transform: translateY(-4px); } }
+.pg-message { animation: pg-message var(--motion-base) var(--ease-out) backwards; }
+@keyframes pg-step { from { opacity: 0; transform: translateX(var(--pg-dx, 24px)); } }
+.pg-step { animation: pg-step var(--motion-hover) var(--ease-out) backwards; }
+
+/* ---------- Reduced motion ---------- */
+
+/* Nothing moves. What says that something changed is a short fade, or nothing. */
+@media (prefers-reduced-motion: reduce) {
+  .pg-list[data-arriving] .mw-song-rows > *, .pg-lines[data-arriving] > *,
+  .pg-pop-a, .pg-pop-b, .pg-turn-a, .pg-turn-b, .pg-shake-a, .pg-shake-b, .pg-return { animation: none; }
+  .pg-swap[data-swap="a"], .pg-rise-a, .pg-message, .pg-step, .pg-land { animation: pg-fade-in var(--motion-fast) linear; }
+  .pg-swap[data-swap="b"], .pg-rise-b { animation: pg-fade-in-b var(--motion-fast) linear; }
+  .pg-song-cover::after, .pg-play-sign, .pg-badge, .mw-card .mw-card-play, .pg-icon-btn, .pg-shelf-arrow { scale: none !important; }
+  .pg-song-cover::after, .pg-play-sign, .pg-badge, .pg-icon-btn, .pg-more svg, .pg-back svg { transition: none; }
+  .pg-more svg, .pg-back svg, .pg-shelf-arrow { translate: none !important; }
+  .pg-shelf .pg-shelf-arrow.mw-paper-btn { transition: opacity var(--motion-fast) linear, visibility 0s linear var(--motion-fast); }
+  .mw-content-column :is(.mw-paper-btn, .mw-btn-primary):is(:hover, :active) { transform: none !important; }
+  .pg-lip:active { transform: none !important; }
+}
+@keyframes pg-fade-in-b { from { opacity: 0; } }
