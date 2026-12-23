@@ -3,6 +3,7 @@ import { useSleepTimerStore } from '@/store/sleepTimerStore';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useToastStore } from '@/store/toastStore';
 import { pauseGlobal } from '../playback/globalPlaybackActions';
+import { subscribeToClockJumps } from '../playback/playbackClock';
 
 const CHECK_EVERY_MS = 500;
 /** Before the end of the song, so the next one never starts. A hidden page checks only once a second. */
@@ -14,7 +15,8 @@ export function useSleepTimer(getPositionMs: () => number): void {
 
   useEffect(() => {
     if (!timer) return;
-    const id = setInterval(() => {
+    const check = () => {
+      if (useSleepTimerStore.getState().timer !== timer) return;
       const { duration, isPaused } = useSpotifyPlayerStore.getState();
       const isUp =
         timer.kind === 'time'
@@ -25,7 +27,13 @@ export function useSleepTimer(getPositionMs: () => number): void {
       if (isPaused) return;
       void pauseGlobal();
       useToastStore.getState().showToast({ message: 'Sleep timer paused the music' });
-    }, CHECK_EVERY_MS);
-    return () => clearInterval(id);
+    };
+    const id = setInterval(check, CHECK_EVERY_MS);
+    // A jump to the very end leaves no time for the next check. The delay lets a new song set its length first.
+    const stopListening = subscribeToClockJumps(() => setTimeout(check, 0));
+    return () => {
+      clearInterval(id);
+      stopListening();
+    };
   }, [timer, getPositionMs]);
 }
