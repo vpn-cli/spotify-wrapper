@@ -28,6 +28,7 @@ export async function GET(request: Request) {
     const expiresAt = Date.now() + 3600 * 1000;
     const cookieOptions = {
       httpOnly: true,
+      sameSite: 'lax' as const,
       secure: false,
       path: '/',
       maxAge: 3600,
@@ -73,10 +74,10 @@ export async function GET(request: Request) {
   const response = NextResponse.redirect(authUrl.toString());
   response.cookies.set('spotify_code_verifier', codeVerifier, {
     httpOnly: true,
+    sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: 60 * 10, // 10 minutes
-    sameSite: 'lax',
   });
 
   return response;

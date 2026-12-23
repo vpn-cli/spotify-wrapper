@@ -11,6 +11,7 @@ import { CushionCover } from './CushionShape';
 import { useToastStore } from '@/store/toastStore';
 import { useConfettiStore } from '@/store/confettiStore';
 import { haptic } from '@/lib/haptics';
+import { plainText } from '@/lib/plainText';
 
 function showLikeError(wasLiked: boolean) {
   useToastStore.getState().showToast({
@@ -218,7 +219,7 @@ export function CreatePlaylistForm({
 }: CreatePlaylistFormProps) {
   const { create, update, addItems } = usePlaylistMutations();
   const [name, setName] = useState(playlistToEdit?.name || '');
-  const [description, setDescription] = useState(playlistToEdit?.description || '');
+  const [description, setDescription] = useState(plainText(playlistToEdit?.description));
   const [isPublic, setIsPublic] = useState(playlistToEdit?.public ?? true);
   const [isNameMissing, setIsNameMissing] = useState(false);
   const ownNameInputRef = useRef<HTMLInputElement>(null);

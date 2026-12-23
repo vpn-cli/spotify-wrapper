@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { db, memories } from '@/db';
 import { eq, and, desc } from 'drizzle-orm';
 import { getAuthenticatedSpotifyUserId } from '@/lib/server/spotifyAuthUser';
+import { isFromThisApp } from '@/lib/server/sameOrigin';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import memoriesFixture from '@/mocks/spotify/fixtures/memories.json';
 
@@ -33,18 +34,6 @@ function isValidUuid(id: unknown): id is string {
 
 function validateUri(uri: string, type: EntityType): boolean {
   return new RegExp(`^spotify:${type}:[a-zA-Z0-9]+$`).test(uri);
-}
-
-function checkOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get('origin');
-  if (!origin) return true;
-  try {
-    const originHost = new URL(origin).host;
-    const reqHost = req.headers.get('host') || req.nextUrl.host;
-    return originHost === reqHost;
-  } catch {
-    return false;
-  }
 }
 
 async function parseJsonBody(req: NextRequest): Promise<{ ok: true; data: any } | { ok: false }> {
@@ -89,7 +78,7 @@ export async function GET() {
 
 // POST /api/memories — Create or update memory by spotify_uri
 export async function POST(req: NextRequest) {
-  if (!checkOrigin(req)) {
+  if (!isFromThisApp(req)) {
     return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
   }
 
@@ -192,7 +181,7 @@ export async function POST(req: NextRequest) {
 
 // PATCH /api/memories — Update note, category, dateLabel by UUID
 export async function PATCH(req: NextRequest) {
-  if (!checkOrigin(req)) {
+  if (!isFromThisApp(req)) {
     return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
   }
 
@@ -275,7 +264,7 @@ export async function PATCH(req: NextRequest) {
 
 // DELETE /api/memories — Delete by UUID
 export async function DELETE(req: NextRequest) {
-  if (!checkOrigin(req)) {
+  if (!isFromThisApp(req)) {
     return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
   }
 

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isFromThisApp } from '@/lib/server/sameOrigin';
 
 export async function POST(request?: Request | NextRequest) {
+  if (request && !isFromThisApp(request)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
   const response = NextResponse.json({ success: true });
   const cookieNames = [
     'spotify_access_token',

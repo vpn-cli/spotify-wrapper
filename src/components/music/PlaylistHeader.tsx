@@ -6,6 +6,7 @@ import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { ResponsiveSheet, preloadResponsiveSheet } from '@/components/ui/ResponsiveSheet';
 import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
+import { plainText } from '@/lib/plainText';
 import { MobileDetailHeader } from './MobileDetailHeader';
 import { PlaylistCover } from './PlaylistCover';
 import { queueTracksBatchWithUndo } from '@/lib/spotify/queueWithUndo';
@@ -59,6 +60,7 @@ export function PlaylistHeader({
       : playlist.items?.items?.length ?? tracks.length);
 
   const coverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
+  const description = plainText(playlist.description);
   // The page already says it is a playlist, so no type word.
   const mobileMetaParts = [
     isRestricted ? (trackCount ? formatCount(trackCount, 'song') : 'Tracks unavailable') : formatCount(trackCount, 'song'),
@@ -77,8 +79,7 @@ export function PlaylistHeader({
           title={playlist.name}
           subtitle={ownerName}
           metaLine={mobileMetaParts.join(', ')}
-          description={playlist.description}
-          descriptionIsHtml
+          description={description}
           onPlay={onPlay}
           playDisabled={playDisabled}
           playAriaLabel="Play playlist"
@@ -148,11 +149,10 @@ export function PlaylistHeader({
                 )}
               </div>
 
-              {playlist.description && (
-                <p
-                  className="font-pixel text-caption text-[var(--color-text-muted)] mt-2 line-clamp-2 leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: playlist.description }}
-                />
+              {description && (
+                <p className="font-pixel text-caption text-[var(--color-text-muted)] mt-2 line-clamp-2 leading-relaxed">
+                  {description}
+                </p>
               )}
 
               <div className="flex items-center justify-start gap-3 mt-4 flex-wrap">

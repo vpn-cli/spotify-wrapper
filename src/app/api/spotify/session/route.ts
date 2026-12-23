@@ -19,18 +19,21 @@ export async function GET() {
     if (!accessToken || !expiresAt || expiresAt <= Date.now()) {
       res.cookies.set('spotify_access_token', mockAccessToken, {
         httpOnly: true,
+        sameSite: 'lax',
         secure: false,
         path: '/',
         maxAge: 3600,
       });
       res.cookies.set('spotify_token_expires_at', String(mockExpiresAt), {
         httpOnly: true,
+        sameSite: 'lax',
         secure: false,
         path: '/',
         maxAge: 3600,
       });
       res.cookies.set('spotify_refresh_token', MOCK_REFRESH_TOKEN, {
         httpOnly: true,
+        sameSite: 'lax',
         secure: false,
         path: '/',
         maxAge: 3600 * 24 * 30,
@@ -53,12 +56,14 @@ export async function GET() {
       
       res.cookies.set('spotify_access_token', refreshResult.accessToken, {
         httpOnly: true,
+        sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
         path: '/',
         maxAge: refreshResult.expiresIn,
       });
       res.cookies.set('spotify_token_expires_at', String(newExpiresAt), {
         httpOnly: true,
+        sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
         path: '/',
         maxAge: 60 * 60 * 24 * 30, // 30 days
@@ -66,6 +71,7 @@ export async function GET() {
       if (refreshResult.refreshToken) {
         res.cookies.set('spotify_refresh_token', refreshResult.refreshToken, {
           httpOnly: true,
+          sameSite: 'lax',
           secure: process.env.NODE_ENV === 'production',
           path: '/',
           maxAge: 60 * 60 * 24 * 30, // 30 days

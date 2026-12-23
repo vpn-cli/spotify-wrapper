@@ -10,6 +10,7 @@ import {
   keyPrefix,
 } from '@/lib/server/redis';
 import { recordUpstreamSpotifyRequest } from '@/lib/server/spotifyLogger';
+import { isFromThisApp } from '@/lib/server/sameOrigin';
 import {
   inFlightGetRequests,
   InFlightResult,
@@ -19,6 +20,9 @@ import tracksFixture from '@/mocks/spotify/fixtures/tracks.json';
 import playlistsFixture from '@/mocks/spotify/fixtures/playlists.json';
 import playerFixture from '@/mocks/spotify/fixtures/player.json';
 import artistsFixture from '@/mocks/spotify/fixtures/artists.json';
+
+/** Without a limit, one silent request keeps the screen and the server waiting. */
+const SPOTIFY_TIMEOUT_MS = 10_000;
 
 export interface EndpointCacheRule {
   exact?: string;
@@ -93,6 +97,7 @@ async function executeUpstreamRequest(
   const options: RequestInit = {
     method: request.method,
     headers,
+    signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
   };
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     const body = await request.text();
@@ -317,6 +322,10 @@ async function handleReq(
   request: Request,
   { params }: { params: Promise<{ path: string[] }> },
 ) {
+  if (request.method !== 'GET' && !isFromThisApp(request)) {
+    return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
+  }
+
   const { path } = await params;
   const pathString = path.join('/');
   const url = new URL(request.url);
@@ -750,6 +759,10 @@ async function handleReq(
       return toNextResponse(result);
     }
   } catch (error: any) {
+    if (error?.name === 'TimeoutError') {
+      console.warn(`[Spotify Proxy] No answer in ${SPOTIFY_TIMEOUT_MS} ms: ${request.method} ${pathString}`);
+      return NextResponse.json({ error: 'Spotify did not answer in time' }, { status: 504 });
+    }
     console.error('Proxy error:', error);
     // TODO: Sentry.captureException(error)
     return NextResponse.json(

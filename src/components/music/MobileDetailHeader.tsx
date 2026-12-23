@@ -21,7 +21,6 @@ export interface MobileDetailHeaderProps {
   subtitle?: string;
   metaLine?: string;
   description?: string;
-  descriptionIsHtml?: boolean;
   onPlay?: () => void;
   playDisabled?: boolean;
   playAriaLabel?: string;
@@ -53,7 +52,6 @@ export function MobileDetailHeader({
   subtitle,
   metaLine,
   description,
-  descriptionIsHtml = false,
   onPlay,
   playDisabled = false,
   playAriaLabel = 'Play',
@@ -162,24 +160,14 @@ export function MobileDetailHeader({
         {/* Description (14px, 400, at most 2 lines with "more") */}
         {description && (
           <div data-testid="detail-description" className="mt-1 w-full text-center">
-            {descriptionIsHtml ? (
-              <p
-                ref={descRef}
-                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] leading-snug ${
-                  descExpanded ? '' : 'line-clamp-2'
-                }`}
-                dangerouslySetInnerHTML={{ __html: description }}
-              />
-            ) : (
-              <p
-                ref={descRef}
-                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] leading-snug ${
-                  descExpanded ? '' : 'line-clamp-2'
-                }`}
-              >
-                {description}
-              </p>
-            )}
+            <p
+              ref={descRef}
+              className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] leading-snug ${
+                descExpanded ? '' : 'line-clamp-2'
+              }`}
+            >
+              {description}
+            </p>
             {(descOverflows || descExpanded) && (
               <button
                 type="button"
