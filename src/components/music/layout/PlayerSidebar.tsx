@@ -66,7 +66,9 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
       className="w-[var(--sidebar-width)] border-r-2 border-[var(--color-muted)] flex-col shrink-0 bg-white/90 hidden lg:flex"
       style={{ backgroundColor: 'color-mix(in srgb, var(--color-bg) 8%, white)' }}
     >
-      <div className="border-2 border-[var(--color-muted)] bg-[var(--color-light)] flex items-center gap-3 justify-start pl-3 pr-2 py-2.5 m-4 rounded-2xl shrink-0">
+      <div className="mw-side-card relative flex items-center gap-3 justify-start pl-3 pr-2 py-2.5 m-4 rounded-2xl shrink-0">
+        {/* The card is a sticker taped to the sidebar (round 4b). Decoration only. */}
+        <span aria-hidden="true" className="mw-deck-tape absolute -top-1.5 right-6 rounded-[2px]" />
         <StickerIcon name="kawaiiCard" size={60} className="w-[60px] h-[60px] object-contain shrink-0" />
         <div>
           <div className="font-pixel text-body font-bold text-[var(--color-dark)] whitespace-nowrap">{SIDEBAR_CARD_TITLE}</div>
@@ -88,11 +90,8 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
             <button
               key={item.id}
               onClick={() => onNavigate(item.id)}
-              className={`flex items-center gap-3 w-full px-4 py-2 text-left font-pixel rounded-xl mw-nav-item ${
-                isActive
-                  ? 'bg-[var(--color-light)] text-[var(--color-dark)] font-bold border border-[var(--color-muted)] shadow-xs'
-                  : 'text-[var(--color-dark)] font-medium border border-transparent'
-              }`}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex items-center gap-3 w-full px-4 py-2 text-left font-pixel text-[var(--color-dark)] rounded-2xl mw-nav-item border border-transparent ${isActive ? 'font-bold' : 'font-medium'}`}
             >
               {iconStyle === 'stickers' ? (
                 <img

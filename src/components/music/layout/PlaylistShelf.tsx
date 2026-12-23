@@ -62,7 +62,7 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
             isSheet ? `pl-1 text-[length:var(--text-mobile-lg)] ${SHEET_TITLE_LEADING}` : "px-4 pt-1 text-body leading-tight"
           }`}
         >
-          Your playlists
+          {isSheet ? "Your playlists" : <span className="mw-tape inline-block">Your playlists</span>}
         </h3>
         <div
           className={
@@ -138,8 +138,8 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
         <button
           type="button"
           onClick={onLogout}
-          className={`mw-btn-secondary inline-flex items-center justify-center gap-2 rounded-full border border-[var(--color-muted)] bg-[var(--color-surface)] font-pixel text-caption font-bold text-[var(--color-dark)] ${
-            isSheet ? "min-h-[44px] px-5" : "min-h-[36px] px-4"
+          className={`mw-btn-secondary inline-flex items-center justify-center gap-2 rounded-full font-pixel text-caption font-bold text-[var(--color-dark)] ${
+            isSheet ? "border border-[var(--color-muted)] bg-[var(--color-surface)] min-h-[44px] px-5" : "mw-paper-btn min-h-[36px] px-4"
           }`}
         >
           <LogoutIcon size={16} /> Logout
