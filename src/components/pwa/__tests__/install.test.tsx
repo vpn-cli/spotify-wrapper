@@ -3,16 +3,45 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installGuideFor } from '../installSteps';
 
-const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
+// Safari keeps "iPhone OS 18_6" for ever; its own version number is the true one.
+const iphone = (tail: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${tail}`;
+const SAFARI_27 = iphone('Version/27.0 Mobile/15E148 Safari/604.1');
+const SAFARI_26 = iphone('Version/26.4 Mobile/15E148 Safari/604.1');
+const SAFARI_18 = iphone('Version/18.6 Mobile/15E148 Safari/604.1');
+const CHROME_ON_IPHONE = iphone('CriOS/143.0.0.0 Mobile/15E148 Safari/604.1');
+const INSTAGRAM = iphone('Mobile/15E148 Instagram 410.0.0.29.70 (iPhone17,1; iOS 26_1; en_US)');
+const ANY_APP = iphone('Mobile/15E148');
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
-const words = (ua: string, touch = 0) => installGuideFor(ua, touch).steps.map((s) => s.text).join(' ');
+const words = (ua: string, touch = 0) =>
+  installGuideFor(ua, touch).steps.map((s) => [s.text, s.note?.text].filter(Boolean).join(' ')).join(' ');
 
 describe('the install steps', () => {
-  it('fit the browser', () => {
-    expect(words(IPHONE)).toMatch(/Share in Safari.*Add to Home Screen/);
-    expect(words(IPHONE.replace('Version/26.1', 'CriOS/143.0'))).toMatch(/end of the address bar/);
-    expect(words(ANDROID)).toMatch(/three dots.*Tap Install\./);
+  it('follow the version of Safari on an iPhone', () => {
+    expect(words(SAFARI_27)).toMatch(/three lines.*then Share.*View More, then Add to Home Screen.*Open as Web App on, then tap Add/);
+    expect(words(SAFARI_26)).toMatch(/three dots.*then Share.*View More, then Add to Home Screen.*Open as Web App on, then tap Add/);
+    // Safari's bar can also be set so that Share is in it.
+    for (const ua of [SAFARI_26, SAFARI_27]) expect(words(ua)).toMatch(/Or tap Share, if you see it in the bar/);
+    expect(words(SAFARI_18)).toMatch(/Share, the square with the arrow, at the bottom.*Add to Home Screen.*Tap Add\./);
+    expect(words(SAFARI_18)).not.toMatch(/Open as Web App|three dots|three lines/);
+  });
+
+  it('know the other browsers on an iPhone', () => {
+    expect(words(CHROME_ON_IPHONE)).toMatch(/Share, at the right end of the address.*Add to Home Screen/);
+    expect(words(iphone('FxiOS/145.0 Mobile/15E148 Safari/605.1.15'))).toMatch(/Open the menu and tap Share.*Add to Home Screen/);
+  });
+
+  it('send the browser inside another app to Safari or Chrome, with the link to copy', () => {
+    for (const ua of [INSTAGRAM, ANY_APP]) {
+      const guide = installGuideFor(ua);
+      expect(guide.intro).toMatch(/inside this app can't install punkrose\. Safari can/);
+      expect(guide.steps[0].copiesLink).toBe(true);
+    }
+    expect(installGuideFor(ANDROID.replace('K)', 'K; wv)')).intro).toMatch(/Chrome can/);
+  });
+
+  it('fit Android and a computer', () => {
+    expect(words(ANDROID)).toMatch(/three dots.*Install and create shortcut.*Tap Install\./);
     expect(words(MAC)).toMatch(/File menu.*Add to Dock/);
     expect(words(ANDROID.replace('Linux; Android 10; K', 'Windows NT 10.0'))).toMatch(/install icon/);
   });
@@ -23,7 +52,8 @@ describe('the install steps', () => {
   });
 
   it('are two or three', () => {
-    for (const ua of [IPHONE, MAC, ANDROID, `${ANDROID} SamsungBrowser/29`, 'Mozilla/5.0 (Windows NT 10.0; rv:145.0) Gecko/20100101 Firefox/145.0']) {
+    const windows = 'Mozilla/5.0 (Windows NT 10.0; rv:145.0) Gecko/20100101 Firefox/145.0';
+    for (const ua of [SAFARI_27, SAFARI_26, SAFARI_18, CHROME_ON_IPHONE, INSTAGRAM, MAC, ANDROID, `${ANDROID} SamsungBrowser/29`, windows]) {
       expect(installGuideFor(ua).steps.length).toBeGreaterThanOrEqual(2);
       expect(installGuideFor(ua).steps.length).toBeLessThanOrEqual(3);
     }

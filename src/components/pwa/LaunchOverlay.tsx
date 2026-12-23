@@ -34,7 +34,13 @@ const LAUNCH_SCRIPT =
  * <html> before the first paint (Next guide "How to prevent flash before hydration").
  */
 export function LaunchScript() {
-  return <script dangerouslySetInnerHTML={{ __html: LAUNCH_SCRIPT + KEEP_INSTALL_PROMPT_SCRIPT }} />;
+  return (
+    <>
+      {/* The name under the icon on an iPhone. Without it, Safari offers the long page title. */}
+      <meta name="apple-mobile-web-app-title" content="punkrose" />
+      <script dangerouslySetInnerHTML={{ __html: LAUNCH_SCRIPT + KEEP_INSTALL_PROMPT_SCRIPT }} />
+    </>
+  );
 }
 
 /**

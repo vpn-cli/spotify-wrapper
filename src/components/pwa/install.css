@@ -57,6 +57,8 @@
 /* ── The rows in the More drawer. Whole pixels only: the drawer rests on the bottom edge, and half a
    pixel here blurs the four tiles above (see PlaylistShelf). ── */
 .mw-settings {
+  /* On a small phone the drawer scrolls. Without this, its column squeezes these rows away. */
+  flex-shrink: 0;
   overflow: hidden;
   border-radius: var(--radius-card);
   background: var(--color-paper);
@@ -136,7 +138,7 @@
 .mw-guide-app { display: flex; align-items: center; gap: 16px; }
 .mw-guide-app p { font-size: var(--text-body); line-height: 1.4; font-weight: 500; text-wrap: pretty; }
 .mw-guide-app .mw-install-icon { width: 64px; height: 64px; }
-.mw-guide-steps { display: grid; gap: 4px; }
+.mw-guide-steps { display: grid; gap: 12px; }
 .mw-guide-steps > li {
   display: grid;
   grid-template-columns: 48px 1fr;
@@ -162,15 +164,67 @@
   box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
   color: var(--color-dark);
 }
+.mw-guide-words { display: grid; gap: 3px; min-width: 0; }
+.mw-guide-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--text-meta);
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+.mw-guide-note > svg { flex-shrink: 0; margin-top: 1px; }
+.mw-guide-hint {
+  padding-top: 14px;
+  border-top: 1px solid var(--color-muted);
+  font-size: var(--text-meta);
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+/* The address of this page as a small label, with its Copy button. */
+.mw-guide-copy { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.mw-guide-address {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-meta);
+  user-select: all;
+  -webkit-user-select: all;
+  -webkit-touch-callout: default;
+}
+.mw-guide-copy-button {
+  flex-shrink: 0;
+  min-width: 84px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  background: var(--color-vibrant);
+  color: var(--on-vibrant);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  cursor: pointer;
+  scale: 1;
+  transition: scale var(--motion-fast) var(--ease-out);
+}
+.mw-guide-copy-button:active { scale: 0.94; }
+.mw-guide-copy-button:focus-visible { outline: 2px solid var(--color-dark); outline-offset: 2px; }
+.mw-guide-copy-word { display: inline-block; animation: mw-guide-in 200ms var(--ease-soft); }
 
 @media (prefers-reduced-motion: reduce) {
   .mw-install-arrow > svg,
   .mw-setting-row .mw-buzz-phone,
-  .mw-guide-steps > li { animation: none !important; }
+  .mw-guide-steps > li,
+  .mw-guide-copy-word { animation: none !important; }
   .mw-install-arrow,
   .mw-buzz-wave,
   .mw-install-link,
+  .mw-guide-copy-button,
   .mw-setting-press > * { transition: none; }
   .mw-install-link:active,
+  .mw-guide-copy-button:active,
   .mw-setting-press:active > * { scale: 1; }
 }
