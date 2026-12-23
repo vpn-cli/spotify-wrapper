@@ -425,39 +425,11 @@ export function computePrevQueueIndex(
   return null;
 }
 
-export async function executeTogglePlay(
-  activePlayer: any,
-  currentTrack: any,
-  userPausedRef: React.RefObject<boolean>,
-  playTrack: (uri: string, contextUri?: any, trackObj?: any) => Promise<void>
-): Promise<void> {
-  if (!activePlayer) {
-    if (currentTrack?.uri) {
-      userPausedRef.current = false;
-      await playTrack(currentTrack.uri, undefined, currentTrack);
-    }
-    return;
-  }
-
-  try {
-    const state = await activePlayer.getCurrentState();
-    if ((!state || !state.track_window?.current_track) && currentTrack?.uri) {
-      userPausedRef.current = false;
-      await playTrack(currentTrack.uri, undefined, currentTrack);
-    } else {
-      userPausedRef.current = !state?.paused;
-      await activePlayer.togglePlay();
-    }
-  } catch (e: any) {
-    console.warn(`[${new Date().toISOString()}] [togglePlay State Exception]`, e);
-    if (currentTrack?.uri) {
-      userPausedRef.current = false;
-      await playTrack(currentTrack.uri, undefined, currentTrack);
-    } else {
-      activePlayer.togglePlay();
-    }
-  }
-}
+/**
+ * True after a person (or the sleep timer) paused the music. Without it, a pause in the last seconds of a
+ * song looks like the end of that song, and the app would start the next one.
+ */
+export const pausedByPerson = { current: false };
 
 export function formatTime(ms?: number | null): string {
   if (typeof ms !== 'number' || isNaN(ms)) {

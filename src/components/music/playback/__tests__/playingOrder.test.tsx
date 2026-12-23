@@ -83,7 +83,7 @@ vi.mock('@/hooks/useSpotify', () => {
     useTrackSavedStatus: () => ({ data: false }),
   };
 });
-const player = { getCurrentState: vi.fn().mockResolvedValue(null), seek: vi.fn() };
+const player = { getCurrentState: vi.fn().mockResolvedValue(null), seek: vi.fn(), togglePlay: vi.fn() };
 const provider = {
   player,
   deviceIdRef: { current: 'device' },
@@ -112,7 +112,7 @@ function start() {
     () => {
       const actions = usePlaybackActions({ selectedDevice: 'device', setRecoveryError: vi.fn() });
       usePlayerStateSync({
-        progressBarRef: { current: null }, lyricsViewRef: { current: null }, userPausedRef: { current: false }, selectedDevice: 'device',
+        progressBarRef: { current: null }, lyricsViewRef: { current: null }, userPausedRef: actions.userPausedRef, selectedDevice: 'device',
       });
       return actions;
     },
@@ -255,6 +255,20 @@ describe('the queue on screen is the order that plays', () => {
     await act(async () => answer());
     expect(upNext()[0]).toBe(uri(3));
     send.mockRestore();
+  });
+
+  it('a pause in the last seconds of a song stays a pause', async () => {
+    const actions = await playPlaylist();
+    player.getCurrentState.mockResolvedValue({ paused: false, track_window: { current_track: { uri: uri(0) } } });
+    player.togglePlay.mockImplementation(async () => spotify.emit(98_500, true));
+    await act(async () => {
+      spotify.emit(50_000);
+      spotify.emit(98_000);
+      await actions.current.togglePlay();
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    player.getCurrentState.mockResolvedValue(null);
+    expect(spotify.played).toEqual([uri(0)]);
   });
 
   it('a list of more than 100 songs goes on after song 100', async () => {

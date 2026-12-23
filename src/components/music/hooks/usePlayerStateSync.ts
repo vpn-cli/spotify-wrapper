@@ -406,6 +406,7 @@ export function usePlayerStateSync({
         (prevPositionRef.current >= state.duration - 3000 ||
           (state.position === 0 && prevPositionRef.current >= state.duration * 0.85));
 
+      if (!state.paused && state.position < state.duration - 3000) userPausedRef.current = false;
       const isEnded =
         state.paused && didReachEnd && !userPausedRef.current && !!lastActiveTrackUriRef.current;
 

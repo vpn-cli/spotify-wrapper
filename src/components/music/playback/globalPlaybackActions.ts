@@ -14,6 +14,7 @@ import {
   clearPendingTrackId,
   isValidContextUri,
   openInSpotify,
+  pausedByPerson,
   recordPendingTrackId,
   sfx,
   PLAYBACK_DEBUG,
@@ -223,12 +224,19 @@ export async function togglePlayGlobal(): Promise<void> {
     if (!state || !state.track_window?.current_track) {
       await startCurrentTrack();
     } else {
+      pausedByPerson.current = !state.paused;
       await activePlayer.togglePlay();
     }
   } catch (e: any) {
     console.warn("[togglePlayGlobal] State exception:", e);
     await startCurrentTrack();
   }
+}
+
+/** Pauses the music without a sound, for the sleep timer. */
+export async function pauseGlobal(): Promise<void> {
+  pausedByPerson.current = true;
+  await useSpotifyPlayerStore.getState().player?.pause?.();
 }
 
 export function nextTrackGlobal(): void {

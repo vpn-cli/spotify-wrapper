@@ -22,6 +22,7 @@ import {
   executeContinuousPlayTrack,
   recordPendingTrackId,
   clearPendingTrackId,
+  pausedByPerson,
   getNextRepeatMode,
 } from './playbackHelpers';
 import {
@@ -73,7 +74,7 @@ export function usePlaybackActions({
     toggleRepeat: toggleRepeatMutation,
   } = useSpotifyMutations();
 
-  const userPausedRef = useRef(false);
+  const userPausedRef = pausedByPerson;
 
   const optionsRef = useRef({
     selectedDevice,
