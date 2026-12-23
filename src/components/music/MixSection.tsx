@@ -4,7 +4,7 @@ import { useRecentlyPlayed, useTopTracks, useTopArtists, usePlaylists, useBirthd
 import { TrackList } from './TrackList';
 import { ArtistCard } from './ArtistCard';
 import { PlaylistCard } from './PlaylistCard';
-import { ShuffleIcon, PlayIcon } from './icons';
+import { SearchIcon, ShuffleIcon, PlayIcon } from './icons';
 import { SectionHeader } from './SectionHeader';
 import { SegmentedControl } from './SegmentedControl';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
@@ -119,7 +119,7 @@ export function MixSection({
                   refetchMix();
                 }}
                 disabled={isMixLoading}
-                className="mw-btn-secondary"
+                className="mw-btn-secondary mw-paper-btn"
                 title="Generate a fresh new mix"
               >
                 <ShuffleIcon size={14} />
@@ -132,18 +132,19 @@ export function MixSection({
 
         {/* Search within Mix — always shown on mobile as a full-width pill; on desktop when expanded */}
         {(isMobile || isExpanded) && (
-          <div className="mb-3">
+          <div className="relative mt-2 mb-3 lg:mt-0">
+            <SearchIcon
+              size={18}
+              aria-hidden="true"
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none"
+            />
             <input
               type="text"
               value={mixSearch}
               onChange={(e) => setMixSearch(e.target.value)}
               placeholder={isMobile ? "Search tracks or artists" : "Search tracks or artists in your mix..."}
               aria-label="Search tracks or artists in your mix"
-              className={
-                isMobile
-                  ? "w-full bg-white/95 border-2 border-[var(--color-muted)] rounded-full px-4 py-2 min-h-[44px] font-pixel text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-vibrant)]"
-                  : "w-full bg-white border border-[var(--color-muted)] rounded-xl px-3 py-1.5 min-h-[32px] font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-vibrant)]"
-              }
+              className="mw-paper-field w-full min-h-[44px] rounded-full pl-11 pr-4 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] focus:outline-none"
             />
           </div>
         )}
@@ -156,6 +157,7 @@ export function MixSection({
                <TrackList 
                  tracks={displayedMix}
                  staggerEntrance
+                 framed={false}
                  onPlayTrack={(uri) => {
                    const tappedIndex = filteredMix.findIndex((t: any) => t.uri === uri);
                    const position = tappedIndex >= 0 ? tappedIndex : 0;
@@ -174,7 +176,7 @@ export function MixSection({
                  <button
                    type="button"
                    onClick={() => setIsExpanded((prev) => !prev)}
-                   className="mw-btn-secondary"
+                   className="mw-btn-secondary mw-paper-btn"
                  >
                    {isExpanded ? 'Show less' : `Show all ${filteredMix.length}`}
                  </button>
@@ -193,6 +195,7 @@ export function MixSection({
       <section className={isMobile ? "flex flex-col" : "mw-panel flex flex-col"}>
         <SectionHeader
           title="Continue listening"
+          tape
           sticker="continueListening"
         />
         {!isMobile && <div className="border-b border-[var(--color-muted)] my-3" />}
@@ -200,6 +203,7 @@ export function MixSection({
          isRecentLoading ? renderLoading('continue listening') :
          recentData && recentData.length > 0 ? (
            <TrackList 
+             framed={false}
              tracks={[recentData[0].track]} 
              onPlayTrack={(uri) => onPlayTrack(uri, undefined, recentData[0].track)} 
              onAddToQueue={(uri) => onAddToQueue(uri, recentData[0].track)} 
@@ -216,6 +220,7 @@ export function MixSection({
       <section className={isMobile ? "flex flex-col" : "mw-panel flex flex-col"}>
         <SectionHeader
           title="Top tracks"
+          tape
           sticker="r2c1"
           actions={
             isMobile ? (
@@ -249,7 +254,7 @@ export function MixSection({
           }
         />
         {isMobile && (
-          <div className="mb-3 w-full">
+          <div className="mt-1.5 mb-3 w-full">
             <SegmentedControl
               value={timeRange}
               onChange={(range) => setTimeRange(range as typeof timeRange)}
@@ -264,6 +269,7 @@ export function MixSection({
          topTracks && topTracks.length > 0 ? (
            <>
              <TrackList 
+               framed={false}
                tracks={isMobile && !isTopTracksExpanded ? topTracks.slice(0, 10) : topTracks} 
                onPlayTrack={(uri) => {
                  const trackObj = topTracks.find((t: any) => t.uri === uri);
@@ -280,7 +286,7 @@ export function MixSection({
                <button
                  type="button"
                  onClick={() => setIsTopTracksExpanded((v) => !v)}
-                 className="mt-2 min-h-[44px] w-full rounded-[var(--radius-pill)] border border-[var(--color-muted)] font-pixel text-[var(--text-mobile-sm)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] transition-colors"
+                 className="mw-btn-secondary mw-paper-btn mt-2 w-full"
                >
                  {isTopTracksExpanded ? 'Show less' : `Show all ${topTracks.length}`}
                </button>
@@ -294,12 +300,12 @@ export function MixSection({
 
       {/* Top Artists */}
       <section>
-        <h2 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-[var(--mobile-section-header-gap)] lg:mb-3 px-1">Top Artists</h2>
+        <SectionHeader title="Top Artists" tape sticker="r1c2" />
         {isTopArtistsError ? renderError(topArtistsError, 'TOP ARTISTS') :
          isTopArtistsLoading ? renderLoading('top artists') :
          topArtists && topArtists.length > 0 ? (
            isMobile ? (
-             <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory -mx-3.5 px-3.5 pb-2 custom-scrollbar">
+             <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory -mx-3.5 px-3.5 pt-0.5 pb-2 custom-scrollbar">
                {topArtists.map((artist: any, idx: number) => {
                  const avatarUrl = pickImage(artist.images, 160);
                  const morphId = makeMorphId('artist', artist.id, 'mix-artists', idx);
@@ -315,7 +321,7 @@ export function MixSection({
                          kind="artist"
                          entityId={artist.id}
                          morphId={morphId}
-                         className="w-20 h-20 rounded-full overflow-hidden border border-[var(--color-muted)] shadow-xs bg-[var(--color-light)] flex items-center justify-center"
+                         className="mw-photo-sticker w-20 h-20 rounded-full overflow-hidden bg-[var(--color-light)] flex items-center justify-center"
                        >
                          {avatarUrl ? (
                            <img src={avatarUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
@@ -332,7 +338,7 @@ export function MixSection({
                })}
              </div>
            ) : (
-           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 gap-3">
              {topArtists.map((artist: any, idx: number) => (
                <StaggerItem key={artist.id} index={idx} enabled={staggerArtists}>
                  <ArtistCard 
@@ -355,12 +361,12 @@ export function MixSection({
 
       {/* Your Playlists */}
       <section>
-        <h2 className="font-pixel text-caption font-bold text-[var(--color-dark)] tracking-wider uppercase mb-[var(--mobile-section-header-gap)] lg:mb-3 px-1">Your Playlists</h2>
+        <SectionHeader title="Your Playlists" tape sticker="r3c1" />
         {isPlaylistsError ? renderError(playlistsError, 'PLAYLISTS') :
          isPlaylistsLoading ? renderLoading('playlists') :
          playlists && playlists.length > 0 ? (
            isMobile ? (
-             <div className="flex flex-col">
+             <div className="mw-song-rows flex flex-col">
                {playlists.slice(0, 10).map((playlist: any, idx: number) => {
                  const trackCount =
                    playlist.items?.total ??
@@ -386,7 +392,7 @@ export function MixSection({
                })}
              </div>
            ) : (
-           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 gap-3">
              {playlists.slice(0, 10).map((playlist: any, idx: number) => (
                <StaggerItem key={playlist.id} index={idx} enabled={staggerPlaylists}>
                  <PlaylistCard 
