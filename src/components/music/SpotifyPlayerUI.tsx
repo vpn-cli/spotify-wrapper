@@ -65,6 +65,7 @@ import {
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { CushionClipDefs } from "./CushionShape";
 import { DETAIL_STICKY_SLOT_ID } from "./DetailStickyBar";
+import { lazyView } from "@/lib/lazyView";
 
 function TabLoadingSkeleton() {
   return (
@@ -80,53 +81,53 @@ function TabLoadingSkeleton() {
   );
 }
 
-const SearchResults = dynamic(
-  () => import("./SearchResults").then((m) => m.SearchResults),
-  { loading: () => <TabLoadingSkeleton /> }
+const SearchResults = lazyView(
+  dynamic(() => import("./SearchResults").then((m) => m.SearchResults), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./SearchResults").then((m) => m.SearchResults)
 );
-const PlaylistDetail = dynamic(
-  () => import("./PlaylistDetail").then((m) => m.PlaylistDetail),
-  { loading: () => <TabLoadingSkeleton /> }
+const PlaylistDetail = lazyView(
+  dynamic(() => import("./PlaylistDetail").then((m) => m.PlaylistDetail), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./PlaylistDetail").then((m) => m.PlaylistDetail)
 );
-const AlbumDetail = dynamic(
-  () => import("./AlbumDetail").then((m) => m.AlbumDetail),
-  { loading: () => <TabLoadingSkeleton /> }
+const AlbumDetail = lazyView(
+  dynamic(() => import("./AlbumDetail").then((m) => m.AlbumDetail), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./AlbumDetail").then((m) => m.AlbumDetail)
 );
-const ArtistDetail = dynamic(
-  () => import("./ArtistDetail").then((m) => m.ArtistDetail),
-  { loading: () => <TabLoadingSkeleton /> }
+const ArtistDetail = lazyView(
+  dynamic(() => import("./ArtistDetail").then((m) => m.ArtistDetail), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./ArtistDetail").then((m) => m.ArtistDetail)
 );
-const MixSection = dynamic(
-  () => import("./MixSection").then((m) => m.MixSection),
-  { loading: () => <TabLoadingSkeleton /> }
+const MixSection = lazyView(
+  dynamic(() => import("./MixSection").then((m) => m.MixSection), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./MixSection").then((m) => m.MixSection)
 );
-const FrequenciesSection = dynamic(
-  () => import("./FrequenciesSection").then((m) => m.FrequenciesSection),
-  { loading: () => <TabLoadingSkeleton /> }
+const FrequenciesSection = lazyView(
+  dynamic(() => import("./FrequenciesSection").then((m) => m.FrequenciesSection), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./FrequenciesSection").then((m) => m.FrequenciesSection)
 );
-const VibesSection = dynamic(
-  () => import("./VibesSection").then((m) => m.VibesSection),
-  { loading: () => <TabLoadingSkeleton /> }
+const VibesSection = lazyView(
+  dynamic(() => import("./VibesSection").then((m) => m.VibesSection), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./VibesSection").then((m) => m.VibesSection)
 );
-const MemoriesSection = dynamic(
-  () => import("./MemoriesSection").then((m) => m.MemoriesSection),
-  { loading: () => <TabLoadingSkeleton /> }
+const MemoriesSection = lazyView(
+  dynamic(() => import("./MemoriesSection").then((m) => m.MemoriesSection), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./MemoriesSection").then((m) => m.MemoriesSection)
 );
-const PlaylistsTab = dynamic(
-  () => import("./tabs/PlaylistsTab").then((m) => m.PlaylistsTab),
-  { loading: () => <TabLoadingSkeleton /> }
+const PlaylistsTab = lazyView(
+  dynamic(() => import("./tabs/PlaylistsTab").then((m) => m.PlaylistsTab), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./tabs/PlaylistsTab").then((m) => m.PlaylistsTab)
 );
-const LibraryTab = dynamic(
-  () => import("./tabs/LibraryTab").then((m) => m.LibraryTab),
-  { loading: () => <TabLoadingSkeleton /> }
+const LibraryTab = lazyView(
+  dynamic(() => import("./tabs/LibraryTab").then((m) => m.LibraryTab), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./tabs/LibraryTab").then((m) => m.LibraryTab)
 );
-const RecentTab = dynamic(
-  () => import("./tabs/RecentTab").then((m) => m.RecentTab),
-  { loading: () => <TabLoadingSkeleton /> }
+const RecentTab = lazyView(
+  dynamic(() => import("./tabs/RecentTab").then((m) => m.RecentTab), { loading: () => <TabLoadingSkeleton /> }),
+  () => import("./tabs/RecentTab").then((m) => m.RecentTab)
 );
-const LyricsView = dynamic(
-  () => import("./lyrics/LyricsView").then((m) => m.LyricsView),
-  { ssr: false, loading: () => <LyricsLoadingLayer /> }
+const LyricsView = lazyView(
+  dynamic(() => import("./lyrics/LyricsView").then((m) => m.LyricsView), { ssr: false, loading: () => <LyricsLoadingLayer /> }),
+  () => import("./lyrics/LyricsView").then((m) => m.LyricsView)
 );
 
 const CloseLyricsContext = createContext<() => void>(() => {});
@@ -154,19 +155,24 @@ function LyricsLoadingLayer() {
   return null;
 }
 
+const LAZY_VIEWS = [
+  PlaylistsTab,
+  MixSection,
+  MemoriesSection,
+  VibesSection,
+  LibraryTab,
+  FrequenciesSection,
+  RecentTab,
+  PlaylistDetail,
+  AlbumDetail,
+  ArtistDetail,
+  SearchResults,
+  LyricsView,
+];
+
 function preloadLazyViews() {
-  void import("./tabs/PlaylistsTab");
-  void import("./MixSection");
-  void import("./MemoriesSection");
-  void import("./VibesSection");
-  void import("./tabs/LibraryTab");
-  void import("./FrequenciesSection");
-  void import("./tabs/RecentTab");
-  void import("./PlaylistDetail");
-  void import("./AlbumDetail");
-  void import("./ArtistDetail");
-  void import("./SearchResults");
-  void import("./lyrics/LyricsView");
+  // A view whose code did not come keeps its placeholder, and asks again when it opens.
+  for (const view of LAZY_VIEWS) view.preload().catch(() => {});
 }
 
 const LOCKED_CONTENT_STYLE: React.CSSProperties = {
