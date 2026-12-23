@@ -11,7 +11,10 @@ npm run lint
 echo "[pre-push] Running Vitest..."
 npm run test
 
-# 8c.4: Playwright runs in Playwright's Linux image (the Linux baselines). Docker Desktop must be running.
-# E2E_WORKERS=1 when the PC has little free memory.
-echo "[pre-push] Running Phase 8a @phone-review Playwright checks in Docker (iphone & pixel)..."
-bash scripts/e2e-docker.sh --project=iphone --project=pixel --grep @phone-review --workers="${E2E_WORKERS:-2}"
+# The browser tests run on GitHub for every pushed branch (.github/workflows/e2e.yml), in the same Linux
+# image and with the same pictures, and `main` takes only green commits. Docker here needs 10 GB of free
+# memory and 18 minutes, so it is a choice (Vipin, 23 Dec 2026): E2E_DOCKER=1 git push
+if [ "${E2E_DOCKER:-0}" = "1" ]; then
+  echo "[pre-push] Running the @phone-review Playwright checks in Docker (iphone & pixel)..."
+  bash scripts/e2e-docker.sh --project=iphone --project=pixel --grep @phone-review --workers="${E2E_WORKERS:-2}"
+fi

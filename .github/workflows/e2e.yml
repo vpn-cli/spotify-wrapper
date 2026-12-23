@@ -5,7 +5,8 @@ name: e2e
 
 on:
   push:
-    branches: [feat/mobile-motion]
+    # Work branches too: the browser tests run here, not in Docker on the PC (Vipin, 23 Dec 2026).
+    branches: ['feat/**', 'fix/**']
   pull_request:
 
 permissions:
@@ -21,6 +22,7 @@ env:
 jobs:
   checks:
     name: Typecheck, lint, Vitest
+    # The name stays: the rule on `main` asks for it. The production build is the last step.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,6 +35,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - run: npm run build
 
   e2e:
     name: Playwright (shard ${{ matrix.shard }}/4)
