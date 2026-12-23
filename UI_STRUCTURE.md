@@ -30,21 +30,21 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 ├── PlayerHeader (sticky top bar: sticker + search input + InstallAppButton + Widget/Mode badge)
 ├── Body (flex flex-1 min-h-0 overflow-hidden)
 │   ├── PlayerSidebar (hidden lg:flex, --sidebar-width: 256px / 296px at xl)
-│   │   ├── Brand card (StickerIcon "kawaiiCard" + SIDEBAR_CARD_TITLE/SUBTITLE)
-│   │   ├── 7 Nav buttons (/icons/nav/{id}.png): home, playlists, mix, vibes, library, memories, frequencies
-│   │   ├── PlaylistShelf (place="sidebar"): "Your playlists" grid of 3 sticker covers, "New" first, scrolls
-│   │   └── Logout pill (LogoutIcon)
+│   │   ├── Brand card (StickerIcon "kawaiiCard" + SIDEBAR_CARD_TITLE/SUBTITLE), a taped sticker card (.mw-side-card)
+│   │   ├── 7 Nav buttons (/icons/nav/{id}.png): home, playlists, mix, vibes, library, memories, frequencies; the open page has aria-current="page" and is a die-cut sticker
+│   │   ├── PlaylistShelf (place="sidebar"): "Your playlists" on tape, grid of 3 sticker covers, "New" first, scrolls
+│   │   └── Logout paper pill (LogoutIcon)
 │   ├── Main Content Column (.mw-content-column, flex-1 min-w-0 overflow-y-auto)
 │   │   └── Tab transition wrapper (.mw-view-enter, keyed by activeTab + selected IDs)
 │   │       ├── home → HomeTab (HeroSlideshow / CurrentlyPlayingHero, Continue Listening, Recently Played: song rows on phones, one .mw-panel-rows paper panel on desktop)
 │   │       ├── playlists → PlaylistsTab (tape header with the count under it, paper filter + sticker "New" pill, sticker rows, moon Snoopy with a tape note) OR PlaylistDetail (PlaylistHeader + PlaylistTrackList)
-│   │       ├── recent → RecentTab
-│   │       ├── library → LibraryTab
-│   │       ├── mix → MixSection (Daily Birthday Mix, Top Tracks, Top Artists, SegmentedControl)
-│   │       ├── frequencies → FrequenciesSection (listening stats + top tracks/artists)
-│   │       ├── vibes → VibesSection (genre/mood cards + detail view)
+│   │       ├── recent → RecentTab (tape title, .mw-song-rows)
+│   │       ├── library → LibraryTab (tape title with Snoopy, sticker "Play liked songs", .mw-song-rows)
+│   │       ├── mix → MixSection (Daily Birthday Mix with a sticker "Play mix" and a paper "Re-mix", paper search field, then Continue listening, Top tracks, Top Artists and Your Playlists on tape, SegmentedControl)
+│   │       ├── frequencies → FrequenciesSection (time-range buttons, 3 taped paper notes with the listening stats, top artists/tracks)
+│   │       ├── vibes → VibesSection (genre cards with cushion sticker covers: 2 columns on phones + detail view)
 │   │       ├── memories → MemoriesSection (scrapbook MemoryCard grid with tape/pins/clips)
-│   │       ├── search → SearchResults
+│   │       ├── search → SearchResults (Tracks, Artists, Albums, Playlists on tape, .mw-song-rows)
 │   │       ├── album → AlbumDetail (AlbumHeader + AlbumActions + AlbumTrackList)
 │   │       └── artist → ArtistDetail (ArtistHeader + top tracks + albums)
 │   ├── NowPlayingPanel
@@ -60,7 +60,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │       ├── Header: SyncOffsetControl (edit mode), EDIT MODE toggle, Close button
 │       ├── Lyrics content: LyricsLoadingView / LyricsErrorView / LyricLines / LyricsInstrumentalView / LyricsPlainView / LyricsNotFoundView
 │       └── "Back to now" floating pill (when manually scrolled)
-├── MobileMiniPlayer (lg:hidden, sticky bar above bottom nav: 3px top progress hairline, art, title/artist, Like, Play/Pause; tap opens NowPlayingPanel sheet)
+├── MobileMiniPlayer (lg:hidden, sticky bar above bottom nav: 3px top progress hairline, art, title/artist, Like, cushion sticker Play/Pause; tap opens NowPlayingPanel sheet)
 ├── MobileBottomNav (lg:hidden, 5-tab bar: Home, Playlists, Mix, Memories, More)
 │   └── More Drawer Sheet (fixed inset-0 z-50 bottom sheet: Vibes, Library, Frequencies, Recent Plays, then PlaylistShelf (place="sheet"): "Your playlists" sticker row that scrolls sideways, "New playlist" first, and the Logout pill)
 └── Modals
@@ -89,7 +89,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 ### Key Animation Layers
 1. **Shared Micro-Interactions (`src/app/globals.css`)**:
    - `.mw-card`: `translateY(-2px)` + shadow fade-in via `::after`, `scale(0.98)` press; reveals `.mw-card-play` (`opacity 0 -> 1`, `translateY(4px -> 0)`) on hover/focus-within (always visible on touch).
-   - `.mw-row`: hover surface + border tint; `.mw-row-action` fades in on hover/focus-within on desktop and stays visible on `< 1024px` / touch.
+   - `.mw-row`: hover surface + border tint; `.mw-row-action` fades in on hover/focus-within on desktop and stays visible on `< 1024px` / touch. In `.mw-song-rows` at rest it takes no width, so the title can use the line.
    - `.mw-nav-item` & `.mw-nav-icon`: icon scales `1.08x` on hover/focus.
    - `.mw-btn`, `.mw-btn-primary`, `.mw-btn-secondary`, `.kitty-interactive-btn`, `.kitty-pill-bounce`, `.kitty-music-control`, `.kitty-play-pulse`: springy hover/press transforms.
    - `.mw-view-enter`: tab/detail entrance (`mw-view-enter` 240ms `translateY(6px -> 0)` + fade).
