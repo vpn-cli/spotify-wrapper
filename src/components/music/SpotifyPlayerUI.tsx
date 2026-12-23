@@ -50,8 +50,11 @@ import { useRecoveryStatus } from "./hooks/useRecoveryStatus";
 import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
 import { usePlayerStateSync } from "./hooks/usePlayerStateSync";
 import { useMusicNavigation, TabType, NAV_FORWARD, NAV_BACK } from "./hooks/useMusicNavigation";
+import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useSleepTimer } from "./hooks/useSleepTimer";
+import { useSongInTabTitle } from "./hooks/useSongInTabTitle";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useKeepScreenOn } from "@/hooks/useKeepScreenOn";
 import {
   OverlayStackProvider,
   useIsAppShellHidden,
@@ -509,7 +512,23 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     progressBarRef, lyricsViewRef, userPausedRef, selectedDevice,
   });
 
+  useKeepScreenOn(!isPaused && (showLyrics || (isMobile && isMobilePlayerOpen)));
   useSleepTimer(getPositionMs);
+  useSongInTabTitle();
+  useKeyboardShortcuts({
+    togglePlay,
+    nextTrack,
+    prevTrack,
+    seekBy: (ms) => {
+      const { currentTrack: song, duration } = useSpotifyPlayerStore.getState();
+      if (song && duration > 0) handleSeek(Math.min(Math.max(0, getPositionMs() + ms), duration - 1000));
+    },
+    focusSearch: () => {
+      const field = document.getElementById("global-search") as HTMLInputElement | null;
+      field?.focus();
+      field?.select();
+    },
+  });
 
   // Prefetch lyrics for current and next track
   useEffect(() => {

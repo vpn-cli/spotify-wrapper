@@ -106,6 +106,8 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={isMobile ? "Search" : "Search songs, artists..."}
           aria-label="Search songs, artists, playlists"
+          aria-keyshortcuts="Control+K Meta+K"
+          title={isMobile ? undefined : "Search (Ctrl+K)"}
           className="w-full bg-white/95 border-2 border-[var(--color-muted)] rounded-full pl-9 pr-10 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75 focus:outline-none focus:border-[var(--color-vibrant)] focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]/20 transition-colors"
         />
         <SearchIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
