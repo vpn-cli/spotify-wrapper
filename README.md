@@ -4,11 +4,15 @@ A standalone Next.js App Router wrapper for the **Spotify Web API** and **Spotif
 
 ## Architecture
 
-- **`src/app/api/spotify/*`**: PKCE OAuth (`login`, `callback`, `session`, `logout`), diagnostics, and `proxy/[...path]` with in-flight GET coalescing, circuit-breaker locks, and optional Upstash Redis caching.
+- **`src/app/api/spotify/*`**: PKCE OAuth (`login`, `callback`, `session`, `logout`), diagnostics, and `proxy/[...path]` with in-flight GET coalescing, circuit-breaker locks, a 10 s limit for each request, and optional Upstash Redis caching. Requests from other websites are refused (`src/lib/server/sameOrigin.ts`).
+- **`src/app/api/memories/*`**: The listener's memories in Neon Postgres. `/api/memories/export` downloads them as a file, and `POST /api/memories/import` takes the same file back.
 - **`src/lib/spotifyClient.ts`**: Client-side `proxyFetch` with single-flight token refresh on `401`, concurrency-limited `p-queue` throttling on `429`, `404` playback device recovery, and `403 PREMIUM_REQUIRED` detection.
 - **`src/providers/SpotifyPlayerProvider.tsx`**: Singleton Web Playback SDK lifecycle, tab visibility health check, and `account_error` handling.
 - **`src/hooks/*` & `src/store/*`**: TanStack Query hooks (`useSpotify`, `useAccountTier`, `usePlaylists`, `usePlaylist`, `useAlbum`, `useArtist`, `useLikedTracks`, `useSearch`) and Zustand stores (`spotifyStore`, `spotifyLockStore`).
 - **`src/components/music/*`**: Modular player UI (`SpotifyPlayerUI`, `NowPlayingPanel`, `LyricsView`, `QueueModal`, `PaletteBackground`, `WidgetPlayer`).
+- **`src/components/music/playback/queueOrder.ts`**: The queue that the app shows decides which song plays next, and Spotify follows it.
+- **`src/components/music/hooks/navigationMemory.ts`**: The address names the screen (`/?screen=mix`, `/?playlist=<id>`), and a refresh keeps it.
+- **`public/sw.js` & `public/offline.html`**: The page that shows with no internet. No part of the app itself is saved.
 
 ## Getting Started
 
@@ -26,6 +30,10 @@ A standalone Next.js App Router wrapper for the **Spotify Web API** and **Spotif
    npm run dev
    ```
    Open `http://127.0.0.1:3000`.
+5. Optional: for memories and saved lyrics, set `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to a Neon Postgres database, then make its tables:
+   ```bash
+   npm run db:migrate
+   ```
 
 ## Scripts
 
@@ -35,4 +43,7 @@ npm run build      # Production Next.js build
 npm run typecheck  # TypeScript check
 npm run lint       # ESLint check
 npm test           # Vitest suite
+npm run db:generate  # After a change in src/db/schema.ts: write the next file in drizzle/
+npm run db:migrate   # Run the files in drizzle/ on the database in .env.local
+bash scripts/e2e-docker.sh  # Playwright tests and picture checks, in Playwright's Linux image
 ```

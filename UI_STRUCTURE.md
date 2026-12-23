@@ -1,14 +1,15 @@
 # Music World (`spotify-wrapper`) — Complete UI & Animation Structure
 
-This document describes the complete UI hierarchy, layout breakpoints, design tokens, CSS/GSAP/DOM animation systems, and interactive states of `spotify-wrapper` (`punkrose.fm`).
+This document describes the complete UI hierarchy, layout breakpoints, design tokens, CSS, Motion (`motion/react`) and DOM animation systems, and interactive states of `spotify-wrapper` (`punkrose.fm`).
 
 ---
 
 ## 1. App Entry & Root Providers
 
 - `src/app/layout.tsx`
-  - Wraps app in `QueryProvider` → `SpotifyPlayerProvider` → `CursorProvider`
-  - Mounts `ServiceWorkerRegister` (`public/sw.js`), `HelloKittyCursor` (desktop fine-pointer only), `{children}`, and dev-only `SpotifyModeBadge` (`hidden lg:flex fixed bottom-3 right-3`)
+  - Wraps app in `QueryProvider` → `SpotifyPlayerProvider` → `CursorProvider` → `MotionProvider`
+  - Draws `LaunchOverlay` over the first content (installed app only)
+  - Mounts `ServiceWorkerRegister` (`public/sw.js`), `ConnectionNotice` (the toasts "You're offline" and "Back online"), `HelloKittyCursor` (desktop fine-pointer only), `{children}`, and dev-only `SpotifyModeBadge` (`hidden lg:flex fixed bottom-3 right-3`)
   - Viewport configured with `viewportFit: "cover"` for mobile PWA safe areas
 - `src/app/page.tsx`
   - Renders `<MusicWorld />`
@@ -16,8 +17,14 @@ This document describes the complete UI hierarchy, layout breakpoints, design to
   - Checks `useMusicView().isWidgetView` → if `?view=widget`, renders `<WidgetPlayer />`
   - Otherwise locks outer viewport (`h-[100dvh] max-h-[100dvh] overflow-clip`) and renders:
     - Ambient background layer: 2 blurred orbs (`animate-pulse`, 8s & 12s), retro radial dot grid (`24px`), and 25 randomized floating music notes (`animate-float`, `10–30s`)
-    - `<main ref={containerRef}>` with GSAP mount entrance (`gsap.fromTo(..., { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.8, stagger: 0.1, ease: "back.out(1.2)" })`)
+    - `<m.main>` with an entrance from `opacity: 0, y: 20` on the `spring.entrance` preset (no entrance under reduced motion)
     - Renders `<SpotifyPlayerUI />`
+- `public/offline.html`: the page that the service worker shows when the app cannot load. It copies the look of `StatusCard.tsx`.
+
+### Screens and addresses (`src/components/music/hooks/useMusicNavigation.ts`, `navigationMemory.ts`)
+
+- Each main tab keeps its own stack of open screens. The address names the current one: `/?screen=mix`, `/?screen=vibes&vibe=<id>`, `/?playlist=<id>`, `/?album=<id>`, `/?artist=<id>`, `/?search=<text>`. Home has no name.
+- After a refresh, the tab's `sessionStorage` brings back every open screen, so Back works as before.
 
 ---
 
@@ -26,7 +33,7 @@ This document describes the complete UI hierarchy, layout breakpoints, design to
 ```text
 SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 ├── PaletteBackground (2 cross-fading color layers driven by album art vibrant palette)
-├── PlayerOverlays (SpotifyRestingBanner, FreeTierNotice, Reconnecting/Error pills, Connect/Session Expired modal)
+├── PlayerOverlays (SpotifyRestingBanner, FreeTierNotice, Reconnecting/Error pills, Connect/Session Expired dialog)
 ├── PlayerHeader (sticky top bar: sticker + search input + InstallAppButton + Widget/Mode badge)
 ├── Body (flex flex-1 min-h-0 overflow-hidden)
 │   ├── PlayerSidebar (hidden lg:flex, --sidebar-width: 256px / 296px at xl)
@@ -35,7 +42,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │   │   ├── PlaylistShelf (place="sidebar"): "Your playlists" on tape, grid of 3 sticker covers, "New" first, scrolls
 │   │   └── Logout paper pill (LogoutIcon)
 │   ├── Main Content Column (.mw-content-column, flex-1 min-w-0 overflow-y-auto)
-│   │   └── Tab transition wrapper (.mw-view-enter, keyed by activeTab + selected IDs)
+│   │   └── ViewTransition (keyed by the selected IDs) with a wrapper keyed by activeTab (.mw-tab-fade on a tab switch)
 │   │       ├── home → HomeTab (HeroSlideshow / CurrentlyPlayingHero, Continue Listening, Recently Played: song rows on phones, one .mw-panel-rows paper panel on desktop)
 │   │       ├── playlists → PlaylistsTab (tape header with the count under it, paper filter + sticker "New" pill, sticker rows, moon Snoopy with a tape note) OR PlaylistDetail (PlaylistHeader + PlaylistTrackList)
 │   │       ├── recent → RecentTab (tape title, .mw-song-rows)
@@ -92,7 +99,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
    - `.mw-row`: hover surface + border tint; `.mw-row-action` fades in on hover/focus-within on desktop and stays visible on `< 1024px` / touch. In `.mw-song-rows` at rest it takes no width, so the title can use the line.
    - `.mw-nav-item` & `.mw-nav-icon`: icon scales `1.08x` on hover/focus.
    - `.mw-btn`, `.mw-btn-primary`, `.mw-btn-secondary`, `.kitty-interactive-btn`, `.kitty-pill-bounce`, `.kitty-music-control`, `.kitty-play-pulse`: springy hover/press transforms.
-   - `.mw-view-enter`: tab/detail entrance (`mw-view-enter` 240ms `translateY(6px -> 0)` + fade).
+   - `.mw-tab-fade`: tab switch (150ms fade; on phones also a slide of 8px towards the new tab). Detail screens use the browser's view transitions.
    - `.mw-memory-card` & `.mw-sticker-bob`: scrapbook tilt (`--memory-tilt`), straightens on hover/focus while sticker gently bobs (`600ms`).
    - `.mw-like-star-spring`, `.mw-like-sparkle-1..4`, `.mw-like-snoopy`: star spring + 4-way sparkles + Snoopy pop (`850ms`) in `LikeButton.tsx`.
    - Reduced-motion media query disables transforms/keyframe loops cleanly.
@@ -122,10 +129,6 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 
 ---
 
-## 4. Known Mobile / Animation Improvement Surfaces
+## 4. Rules for New Motion
 
-If suggesting or implementing new animations (e.g., Motion / GSAP / CSS):
-- **Mobile Sheet Transitions**: `NowPlayingPanel` (`isMobileOpen`), `MobileBottomNav`'s `More` drawer, `LyricsView`, and bottom-sheet modals (`QueueModal`, `MemoryEditorModal`, `PlaylistModals`) currently mount/unmount or toggle classes immediately without spring enter/exit choreography.
-- **Mini-Player ↔ Full-Screen Sheet Continuity**: `MobileMiniPlayer` and `NowPlayingPanel` could share layout transitions, drag-to-dismiss gesture on the mobile sheet header/handle, and smoother vinyl entrance.
-- **List / Grid Choreography**: `HomeTab`, `MixSection`, `VibesSection`, `MemoriesSection`, and `PlaylistsTab` cards currently enter via a single `.mw-view-enter` wrapper rather than staggered item arrivals or filter/tab indicator glides (`SegmentedControl`, `MobileBottomNav` active pill).
-- **Modal & Drawer Backdrop/Sheet Exit**: Currently conditional `{isOpen && ...}` unmounts immediately on close rather than animating exit.
+[MOTION_PLAN.md](./MOTION_PLAN.md) has the rules, the approved choices and the checks. The springs, timings and gesture limits are in `src/lib/motion/presets.ts`.
