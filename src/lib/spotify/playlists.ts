@@ -1,5 +1,5 @@
 import { proxyFetch } from '@/lib/spotifyClient';
-import { normalizePlaylistItem } from './library';
+import { normalizePlaylistItems } from './library';
 
 export async function getPlaylist(id: string) {
   const data = await proxyFetch(`/playlists/${id}`);
@@ -30,7 +30,7 @@ export async function getPlaylistItems(id: string) {
   if (!data || !data.items) return null;
   
   // Normalize track items using the specific playlist item logic (handles item.item and item.track)
-  const items = data.items.map((item: any) => normalizePlaylistItem(item)).filter(Boolean);
+  const items = normalizePlaylistItems(data.items);
   return {
     ...data,
     total: data.total ?? items.length,

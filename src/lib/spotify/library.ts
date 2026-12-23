@@ -62,3 +62,26 @@ export function normalizePlaylistItem(playlistItem: any) {
   
   return item;
 }
+
+/**
+ * The playable songs of a playlist. The list leaves out podcasts and removed songs, but Spotify still
+ * counts them, so each song keeps its place in the whole playlist.
+ */
+export function normalizePlaylistItems(playlistItems: any[]): any[] {
+  return playlistItems.flatMap((playlistItem, playlistPosition) => {
+    const track = normalizePlaylistItem(playlistItem);
+    return track ? [{ ...track, playlistPosition }] : [];
+  });
+}
+
+/** The move to ask Spotify for when the song in row `from` is dropped on row `to`; null when nothing moves. */
+export function getPlaylistMove(
+  tracks: { playlistPosition?: number }[],
+  from: number,
+  to: number
+): { rangeStart: number; insertBefore: number } | null {
+  if (from === to || !tracks[from] || !tracks[to]) return null;
+  const rangeStart = tracks[from].playlistPosition ?? from;
+  const target = tracks[to].playlistPosition ?? to;
+  return { rangeStart, insertBefore: to > from ? target + 1 : target };
+}

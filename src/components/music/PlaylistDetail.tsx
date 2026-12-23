@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { usePlaylist, usePlaylistItems } from '@/hooks/usePlaylist';
-import { normalizePlaylistItem } from '@/lib/spotify/library';
+import { getPlaylistMove, normalizePlaylistItems } from '@/lib/spotify/library';
 import { PlaylistHeader } from './PlaylistHeader';
 import { PlaylistTrackList } from './PlaylistTrackList';
 
@@ -13,7 +13,7 @@ interface PlaylistDetailProps {
   onShufflePlay?: (uri: string, tracks?: any[]) => void;
   onAddToPlaylist?: (uri: string) => void;
   onRemoveFromPlaylist?: (uri: string) => void;
-  onReorder?: (startIndex: number, endIndex: number) => void;
+  onReorder?: (rangeStart: number, insertBefore: number) => void;
   onEdit?: () => void;
   onRemove?: () => void;
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
@@ -48,10 +48,10 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
       return itemsData.items;
     }
     if (playlist?.tracks?.items && Array.isArray(playlist.tracks.items) && playlist.tracks.items.length > 0) {
-      return playlist.tracks.items.map(normalizePlaylistItem).filter(Boolean);
+      return normalizePlaylistItems(playlist.tracks.items);
     }
     if (Array.isArray(playlist?.items) && playlist.items.length > 0) {
-      return playlist.items.map(normalizePlaylistItem).filter(Boolean);
+      return normalizePlaylistItems(playlist.items);
     }
     return [];
   }, [itemsData, playlist]);
@@ -153,7 +153,10 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
           onAddToQueue={(track) => onAddToQueue && onAddToQueue(track, playlist?.uri)}
           onAddToPlaylist={onAddToPlaylist}
           onRemoveFromPlaylist={onRemoveFromPlaylist}
-          onReorder={onReorder}
+          onReorder={onReorder ? (from, to) => {
+            const move = getPlaylistMove(resolvedTracks, from, to);
+            if (move) onReorder(move.rangeStart, move.insertBefore);
+          } : undefined}
           onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
         />
       )}

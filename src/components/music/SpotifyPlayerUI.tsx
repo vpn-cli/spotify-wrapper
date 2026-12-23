@@ -576,7 +576,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
                   onAddToQueue={handleAddToQueue} onAddToPlaylist={handleAddToPlaylist}
                   onRemoveFromPlaylist={async (uri) => { if (selectedPlaylistId) await removeItems.mutateAsync({ playlistId: selectedPlaylistId, uri }); }}
                   onAddMemory={handleAddMemory}
-                  onReorder={async (start, end) => { if (selectedPlaylistId) await reorderItems.mutateAsync({ playlistId: selectedPlaylistId, range_start: start, insert_before: end > start ? end + 1 : end }); }}
+                  onReorder={async (rangeStart, insertBefore) => { if (selectedPlaylistId) await reorderItems.mutateAsync({ playlistId: selectedPlaylistId, range_start: rangeStart, insert_before: insertBefore }); }}
                   onShufflePlay={async (uri, tracks) => { if (!isShuffle) await toggleShuffle(); playPlaylist(uri, tracks); }}
                 />
               ) : (
