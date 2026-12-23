@@ -5,6 +5,7 @@ import {
   togglePlayGlobal,
   prevTrackGlobal,
   nextTrackGlobal,
+  seekGlobal,
 } from "../playback/globalPlaybackActions";
 
 export function MediaSessionHost() {
@@ -12,6 +13,7 @@ export function MediaSessionHost() {
     togglePlay: togglePlayGlobal,
     prevTrack: prevTrackGlobal,
     nextTrack: nextTrackGlobal,
+    seek: seekGlobal,
   });
 
   return null;
