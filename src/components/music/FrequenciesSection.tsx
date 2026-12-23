@@ -277,7 +277,7 @@ export function FrequenciesSection({
         }
       </section>
 
-      {/* Top Tracks (Play All aligned with heading, MediaRow with ranks via TrackList) */}
+      {/* Top Tracks (Play all aligned with heading, MediaRow with ranks via TrackList) */}
       <section>
         <SectionHeader
           title="Top Tracks"
@@ -293,7 +293,7 @@ export function FrequenciesSection({
               className="mw-btn-primary"
             >
               <PlayIcon size={14} />
-              <span>Play All</span>
+              <span>Play all</span>
             </button>
           }
         />
