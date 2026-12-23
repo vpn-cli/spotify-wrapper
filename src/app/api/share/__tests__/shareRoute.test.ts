@@ -223,9 +223,7 @@ describe('readSharedSong', () => {
     expect(redis.get).not.toHaveBeenCalled();
   });
 
-  it('does not show a stored value that is not this song', async () => {
-    store.set(KEY, { ...song, trackId: '6rqhFgbbKwnb9MLmUQDhG6' });
-    expect(await readSharedSong(id)).toBeNull();
+  it('does not show a stored value that is not a song', async () => {
     store.set(KEY, 'Karma Police');
     expect(await readSharedSong(id)).toBeNull();
     store.set(KEY, { ...song, cover: 'https://evil.example/x.png', color: 'red;background:url(x)' });

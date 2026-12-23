@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { keyPrefix, redis } from '@/lib/server/redis';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import { mockSharedSong } from './mockSongs';
-import { isShareId, shareIdFor } from './shareId';
+import { isShareId } from './shareId';
 import { parseSharedSong, type SharedSong } from './sharedSong';
 
 /** A link works for a year after the last time that somebody shared the song. */
@@ -27,8 +27,7 @@ export async function readSharedSong(id: string): Promise<SharedSong | null> {
   if (!isShareId(id)) return null;
   if (isSpotifyMockMode()) return mockSharedSong(id);
   if (!redis) return null;
-  const song = parseSharedSong(await inTime(redis.get(songKey(id))));
-  return song && shareIdFor(song.trackId) === id ? song : null;
+  return parseSharedSong(await inTime(redis.get(songKey(id))));
 }
 
 /** The same read, once for each page view: the page and its tags both ask for the song. */
