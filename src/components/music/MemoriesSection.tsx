@@ -1,14 +1,19 @@
-import React, { useMemo } from 'react';
-import { useMemoriesStore } from '@/store/useMemoriesStore';
+import React, { useMemo, useState } from 'react';
+import { useMemoriesStore, type Memory } from '@/store/useMemoriesStore';
 import { useQueries } from '@tanstack/react-query';
 import { proxyFetch } from '@/lib/spotifyClient';
 import { SectionHeader } from './SectionHeader';
-import { WarningIcon, CloseIcon } from './icons';
+import { WarningIcon, CloseIcon, SearchIcon } from './icons';
 import { MemoryCard } from './MemoryCard';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
 import { getMemoryDecor, MemoryDecor } from './memoryDecor';
 import { StickerIcon } from './StickerIcon';
+import { SegmentedControl } from './SegmentedControl';
+import { findMemories, MEMORY_SORTS, yearsAgoToday, type MemorySort } from '@/lib/memories/find';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
+
+/** Fewer memories than this fit on the screen, so nobody has to search or sort. */
+const TOOLS_FROM = 6;
 
 interface MemoriesSectionProps {
   onPlayTrack: (uri: string) => void;
@@ -105,15 +110,20 @@ export function MemoriesSection({
     return map;
   }, [tracksData, artistsData, playlistsData]);
 
-  // Derive decor for each memory sequentially to guarantee consecutive alternation
-  const memoriesWithDecor = useMemo(() => {
-    let prevDecor: MemoryDecor | null = null;
-    return memories.map((memory) => {
-      const decor = getMemoryDecor(memory.id, prevDecor);
-      prevDecor = decor;
-      return { memory, decor };
-    });
-  }, [memories]);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<MemorySort>('newest');
+  const [today] = useState(() => new Date());
+  const hasTools = memories.length >= TOOLS_FROM;
+
+  const { onThisDay, others } = useMemo(() => {
+    const shown = hasTools ? findMemories(memories, query, sort, (m) => entityMap.get(m.spotifyUri)) : memories;
+    // Not in the results of a search: those stay in one list.
+    const isAnniversary = (m: Memory) => !query.trim() && yearsAgoToday(m, today) > 0;
+    return {
+      onThisDay: withDecor(shown.filter(isAnniversary)),
+      others: withDecor(shown.filter((m) => !isAnniversary(m))),
+    };
+  }, [memories, hasTools, query, sort, today, entityMap]);
 
   if (memories.length === 0) {
     return (
@@ -143,6 +153,8 @@ export function MemoriesSection({
       </div>
     );
   }
+
+  const grid = { entityMap, isLoading, onPlayTrack, onClickArtist, onClickPlaylist, onEditMemory, deleteMemory };
 
   return (
     <div className="flex flex-col h-full overflow-y-auto min-h-0 pb-10">
@@ -179,23 +191,68 @@ export function MemoriesSection({
         </div>
       )}
 
+      {hasTools && (
+        <div className="flex flex-col gap-2.5 px-3 pt-1 pb-2 sm:px-4 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
+            <SearchIcon
+              size={18}
+              aria-hidden="true"
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none"
+            />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search your memories"
+              aria-label="Search your memories"
+              autoComplete="off"
+              className="mw-paper-field w-full min-h-[44px] rounded-full pl-11 pr-4 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] focus:outline-none"
+            />
+          </div>
+          <SegmentedControl value={sort} onChange={setSort} options={MEMORY_SORTS} ariaLabel="Sort memories" className="self-start lg:self-auto" />
+        </div>
+      )}
+
+      {onThisDay.length > 0 && (
+        <>
+          <h3 className={GROUP_TITLE}>
+            On this day, {yearsAgoToday(onThisDay[0].memory, today) === 1 ? 'a year' : `${yearsAgoToday(onThisDay[0].memory, today)} years`} ago
+          </h3>
+          <MemoriesGrid memoriesWithDecor={onThisDay} {...grid} />
+          {others.length > 0 && <h3 className={GROUP_TITLE}>All your other memories</h3>}
+        </>
+      )}
+
       {/* Scrapbook Grid: one column when narrow, two when wide */}
-      <MemoriesGrid
-        memoriesWithDecor={memoriesWithDecor}
-        entityMap={entityMap}
-        isLoading={isLoading}
-        onPlayTrack={onPlayTrack}
-        onClickArtist={onClickArtist}
-        onClickPlaylist={onClickPlaylist}
-        onEditMemory={onEditMemory}
-        deleteMemory={deleteMemory}
-      />
+      <MemoriesGrid memoriesWithDecor={others} morphFrom={onThisDay.length} {...grid} />
+
+      {others.length === 0 && onThisDay.length === 0 && (
+        <div role="status" className="flex flex-col items-center gap-2 px-6 pt-6 text-center">
+          <StickerIcon name="r5c1" size={80} />
+          <p className="font-pixel text-[length:var(--text-mobile-base)] font-medium text-[var(--color-dark)]">
+            No memory matches &ldquo;{query.trim()}&rdquo;.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
 
+const GROUP_TITLE = 'px-3 sm:px-4 pt-4 font-pixel text-[length:var(--text-mobile-lg)] font-bold text-[var(--color-dark)]';
+
+/** Derives the decor for each memory in order, so two neighbours never look the same. */
+function withDecor(list: Memory[]) {
+  let prevDecor: MemoryDecor | null = null;
+  return list.map((memory) => {
+    const decor = getMemoryDecor(memory.id, prevDecor);
+    prevDecor = decor;
+    return { memory, decor };
+  });
+}
+
 function MemoriesGrid({
   memoriesWithDecor,
+  morphFrom = 0,
   entityMap,
   isLoading,
   onPlayTrack,
@@ -205,6 +262,8 @@ function MemoriesGrid({
   deleteMemory,
 }: {
   memoriesWithDecor: Array<{ memory: any; decor: any }>;
+  /** The number of cards above this grid, so each cover keeps its own place in the cover animation. */
+  morphFrom?: number;
   entityMap: Map<string, any>;
   isLoading: boolean;
   onPlayTrack: (uri: string) => void;
@@ -226,7 +285,7 @@ function MemoriesGrid({
               entity={entity}
               isLoading={isLoading}
               decor={decor}
-              morphIndex={idx}
+              morphIndex={morphFrom + idx}
               onPlayTrack={onPlayTrack}
               onClickArtist={onClickArtist}
               onClickPlaylist={onClickPlaylist}
