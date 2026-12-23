@@ -75,6 +75,9 @@ export interface NowPlayingPanelProps {
   onSheetSettledOpenChange?: (settledOpen: boolean) => void;
 }
 
+/** Dragged down, the sheet moves this much of the finger's distance. */
+const SHEET_DRAG_ELASTIC = 0.8;
+
 type SheetPhase = 'closed' | 'opening' | 'open' | 'closing';
 
 function getTrackArtUrl(track: any): string {
@@ -597,8 +600,11 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
       if (!isMobile || !isMobileOpen) return;
       const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 844;
-      const currentY = sheetY.get();
-      const shouldDismiss = currentY > vh * 0.25 || info.velocity.y > 500;
+      // Motion starts the spring back to the top as soon as the finger lifts, and calls this one frame
+      // later. sheetY can then be nearer the top than where the finger left the sheet, so the finger's
+      // own distance counts too (PR-37).
+      const releasedY = Math.max(sheetY.get(), info.offset.y * SHEET_DRAG_ELASTIC);
+      const shouldDismiss = releasedY > vh * 0.25 || info.velocity.y > 500;
 
       if (shouldDismiss) {
         haptic();
@@ -674,7 +680,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         dragControls={dragControls}
         dragListener={false}
         dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={{ top: 0, bottom: 0.8 }}
+        dragElastic={{ top: 0, bottom: SHEET_DRAG_ELASTIC }}
         dragMomentum={false}
         dragTransition={
           prefersReducedMotion

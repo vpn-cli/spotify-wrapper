@@ -180,6 +180,30 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
   });
 
+  test('mobile: a slow drag just past a quarter of the screen closes the sheet', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    // Motion starts the spring back to the top when the finger lifts, and calls the app's drag-end
+    // handler one frame later. The app read the sheet's place then, when the spring had moved it up
+    // again, so it could leave the sheet open after a long drag (PR-37, CI run 51358787038).
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+
+    const height = page.viewportSize()!.height;
+    // The sheet follows the finger at 0.8 of its distance, and closes past a quarter of the screen.
+    const distance = Math.ceil((height * 0.25) / 0.8) + 6;
+    await page.mouse.move(100, 32);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(100, 32 + (distance * i) / 12);
+    // The finger rests before it lifts, so the speed is 0 and only the distance can close the sheet.
+    await page.waitForTimeout(300);
+    expect((await panel.boundingBox())!.y, 'the sheet is past a quarter of the screen').toBeGreaterThan(height * 0.25);
+    await page.mouse.up();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+  });
+
   test('mobile: rapid double-tap and Minimize mid-open never leave clone or mini cover stuck', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
