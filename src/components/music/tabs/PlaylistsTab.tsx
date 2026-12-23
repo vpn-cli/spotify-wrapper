@@ -1,17 +1,17 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { usePlaylists } from "@/hooks/useSpotify";
 import { LoadError } from "../LoadError";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
 import { PlusIcon, SearchIcon } from "../icons";
-import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
 import { formatCount } from "@/lib/plural";
 import { SectionHeader } from "../SectionHeader";
 import { StickerIcon } from "../StickerIcon";
+import { arriveItem, RowsLoading, useArrival, useCameBack, useGlide } from "../pageMotion";
 
 export interface PlaylistsTabProps {
   onOpenPlaylist: (id: string, sourceElement?: HTMLElement | null) => void;
@@ -40,10 +40,18 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
   });
   const [playlistSearch, setPlaylistSearch] = useState("");
   const { data: playlists = [], isLoading: isPlaylistsLoading, isError: isPlaylistsError, error: playlistsError, refetch: refetchPlaylists } = usePlaylists({ enabled: true });
-  const staggerPlaylists = useFirstMountStagger(playlists.length);
+  const cameBack = useCameBack();
+  const isArriving = useArrival(true);
+  const isArrivingRows = useArrival(playlists.length > 0);
+  const filteredPlaylists = useMemo(
+    () => playlists.filter((p: any) => p.name.toLowerCase().includes(playlistSearch.toLowerCase())),
+    [playlists, playlistSearch]
+  );
+  // The rows that stay in the list go to their new places when the filter changes.
+  useGlide(listRef, filteredPlaylists.map((p: any) => p.id).join());
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2 ${cameBack ? "pg-return" : ""}`}>
       {/* Round 4: the header with its tape stays, with the count under the title. The filter is a paper
           pill, "New" is a cushion sticker pill beside it (PR-9), and the moon Snoopy closes the list. */}
       <SectionHeader
@@ -52,7 +60,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
         sticker="r3c1"
         stickerSize={48}
         titleClassName="text-[length:var(--text-mobile-lg)] lg:text-heading"
-        className="!mb-0 lg:!mb-2"
+        className={arriveItem(isArriving, 0, "!mb-0 lg:!mb-2").className}
         subtitle={playlists.length > 0 ? formatCount(playlists.length, "playlist") : undefined}
       />
       <div className="flex items-center gap-2.5 shrink-0">
@@ -87,12 +95,11 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
       </div>
       {(() => {
         if (isPlaylistsError && (playlistsError as any)?.status === 429) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">RATE LIMITED BY SPOTIFY.<br />WAIT {rateLimitTimer || ((playlistsError as any)?.retryAfter ?? 60)} SECONDS.</div>;
-        if (isPlaylistsLoading) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium animate-pulse">LOADING LIBRARY…</div>;
+        if (isPlaylistsLoading) return <RowsLoading label="Loading your playlists" framed={false} rows={8} />;
         if (isPlaylistsError && playlists.length === 0) return <LoadError what="your playlists" onRetry={() => void refetchPlaylists()} />;
         if (playlists.length === 0) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium">NO PLAYLISTS FOUND</div>;
 
-        const filteredPlaylists = playlists.filter((p: any) => p.name.toLowerCase().includes(playlistSearch.toLowerCase()));
-        if (filteredPlaylists.length === 0) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium">NO MATCHES FOUND</div>;
+        if (filteredPlaylists.length === 0) return <div className="pg-message flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium">NO MATCHES FOUND</div>;
 
         return (
           <>
@@ -113,12 +120,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
               const subtitle = trackCount !== undefined ? formatCount(trackCount, 'song') : '';
 
               return (
-                <StaggerItem
-                  key={`${p.id || 'playlist'}-${idx}`}
-                  index={idx}
-                  enabled={staggerPlaylists}
-                >
-                <div data-playlist-row-id={p.id}>
+                <div key={p.id || idx} data-playlist-row-id={p.id} {...arriveItem(isArrivingRows, idx)}>
                 <MediaRow
                   title={p.name}
                   subtitle={subtitle}
@@ -139,7 +141,6 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
                   }}
                 />
                 </div>
-                </StaggerItem>
               );
             })}
           </div>

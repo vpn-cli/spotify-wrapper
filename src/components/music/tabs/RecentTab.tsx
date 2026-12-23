@@ -6,6 +6,7 @@ import { LoadError } from "../LoadError";
 import { TrackList } from "../TrackList";
 import { SectionHeader } from "../SectionHeader";
 import { uniqueSongs } from "../playback/queueOrder";
+import { Arrive, arriveItem, RowsLoading, useArrival } from "../pageMotion";
 
 export interface RecentTabProps {
   playTrack: (uri: string, contextUri?: string, track?: any, list?: any[]) => void;
@@ -36,12 +37,14 @@ export const RecentTab = React.memo(function RecentTab({
     [playTrack, tracks]
   );
 
+  const title = arriveItem(useArrival(true), 0);
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* The title on tape, as on Home. Phones and desktop keep their own texts. */}
-      <SectionHeader title="Recently Played" tape sticker="recentlyPlayed" stickerSize={48} titleClassName="text-[length:var(--text-mobile-lg)]" className="lg:hidden" />
+      <SectionHeader title="Recently Played" tape sticker="recentlyPlayed" stickerSize={48} titleClassName="text-[length:var(--text-mobile-lg)]" className={`lg:hidden ${title.className ?? ""}`} />
       <div className="hidden lg:flex justify-between items-center mb-2 shrink-0">
-        <span className="mw-tape font-pixel text-body font-bold uppercase tracking-wider text-[var(--color-dark)]">RECENTLY PLAYED</span>
+        <span className={`mw-tape ${title.className ?? ""} font-pixel text-body font-bold uppercase tracking-wider text-[var(--color-dark)]`}>RECENTLY PLAYED</span>
       </div>
       {(() => {
         if (isRecentError && (recentError as any)?.status === 429) {
@@ -55,15 +58,16 @@ export const RecentTab = React.memo(function RecentTab({
           return <LoadError what="your recent songs" onRetry={() => void refetchRecent()} />;
         }
         return (
-          <TrackList
-            tracks={tracks}
-            isLoading={isRecentLoading}
-            onPlayTrack={handlePlayTrack}
-            onAddToQueue={onAddToQueue}
-            onAddToPlaylist={onAddToPlaylist}
-            onAddMemory={(track) => onAddMemory(track, 'track')}
-            emptyMessage="NO RECENTLY PLAYED TRACKS"
-          />
+          <Arrive ready={!isRecentLoading} skeleton={<RowsLoading label="Loading your recent songs" rows={8} />}>
+            <TrackList
+              tracks={tracks}
+              onPlayTrack={handlePlayTrack}
+              onAddToQueue={onAddToQueue}
+              onAddToPlaylist={onAddToPlaylist}
+              onAddMemory={(track) => onAddMemory(track, 'track')}
+              emptyMessage="NO RECENTLY PLAYED TRACKS"
+            />
+          </Arrive>
         );
       })()}
     </div>

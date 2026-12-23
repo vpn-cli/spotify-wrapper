@@ -6,6 +6,7 @@ import { ArtistCard } from './ArtistCard';
 import { AlbumCard } from './AlbumCard';
 import { PlaylistCard } from './PlaylistCard';
 import { MomentSticker } from './MomentSticker';
+import { Arrive, Swap, useCameBack } from './pageMotion';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 
 /** Sticker covers at every width; on desktop the rows lie in one paper panel. */
@@ -39,6 +40,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
   const { data: libraryPlaylists = [] } = usePlaylists({ enabled: true });
   // Phones: song rows carry both row icons, as every other song list does (PR-12). Desktop is unchanged (rule 3).
   const isMobile = useIsBelowBreakpoint('lg');
+  const cameBack = useCameBack();
 
   const trimmedQuery = query.trim();
   const normalizedQuery = trimmedQuery.toLowerCase();
@@ -68,7 +70,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center text-center mt-8 gap-2">
-        <MomentSticker moment="error" size={64} />
+        <div className="pg-land"><MomentSticker moment="error" size={64} /></div>
         <div className="text-[var(--color-dark)] font-pixel text-body font-medium">
           Error searching. Please try again!
         </div>
@@ -98,7 +100,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
   if (!hasResults) {
     return (
       <div className="flex flex-col items-center justify-center text-center mt-8 gap-2">
-        <MomentSticker moment="searchEmpty" size={64} />
+        <div className="pg-land"><MomentSticker moment="searchEmpty" size={64} /></div>
         <div className="text-[var(--color-dark)] font-pixel text-body font-medium">
           No matches found for &quot;{query}&quot;
         </div>
@@ -116,8 +118,13 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
     onClickAlbum(id, sourceEl);
   };
 
+  // The first results come in row by row. New results for a longer text come up as one block: the list
+  // changes with every pause in the typing.
+  const firstResults = [tracks[0], artists[0], albums[0], matchingPlaylists[0]].map((item: any) => item?.id ?? '').join();
+
   return (
-    <div className="flex flex-col gap-6" data-testid="search-results" aria-busy={isBusy}>
+    <Arrive ready className={cameBack ? 'pg-return' : ''}>
+    <Swap at={firstResults} isBusy={isBusy} className="flex flex-col gap-6" data-testid="search-results">
       {tracks.length > 0 && (
         <div className="flex flex-col gap-2">
           <SearchHeading>Tracks</SearchHeading>
@@ -171,6 +178,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
           {isFetchingNextPage ? 'Loading more…' : 'Load more results'}
         </button>
       )}
-    </div>
+    </Swap>
+    </Arrive>
   );
 });

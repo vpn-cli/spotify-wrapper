@@ -9,6 +9,7 @@ import { TrackList } from "../TrackList";
 import { PlayIcon } from "../icons";
 import { SectionHeader } from "../SectionHeader";
 import { Pagination } from "../Pagination";
+import { Arrive, arriveItem, RowsLoading, Swap, useArrival, useKept } from "../pageMotion";
 
 export interface LibraryTabProps {
   playTracks: (uris: string[], tracks?: any[], offsetPosition?: number, listName?: string) => Promise<void> | void;
@@ -26,7 +27,7 @@ export const LibraryTab = React.memo(function LibraryTab({
   rateLimitTimer,
 }: LibraryTabProps) {
   const [libraryPage, setLibraryPage] = useState(0);
-  const { data: likedData, isLoading: isLikedLoading, isError: isLikedError, error: likedError, refetch: refetchLiked } = useLikedTracks(libraryPage, LIKED_PER_PAGE, { enabled: true });
+  const { data: likedData, isError: isLikedError, error: likedError, refetch: refetchLiked } = useLikedTracks(libraryPage, LIKED_PER_PAGE, { enabled: true });
 
   const queryClient = useQueryClient();
   const loadPage = useCallback(
@@ -53,7 +54,10 @@ export const LibraryTab = React.memo(function LibraryTab({
     [loadPage, playTracks]
   );
 
-  const totalPages = Math.max(1, Math.ceil((likedData?.total || 0) / 50));
+  // The old page stays while the next one loads, so the page number and the list don't jump.
+  const shown = useKept(likedData, libraryPage);
+  const isArriving = useArrival(true);
+  const totalPages = Math.max(1, Math.ceil((shown.value?.total || 0) / 50));
   const currentPage = libraryPage + 1;
 
   return (
@@ -64,6 +68,7 @@ export const LibraryTab = React.memo(function LibraryTab({
         sticker="r1c1"
         stickerSize={48}
         titleClassName="text-[length:var(--text-mobile-lg)] lg:text-heading"
+        className={arriveItem(isArriving, 0).className}
         actions={
           <div className="flex items-center gap-3 flex-wrap">
             {totalPages > 1 && (
@@ -75,6 +80,7 @@ export const LibraryTab = React.memo(function LibraryTab({
             )}
             <button
               type="button"
+              data-haptic="tap"
               onClick={() => playLiked(0)}
               disabled={!likedData?.tracks?.length}
               className="mw-btn-primary"
@@ -96,15 +102,18 @@ export const LibraryTab = React.memo(function LibraryTab({
         }
         if (isLikedError && !likedData) return <LoadError what="your liked songs" onRetry={() => void refetchLiked()} />;
         return (
-          <TrackList
-            tracks={likedData?.tracks || []}
-            isLoading={isLikedLoading}
-            onPlayTrack={(uri) => playLiked(libraryPage, uri)}
-            onAddToQueue={onAddToQueue}
-            onAddToPlaylist={onAddToPlaylist}
-            onAddMemory={(track) => onAddMemory(track, 'track')}
-            emptyMessage="NO LIKED SONGS"
-          />
+          <Arrive ready={Boolean(shown.value)} skeleton={<RowsLoading label="Loading your liked songs" rows={8} />}>
+            <Swap at={shown.choice} isBusy={shown.isOld}>
+              <TrackList
+                tracks={shown.value?.tracks || []}
+                onPlayTrack={(uri) => playLiked(shown.choice, uri)}
+                onAddToQueue={onAddToQueue}
+                onAddToPlaylist={onAddToPlaylist}
+                onAddMemory={(track) => onAddMemory(track, 'track')}
+                emptyMessage="NO LIKED SONGS"
+              />
+            </Swap>
+          </Arrive>
         );
       })()}
     </div>
