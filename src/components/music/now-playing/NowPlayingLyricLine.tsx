@@ -57,6 +57,7 @@ export const NowPlayingLyricLine = memo(function NowPlayingLyricLine({
     let timer: number | undefined;
     const read = () => {
       window.clearTimeout(timer);
+      if (document.hidden) return; // It reads the position again when the page comes back.
       const positionMs = getPositionMs();
       const index = findActiveLyricIndex(synced, positionMs);
       setActiveIndex(index);
@@ -69,9 +70,11 @@ export const NowPlayingLyricLine = memo(function NowPlayingLyricLine({
 
     read();
     const unsubscribe = subscribeToClockJumps(read);
+    document.addEventListener('visibilitychange', read);
     return () => {
       window.clearTimeout(timer);
       unsubscribe();
+      document.removeEventListener('visibilitychange', read);
     };
   }, [synced, isActive, isPaused, getPositionMs]);
 
