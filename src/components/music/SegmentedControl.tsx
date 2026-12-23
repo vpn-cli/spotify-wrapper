@@ -17,6 +17,11 @@ export const TIME_RANGE_OPTIONS: SegmentedControlOption<'short_term' | 'medium_t
   { value: 'long_term', label: 'All time' },
 ];
 
+/** The place of a time range in its row of buttons: new content comes in from that side (Swap). */
+export function timeRangeIndex(range: string): number {
+  return TIME_RANGE_OPTIONS.findIndex((option) => option.value === range);
+}
+
 export interface SegmentedControlProps<T extends string = string> {
   value: T;
   onChange: (value: T) => void;

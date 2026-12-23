@@ -3,7 +3,7 @@ import { useTopTracks, useTopArtists } from '@/hooks/useSpotify';
 import { TrackList } from './TrackList';
 import { MediaRow } from './MediaRow';
 import { SectionHeader } from './SectionHeader';
-import { SegmentedControl } from './SegmentedControl';
+import { SegmentedControl, timeRangeIndex } from './SegmentedControl';
 import { pickImage } from '@/lib/spotify/images';
 import { ChevronLeftIcon, PlayIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
@@ -13,7 +13,8 @@ import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
 import { MobileDetailHeader } from './MobileDetailHeader';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
-import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
+import { rememberPreview } from './detailPreview';
+import { Arrive, arriveItem, arriveLines, CardsLoading, Swap, useArrival, useCameBack, useKept } from './pageMotion';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 import { useButtonTapRecovery, useDelegatedTapRecovery } from '@/lib/motion/tapRecovery';
@@ -74,8 +75,12 @@ export function VibesSection({
   });
 
   // Use limit 50 to get a good dataset for deriving vibes
-  const { data: topTracks, isLoading: isTopTracksLoading, isError: isTopTracksError, error: topTracksError } = useTopTracks(timeRange, { enabled: true, limit: 50 });
-  const { data: topArtists, isLoading: isTopArtistsLoading, isError: isTopArtistsError, error: topArtistsError } = useTopArtists(timeRange, { enabled: true, limit: 50 });
+  const { data: loadedTracks, isLoading: isTopTracksLoading, isError: isTopTracksError, error: topTracksError } = useTopTracks(timeRange, { enabled: true, limit: 50 });
+  const { data: loadedArtists, isLoading: isTopArtistsLoading, isError: isTopArtistsError, error: topArtistsError } = useTopArtists(timeRange, { enabled: true, limit: 50 });
+  // The old vibes stay while the ones of a new time range load.
+  const shown = useKept(loadedTracks && loadedArtists ? { tracks: loadedTracks, artists: loadedArtists } : undefined, timeRange);
+  const topTracks = shown.value?.tracks;
+  const topArtists = shown.value?.artists;
 
   const vibeCategories = useMemo(() => {
     if (!topArtists || !topTracks) return [];
@@ -192,7 +197,10 @@ export function VibesSection({
   const selectedVibe = useMemo(() => {
     return vibeCategories.find(v => v.id === selectedVibeId) || null;
   }, [vibeCategories, selectedVibeId]);
-  const staggerVibesGrid = useFirstMountStagger(vibeCategories.length);
+  const ownId = selectedVibe?.id;
+  const cameBack = useCameBack(ownId);
+  const isArriving = useArrival(true, ownId);
+  const isArrivingCards = useArrival(vibeCategories.length > 0, ownId);
 
   const renderError = (error: any, label: string) => {
     if (error?.status === 429) {
@@ -209,19 +217,13 @@ export function VibesSection({
     );
   };
 
-  const renderLoading = (label: string) => (
-    <div className="flex items-center justify-center h-16 text-[var(--color-dark)] font-pixel text-caption font-medium mb-4 animate-pulse">
-      Loading {label}…
-    </div>
-  );
-
   if (selectedVibe) {
     const selectedVibeCoverUrls = selectedVibe.tracks
       .map((t: any) => t.album?.images?.[0]?.url || t.album?.images?.[0])
       .filter(Boolean);
 
     return (
-      <div className="flex flex-col pb-6">
+      <div className={`flex flex-col pb-6 ${cameBack ? 'pg-return' : ''}`}>
         {isMobile ? (
           <MobileDetailHeader
             backLabel="Back to Vibes"
@@ -253,7 +255,7 @@ export function VibesSection({
                 ref={backVibeRef}
                 type="button"
                 onClick={handleBackVibeClick}
-                className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
+                className="pg-back text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
               >
                 <ChevronLeftIcon size={14} /> Back to Vibes
               </button>
@@ -269,7 +271,7 @@ export function VibesSection({
                 <PlaylistCover images={selectedVibeCoverUrls} size={160} />
               </MorphArtwork>
 
-              <div className="flex-1 min-w-0 flex flex-col justify-center text-left w-full">
+              <div {...arriveLines(isArriving)} className="pg-lines flex-1 min-w-0 flex flex-col justify-center text-left w-full">
                 <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
                   VIBE
                 </span>
@@ -287,6 +289,7 @@ export function VibesSection({
                 <div className="flex items-center justify-start gap-3 mt-4 flex-wrap">
                   <button 
                     type="button"
+                    data-haptic="tap"
                     onClick={() => selectedVibe.tracks.length > 0 && onPlayTracks(selectedVibe.tracks.map(t => t.uri), selectedVibe.tracks)}
                     disabled={selectedVibe.tracks.length === 0}
                     className="mw-btn-primary"
@@ -300,6 +303,7 @@ export function VibesSection({
           </>
         )}
 
+        <Arrive ready ownId={selectedVibe.id}>
         <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6">
           {selectedVibe.artists.length > 0 && (
             <section>
@@ -318,7 +322,10 @@ export function VibesSection({
                     morphOrigin="vibe-detail"
                     morphIndex={idx}
                     onPointerDown={() => prefetchArtistDetail(queryClient, artist.id, pickImage(artist.images, 48))}
-                    onClick={(e) => onClickArtist(artist.id, e?.currentTarget)} 
+                    onClick={(e) => {
+                      rememberPreview('artist', artist);
+                      onClickArtist(artist.id, e?.currentTarget);
+                    }} 
                     actions={
                       onAddMemory ? (
                         <button
@@ -359,16 +366,18 @@ export function VibesSection({
             </section>
           )}
         </div>
+        </Arrive>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6 pb-6">
+    <div className={`flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6 pb-6 ${cameBack ? 'pg-return' : ''}`}>
       <section className="flex flex-col">
         <SectionHeader
           title="Your top vibes"
           tape
+          className={arriveItem(isArriving, 0).className}
           sticker="r2c3"
           subtitle="Based on your top artists' genres in the selected time range."
           actions={
@@ -382,8 +391,14 @@ export function VibesSection({
 
         {isTopArtistsError ? renderError(topArtistsError, 'DATA') :
          isTopTracksError ? renderError(topTracksError, 'DATA') :
-         (isTopArtistsLoading || isTopTracksLoading) ? renderLoading('vibes') :
+         !shown.value && (isTopArtistsLoading || isTopTracksLoading) ? (
+           <CardsLoading
+             label="Loading vibes"
+             className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:max-xl:grid-cols-2 gap-x-4 gap-y-5 pt-1"
+           />
+         ) :
          vibeCategories.length > 0 ? (
+           <Swap at={timeRangeIndex(shown.choice)} isBusy={shown.isOld}>
            <div
              ref={vibesGridRef}
              className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:max-xl:grid-cols-2 gap-x-4 gap-y-5 pt-1"
@@ -400,8 +415,7 @@ export function VibesSection({
                  .filter(Boolean);
 
                return (
-                   <StaggerItem key={vibe.id} index={idx} enabled={staggerVibesGrid}>
-                   <div data-testid="vibe-card" className="mw-card mw-sticker-card group select-none rounded-[var(--radius-card)] bg-transparent border-0 overflow-visible">
+                   <div key={vibe.id} data-testid="vibe-card" {...arriveItem(isArrivingCards, idx + 1, 'mw-card mw-sticker-card group select-none rounded-[var(--radius-card)] bg-transparent border-0 overflow-visible')}>
                    <button
                    type="button"
                    data-vibe-card-id={vibe.id}
@@ -461,6 +475,7 @@ export function VibesSection({
                    <div className="mw-sticker-card-cover absolute inset-x-0 top-0 aspect-square pointer-events-none">
                      <button
                        type="button"
+                       data-haptic="tap"
                        onClick={() => onPlayTracks(vibe.tracks.map((t: any) => t.uri), vibe.tracks)}
                        className="mw-card-play pointer-events-auto absolute bottom-4 right-4 lg:bottom-5 lg:right-5"
                        aria-label={`Play ${vibe.label} vibe`}
@@ -470,10 +485,10 @@ export function VibesSection({
                    </div>
                  )}
                  </div>
-                   </StaggerItem>
                );
              })}
            </div>
+           </Swap>
          ) : (
            <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">No vibes found. Listen to more music!</div>
          )
