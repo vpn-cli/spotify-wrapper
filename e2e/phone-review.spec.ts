@@ -4040,6 +4040,16 @@ test.describe('Phase 8d Phone Review Checks', () => {
 
     // Reduced motion: the items appear in their place; they do not move.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // The app hears of the change a moment later. Until then the closed items rest small behind Snoopy.
+    await expect
+      .poll(
+        () =>
+          panel.locator('[data-snoopy-item]').evaluateAll((els) =>
+            els.map((el) => Math.round((el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth) * 100) / 100)
+          ),
+        { message: 'the app sees reduced motion (the closed items rest at full size)', timeout: 10_000 }
+      )
+      .toEqual([1, 1]);
     const reducedClosed = await restingBoxes();
     await snoopy.click();
     await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
