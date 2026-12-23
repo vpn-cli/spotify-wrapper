@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePlaylists, useSpotifyMutations } from '@/hooks/useSpotify';
 import { useLikedTracks } from '@/hooks/useLikedTracks';
 import { usePlaylistMutations } from '@/hooks/usePlaylistMutations';
@@ -8,6 +8,7 @@ import { PlusIcon, CheckIcon, MusicNoteIcon, WarningIcon } from './icons';
 import { LoadError } from './LoadError';
 import { PlaylistCover } from './PlaylistCover';
 import { CushionCover } from './CushionShape';
+import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useToastStore } from '@/store/toastStore';
 import { useConfettiStore } from '@/store/confettiStore';
 import { haptic } from '@/lib/haptics';
@@ -200,6 +201,8 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
   );
 }
 
+const SONGS_PER_REQUEST = 100;
+
 export interface CreatePlaylistFormProps {
   playlistToEdit?: any;
   trackUriToAdd?: string;
@@ -227,6 +230,15 @@ export function CreatePlaylistForm({
 
   const isPending = Boolean(create?.isPending || update?.isPending || addItems?.isPending);
 
+  // Keep what plays now as a playlist: a mix, a radio or an order made by hand.
+  const queue = useSpotifyPlayerStore((s) => s.queue);
+  const queueUris = useMemo(
+    () => queue.map((item) => item.track?.uri).filter((uri): uri is string => Boolean(uri?.startsWith('spotify:track:'))),
+    [queue]
+  );
+  const canUseQueue = !playlistToEdit && !trackUriToAdd && queueUris.length > 1;
+  const [withQueue, setWithQueue] = useState(false);
+
   useEffect(() => {
     onPendingChange?.(isPending);
   }, [isPending, onPendingChange]);
@@ -252,19 +264,20 @@ export function CreatePlaylistForm({
       create.mutate(
         { name, description, public: isPublic },
         {
-          onSuccess: (data: any) => {
-            if (trackUriToAdd && data?.id) {
-              addItems.mutate(
-                { playlistId: data.id, uris: [trackUriToAdd] },
-                {
-                  onSuccess: () => {
-                    onSuccessComplete();
-                  },
+          onSuccess: async (data: any) => {
+            const uris = trackUriToAdd ? [trackUriToAdd] : withQueue ? queueUris : [];
+            if (data?.id) {
+              try {
+                // Spotify takes 100 songs at a time. One after the other, so the order stays.
+                for (let i = 0; i < uris.length; i += SONGS_PER_REQUEST) {
+                  await addItems.mutateAsync({ playlistId: data.id, uris: uris.slice(i, i + SONGS_PER_REQUEST) });
                 }
-              );
-            } else {
-              onSuccessComplete();
+              } catch {
+                // The mutation shows the message. With one song, the form stays open for a second try.
+                if (trackUriToAdd) return;
+              }
             }
+            onSuccessComplete();
           },
         }
       );
@@ -341,6 +354,22 @@ export function CreatePlaylistForm({
             />
             <span className="font-pixel text-meta font-bold text-[var(--color-dark)]">Public Playlist</span>
           </label>
+          {canUseQueue && (
+            <label htmlFor="playlist-from-queue" className="flex items-center gap-2.5 cursor-pointer min-h-[44px] select-none">
+              <input
+                type="checkbox"
+                role="switch"
+                id="playlist-from-queue"
+                checked={withQueue}
+                onChange={(e) => setWithQueue(e.target.checked)}
+                disabled={isPending}
+                className="mw-switch"
+              />
+              <span className="font-pixel text-meta font-bold text-[var(--color-dark)]">
+                Add the {queueUris.length} songs in the queue
+              </span>
+            </label>
+          )}
         </div>
       </div>
       <div>
