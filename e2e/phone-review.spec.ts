@@ -4521,9 +4521,14 @@ test.describe('Phase 8c.5 Phone Review Checks', () => {
             return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
           };
           const head = el.getBoundingClientRect();
-          return { screen: window.innerWidth, head: { top: head.top }, back: rect('[data-testid="detail-back"]'), more: rect('[data-testid="detail-more"]'), cover: rect('[data-testid="detail-cover"]') };
+          // The right side of the page is where the content column's scrollbar starts. Phones draw the
+          // scrollbar over the page (0px), but Playwright's WebKit gives it 8px of the width.
+          const column = el.closest('.mw-content-column')!;
+          const columnBox = column.getBoundingClientRect();
+          return { columnRight: columnBox.right, windowRight: window.innerWidth, screen: columnBox.left + column.clientWidth, head: { top: head.top }, back: rect('[data-testid="detail-back"]'), more: rect('[data-testid="detail-more"]'), cover: rect('[data-testid="detail-cover"]') };
         });
         expect(m.back && m.cover, `${at}: Back and the cover are there`).toBeTruthy();
+        expect(m.columnRight, `${at}: the content column fills the screen`).toBe(m.windowRight);
         expect(Math.min(m.back!.width, m.back!.height), `${at}: Back touch area`).toBeGreaterThanOrEqual(44);
         // The round surface is about 40px in a 44px touch area, 16px from the side of the screen.
         expect(Math.abs(m.back!.left - 14), `${at}: Back is ${m.back!.left}px from the left side`).toBeLessThanOrEqual(2);
