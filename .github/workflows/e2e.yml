@@ -73,7 +73,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: npx playwright test --config=e2e/docker/warmup.config.ts --output=/tmp/warmup-results
-      - run: npx playwright test ${{ matrix.args }}
+      # The pictures of whole screens have their own job below. The pictures of the parts that must not
+      # change (PR-keep, PR-24) stay here.
+      - run: npx playwright test ${{ matrix.args }} --grep-invert "Phase 1 Baseline Screenshots"
       - name: Upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -89,10 +91,48 @@ jobs:
           path: test-results
           retention-days: 7
 
+  # Pictures of whole screens (e2e/baseline.spec.ts). A new look is a question for Vipin, not a broken app,
+  # so a different picture gives a notice and leaves this job green (Vipin, 23 Dec 2026).
+  pictures:
+    name: Pictures of whole screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm rebuild
+      - name: Fill WebKit's shader cache (not a check)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npx playwright test --config=e2e/docker/warmup.config.ts --output=/tmp/warmup-results
+      - name: Compare the pictures
+        id: compare
+        continue-on-error: true
+        run: npx playwright test --grep "Phase 1 Baseline Screenshots"
+      - name: Did the look change, or is a test broken?
+        if: ${{ steps.compare.outcome == 'failure' }}
+        run: bash e2e/docker/pictures-result.sh test-results
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-pictures
+          path: blob-report
+          retention-days: 1
+      - name: Upload the old and new pictures
+        if: ${{ !cancelled() && steps.compare.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: test-results
+          retention-days: 7
+
   report:
     name: Merge Playwright reports
     if: ${{ !cancelled() }}
-    needs: [e2e]
+    needs: [e2e, pictures]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
