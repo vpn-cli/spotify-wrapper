@@ -23,6 +23,8 @@ export interface SongLikes {
 interface RunningChange {
   /** What Spotify has now. */
   confirmed: boolean;
+  /** False when the tap came before Spotify had told the status: `confirmed` is then only a guess. */
+  isKnown: boolean;
   /** What the person wants: their last tap. */
   wanted: boolean;
   /** The caller that hears the end. An earlier caller is done as soon as a later tap takes over. */
@@ -55,11 +57,13 @@ function createSongLikes(queryClient: QueryClient): SongLikes {
       try {
         await proxyFetch(`/me/library?uris=spotify:track:${trackId}`, { method: target ? 'PUT' : 'DELETE' });
         change.confirmed = target;
+        change.isKnown = true;
       } catch (error) {
         // A later tap took this one back: nothing to say about it.
         if (change.wanted !== target) continue;
         running.delete(trackId);
-        show(trackId, change.confirmed);
+        if (change.isKnown) show(trackId, change.confirmed);
+        else void queryClient.resetQueries({ queryKey: savedSongKey(trackId), exact: true });
         change.settle.reject(error);
         return;
       }
@@ -74,6 +78,7 @@ function createSongLikes(queryClient: QueryClient): SongLikes {
     return new Promise<SongLikeResult>((resolve, reject) => {
       const settle = { resolve: () => resolve({ trackId, newStatus }), reject };
       const change = running.get(trackId);
+      const isKnown = queryClient.getQueryData(savedSongKey(trackId)) !== undefined;
       show(trackId, newStatus);
       if (change) {
         change.settle.resolve();
@@ -81,7 +86,7 @@ function createSongLikes(queryClient: QueryClient): SongLikes {
         change.wanted = newStatus;
         return;
       }
-      const started: RunningChange = { confirmed: isSaved, wanted: newStatus, settle };
+      const started: RunningChange = { confirmed: isSaved, isKnown, wanted: newStatus, settle };
       running.set(trackId, started);
       void send(trackId, started);
     });

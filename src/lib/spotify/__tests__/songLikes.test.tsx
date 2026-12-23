@@ -61,6 +61,16 @@ describe("Liked Songs: the app shows the change at once", () => {
     expect(renders).toBe(0);
   });
 
+  it("asks Spotify again after a refusal when the status was not known yet, and does not guess", async () => {
+    const likes = setup(false);
+    client.removeQueries({ queryKey: savedSongKey(SONG) });
+    const done = likes.mutateAsync({ trackId: SONG, isSaved: false });
+    expect(saved()).toBe(true);
+    answers[0].reject(new Error("no"));
+    await expect(done).rejects.toThrow("no");
+    expect(saved()).toBeUndefined();
+  });
+
   it("goes back and tells the caller when Spotify refuses", async () => {
     const likes = setup(false);
     const done = likes.mutateAsync({ trackId: SONG, isSaved: false });
