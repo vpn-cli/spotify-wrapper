@@ -4,7 +4,7 @@
 
 import React from "react";
 import { PlayIcon, PauseIcon } from "../icons";
-import { haptic } from "@/lib/haptics";
+import { useReplay } from "../pageMotion";
 
 export interface CurrentlyPlayingHeroProps {
   currentTrack: any;
@@ -27,6 +27,8 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
   playTracks,
   togglePlay,
 }: CurrentlyPlayingHeroProps) {
+  const songRun = useReplay(currentTrack?.uri);
+  const playRun = useReplay(isPaused);
   return (
     <section className="relative min-h-[196px] sm:h-[260px] overflow-hidden rounded-[24px] border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-sm">
       <img
@@ -43,18 +45,18 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
           <p className="font-pixel text-caption sm:text-body font-bold tracking-widest text-[var(--color-dark)] uppercase">
             {currentTrack ? "CURRENTLY PLAYING" : "GOOD EVENING"}
           </p>
-          <h2 className="mt-1.5 sm:mt-2 font-pixel text-heading sm:text-display font-bold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
+          <h2 className={`mt-1.5 sm:mt-2 font-pixel text-heading sm:text-display font-bold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2 ${songRun && `pg-rise-${songRun}`}`}>
             {currentTrack ? currentTrack.name : "Let's listen together"}
           </h2>
-          <p className="mt-1.5 sm:mt-3 font-pixel text-body sm:text-title font-medium text-[var(--color-dark)] opacity-90 truncate">
+          <p style={{ "--i": 1 } as React.CSSProperties} className={`mt-1.5 sm:mt-3 font-pixel text-body sm:text-title font-medium text-[var(--color-dark)] opacity-90 truncate ${songRun && `pg-rise-${songRun}`}`}>
             {currentTrack
               ? currentTrack.artists?.map((a: any) => a.name).join(", ")
               : "What are we listening to today?"}
           </p>
           <button
+            data-haptic="tap"
             onClick={() => {
               if (currentTrack) {
-                haptic();
                 togglePlay();
               } else {
                 const tracksToPlay =
@@ -71,7 +73,7 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
             }}
             className="mt-4 sm:mt-6 inline-flex items-center gap-2 rounded-full bg-[var(--color-vibrant)] px-5 sm:px-6 py-2.5 min-h-[42px] font-pixel text-body font-bold text-[var(--on-vibrant)] shadow-md mw-btn group cursor-pointer"
           >
-            <span>
+            <span className={playRun && `pg-pop-${playRun}`}>
               {currentTrack ? (
                 isPaused ? <PlayIcon size={16} /> : <PauseIcon size={16} />
               ) : (

@@ -7,6 +7,7 @@ import { HERO_FIRST_SLIDE } from "@/config/heroFirstSlide";
 import { CurrentlyPlayingHero } from "./CurrentlyPlayingHero";
 import { SlideLayer } from "./SlideLayer";
 import { PlayIcon, PauseIcon, HeartIcon } from "../icons";
+import { useReplay } from "../pageMotion";
 
 // Timing constants: each slide stays for 60s by default
 export const STILL_MS = 60000;
@@ -55,6 +56,9 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
   const [isDocHidden, setIsDocHidden] = useState(false);
   const [isIntersecting, setIsIntersecting] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
+  // The text changes over with the song. The slideshow behind it keeps its own time.
+  const songRun = useReplay(props.currentTrack?.uri);
+  const playRun = useReplay(props.isPaused);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const remainingMsRef = useRef<number | null>(savedRemainingMs);
@@ -412,22 +416,23 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
           <p className="font-pixel text-[length:var(--text-mobile-xs)] lg:text-body font-semibold lg:font-bold tracking-widest text-[var(--color-dark)] uppercase">
             {props.currentTrack ? "CURRENTLY PLAYING" : "GOOD EVENING"}
           </p>
-          <h2 className="mt-1.5 sm:mt-2 font-pixel text-[length:var(--text-mobile-xl)] lg:text-display font-bold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2">
+          <h2 className={`mt-1.5 sm:mt-2 font-pixel text-[length:var(--text-mobile-xl)] lg:text-display font-bold leading-tight text-[var(--color-dark)] drop-shadow-[0_2px_0_#FFFFFF] line-clamp-2 ${songRun && `pg-rise-${songRun}`}`}>
             {props.currentTrack ? props.currentTrack.name : (
               <>
                 Let&apos;s listen together <HeartIcon size={18} filled={false} className="inline-block ml-1 align-middle" />
               </>
             )}
           </h2>
-          <p className="mt-1.5 sm:mt-3 font-pixel text-[length:var(--text-mobile-sm)] lg:text-title font-medium text-[var(--color-dark)] opacity-90 truncate">
+          <p style={{ "--i": 1 } as React.CSSProperties} className={`mt-1.5 sm:mt-3 font-pixel text-[length:var(--text-mobile-sm)] lg:text-title font-medium text-[var(--color-dark)] opacity-90 truncate ${songRun && `pg-rise-${songRun}`}`}>
             {props.currentTrack ? props.currentTrack.artists?.map((a: any) => a.name).join(", ") : "What are we listening to today?"}
           </p>
           <button
             type="button"
+            data-haptic="tap"
             onClick={handlePlayClick}
             className="mt-4 sm:mt-6 inline-flex items-center gap-2 rounded-[var(--radius-pill)] bg-[var(--color-vibrant)] px-5 sm:px-6 py-2.5 min-h-[44px] font-pixel text-[length:var(--text-mobile-sm)] lg:text-body font-semibold lg:font-bold text-[var(--on-vibrant)] shadow-md mw-btn group cursor-pointer"
           >
-            <span>{props.currentTrack ? (props.isPaused ? <PlayIcon size={16} /> : <PauseIcon size={16} />) : <PlayIcon size={16} />}</span>
+            <span className={playRun && `pg-pop-${playRun}`}>{props.currentTrack ? (props.isPaused ? <PlayIcon size={16} /> : <PauseIcon size={16} />) : <PlayIcon size={16} />}</span>
             {props.currentTrack ? (props.isPaused ? "Resume" : "Playing") : "Play Mix"}
           </button>
         </div>
