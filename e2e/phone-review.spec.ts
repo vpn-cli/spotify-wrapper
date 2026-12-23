@@ -1992,7 +1992,9 @@ test.describe('Phase 8c Phone Review Checks', () => {
 
     // 7. Lyrics
     await npDialog.getByRole('button', { name: /Toggle Lyrics/i }).click();
-    await expect(page.getByText('Karma police, arrest this man')).toBeVisible({ timeout: 10_000 });
+    // Now Playing shows the same line (PR-30), so wait for it in the Lyrics view itself: an Escape before
+    // that view is open closes Now Playing instead.
+    await expect(page.locator('.lyrics-container').getByText('Karma police, arrest this man')).toBeVisible({ timeout: 10_000 });
     await scanScreen('Lyrics');
     await page.keyboard.press('Escape');
     await npDialog.getByRole('button', { name: /Minimize/i }).click();
