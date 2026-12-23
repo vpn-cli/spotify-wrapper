@@ -404,6 +404,12 @@ describe('Spotify Mock Mode & MSW Integration', () => {
       expect(res.status).toBe(501);
     });
 
+    it('PUT /api/spotify/proxy/me/player/play is accepted, as Spotify does', async () => {
+      const req = new Request('http://localhost:3000/api/spotify/proxy/me/player/play', { method: 'PUT' });
+      const res = await PUT(req, { params: Promise.resolve({ path: ['me', 'player', 'play'] }) });
+      expect(res.status).toBe(204);
+    });
+
     it('unhandled Spotify request in mock mode returns 501 and never reaches the network', async () => {
       const res = await fetch(
         'https://api.spotify.com/v1/some-unhandled-endpoint',

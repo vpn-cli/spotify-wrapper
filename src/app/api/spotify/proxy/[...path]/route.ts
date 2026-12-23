@@ -331,7 +331,7 @@ async function handleReq(
   const url = new URL(request.url);
 
   // In mock mode: short-circuit allowlisted GET endpoints. Writes (POST/PUT/DELETE)
-  // fall through to the 501 below — see handoff note re: me/player/play|pause.
+  // fall through to the 501 below, except play.
   if (isSpotifyMockMode()) {
     if (getMockSpotifyProduct() === 'free') {
       if (pathString === 'me/player' || pathString.startsWith('me/player/')) {
@@ -615,6 +615,12 @@ async function handleReq(
         }
         return NextResponse.json({ error: 'not found' }, { status: 404 });
       }
+    }
+
+    // Spotify accepts a play request with an empty answer. After a refusal the app shows the old song
+    // again, so without this a tapped song would never stay in mock mode.
+    if (request.method === 'PUT' && pathString === 'me/player/play') {
+      return new NextResponse(null, { status: 204 });
     }
 
     return NextResponse.json(
