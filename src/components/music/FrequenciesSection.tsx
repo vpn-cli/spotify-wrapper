@@ -6,7 +6,8 @@ import { TrackList } from './TrackList';
 import { MediaRow } from './MediaRow';
 import { pickImage } from '@/lib/spotify/images';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
-import { SparkleIcon, MusicNoteIcon } from './icons';
+import { SectionHeader } from './SectionHeader';
+import { PlayIcon } from './icons';
 
 interface FrequenciesSectionProps {
   onPlayTrack: (uri: string) => void;
@@ -148,26 +149,29 @@ export function FrequenciesSection({
 
       {/* Listening Patterns / Summary (3 stat tiles, no outer box) */}
       <section>
-        <div className="flex items-center justify-between mb-1 px-1">
-          <h2 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-heading font-bold text-[var(--color-dark)] flex items-center gap-2">
-            <span className="text-[var(--color-vibrant)] inline-flex items-center"><SparkleIcon size={16} /></span> Listening Profile
-          </h2>
-        </div>
+        {/* The shared context (PR-17) is one line under the title, above the tiles. */}
+        <SectionHeader
+          title="Listening Profile"
+          tape
+          sticker="r1c3"
+          stickerSize={48}
+          titleClassName="text-[length:var(--text-mobile-lg)] lg:text-heading"
+          subtitle={metrics && !isTopTracksLoading && !isTopTracksError ? `From your top ${metrics.totalTracks} tracks` : undefined}
+          className="!mb-4"
+        />
         {isTopTracksLoading ? (
           renderLoading('profile')
         ) : isTopTracksError ? (
           renderError(topTracksError, 'profile')
         ) : metrics ? (
           <div>
-            <p className="font-pixel text-[length:var(--text-mobile-sm)] text-[var(--color-text-muted)] mb-2.5 px-1">
-              From your top {metrics.totalTracks} tracks
-            </p>
             <NumberFlowGroup>
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
                 <div
                   data-testid="stat-tile"
-                  className="bg-white/90 border border-[var(--color-muted)]/40 rounded-[12px] p-2.5 sm:p-4 flex flex-col items-center justify-center text-center shadow-2xs"
+                  className="mw-paper-note relative rounded-[12px] px-2 pt-4 pb-3 sm:px-4 sm:pt-5 sm:pb-4 flex flex-col items-center justify-center text-center"
                 >
+                  <span aria-hidden="true" className="mw-deck-tape absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-[2px]" />
                   <NumberFlow
                     value={metrics.uniqueArtists}
                     animated={!prefersReducedMotion}
@@ -181,8 +185,9 @@ export function FrequenciesSection({
 
                 <div
                   data-testid="stat-tile"
-                  className="bg-white/90 border border-[var(--color-muted)]/40 rounded-[12px] p-2.5 sm:p-4 flex flex-col items-center justify-center text-center shadow-2xs"
+                  className="mw-paper-note relative rounded-[12px] px-2 pt-4 pb-3 sm:px-4 sm:pt-5 sm:pb-4 flex flex-col items-center justify-center text-center"
                 >
+                  <span aria-hidden="true" className="mw-deck-tape absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-[2px]" />
                   <NumberFlow
                     value={metrics.multiArtistTrackCount}
                     animated={!prefersReducedMotion}
@@ -196,8 +201,9 @@ export function FrequenciesSection({
 
                 <div
                   data-testid="stat-tile"
-                  className="bg-white/90 border border-[var(--color-muted)]/40 rounded-[12px] p-2.5 sm:p-4 flex flex-col items-center justify-center text-center shadow-2xs"
+                  className="mw-paper-note relative rounded-[12px] px-2 pt-4 pb-3 sm:px-4 sm:pt-5 sm:pb-4 flex flex-col items-center justify-center text-center"
                 >
+                  <span aria-hidden="true" className="mw-deck-tape absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-[2px]" />
                   <NumberFlow
                     value={metrics.mostTracksArtist.count > 0 ? metrics.mostTracksArtist.count : 0}
                     animated={!prefersReducedMotion}
@@ -221,15 +227,17 @@ export function FrequenciesSection({
 
       {/* Top Artists (MediaRow with ranks in 2 columns) */}
       <section>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] flex items-center gap-2">
-            Top Artists
-          </h2>
-        </div>
+        <SectionHeader
+          title="Top Artists"
+          tape
+          sticker="r1c2"
+          stickerSize={48}
+          titleClassName="text-[length:var(--text-mobile-lg)] lg:text-heading"
+        />
         {isTopArtistsError ? renderError(topArtistsError, 'TOP ARTISTS') :
          isTopArtistsLoading ? renderLoading('top artists') :
          topArtists && topArtists.length > 0 ? (
-           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 gap-x-3 lg:gap-y-3">
              {topArtists.slice(0, 10).map((artist: any, idx: number) => (
                <MediaRow 
                  key={artist.id} 
@@ -271,18 +279,24 @@ export function FrequenciesSection({
 
       {/* Top Tracks (Play All aligned with heading, MediaRow with ranks via TrackList) */}
       <section>
-        <div className="flex justify-between items-center mb-3 px-1">
-          <h2 className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] flex items-center gap-2">
-            <span className="text-[var(--color-vibrant)] inline-flex items-center"><MusicNoteIcon size={16} /></span> Top Tracks
-          </h2>
-          <button 
-            onClick={() => topTracks && onPlayTracks(topTracks.map((t: any) => t.uri))}
-            disabled={!topTracks || topTracks.length === 0}
-            className="font-pixel text-caption font-bold bg-[var(--color-vibrant)] text-[var(--on-vibrant)] px-3.5 py-2 rounded-xl hover:bg-[var(--color-vibrant)] active:scale-95 transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
-          >
-            Play All
-          </button>
-        </div>
+        <SectionHeader
+          title="Top Tracks"
+          tape
+          sticker="topTracks"
+          stickerSize={48}
+          titleClassName="text-[length:var(--text-mobile-lg)] lg:text-heading"
+          actions={
+            <button
+              type="button"
+              onClick={() => topTracks && onPlayTracks(topTracks.map((t: any) => t.uri))}
+              disabled={!topTracks || topTracks.length === 0}
+              className="mw-btn-primary"
+            >
+              <PlayIcon size={14} />
+              <span>Play All</span>
+            </button>
+          }
+        />
         {isTopTracksError ? renderError(topTracksError, 'TOP TRACKS') :
          isTopTracksLoading ? renderLoading('top tracks') :
          topTracks && topTracks.length > 0 ? (
