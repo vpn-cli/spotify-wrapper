@@ -12,9 +12,11 @@
 
 /* The first 8 songs of a list (.pg-list) or lines of a header (.pg-lines) come in, one after the other.
    The class is on the list, not on the rows: a list can have hundreds of rows. */
-.pg-list[data-arriving] .mw-song-rows > :nth-child(-n+8):not(.mw-stagger-item),
-.pg-lines[data-arriving] > :nth-child(-n+8) {
-  animation: mw-stagger-enter 220ms var(--ease-out) backwards;
+@media (prefers-reduced-motion: no-preference) {
+  .pg-list[data-arriving] .mw-song-rows > :nth-child(-n+8):not(.mw-stagger-item),
+  .pg-lines[data-arriving] > :nth-child(-n+8) {
+    animation: mw-stagger-enter 220ms var(--ease-out) backwards;
+  }
 }
 :is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(2) { animation-delay: 40ms; }
 :is(.pg-list[data-arriving] .mw-song-rows, .pg-lines[data-arriving]) > :nth-child(3) { animation-delay: 80ms; }
@@ -261,7 +263,6 @@
 
 /* Nothing moves. What says that something changed is a short fade, or nothing. */
 @media (prefers-reduced-motion: reduce) {
-  .pg-list[data-arriving] .mw-song-rows > *, .pg-lines[data-arriving] > *,
   .pg-pop-a, .pg-pop-b, .pg-turn-a, .pg-turn-b, .pg-shake-a, .pg-shake-b, .pg-return { animation: none; }
   .pg-swap[data-swap="a"], .pg-rise-a, .pg-message, .pg-step, .pg-land { animation: pg-fade-in var(--motion-fast) linear; }
   .pg-swap[data-swap="b"], .pg-rise-b { animation: pg-fade-in-b var(--motion-fast) linear; }
