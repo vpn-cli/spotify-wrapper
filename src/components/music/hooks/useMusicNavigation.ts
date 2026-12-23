@@ -15,6 +15,13 @@ import {
   parseMorphEntityId,
   parseMorphKind,
 } from "@/lib/motion/morphStore";
+import {
+  addressOf,
+  loadNavigation,
+  readAddress,
+  saveNavigation,
+  type HistoryRecord,
+} from "./navigationMemory";
 
 export type TabType =
   | "home"
@@ -122,13 +129,6 @@ interface NavState {
   tabDirection: TabDirection;
 }
 
-interface HistoryRecord {
-  seq: number;
-  kind: "detail" | "search";
-  root: StackRootKey;
-  returnRoot?: StackRootKey;
-}
-
 function createRootEntry(tab: StackRootKey): NavigationEntry {
   return {
     tab,
@@ -191,6 +191,9 @@ export interface UseMusicNavigationOptions {
   /** Sync forward/back navigation with browser history. Defaults to `true`. */
   enableHistory?: boolean;
 }
+
+/** A swipe through screens, or a step back in the browser's history, writes the address once, at the end. */
+const ADDRESS_DELAY_MS = 300;
 
 /** The app's own number of a browser history entry; 0 for an entry the app did not add. */
 function readHistorySeq(state: unknown): number {
@@ -291,6 +294,55 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
     [enableHistory]
   );
 
+  // The server always sends Home, so the screen from before a refresh, or from a link, comes in here:
+  // after the page's HTML is taken over, and before the next paint.
+  useLayoutEffect(() => {
+    if (!enableHistory) return;
+    const seq = readHistorySeq(window.history.state);
+    const saved = loadNavigation(seq);
+    const linked = readAddress(window.location.href, ROOT_TABS);
+    if (!saved && linked.root === "home" && !linked.detail) return;
+
+    if (saved) historyStackRef.current = saved.history;
+    setGlobalSearch(saved ? saved.search : linked.search);
+    setNavState((prev) => {
+      const activeRoot = saved?.activeRoot ?? linked.root;
+      const linkedStack = [createRootEntry(linked.root)];
+      if (linked.detail) linkedStack.push({ ...createRootEntry(linked.root), ...linked.detail });
+      return {
+        ...prev,
+        activeRoot,
+        stacks: { ...prev.stacks, ...(saved ? saved.stacks : { [activeRoot]: linkedStack }) },
+        version: prev.version + 1,
+        skipTransition: true,
+      };
+    });
+  }, [enableHistory]);
+
+  const addressTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const globalSearchRef = useRef(globalSearch);
+  globalSearchRef.current = globalSearch;
+  const rememberScreen = useCallback(() => {
+    if (!enableHistory) return;
+    clearTimeout(addressTimerRef.current);
+    addressTimerRef.current = setTimeout(() => {
+      const { activeRoot, stacks } = navStateRef.current;
+      const search = globalSearchRef.current;
+      saveNavigation({ activeRoot, stacks, history: historyStackRef.current, search });
+      const address = addressOf(window.location.href, activeRoot, stacks[activeRoot][stacks[activeRoot].length - 1], search);
+      if (address === window.location.href) return;
+      try {
+        window.history.replaceState(window.history.state, "", address);
+      } catch {
+        // Safari allows 100 changes in 30 s. The next change of screen writes the address again.
+      }
+    }, ADDRESS_DELAY_MS);
+  }, [enableHistory]);
+  useEffect(() => {
+    rememberScreen();
+    return () => clearTimeout(addressTimerRef.current);
+  }, [navState, globalSearch, rememberScreen]);
+
   useEffect(() => {
     if (!enableHistory || typeof window === "undefined") return;
 
@@ -299,8 +351,12 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
 
       const mirror = historyStackRef.current;
       if (mirror.length === 0 || mirror[mirror.length - 1].seq <= targetSeq) {
+        // The screen stays, but the browser has put the address of the other entry in its place.
+        rememberScreen();
         return;
       }
+      // The new screen writes its own address. Until then, the old one must not write the one it leaves.
+      clearTimeout(addressTimerRef.current);
 
       const popped: HistoryRecord[] = [];
       while (mirror.length > 0 && mirror[mirror.length - 1].seq > targetSeq) {
@@ -386,7 +442,7 @@ export function useMusicNavigation(options?: UseMusicNavigationOptions) {
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [enableHistory, notifyNavigate]);
+  }, [enableHistory, notifyNavigate, rememberScreen]);
 
   const navigate = useCallback(
     (tab: TabType) => {
