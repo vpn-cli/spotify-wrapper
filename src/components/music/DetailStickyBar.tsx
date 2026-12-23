@@ -1,12 +1,15 @@
 "use client";
 
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeftIcon, PlayIcon } from './icons';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 
 /** The slot is in the app shell, over the top of the content column (SpotifyPlayerUI). */
 export const DETAIL_STICKY_SLOT_ID = 'mw-detail-sticky-slot';
+
+/** The bar is 52px high and scroll-padding-top is 56px: the same 4px of space in every browser. */
+const FOCUS_GAP_PX = 4;
 
 const subscribeToNothing = () => () => {};
 const getSlot = () => document.getElementById(DETAIL_STICKY_SLOT_ID);
@@ -31,6 +34,7 @@ export interface DetailStickyBarProps {
 export function DetailStickyBar({ titleRef, title, onBack, onPlay, playDisabled = false }: DetailStickyBarProps) {
   const slot = useSyncExternalStore(subscribeToNothing, getSlot, getServerSlot);
   const [isShown, setIsShown] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
   const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
 
   useEffect(() => {
@@ -52,10 +56,28 @@ export function DetailStickyBar({ titleRef, title, onBack, onPlay, playDisabled 
     return () => observer.disconnect();
   }, [titleRef]);
 
+  // Chromium keeps a focused row clear of the bar with scroll-padding-top (globals.css). WebKit does
+  // not scroll a row that is only partly out of view, so the bar would cover it: move it here.
+  // Keyboard focus only: a tap must not move the page under the finger.
+  useEffect(() => {
+    const column = titleRef.current?.closest<HTMLElement>('.mw-content-column');
+    if (!isShown || !column) return;
+    const keepClearOfBar = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      const bar = barRef.current;
+      if (!bar || !target.matches(':focus-visible')) return;
+      const hiddenBy = bar.getBoundingClientRect().bottom + FOCUS_GAP_PX - target.getBoundingClientRect().top;
+      if (hiddenBy > 0) column.scrollTop -= hiddenBy;
+    };
+    column.addEventListener('focusin', keepClearOfBar);
+    return () => column.removeEventListener('focusin', keepClearOfBar);
+  }, [isShown, titleRef]);
+
   if (!slot) return null;
 
   return createPortal(
     <div
+      ref={barRef}
       data-testid="detail-sticky-bar"
       data-shown={isShown ? 'true' : 'false'}
       inert={isShown ? undefined : true}
