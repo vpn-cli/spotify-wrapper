@@ -100,6 +100,7 @@ export const TrackRow = React.memo(function TrackRow({
         <button
           type="button"
           onClick={() => onRemoveFromPlaylist(track.uri)}
+          data-haptic="warning"
           className="mw-btn p-1.5 sm:p-2 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-[var(--color-dark)] shrink-0 rounded-full hover:bg-[var(--color-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
           title="Remove from Playlist"
           aria-label={`Remove ${track.name} from playlist`}
@@ -143,6 +144,7 @@ export const TrackRow = React.memo(function TrackRow({
   return (
     <MediaRow
       title={track.name}
+      trackUri={track.uri}
       subtitle={artistNames}
       imageUrl={imageUrl}
       imageShape="rounded"

@@ -6,6 +6,7 @@ import { PersonIcon, MusicNoteIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { makeMorphId, morphStore, type MorphKind } from '@/lib/motion/morphStore';
 import { MobileListRow } from './MobileListRow';
+import { RowPlayMark, useRowPlayState } from './RowPlayMark';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 
 export interface MediaRowProps {
@@ -40,6 +41,8 @@ export interface MediaRowProps {
   morphIndex?: number;
   /** Highlights the row as currently playing/active */
   isActive?: boolean;
+  /** A song row's URI: its cover shows a play sign under the pointer, and the small bars while the song plays. */
+  trackUri?: string;
   /** Custom fallback element/icon when image is missing or fails to load */
   fallbackIcon?: React.ReactNode;
   /** Additional CSS class names */
@@ -64,11 +67,13 @@ export const MediaRow = React.memo(function MediaRow({
   morphOrigin = 'row',
   morphIndex,
   isActive = false,
+  trackUri,
   fallbackIcon,
   className = '',
 }: MediaRowProps) {
   const isMobile = useIsBelowBreakpoint('lg');
   const [imgError, setImgError] = useState(false);
+  const playState = useRowPlayState(trackUri);
 
   if (isMobile) {
     return (
@@ -83,6 +88,7 @@ export const MediaRow = React.memo(function MediaRow({
         morphOrigin={morphOrigin}
         morphIndex={morphIndex}
         isActive={isActive}
+        trackUri={trackUri}
         onClick={onClick}
         onPointerDown={onPointerDown}
         trailingAction={actions}
@@ -107,7 +113,7 @@ export const MediaRow = React.memo(function MediaRow({
       : undefined;
 
   // .mw-row-cover: the box that a list with sticker covers draws as a sticker (globals.css).
-  const coverClass = morphId ? '' : 'mw-row-cover';
+  const coverClass = morphId || trackUri ? '' : 'mw-row-cover';
   const artworkNode = imageSlot ? (
     <div
       style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
@@ -157,6 +163,11 @@ export const MediaRow = React.memo(function MediaRow({
         >
           {artworkNode}
         </MorphArtwork>
+      ) : trackUri ? (
+        <span data-current={playState === 'none' ? undefined : ''} className={`mw-row-cover pg-song-cover ${shapeClass}`}>
+          {artworkNode}
+          <RowPlayMark state={playState} shapeClass={shapeClass} />
+        </span>
       ) : (
         artworkNode
       )}
@@ -201,6 +212,8 @@ export const MediaRow = React.memo(function MediaRow({
             onPointerDown?.(e);
           }}
           onClick={onClick}
+          data-haptic={trackUri ? 'tap' : undefined}
+          aria-current={playState !== 'none' ? 'true' : undefined}
           className="mw-row-main flex-1 flex items-center gap-2.5 sm:gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
           aria-label={`Play ${title}${typeof subtitle === 'string' ? ` by ${subtitle}` : ''}`}
         >
