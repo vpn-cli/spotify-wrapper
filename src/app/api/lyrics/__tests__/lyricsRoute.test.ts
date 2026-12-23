@@ -124,17 +124,10 @@ describe('Lyrics API Route (/api/lyrics)', () => {
         lrclibRecordId: 98765,
       });
 
-      mockInsert.mockReturnValue({
-        values: () => ({
-          onConflictDoUpdate: (args: any) => {
-            // Verify offsetMs is NOT in the conflict update set so refreshing never resets offset_ms
-            expect(args.set.offsetMs).toBeUndefined();
-            return {
-              returning: () => [{ offsetMs: 0 }],
-            };
-          },
-        }),
-      });
+      const onConflictDoUpdate = vi.fn((_args: { set: Record<string, unknown> }) => ({
+        returning: () => [{ offsetMs: 0 }],
+      }));
+      mockInsert.mockReturnValue({ values: () => ({ onConflictDoUpdate }) });
 
       const req = new NextRequest(
         'http://localhost:3000/api/lyrics?trackId=track-lookup-1&title=Song&artist=Artist'
@@ -144,6 +137,9 @@ describe('Lyrics API Route (/api/lyrics)', () => {
 
       expect(res.status).toBe(200);
       expect(json.offsetMs).toBe(0);
+      // offsetMs is NOT in the conflict update set, so refreshing never resets offset_ms
+      expect(onConflictDoUpdate).toHaveBeenCalledTimes(1);
+      expect(onConflictDoUpdate.mock.calls[0][0].set).not.toHaveProperty('offsetMs');
 
       // Verify server log line includes LRCLIB record id used
       expect(consoleLogSpy).toHaveBeenCalledWith(
@@ -298,6 +294,52 @@ describe('Lyrics API Route (/api/lyrics)', () => {
       expect(json.notFound).toBe(true);
       // lookupLyrics was called because age > 10 min
       expect(lookupLyrics).toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/lyrics when the database does not answer', () => {
+    const databaseDown = () => {
+      throw new Error('No database connection string was provided to `neon()`');
+    };
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockSelect.mockImplementation(databaseDown);
+      mockInsert.mockImplementation(databaseDown);
+    });
+
+    it('still looks the lyrics up and returns them', async () => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      vi.mocked(lookupLyrics).mockResolvedValue({
+        result: { syncedLyrics: '[00:01.00] test', plainLyrics: 'test', instrumental: false },
+        matchedStep: 'a',
+        hasUpstreamError: false,
+        lrclibRecordId: 1,
+      } as Awaited<ReturnType<typeof lookupLyrics>>);
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/lyrics?trackId=track-db-down-1&title=Song&artist=Artist'));
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.status).toBe('found');
+      expect(json.synced).toHaveLength(1);
+      expect(json.offsetMs).toBe(0);
+    });
+
+    it('still reports a song without lyrics as not found', async () => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      vi.mocked(lookupLyrics).mockResolvedValue({
+        result: null,
+        matchedStep: 'none',
+        hasUpstreamError: false,
+      } as Awaited<ReturnType<typeof lookupLyrics>>);
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/lyrics?trackId=track-db-down-2&title=Song&artist=Artist'));
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.status).toBe('not_found');
+      expect(json.notFound).toBe(true);
     });
   });
 

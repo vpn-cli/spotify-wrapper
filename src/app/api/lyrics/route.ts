@@ -14,6 +14,20 @@ export function clearUpstreamErrorCooldown() {
   upstreamErrorCooldown.clear();
 }
 
+/**
+ * The database only remembers earlier answers. When it does not answer (no DATABASE_URL, an outage),
+ * the lookup goes on without it, so a song still gets its lyrics.
+ */
+async function withoutDatabase<T>(step: string, query: () => PromiseLike<T>, fallback: T): Promise<T> {
+  try {
+    return await query();
+  } catch (error) {
+    const cause = error instanceof Error ? (error.cause instanceof Error ? error.cause : error) : null;
+    console.warn(`[Lyrics Cache] ${step} failed, going on without the database: ${cause?.message ?? error}`);
+    return fallback;
+  }
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const trackId = searchParams.get('trackId');
@@ -25,11 +39,11 @@ export async function GET(request: NextRequest) {
 
   try {
     // 1. Check Neon Database Cache
-    const cachedRows = await db
-      .select()
-      .from(lyricsCache)
-      .where(eq(lyricsCache.spotifyId, trackId))
-      .limit(1);
+    const cachedRows = await withoutDatabase(
+      'read',
+      () => db.select().from(lyricsCache).where(eq(lyricsCache.spotifyId, trackId)).limit(1),
+      []
+    );
 
     if (cachedRows.length > 0) {
       const row = cachedRows[0];
@@ -159,28 +173,33 @@ export async function GET(request: NextRequest) {
     if (result) {
       upstreamErrorCooldown.delete(trackId);
       console.log(`[Lyrics Lookup] Track "${trackName}" (${trackId}) by "${artistName}": matched step ${matchedStep} (LRCLIB record id: ${lrclibRecordId ?? 'none'})`);
-      const [savedRow] = await db
-        .insert(lyricsCache)
-        .values({
-          spotifyId: trackId,
-          source: 'lrclib',
-          synced: result.syncedLyrics,
-          plain: result.plainLyrics,
-          instrumental: result.instrumental,
-          fetchedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: lyricsCache.spotifyId,
-          set: {
-            source: 'lrclib',
-            synced: result.syncedLyrics,
-            plain: result.plainLyrics,
-            instrumental: result.instrumental,
-            fetchedAt: new Date(),
-          },
-          where: sql`${lyricsCache.source} != 'manual'`,
-        })
-        .returning({ offsetMs: lyricsCache.offsetMs });
+      const [savedRow] = await withoutDatabase(
+        'save',
+        () =>
+          db
+            .insert(lyricsCache)
+            .values({
+              spotifyId: trackId,
+              source: 'lrclib',
+              synced: result.syncedLyrics,
+              plain: result.plainLyrics,
+              instrumental: result.instrumental,
+              fetchedAt: new Date(),
+            })
+            .onConflictDoUpdate({
+              target: lyricsCache.spotifyId,
+              set: {
+                source: 'lrclib',
+                synced: result.syncedLyrics,
+                plain: result.plainLyrics,
+                instrumental: result.instrumental,
+                fetchedAt: new Date(),
+              },
+              where: sql`${lyricsCache.source} != 'manual'`,
+            })
+            .returning({ offsetMs: lyricsCache.offsetMs }),
+        []
+      );
 
       return NextResponse.json({
         status: result.instrumental ? 'instrumental' : 'found',
@@ -218,28 +237,33 @@ export async function GET(request: NextRequest) {
 
     // Clean "no results" response: safe to negative cache for 7 days
     console.log(`[Lyrics Lookup] Track "${trackName}" (${trackId}) by "${artistName}": matched step none (clean not found, LRCLIB record id: none) -> caching as not_found`);
-    const [savedRow] = await db
-      .insert(lyricsCache)
-      .values({
-        spotifyId: trackId,
-        source: 'not_found',
-        synced: null,
-        plain: null,
-        instrumental: false,
-        fetchedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: lyricsCache.spotifyId,
-        set: {
-          source: 'not_found',
-          synced: null,
-          plain: null,
-          instrumental: false,
-          fetchedAt: new Date(),
-        },
-        where: sql`${lyricsCache.source} != 'manual'`,
-      })
-      .returning({ offsetMs: lyricsCache.offsetMs });
+    const [savedRow] = await withoutDatabase(
+      'save',
+      () =>
+        db
+          .insert(lyricsCache)
+          .values({
+            spotifyId: trackId,
+            source: 'not_found',
+            synced: null,
+            plain: null,
+            instrumental: false,
+            fetchedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: lyricsCache.spotifyId,
+            set: {
+              source: 'not_found',
+              synced: null,
+              plain: null,
+              instrumental: false,
+              fetchedAt: new Date(),
+            },
+            where: sql`${lyricsCache.source} != 'manual'`,
+          })
+          .returning({ offsetMs: lyricsCache.offsetMs }),
+      []
+    );
 
     return NextResponse.json({
       status: 'not_found',
