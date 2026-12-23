@@ -85,6 +85,7 @@
   transform: none;
   transition: transform var(--spring-pop), opacity 80ms linear;
 }
+.mw-mode-arrows { transform-origin: 12px 12px; }
 
 /* The progress bar while it is held: Snoopy grows and leans on his scooter, the time grows, and both settle. */
 .mw-seek-thumb { transition: scale var(--spring-pop), rotate var(--spring-pop); }
@@ -111,19 +112,6 @@
   animation: mw-item-in var(--motion-base) var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 18ms);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .mw-confetti-piece, .mw-item-in { animation: none; }
-  .mw-icon-swap > span,
-  .mw-mode-fill, .mw-mode-dot, .mw-mode-one {
-    transform: none !important;
-    transition: opacity 120ms linear !important;
-  }
-  .mw-seek[data-dragging="true"] .mw-seek-thumb { rotate: none; }
-  .mw-seek[data-dragging="true"] .mw-seek-time { transform: none; }
-  .mw-seek-thumb, .mw-seek-time { transition: none !important; }
-}
-.mw-mode-arrows { transform-origin: 12px 12px; }
 /* The actions of the song sheet come in while the sheet rises. */
 .mw-item-stagger > * {
   --from: 10px;
@@ -138,6 +126,15 @@
 
 /* The docked Queue and Recent tabs: the words change color while the pill glides over. */
 .mw-tab.kitty-pill-bounce { transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), color var(--motion-base) var(--ease-out); }
+
 @media (prefers-reduced-motion: reduce) {
-  .mw-item-stagger > * { animation: none; }
+  .mw-confetti-piece, .mw-item-in, .mw-item-stagger > * { animation: none; }
+  .mw-icon-swap > span,
+  .mw-mode-fill, .mw-mode-dot, .mw-mode-one {
+    transform: none !important;
+    transition: opacity 120ms linear !important;
+  }
+  .mw-seek[data-dragging="true"] .mw-seek-thumb { rotate: none; }
+  .mw-seek[data-dragging="true"] .mw-seek-time { transform: none; }
+  .mw-seek-thumb, .mw-seek-time { transition: none !important; }
 }

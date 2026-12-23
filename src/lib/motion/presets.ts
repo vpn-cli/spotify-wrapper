@@ -54,3 +54,23 @@ export const tide = {
   levelRate: 4.5, // the wave height follows the level
   speedRate: 4, // the water starts and comes to rest
 } as const;
+
+/**
+ * The springs for `element.animate()` and CSS, as motion's spring() writes them: snappy and playful are
+ * the presets above; pop is a small, quick swap (visualDuration 0.3, bounce 0.35).
+ */
+export const cssSpring = {
+  snappy: {
+    duration: 450,
+    easing:
+      "linear(0, 0.1874, 0.4853, 0.7206, 0.8675, 0.9464, 0.9833, 0.9981, 1.0025, 1.0029, 1.0021, 1.0012, 1.0006, 1, 1)",
+  },
+  pop: {
+    duration: 700,
+    easing:
+      "linear(0, 0.12, 0.3667, 0.6221, 0.8271, 0.9637, 1.0379, 1.0658, 1.0652, 1.051, 1.0332, 1.0174, 1.006, 0.9992, 0.9961, 0.996, 0.9972, 0.9984, 0.9993, 0.9999, 1, 1)",
+  },
+} as const;
+
+/** The easing of exitTween for `element.animate()`. */
+export const cssExitEase = "cubic-bezier(0.32, 0.72, 0, 1)";
