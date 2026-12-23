@@ -3525,6 +3525,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     // Records, for every sheet (role="dialog"): its top edge on every frame, and every transition it
     // starts (property, duration, start and end value). The transition record does not depend on the
     // frame rate: WebKit in Docker draws only a few frames a second, too few to see a 400 ms slide.
+    // The browser reports a transition (`transitionrun`) only when it draws. On a slow run WebKit drew
+    // nothing while the Queue was open, so the report never came (CI run 51358787038). The probe
+    // therefore also asks each sheet for its transitions as soon as its open or close state changes.
     type Run = { id: number; prop: string; duration: number; from: string; to: string };
     type ProbeResult = { before: number[]; frames: Record<number, number>[]; runs: Run[] };
     const startProbe = () =>
@@ -3543,11 +3546,12 @@ test.describe('Live-test fixes Phone Review Checks', () => {
         };
         const probe: Probe = { stop: false, before: [], frames: [], runs: [] };
         probe.before = Array.from(document.querySelectorAll('[role="dialog"]')).map(idOf);
-        const onRun = (event: Event) => {
-          const target = event.target;
-          if (!(target instanceof Element) || target.getAttribute('role') !== 'dialog') return;
-          const prop = (event as TransitionEvent).propertyName;
-          const anim = target.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop);
+        const seen = new WeakSet<Animation>();
+        const record = (target: Element, prop: string, anim: Animation | undefined) => {
+          if (anim) {
+            if (seen.has(anim)) return;
+            seen.add(anim);
+          }
           const effect = anim?.effect as KeyframeEffect | null | undefined;
           let from = '';
           let to = '';
@@ -3560,13 +3564,34 @@ test.describe('Live-test fixes Phone Review Checks', () => {
           }
           probe.runs.push({ id: idOf(target), prop, duration: Number(effect?.getComputedTiming().duration ?? 0), from, to });
         };
+        const onRun = (event: Event) => {
+          const target = event.target;
+          if (!(target instanceof Element) || target.getAttribute('role') !== 'dialog') return;
+          const prop = (event as TransitionEvent).propertyName;
+          record(target, prop, target.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop));
+        };
+        const stateObserver = new MutationObserver((changes) => {
+          for (const target of new Set(changes.map((change) => change.target as Element))) {
+            if (target.getAttribute('role') !== 'dialog') continue;
+            for (const anim of target.getAnimations()) {
+              if (anim instanceof CSSTransition) record(target, anim.transitionProperty, anim);
+            }
+          }
+        });
+        stateObserver.observe(document.body, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['data-starting-style', 'data-ending-style'],
+        });
         document.addEventListener('transitionrun', onRun, true);
         const tick = () => {
           const tops: Record<number, number> = {};
           for (const el of Array.from(document.querySelectorAll('[role="dialog"]'))) tops[idOf(el)] = el.getBoundingClientRect().top;
           probe.frames.push(tops);
-          if (probe.stop) document.removeEventListener('transitionrun', onRun, true);
-          else requestAnimationFrame(tick);
+          if (probe.stop) {
+            document.removeEventListener('transitionrun', onRun, true);
+            stateObserver.disconnect();
+          } else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
         w.__sheetProbe = probe;
@@ -3577,6 +3602,12 @@ test.describe('Live-test fixes Phone Review Checks', () => {
         probe.stop = true;
         return { before: probe.before, frames: probe.frames, runs: probe.runs } as ProbeResult;
       });
+    const sheetsAreStill = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll('[role="dialog"]')).every(
+          (el) => !el.getAnimations().some((anim) => anim instanceof CSSTransition)
+        )
+      );
     const sheetIsGone = (id: number) =>
       page.evaluate((sheetId) => {
         const w = window as unknown as { __sheetIds: WeakMap<Element, number> };
@@ -3599,6 +3630,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
       await startProbe();
       await open();
       await page.waitForTimeout(900);
+      // On a slow run the browser has not drawn the opened sheet yet. A sheet that is still off the
+      // screen has nothing to slide out, so let it arrive before it closes.
+      await expect.poll(sheetsAreStill, { timeout: 10_000, message: `${label}: the sheet finishes its slide in` }).toBe(true);
       const opened = await stopProbe();
       const ids = Object.keys(opened.frames[opened.frames.length - 1] ?? {}).map(Number).filter((id) => !opened.before.includes(id));
       expect(ids.length, `${label}: a sheet opened`).toBeGreaterThan(0);
