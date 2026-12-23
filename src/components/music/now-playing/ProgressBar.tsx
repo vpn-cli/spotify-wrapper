@@ -257,6 +257,7 @@ export const ProgressBar = memo(
       if (!isActive) return;
 
       let timer: number | undefined;
+      let lastMs = -1;
 
       const look = () => {
         window.clearTimeout(timer);
@@ -268,7 +269,9 @@ export const ProgressBar = memo(
         showTime(positionMs);
         tellPosition(positionMs);
         if (untilNextMs > GLIDE_REST_MS) placeBar(positionMs + untilNextMs, Math.round(untilNextMs - GLIDE_REST_MS));
-        timer = window.setTimeout(look, Math.ceil(untilNextMs));
+        // At the end of a song the clock stands still, maybe 1 ms before a full second: no look each millisecond.
+        timer = window.setTimeout(look, positionMs === lastMs ? SECOND_MS : Math.ceil(untilNextMs));
+        lastMs = positionMs;
       };
 
       wakeClockRef.current = look;

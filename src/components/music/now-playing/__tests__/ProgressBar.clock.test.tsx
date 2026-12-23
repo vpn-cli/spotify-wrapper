@@ -56,6 +56,15 @@ describe('ProgressBar: one look at the clock each second', () => {
     expect(frames).not.toHaveBeenCalled();
   });
 
+  it('looks once a second when the clock stands still at the end of the song', async () => {
+    updateSharedPlaybackState(99_000, false, 99_999);
+    render(bar());
+    await wait(1_500);
+    looks = 0;
+    await wait(5_000);
+    expect(looks).toBeLessThanOrEqual(6);
+  });
+
   it('glides in a straight line to the next second', async () => {
     render(bar());
     expect(fill().style.transition).toBe('transform 400ms linear');
