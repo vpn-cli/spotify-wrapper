@@ -97,6 +97,15 @@
 .mw-setting-press:focus-visible,
 .mw-setting-row:has(> :focus-visible) { outline: 2px solid var(--color-dark); outline-offset: -3px; border-radius: var(--radius-card); }
 .mw-setting-row .mw-switch:focus-visible { outline: none; }
+/* A finger gets 44 by 44; the switch is still drawn 26 high. */
+@media not (forced-colors: active) {
+  .mw-setting-row .mw-switch {
+    height: 44px;
+    border-block: 9px solid transparent;
+    border-radius: 13px / 22px;
+    background-clip: padding-box;
+  }
+}
 
 .mw-install-badge {
   align-items: center;
