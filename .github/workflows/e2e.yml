@@ -62,6 +62,14 @@ jobs:
       - uses: actions/checkout@v7
       # As in e2e/docker/container-run.sh: no install scripts from the root package (its prepare sets git hooks).
       - run: npm ci --ignore-scripts --no-audit --no-fund && npm rebuild
+      # A new container has no WebKit shader cache, so its first screens draw very slowly (one frame took 3.3 s)
+      # and the first Now Playing check can pass its 5 s limit. Same warm-up as e2e/docker/container-run.sh.
+      # It is not a check: if it does not finish, the tests still run. The pixel row has no WebKit.
+      - name: Fill WebKit's shader cache (not a check)
+        if: ${{ matrix.shard != 3 }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npx playwright test --config=e2e/docker/warmup.config.ts --output=/tmp/warmup-results
       - run: npx playwright test ${{ matrix.args }}
       - name: Upload blob report
         if: ${{ !cancelled() }}
