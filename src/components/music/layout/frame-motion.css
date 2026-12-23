@@ -3,11 +3,6 @@
    A sticker's move uses `rotate` and `translate`, because `transform` already carries the lift and the
    icon scale (globals.css). */
 
-:root {
-  /* spring.playful in src/lib/motion/presets.ts (visualDuration 0.5, bounce 0.28), motion's own curve. */
-  --spring-playful: 700ms linear(0, 0.0346, 0.1204, 0.2346, 0.3604, 0.4857, 0.6026, 0.7063, 0.7944, 0.8665, 0.9232, 0.9659, 0.9966, 1.0173, 1.03, 1.0364, 1.0384, 1.0372, 1.034, 1.0297, 1.0248, 1.02, 1.0155, 1.0115, 1.0081, 1.0053, 1);
-}
-
 /* ── A real press: paper goes down onto its lip ── */
 .mw-frame-press {
   translate: 0 0;

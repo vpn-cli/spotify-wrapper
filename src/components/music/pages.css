@@ -2,12 +2,6 @@
    Transform (also translate, rotate, scale) and opacity only. The resting look of each part is in
    globals.css; nothing here changes it. Reduced motion is at the end of this file. */
 
-:root {
-  /* The CSS form of spring.playful in src/lib/motion/presets.ts (visualDuration 0.5, bounce 0.28),
-     from motion's spring(0.5, 0.28). It is at its place, to the eye, after about 350 ms. */
-  --spring-playful: 850ms linear(0, 0.0463, 0.1568, 0.2979, 0.4459, 0.5854, 0.7078, 0.809, 0.8883, 0.9472, 0.9884, 1.015, 1.0303, 1.0372, 1.0383, 1.0357, 1.031, 1.0254, 1.0198, 1.0146, 1.0101, 1.0064, 1.0036, 1.0015, 1.0001, 0.9992, 0.9987, 1);
-}
-
 /* ---------- Arriving on a page ---------- */
 
 /* The first 8 songs of a list (.pg-list) or lines of a header (.pg-lines) come in, one after the other.
