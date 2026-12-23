@@ -30,6 +30,7 @@ import {
   spring,
   stagger,
 } from '@/lib/motion/presets';
+import './rest.css';
 import { ProgressBar, ProgressBarHandle } from './ProgressBar';
 import { PlaybackControls } from './PlaybackControls';
 import { VolumeButton } from './VolumeButton';
@@ -645,6 +646,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     isMobileOpen && sheetPhase === 'closed' ? 'opening' : sheetPhase;
   const isClosedMobile = isMobile && displayPhase === 'closed';
   const isPanelInactive = isMobile && displayPhase !== 'open';
+  // Lyrics has come in over the whole panel. This ends when Lyrics starts to go.
+  const isCovered = isMobile && isNowPlayingInert;
   const isInteractiveSheet = !isMobile || (isMobileOpen && displayPhase !== 'closing');
   const isPanelInert = isClosedMobile || (isMobile && isNowPlayingInert);
   const isPanelAriaHidden = isClosedMobile || (isMobile && isNowPlayingHidden);
@@ -792,6 +795,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   isPaused={isPaused}
                   likeTrigger={likeTrigger}
                   isPanelInactive={isPanelInactive}
+                  isCovered={isCovered}
                 />
                 {/* Record: always square, also when the box is lower than it is wide (short phones) */}
                 <div className="mw-np-turntable">
@@ -801,6 +805,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     onAddMemory={onAddMemory}
                     likeTrigger={likeTrigger}
                     isPanelInactive={isPanelInactive}
+                    isCovered={isCovered}
                     morphTargetRef={recordTargetRef}
                   />
                 </div>
@@ -885,7 +890,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     getPositionMs={getPositionMs}
                     onSeek={onSeek}
                     onDragSeek={onDragSeek}
-                    isActive={!isPanelInactive}
+                    isActive={!isPanelInactive && !isCovered}
                   />
                 </m.div>
               )}

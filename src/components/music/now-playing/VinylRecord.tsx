@@ -10,6 +10,8 @@ export interface VinylRecordProps {
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   likeTrigger?: number;
   isPanelInactive?: boolean;
+  /** Lyrics lies over the whole panel. The record stops unseen, and turns at full speed again when Lyrics starts to go. */
+  isCovered?: boolean;
   morphTargetRef?: React.RefObject<HTMLDivElement | null>;
   isRecordHidden?: boolean;
 }
@@ -33,6 +35,7 @@ export const VinylRecord = memo(function VinylRecord({
   onAddMemory,
   likeTrigger = 0,
   isPanelInactive = false,
+  isCovered = false,
   morphTargetRef,
   isRecordHidden = false,
 }: VinylRecordProps) {
@@ -56,6 +59,7 @@ export const VinylRecord = memo(function VinylRecord({
   const discRef = useRef<HTMLImageElement | null>(null);
   const spinRef = useRef<Animation | null>(null);
   const spinRateRef = useRef(1);
+  const wasCoveredRef = useRef(false);
 
   // Tab hidden listener for pausing animations
   useEffect(() => {
@@ -98,7 +102,7 @@ export const VinylRecord = memo(function VinylRecord({
   };
 
   const startTransition = (target: any, isReconcile = false) => {
-    if (reducedMotion || isPanelInactive || (typeof document !== 'undefined' && document.hidden)) {
+    if (reducedMotion || isPanelInactive || isCovered || (typeof document !== 'undefined' && document.hidden)) {
       snapToTrack(target);
       return;
     }
@@ -256,6 +260,21 @@ export const VinylRecord = memo(function VinylRecord({
       spinRateRef.current = 0;
       return;
     }
+    if (isCovered) {
+      spin.pause();
+      wasCoveredRef.current = true;
+      return;
+    }
+    if (wasCoveredRef.current) {
+      // Nobody saw it stop, so nobody sees it start.
+      wasCoveredRef.current = false;
+      spinRateRef.current = isSpinning ? 1 : 0;
+      if (isSpinning) {
+        setSpinRate(spin, 1);
+        spin.play();
+      }
+      return;
+    }
     const from = spin.playState === 'paused' ? 0 : spinRateRef.current;
     const to = isSpinning ? 1 : 0;
     if (from === to) return;
@@ -271,7 +290,7 @@ export const VinylRecord = memo(function VinylRecord({
         if (to === 0) spin.pause();
       },
     });
-  }, [isSpinning, isSuspended, reducedMotion]);
+  }, [isSpinning, isSuspended, isCovered, reducedMotion]);
 
   return (
     <div

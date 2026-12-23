@@ -1,0 +1,5 @@
+/* What rests while something covers it. Nobody sees this: the part is behind Lyrics or Now Playing.
+   The app sets `inert` on the covered part when the cover has come in, and takes it away when the cover starts to go. */
+
+/* The play button under Lyrics on a phone. */
+.mw-now-playing-panel[inert] .kitty-play-pulse { animation-play-state: paused; }

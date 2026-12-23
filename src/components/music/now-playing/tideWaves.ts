@@ -11,6 +11,8 @@ export interface TideWaveInput {
   playing: boolean;
   /** No motion: reduced motion, a hidden page or a closed panel. The canvas shows one still picture. */
   still: boolean;
+  /** Something covers the panel for a while. The waves stop as they are, and go on at the same speed and height after it. */
+  covered?: boolean;
 }
 
 export interface TideWaves {
@@ -325,7 +327,7 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
   };
 
   const start = () => {
-    if (running || input.still) return;
+    if (running || input.still || input.covered) return;
     running = true;
     canvas.dataset.state = 'running';
     last = performance.now() - timing.frameMs;
@@ -367,10 +369,11 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
         draw(performance.now());
         return;
       }
-      start();
+      if (input.covered) stop();
+      else start();
     },
     pulse() {
-      if (input.still) return;
+      if (input.still || input.covered) return;
       pulseAt = performance.now();
       start();
     },
