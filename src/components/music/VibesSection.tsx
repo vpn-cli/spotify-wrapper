@@ -63,10 +63,10 @@ export function VibesSection({
   const { consumeClick: consumeVibeClick } = useDelegatedTapRecovery<string>({
     containerRef: vibesGridRef,
     getKey: (target) => {
-      if (target?.closest('button')) return null;
-      const card = target?.closest<HTMLElement>('[data-vibe-card-id]');
-      const vid = card?.dataset.vibeCardId;
-      return card && vid ? { key: vid, element: card } : null;
+      // The Play button lies beside this one, so a tap on Play does not match.
+      const openButton = target?.closest<HTMLElement>('[data-vibe-card-id]');
+      const vid = openButton?.dataset.vibeCardId;
+      return openButton && vid ? { key: vid, element: openButton } : null;
     },
     onRecover: (vid, element) => {
       openVibeDetail(vid, element);
@@ -401,7 +401,9 @@ export function VibesSection({
 
                return (
                    <StaggerItem key={vibe.id} index={idx} enabled={staggerVibesGrid}>
-                   <div
+                   <div data-testid="vibe-card" className="mw-card mw-sticker-card group select-none rounded-[var(--radius-card)] bg-transparent border-0 overflow-visible">
+                   <button
+                   type="button"
                    data-vibe-card-id={vibe.id}
                    onPointerDown={() => {
                      const vibeMorphId = makeMorphId('vibe', vibe.id, 'vibes-grid');
@@ -412,15 +414,7 @@ export function VibesSection({
                      openVibeDetail(vibe.id, e.currentTarget);
                    }}
                    data-cursor="music"
-                   className="mw-card mw-sticker-card flex flex-col items-start text-left cursor-pointer select-none group rounded-[var(--radius-card)] bg-transparent border-0 overflow-visible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-dark)]"
-                   role="button"
-                   tabIndex={0}
-                   onKeyDown={(e) => {
-                     if (e.key === 'Enter' || e.key === ' ') {
-                       e.preventDefault();
-                       openVibeDetail(vibe.id, e.currentTarget);
-                     }
-                   }}
+                   className="w-full h-full flex flex-col items-start text-left cursor-pointer select-none rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-dark)]"
                    aria-label={`Open vibe ${vibe.label}`}
                  >
                    {/* The cover is a cushion sticker, as the playlist cards on Home (round 4b) */}
@@ -445,20 +439,6 @@ export function VibesSection({
                        )}
                        </CushionCover>
                      </MorphArtwork>
-
-                     {vibe.tracks.length > 0 && (
-                       <button
-                         type="button"
-                         onClick={(e) => {
-                           e.stopPropagation();
-                           onPlayTracks(vibe.tracks.map((t: any) => t.uri), vibe.tracks);
-                         }}
-                         className="mw-card-play absolute bottom-4 right-4 lg:bottom-5 lg:right-5"
-                         aria-label={`Play ${vibe.label} vibe`}
-                       >
-                         <PlayIcon size={16} className="ml-0.5" />
-                       </button>
-                     )}
                    </div>
 
                    {/* Name & counts with 12px padding; name clamps to 2 lines */}
@@ -473,6 +453,22 @@ export function VibesSection({
                        {countLabel}
                      </span>
                    </div>
+                 </button>
+
+                 {/* Play lies over the cover, beside the Open button and not inside it. Its layer has the
+                     size and the hover lift of the cover. */}
+                 {vibe.tracks.length > 0 && (
+                   <div className="mw-sticker-card-cover absolute inset-x-0 top-0 aspect-square pointer-events-none">
+                     <button
+                       type="button"
+                       onClick={() => onPlayTracks(vibe.tracks.map((t: any) => t.uri), vibe.tracks)}
+                       className="mw-card-play pointer-events-auto absolute bottom-4 right-4 lg:bottom-5 lg:right-5"
+                       aria-label={`Play ${vibe.label} vibe`}
+                     >
+                       <PlayIcon size={16} className="ml-0.5" />
+                     </button>
+                   </div>
+                 )}
                  </div>
                    </StaggerItem>
                );

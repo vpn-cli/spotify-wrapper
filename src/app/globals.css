@@ -1162,15 +1162,19 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
 /* Home playlist cards, at every width: the card box is not drawn, so the cover is the sticker. The
    cover lifts, the box does not, and the box shadow of .mw-card::after is off (PR-41). The press
    shrink of .mw-card:active stays. The playlist shelf (More sheet, desktop sidebar) has the same lift
-   under its own class, .mw-shelf-card, so the Home checks (PR-41, PR-42) still find a Home card first. */
+   under its own class, .mw-shelf-card, so the Home checks (PR-41, PR-42) still find a Home card first.
+   A Vibe card is a box with two buttons, Open and Play; the focus on Open (the direct child) counts as
+   the focus on the card. */
 .mw-sticker-card:hover:not(:active),
 .mw-sticker-card:focus-visible:not(:active),
+.mw-sticker-card:has(> button:focus-visible):not(:active),
 .mw-shelf-card:hover:not(:active),
 .mw-shelf-card:focus-visible:not(:active) { transform: none; }
 .mw-sticker-card::after,
 .mw-shelf-card::after { display: none; }
 .mw-sticker-card-cover { transition: transform var(--motion-hover) var(--ease-soft); }
 .mw-sticker-card:focus-visible .mw-sticker-card-cover,
+.mw-sticker-card:has(> button:focus-visible) .mw-sticker-card-cover,
 .mw-shelf-card:focus-visible .mw-sticker-card-cover { transform: translateY(-3px); }
 @media (hover: hover) {
   .mw-sticker-card:hover .mw-sticker-card-cover,
@@ -1195,7 +1199,8 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
 .mw-sticker-shadow-shape {
   background: var(--color-muted);
 }
-.mw-sticker-card:focus-visible .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
+.mw-sticker-card:focus-visible .mw-sticker-shadow,
+.mw-sticker-card:has(> button:focus-visible) .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
 @media (hover: hover) {
   .mw-sticker-card:hover .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
 }
