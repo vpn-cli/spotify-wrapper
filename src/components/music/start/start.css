@@ -24,7 +24,8 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(12.5rem, 1fr) auto;
+  /* An iPhone SE with Safari's bars is 553px high, and the login must be in view there. */
+  grid-template-rows: auto auto minmax(min(12.5rem, 28svh), 1fr) auto;
   grid-template-areas: "brand" "copy" "stage" "deck";
   width: 100%;
   min-height: 100%;
@@ -434,19 +435,21 @@
 /* ── Wide screens, and a phone on its side: the words on the left, the record as large as the wall ── */
 @media (min-width: 1024px), (orientation: landscape) and (max-height: 540px) {
   .mw-start-page {
+    /* A phone on its side has its camera on the left. */
+    --start-side: max(clamp(1.5rem, 5.5vw, 6rem), calc(env(safe-area-inset-left) + 0.75rem));
     grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
     grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1.15fr);
     grid-template-areas: "brand stage" ". stage" "copy stage" "deck stage" ". stage";
   }
-  .mw-start-brand { padding: clamp(1rem, 3.4svh, 2rem) 0 0 clamp(1.5rem, 5.5vw, 6rem); font-size: var(--text-title); }
+  .mw-start-brand { padding: clamp(1rem, 3.4svh, 2rem) 0 0 var(--start-side); font-size: var(--text-title); }
   .mw-start-brand img { width: 44px; }
-  .mw-start-copy { padding: 0 0 0 clamp(1.5rem, 5.5vw, 6rem); }
+  .mw-start-copy { padding: 0 0 0 var(--start-side); }
   .mw-start-title { font-size: clamp(2.5rem, min(7.2vw, 13svh), 7.5rem); }
   .mw-start-title-expired { font-size: clamp(2.25rem, min(5vw, 11svh), 5.25rem); }
   .mw-start-text { font-size: clamp(1rem, 1.5vw, 1.375rem); margin-top: clamp(0.5rem, 2.4svh, 1.5rem); }
   .mw-start-deck {
     align-items: flex-start;
-    padding: clamp(0.75rem, 4svh, 2.25rem) 0 0 clamp(1.5rem, 5.5vw, 6rem);
+    padding: clamp(0.75rem, 4svh, 2.25rem) 0 0 var(--start-side);
     background: none;
     box-shadow: none;
     animation: mw-start-rise 520ms var(--ease-soft) 200ms backwards;
