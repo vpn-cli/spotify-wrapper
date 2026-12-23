@@ -10,6 +10,7 @@ import { plainText } from '@/lib/plainText';
 import { MobileDetailHeader } from './MobileDetailHeader';
 import { PlaylistCover } from './PlaylistCover';
 import { queueTracksBatchWithUndo } from '@/lib/spotify/queueWithUndo';
+import { arriveLines, useArrival } from './pageMotion';
 
 interface PlaylistHeaderProps {
   playlist: any;
@@ -40,6 +41,7 @@ export function PlaylistHeader({
   const { buttonRef: editButtonRef, handleClick: handleEditClick } = useButtonTapRecovery(() => onEdit?.());
   const isMobile = useIsBelowBreakpoint('lg');
   const [isActionsOpen, setIsActionsOpen] = useState(false);
+  const isArriving = useArrival(true, playlist?.id);
 
   if (!playlist) return null;
 
@@ -96,7 +98,7 @@ export function PlaylistHeader({
             <button
               ref={backButtonRef}
               onClick={handleBackClick}
-              className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
+              className="pg-back text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
               aria-label="Back to playlists"
             >
               <ChevronLeftIcon size={16} /> Back to Playlists
@@ -124,7 +126,7 @@ export function PlaylistHeader({
               )}
             </MorphArtwork>
 
-            <div className="flex-1 min-w-0 flex flex-col justify-center text-left w-full">
+            <div {...arriveLines(isArriving)} className="pg-lines flex-1 min-w-0 flex flex-col justify-center text-left w-full">
               <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
                 PLAYLIST
               </span>
@@ -159,6 +161,7 @@ export function PlaylistHeader({
                 {onPlay && (
                   <button
                     type="button"
+                    data-haptic="tap"
                     onClick={onPlay}
                     disabled={playDisabled}
                     className="mw-btn-primary"
@@ -170,6 +173,7 @@ export function PlaylistHeader({
                 {onShuffle && (
                   <button
                     type="button"
+                    data-haptic="tap"
                     onClick={onShuffle}
                     disabled={shuffleDisabled}
                     className="mw-btn-secondary mw-paper-btn"

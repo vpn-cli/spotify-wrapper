@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PlayIcon, ShuffleIcon, StarIcon } from './icons';
+import { useReplay } from './pageMotion';
 
 interface AlbumActionsProps {
   onPlay: () => void;
@@ -10,10 +11,14 @@ interface AlbumActionsProps {
 }
 
 export function AlbumActions({ onPlay, onShuffle, onToggleSave, isSaved, disabled }: AlbumActionsProps) {
+  // The star answers the press, not the news from Spotify that comes when the page opens.
+  const [presses, setPresses] = useState(0);
+  const starRun = useReplay(presses);
   return (
     <div className="flex items-center gap-3 p-4 shrink-0">
       <button 
         type="button"
+        data-haptic="tap"
         onClick={onPlay}
         disabled={disabled}
         className="mw-btn-primary flex-1"
@@ -26,7 +31,11 @@ export function AlbumActions({ onPlay, onShuffle, onToggleSave, isSaved, disable
       {onToggleSave && (
         <button
           type="button"
-          onClick={onToggleSave}
+          data-haptic={isSaved ? 'select' : 'success'}
+          onClick={() => {
+            setPresses((n) => n + 1);
+            onToggleSave();
+          }}
           disabled={disabled}
           aria-label={isSaved ? 'Remove album from Library' : 'Save album to Library'}
           title={isSaved ? 'Remove album from Library' : 'Save album to Library'}
@@ -35,12 +44,15 @@ export function AlbumActions({ onPlay, onShuffle, onToggleSave, isSaved, disable
             isSaved ? 'text-[var(--color-vibrant)]' : 'text-[var(--color-dark)]'
           }`}
         >
-          <StarIcon size={20} filled={!!isSaved} />
+          <span className={`inline-flex ${starRun && `pg-pop-${starRun}`}`}>
+            <StarIcon size={20} filled={!!isSaved} />
+          </span>
         </button>
       )}
 
       <button
         type="button"
+        data-haptic="tap"
         onClick={onShuffle}
         disabled={disabled}
         className="mw-btn-secondary mw-paper-btn"

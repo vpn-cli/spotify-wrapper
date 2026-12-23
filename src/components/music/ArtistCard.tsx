@@ -4,6 +4,7 @@ import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import { PersonIcon } from './icons';
+import { rememberPreview } from './detailPreview';
 
 interface ArtistCardProps {
   artist: any;
@@ -27,7 +28,10 @@ export function ArtistCard({
   const imgSize = isCompact ? 'w-9 h-9' : 'w-11 h-11';
   const morphId = makeMorphId('artist', artist.id, morphOrigin, morphIndex);
   const avatarUrl = artist.images?.[0]?.url || null;
-  const { buttonRef, handleClick } = useButtonTapRecovery((el) => onClick(artist.id, el));
+  const { buttonRef, handleClick } = useButtonTapRecovery((el) => {
+    rememberPreview('artist', artist);
+    onClick(artist.id, el);
+  });
 
   return (
     <div

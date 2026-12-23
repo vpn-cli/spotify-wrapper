@@ -4,6 +4,7 @@ import { MorphArtwork } from './motion/MorphArtwork';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { MobileDetailHeader } from './MobileDetailHeader';
+import { arriveLines, useArrival } from './pageMotion';
 
 interface ArtistHeaderProps {
   artist: any;
@@ -22,6 +23,7 @@ export function ArtistHeader({
 }: ArtistHeaderProps) {
   const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
   const isMobile = useIsBelowBreakpoint('lg');
+  const isArriving = useArrival(true, artist?.id);
   if (!artist) return null;
 
   if (isMobile) {
@@ -54,7 +56,7 @@ export function ArtistHeader({
       <button 
         ref={backButtonRef}
         onClick={handleBackClick} 
-        className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] text-[var(--color-dark)] mw-paper-btn transition-[color,background-color,border-color,scale] cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
+        className="pg-back w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] text-[var(--color-dark)] mw-paper-btn transition-[color,background-color,border-color,scale] cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
         aria-label="Go back"
       >
         <ChevronLeftIcon size={20} />
@@ -73,7 +75,7 @@ export function ArtistHeader({
           </div>
         )}
       </MorphArtwork>
-      <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-center">
+      <div {...arriveLines(isArriving)} className="pg-lines flex-1 min-w-0 overflow-hidden flex flex-col justify-center">
         <h2 className="font-pixel text-title sm:text-heading lg:max-xl:text-title font-bold text-[var(--color-dark)] truncate" title={artist.name}>{artist.name}</h2>
         {artist.followers?.total ? (
           <div className="font-pixel text-caption sm:text-body text-[var(--color-dark)] font-medium mt-1 truncate">

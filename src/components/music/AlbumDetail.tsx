@@ -5,6 +5,8 @@ import { AlbumActions } from './AlbumActions';
 import { useToastStore } from '@/store/toastStore';
 import { AlbumTrackList } from './AlbumTrackList';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
+import { previewOf } from './detailPreview';
+import { Arrive, RowsLoading } from './pageMotion';
 
 interface AlbumDetailProps {
   albumId: string;
@@ -18,8 +20,10 @@ interface AlbumDetailProps {
 }
 
 export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddToQueue, onAddToPlaylist, onShufflePlay, onAddMemory }: AlbumDetailProps) {
-  const { data: album, isLoading: isLoadingAlbum, isError: isAlbumError, error: albumError } = useAlbum(albumId);
-  const { data: itemsData, isLoading: isLoadingItems, isError: isItemsError, error: itemsError } = useAlbumTracks(albumId, album);
+  const { data: loadedAlbum, isLoading: isLoadingAlbum, isError: isAlbumError, error: albumError } = useAlbum(albumId);
+  const { data: itemsData, isLoading: isLoadingItems, isError: isItemsError, error: itemsError } = useAlbumTracks(albumId, loadedAlbum);
+  // The header shows at once with what the card knows.
+  const album = loadedAlbum ?? (isLoadingAlbum ? previewOf('album', albumId) : undefined);
   
   const { data: isSaved = false } = useAlbumSavedStatus(albumId);
   const { toggleSaveAlbum } = useAlbumMutations();
@@ -56,7 +60,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
     );
   }
 
-  if (isLoadingAlbum) {
+  if (isLoadingAlbum && !album) {
     return (
       <div className="flex flex-col h-full items-center justify-center">
         <div className="text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING ALBUM…</div>
@@ -129,9 +133,14 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
           <span className="text-[var(--color-text-muted)] leading-relaxed uppercase">UNABLE TO LOAD ALBUM TRACKS.</span>
         </div>
       ) : (
+        <Arrive
+          ready={!isLoadingItems && !isLoadingAlbum}
+          ownId={albumId}
+          skeleton={<div className="lg:px-4"><RowsLoading label="Loading songs" rows={8} coverClass="max-lg:hidden" /></div>}
+        >
         <AlbumTrackList 
           tracks={albumTracksWithAlbum} 
-          isLoading={isLoadingItems} 
+          isLoading={false} 
           onPlayTrack={(uri) => {
             const trackObj = albumTracksWithAlbum.find((t: any) => t.uri === uri);
             onPlayTrack(uri, album?.uri, trackObj, albumTracksWithAlbum);
@@ -140,6 +149,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
           onAddToPlaylist={onAddToPlaylist}
           onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
         />
+        </Arrive>
       )}
     </div>
   );

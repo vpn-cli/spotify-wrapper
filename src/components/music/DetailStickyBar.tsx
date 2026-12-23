@@ -80,6 +80,7 @@ export function DetailStickyBar({ titleRef, title, onBack, onPlay, playDisabled 
       {onPlay && (
         <button
           type="button"
+          data-haptic="tap"
           onClick={onPlay}
           disabled={playDisabled}
           aria-label={`Play ${title}`}

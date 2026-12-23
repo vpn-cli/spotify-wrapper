@@ -5,6 +5,8 @@ import { AlbumCard } from './AlbumCard';
 import { shuffled } from './playback/queueOrder';
 import { TrackList } from './TrackList';
 import { SectionHeader } from './SectionHeader';
+import { previewOf } from './detailPreview';
+import { Arrive, RowsLoading, useCameBack } from './pageMotion';
 
 /** The shared section heading on a strip of tape (title case, Home's size on phones), at every width. */
 function ArtistSectionHeading({ title }: { title: string }) {
@@ -29,8 +31,11 @@ interface ArtistDetailProps {
 }
 
 export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAddToQueue, onAddToPlaylist, onAddMemory }: ArtistDetailProps) {
-  const { data: artist, isLoading: isLoadingArtist, isError: isArtistError, error: artistError } = useArtist(artistId);
+  const { data: loadedArtist, isLoading: isLoadingArtist, isError: isArtistError, error: artistError } = useArtist(artistId);
   const { data: albumsData, isLoading: isLoadingAlbums, isError: isAlbumsError, error: albumsError } = useArtistAlbums(artistId);
+  // The header shows at once with what the card knows.
+  const artist = loadedArtist ?? (isLoadingArtist ? previewOf('artist', artistId) : undefined);
+  const cameBack = useCameBack(artistId);
   const { data: featuredTracksData, isLoading: isLoadingFeaturedTracks, isError: isFeaturedTracksError, error: featuredTracksError } = useArtistFeaturedTracks(artist?.name);
   
   const [rateLimitTimer, setRateLimitTimer] = useState<number | null>(null);
@@ -67,7 +72,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
     );
   }
 
-  if (isLoadingArtist) {
+  if (isLoadingArtist && !artist) {
     return (
       <div className="flex flex-col h-full items-center justify-center">
         <div className="text-[var(--color-muted)] font-pixel text-caption animate-pulse">LOADING ARTIST…</div>
@@ -113,7 +118,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
   };
 
   return (
-    <div className="flex flex-col w-full pb-6">
+    <div className={`flex flex-col w-full pb-6 ${cameBack ? 'pg-return' : ''}`}>
       <ArtistHeader 
         artist={artist} 
         onBack={onBack}
@@ -132,11 +137,9 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
             <span className="text-[var(--color-dark)] opacity-80">RELEASES UNAVAILABLE</span>
           </div>
         ) : isLoadingAlbums ? (
-          <div className="flex items-center justify-center text-[var(--color-muted)] font-pixel text-caption animate-pulse h-20">
-            LOADING RELEASES…
-          </div>
+          <RowsLoading label="Loading releases" rows={8} />
         ) : (
-          <>
+          <Arrive ready ownId={artistId} className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6">
             {/* Featured Tracks Section */}
             {isFeaturedTracksError && (featuredTracksError as Record<string, unknown>)?.status === 429 ? (
               <div className="flex items-center justify-center text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4 h-20">
@@ -167,8 +170,10 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
                 NO FEATURED TRACKS FOUND
               </div>
             ) : isLoadingFeaturedTracks ? (
-              <div className="flex items-center justify-center text-[var(--color-muted)] font-pixel text-caption animate-pulse h-20">
-                FEATURED TRACKS…
+              // The songs take this place, so the albums below don't move down.
+              <div className="flex flex-col lg:gap-3">
+                <ArtistSectionHeading title="Featured Tracks" />
+                <RowsLoading label="Loading featured tracks" rows={5} />
               </div>
             ) : null}
 
@@ -199,7 +204,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
                 NO RELEASES FOUND
               </div>
             )}
-          </>
+          </Arrive>
         )}
       </div>
     </div>

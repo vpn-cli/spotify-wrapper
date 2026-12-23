@@ -4,6 +4,9 @@ import { getPlaylistMove, normalizePlaylistItems } from '@/lib/spotify/library';
 import { PlaylistHeader } from './PlaylistHeader';
 import { LoadError } from './LoadError';
 import { PlaylistTrackList } from './PlaylistTrackList';
+import { useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
+import { playlistPreview } from './detailPreview';
+import { Arrive, RowsLoading } from './pageMotion';
 
 interface PlaylistDetailProps {
   playlistId: string;
@@ -21,8 +24,12 @@ interface PlaylistDetailProps {
 }
 
 export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack, onAddToQueue, onShufflePlay, onAddToPlaylist, onRemoveFromPlaylist, onReorder, onEdit, onRemove, onAddMemory }: PlaylistDetailProps) {
-  const { data: playlist, isLoading: isLoadingPlaylist, isError: isPlaylistError, error: playlistError } = usePlaylist(playlistId);
+  const { data: loadedPlaylist, isLoading: isLoadingPlaylist, isError: isPlaylistError, error: playlistError } = usePlaylist(playlistId);
   const { data: itemsData, isLoading: isLoadingItems, isError: isItemsError, error: itemsError, refetch: refetchItems, isRestError, refetchRest } = usePlaylistItems(playlistId);
+
+  // The header shows at once with what the list of playlists knows: the name, the cover and the count.
+  const queryClient = useOptionalQueryClient();
+  const playlist = loadedPlaylist ?? (isLoadingPlaylist ? playlistPreview(queryClient, playlistId) : undefined);
 
   const [rateLimitTimer, setRateLimitTimer] = useState<number | null>(null);
   
@@ -75,7 +82,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
     );
   }
 
-  if (isLoadingPlaylist) {
+  if (isLoadingPlaylist && !playlist) {
     return (
       <div className="flex flex-col h-full items-center justify-center p-4">
         <div className="text-[var(--color-dark)] font-pixel text-caption font-medium animate-pulse">Loading playlist…</div>
@@ -148,9 +155,14 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
           </span>
         </div>
       ) : (
+        <Arrive
+          ready={!(isLoadingItems && resolvedTracks.length === 0)}
+          ownId={playlistId}
+          skeleton={<div className="lg:px-4"><RowsLoading label="Loading songs" rows={8} /></div>}
+        >
         <PlaylistTrackList 
           tracks={resolvedTracks} 
-          isLoading={isLoadingItems && resolvedTracks.length === 0} 
+          isLoading={false} 
           onPlayTrack={(uri) => {
             const trackObj = resolvedTracks.find((t: any) => t.uri === uri);
             onPlayTrack(uri, playlist?.uri, trackObj, resolvedTracks);
@@ -164,6 +176,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
           } : undefined}
           onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
         />
+        </Arrive>
       )}
       {isRestError && <LoadError what="the other songs of this playlist" onRetry={() => void refetchRest()} />}
     </div>
