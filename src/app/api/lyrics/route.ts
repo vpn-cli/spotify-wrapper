@@ -3,11 +3,15 @@ import { parseLrc, detectLyrics, stripTimestamps } from '@/lib/lyrics';
 import { lookupLyrics } from '@/lib/lyricsLookup';
 import { db, lyricsCache } from '@/db';
 import { eq, sql } from 'drizzle-orm';
-import { cookies } from 'next/headers';
+import { GET as getFromSpotifyProxy } from '@/app/api/spotify/proxy/[...path]/route';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 export const SERVER_UPSTREAM_COOLDOWN_MS = 60 * 1000;
+/** Covers Spotify's 22-character IDs and the mock songs, and leaves out anything that could change a URL path. */
+const TRACK_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_NAME_LENGTH = 300;
+const SPOTIFY_TIMEOUT_MS = 5000;
 const upstreamErrorCooldown = new Map<string, { timestamp: number; error: string }>();
 
 export function clearUpstreamErrorCooldown() {
@@ -28,6 +32,86 @@ async function withoutDatabase<T>(step: string, query: () => PromiseLike<T>, fal
   }
 }
 
+interface TrackDetails {
+  title: string;
+  artist: string;
+  album?: string;
+  durationSec: number;
+}
+
+/**
+ * Asks Spotify, with the caller's own login, which song this ID is. It calls the proxy's code, not its
+ * web address: the address comes from the request, so a caller could send the question somewhere else.
+ */
+async function fetchTrackFromSpotify(
+  request: NextRequest,
+  trackId: string
+): Promise<{ track: TrackDetails | null; status: number }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const res = await Promise.race([
+      getFromSpotifyProxy(new Request(new URL(`/api/spotify/proxy/tracks/${trackId}`, request.url)), {
+        params: Promise.resolve({ path: ['tracks', trackId] }),
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('no answer in time')), SPOTIFY_TIMEOUT_MS);
+      }),
+    ]);
+    if (!res.ok) return { track: null, status: res.status };
+    const data = await res.json();
+    const title = data?.name;
+    const artist = data?.artists?.[0]?.name;
+    if (!title || !artist) return { track: null, status: 400 };
+    return {
+      track: { title, artist, album: data.album?.name, durationSec: Math.round((data.duration_ms || 0) / 1000) },
+      status: res.status,
+    };
+  } catch (error) {
+    console.warn(`[Lyrics Lookup] Spotify did not confirm track "${trackId}": ${error instanceof Error ? error.message : error}`);
+    return { track: null, status: 503 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The song as the caller names it. Good enough to look lyrics up, never to save them. */
+function readTrackFromQuery(searchParams: URLSearchParams): TrackDetails | null {
+  const read = (...names: string[]) =>
+    names.map((name) => searchParams.get(name)).find(Boolean)?.slice(0, MAX_NAME_LENGTH);
+  const title = read('title', 'track_name');
+  const artist = read('artist', 'artist_name');
+  if (!title || !artist) return null;
+  return {
+    title,
+    artist,
+    album: read('album', 'album_name'),
+    durationSec: parseInt(searchParams.get('duration') ?? '', 10) || 0,
+  };
+}
+
+/** Saves a lookup's answer for every listener and returns the song's saved offset. Lyrics added by hand always stay. */
+async function saveLookup(
+  trackId: string,
+  answer: { source: 'lrclib' | 'not_found'; synced: string | null; plain: string | null; instrumental: boolean }
+): Promise<number> {
+  const values = { ...answer, fetchedAt: new Date() };
+  const [savedRow] = await withoutDatabase(
+    'save',
+    () =>
+      db
+        .insert(lyricsCache)
+        .values({ spotifyId: trackId, ...values })
+        .onConflictDoUpdate({
+          target: lyricsCache.spotifyId,
+          set: values,
+          where: sql`${lyricsCache.source} != 'manual'`,
+        })
+        .returning({ offsetMs: lyricsCache.offsetMs }),
+    []
+  );
+  return savedRow?.offsetMs ?? 0;
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const trackId = searchParams.get('trackId');
@@ -35,6 +119,9 @@ export async function GET(request: NextRequest) {
 
   if (!trackId) {
     return NextResponse.json({ error: 'Missing trackId' }, { status: 400 });
+  }
+  if (!TRACK_ID.test(trackId)) {
+    return NextResponse.json({ error: 'Invalid trackId' }, { status: 400 });
   }
 
   try {
@@ -110,6 +197,11 @@ export async function GET(request: NextRequest) {
 
     console.log(`[Lyrics Cache] MISS for track "${trackId}"`);
 
+    // Only a logged-in listener can start a new lookup.
+    if (!request.cookies.has('spotify_access_token') && !request.cookies.has('spotify_refresh_token')) {
+      return NextResponse.json({ error: 'Log in to Spotify to look up lyrics' }, { status: 401 });
+    }
+
     // Check server-side in-memory cooldown for upstream errors (e.g. LRCLIB 5xx, 429, timeouts)
     const cooldownEntry = upstreamErrorCooldown.get(trackId);
     if (!isRefresh && cooldownEntry) {
@@ -129,77 +221,34 @@ export async function GET(request: NextRequest) {
       upstreamErrorCooldown.delete(trackId);
     }
 
-    // 2. Fetch Track details (from query params if provided, or from Spotify API via proxy)
-    let trackName = searchParams.get('title') || searchParams.get('track_name');
-    let artistName = searchParams.get('artist') || searchParams.get('artist_name');
-    let albumName = searchParams.get('album') || searchParams.get('album_name') || undefined;
-    const durParam = searchParams.get('duration');
-    let durationSec = durParam ? parseInt(durParam, 10) : 0;
-
-    if (!trackName || !artistName) {
-      const proxyUrl = new URL(`/api/spotify/proxy/tracks/${trackId}`, request.url);
-      const cookieStore = await cookies();
-      const cookieHeader = cookieStore.getAll().map(c => `${c.name}=${c.value}`).join('; ');
-
-      const spotifyRes = await fetch(proxyUrl, {
-        headers: { 'Cookie': cookieHeader }
-      });
-
-      if (!spotifyRes.ok) {
-        return NextResponse.json({ error: 'Failed to fetch track from Spotify' }, { status: spotifyRes.status });
-      }
-
-      const track = await spotifyRes.json();
-      artistName = track.artists?.[0]?.name;
-      trackName = track.name;
-      albumName = track.album?.name;
-      durationSec = Math.round((track.duration_ms || 0) / 1000);
+    // 2. Every listener reads the saved lyrics, so they are saved only for the song that Spotify itself
+    // names. When Spotify does not answer, the caller's words still find lyrics for the caller.
+    const spotify = await fetchTrackFromSpotify(request, trackId);
+    const track = spotify.track ?? readTrackFromQuery(searchParams);
+    if (!track) {
+      return NextResponse.json({ error: 'Failed to fetch track from Spotify' }, { status: spotify.status });
     }
-
-    if (!artistName || !trackName) {
-      return NextResponse.json({ error: 'Invalid track data' }, { status: 400 });
-    }
+    const canSave = spotify.track !== null;
+    const { title: trackName, artist: artistName } = track;
 
     // 3. Execute 4-step lookup chain (a, b, c, d)
     const { result, matchedStep, hasUpstreamError, upstreamError, lrclibRecordId } = await lookupLyrics({
       trackId,
-      title: trackName,
-      artist: artistName,
-      album: albumName,
-      durationSec,
+      ...track,
     });
 
     // 4. Cache results in Neon
     if (result) {
       upstreamErrorCooldown.delete(trackId);
       console.log(`[Lyrics Lookup] Track "${trackName}" (${trackId}) by "${artistName}": matched step ${matchedStep} (LRCLIB record id: ${lrclibRecordId ?? 'none'})`);
-      const [savedRow] = await withoutDatabase(
-        'save',
-        () =>
-          db
-            .insert(lyricsCache)
-            .values({
-              spotifyId: trackId,
-              source: 'lrclib',
-              synced: result.syncedLyrics,
-              plain: result.plainLyrics,
-              instrumental: result.instrumental,
-              fetchedAt: new Date(),
-            })
-            .onConflictDoUpdate({
-              target: lyricsCache.spotifyId,
-              set: {
-                source: 'lrclib',
-                synced: result.syncedLyrics,
-                plain: result.plainLyrics,
-                instrumental: result.instrumental,
-                fetchedAt: new Date(),
-              },
-              where: sql`${lyricsCache.source} != 'manual'`,
-            })
-            .returning({ offsetMs: lyricsCache.offsetMs }),
-        []
-      );
+      const offsetMs = canSave
+        ? await saveLookup(trackId, {
+            source: 'lrclib',
+            synced: result.syncedLyrics,
+            plain: result.plainLyrics,
+            instrumental: result.instrumental,
+          })
+        : 0;
 
       return NextResponse.json({
         status: result.instrumental ? 'instrumental' : 'found',
@@ -209,7 +258,7 @@ export async function GET(request: NextRequest) {
         source: 'lrclib',
         notFound: false,
         step: matchedStep,
-        offsetMs: savedRow?.offsetMs ?? 0,
+        offsetMs,
       });
     }
 
@@ -236,34 +285,10 @@ export async function GET(request: NextRequest) {
     upstreamErrorCooldown.delete(trackId);
 
     // Clean "no results" response: safe to negative cache for 7 days
-    console.log(`[Lyrics Lookup] Track "${trackName}" (${trackId}) by "${artistName}": matched step none (clean not found, LRCLIB record id: none) -> caching as not_found`);
-    const [savedRow] = await withoutDatabase(
-      'save',
-      () =>
-        db
-          .insert(lyricsCache)
-          .values({
-            spotifyId: trackId,
-            source: 'not_found',
-            synced: null,
-            plain: null,
-            instrumental: false,
-            fetchedAt: new Date(),
-          })
-          .onConflictDoUpdate({
-            target: lyricsCache.spotifyId,
-            set: {
-              source: 'not_found',
-              synced: null,
-              plain: null,
-              instrumental: false,
-              fetchedAt: new Date(),
-            },
-            where: sql`${lyricsCache.source} != 'manual'`,
-          })
-          .returning({ offsetMs: lyricsCache.offsetMs }),
-      []
-    );
+    console.log(`[Lyrics Lookup] Track "${trackName}" (${trackId}) by "${artistName}": matched step none (clean not found, LRCLIB record id: none)${canSave ? ' -> caching as not_found' : ''}`);
+    const offsetMs = canSave
+      ? await saveLookup(trackId, { source: 'not_found', synced: null, plain: null, instrumental: false })
+      : 0;
 
     return NextResponse.json({
       status: 'not_found',
@@ -273,7 +298,7 @@ export async function GET(request: NextRequest) {
       source: 'not_found',
       notFound: true,
       step: 'none',
-      offsetMs: savedRow?.offsetMs ?? 0,
+      offsetMs,
     });
   } catch (error) {
     console.error('Error fetching lyrics:', error);
