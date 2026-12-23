@@ -4,7 +4,7 @@ import { useLikedTracks } from '@/hooks/useLikedTracks';
 import { usePlaylistMutations } from '@/hooks/usePlaylistMutations';
 import { useRetainedValue } from '@/hooks/useRetainedValue';
 import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
-import { PlusIcon, CheckIcon, MusicNoteIcon } from './icons';
+import { PlusIcon, CheckIcon, MusicNoteIcon, WarningIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
 import { CushionCover } from './CushionShape';
 import { useToastStore } from '@/store/toastStore';
@@ -202,6 +202,9 @@ export function CreatePlaylistForm({
   const [name, setName] = useState(playlistToEdit?.name || '');
   const [description, setDescription] = useState(playlistToEdit?.description || '');
   const [isPublic, setIsPublic] = useState(playlistToEdit?.public ?? true);
+  const [isNameMissing, setIsNameMissing] = useState(false);
+  const ownNameInputRef = useRef<HTMLInputElement>(null);
+  const nameRef = nameInputRef ?? ownNameInputRef;
 
   const isPending = Boolean(create?.isPending || update?.isPending || addItems?.isPending);
 
@@ -211,7 +214,11 @@ export function CreatePlaylistForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setIsNameMissing(true);
+      nameRef.current?.focus();
+      return;
+    }
 
     if (playlistToEdit) {
       update.mutate(
@@ -253,7 +260,7 @@ export function CreatePlaylistForm({
   const editCoverImages = playlistToEdit?.images?.length ? playlistToEdit.images : null;
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       <div className="flex items-start gap-3.5">
         <div aria-hidden="true" className="relative w-[76px] h-[76px] shrink-0 mt-1 -rotate-3">
           <CushionCover sticker className="bg-[var(--color-light)] flex items-center justify-center">
@@ -277,16 +284,31 @@ export function CreatePlaylistForm({
             <input
               id="playlist-name"
               name="playlist-name"
-              ref={nameInputRef}
+              ref={nameRef}
               type="text"
               autoComplete="off"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setIsNameMissing(false);
+              }}
               maxLength={100}
+              aria-invalid={isNameMissing || undefined}
+              aria-describedby={isNameMissing ? 'playlist-name-error' : undefined}
               className="mw-paper-field w-full rounded-2xl px-3.5 py-2 min-h-[44px] font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] outline-none"
               disabled={isPending}
               required
             />
+            {isNameMissing && (
+              <p
+                id="playlist-name-error"
+                role="alert"
+                className="mt-1.5 flex items-center gap-1.5 font-pixel text-caption font-bold text-[var(--color-dark)]"
+              >
+                <WarningIcon size={14} className="shrink-0" />
+                Give the playlist a name.
+              </p>
+            )}
           </div>
           <label htmlFor="isPublic" className="flex items-center gap-2.5 cursor-pointer min-h-[44px] select-none">
             <input
@@ -339,7 +361,7 @@ export function CreatePlaylistForm({
         <button
           type="submit"
           className="mw-deck-play kitty-pill-bounce flex-1 min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-meta font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
-          disabled={isPending || !name.trim()}
+          disabled={isPending}
         >
           {isPending ? 'Saving…' : 'Save'}
         </button>

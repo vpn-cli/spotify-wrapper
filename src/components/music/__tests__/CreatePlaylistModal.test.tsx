@@ -63,4 +63,26 @@ describe("CreatePlaylistModal", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("keeps Save ready, and asks for a name when it is empty or only spaces", () => {
+    render(<CreatePlaylistModal isOpen={true} onClose={vi.fn()} />);
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    const name = screen.getByLabelText("Name");
+    expect(save.disabled).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    for (const value of ["", "   "]) {
+      fireEvent.change(name, { target: { value } });
+      fireEvent.click(save);
+      expect(screen.getByRole("alert").textContent).toBe("Give the playlist a name.");
+      expect(name.getAttribute("aria-invalid")).toBe("true");
+      expect(document.activeElement).toBe(name);
+      expect(mockCreateMutate).not.toHaveBeenCalled();
+    }
+
+    fireEvent.change(name, { target: { value: "Rainy days" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(save);
+    expect(mockCreateMutate.mock.calls[0][0]).toMatchObject({ name: "Rainy days" });
+  });
 });
