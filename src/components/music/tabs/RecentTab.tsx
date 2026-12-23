@@ -31,10 +31,10 @@ export const RecentTab = React.memo(function RecentTab({
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      {/* Phones: a page title, as on Liked Songs. Desktop keeps its label (rule 3). */}
-      <SectionHeader title="Recently Played" className="lg:hidden" />
+      {/* The title on tape, as on Home. Phones and desktop keep their own texts. */}
+      <SectionHeader title="Recently Played" tape sticker="recentlyPlayed" stickerSize={48} titleClassName="text-[length:var(--text-mobile-lg)]" className="lg:hidden" />
       <div className="hidden lg:flex justify-between items-center mb-2 shrink-0">
-        <span className="font-pixel text-caption font-bold uppercase tracking-wider text-[var(--color-dark)]">RECENTLY PLAYED</span>
+        <span className="mw-tape font-pixel text-body font-bold uppercase tracking-wider text-[var(--color-dark)]">RECENTLY PLAYED</span>
       </div>
       {(() => {
         if (isRecentError && (recentError as any)?.status === 429) {

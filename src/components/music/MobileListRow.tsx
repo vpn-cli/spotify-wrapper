@@ -124,7 +124,7 @@ export const MobileListRow = React.memo(function MobileListRow({
         kind={morphKind}
         entityId={morphEntityId}
         morphId={morphId}
-        className={`${shapeClass} shrink-0 overflow-hidden`}
+        className={`mw-row-cover ${shapeClass} shrink-0 overflow-hidden`}
       >
         {artworkNode}
       </MorphArtwork>
@@ -136,7 +136,7 @@ export const MobileListRow = React.memo(function MobileListRow({
     <>
       {artwork && trackUri ? (
         // Song rows keep this wrapper whether or not the song plays, so the cover never remounts.
-        <span className="relative inline-flex shrink-0">
+        <span className={`mw-row-cover relative inline-flex shrink-0 ${shapeClass}`}>
           {artwork}
           {playState !== "none" && (
             <span

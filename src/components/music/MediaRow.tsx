@@ -106,10 +106,12 @@ export const MediaRow = React.memo(function MediaRow({
         : duration
       : undefined;
 
+  // .mw-row-cover: the box that a list with sticker covers draws as a sticker (globals.css).
+  const coverClass = morphId ? '' : 'mw-row-cover';
   const artworkNode = imageSlot ? (
     <div
       style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-      className={`${shapeClass} overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30 flex items-center justify-center max-sm:!w-10 max-sm:!h-10`}
+      className={`${coverClass} ${shapeClass} overflow-hidden shadow-2xs shrink-0 border border-[var(--color-muted)]/30 flex items-center justify-center max-sm:!w-10 max-sm:!h-10`}
       aria-hidden="true"
     >
       {imageSlot}
@@ -117,7 +119,7 @@ export const MediaRow = React.memo(function MediaRow({
   ) : showFallback ? (
     <div
       style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-      className={`${shapeClass} bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/30 text-[var(--color-dark)] font-bold flex items-center justify-center shadow-2xs shrink-0 text-body max-sm:!w-10 max-sm:!h-10`}
+      className={`${coverClass} ${shapeClass} bg-[var(--color-muted)]/20 border border-[var(--color-muted)]/30 text-[var(--color-dark)] font-bold flex items-center justify-center shadow-2xs shrink-0 text-body max-sm:!w-10 max-sm:!h-10`}
       aria-hidden="true"
     >
       {fallbackIcon ?? (isCircle ? <PersonIcon size={Math.round(imageSize * 0.45)} /> : <MusicNoteIcon size={Math.round(imageSize * 0.45)} />)}
@@ -132,7 +134,7 @@ export const MediaRow = React.memo(function MediaRow({
       decoding="async"
       onError={() => setImgError(true)}
       style={{ width: `${imageSize}px`, height: `${imageSize}px` }}
-      className={`${shapeClass} shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30 max-sm:!w-10 max-sm:!h-10`}
+      className={`${coverClass} ${shapeClass} shadow-2xs object-cover shrink-0 border border-[var(--color-muted)]/30 max-sm:!w-10 max-sm:!h-10`}
     />
   );
 
@@ -140,7 +142,7 @@ export const MediaRow = React.memo(function MediaRow({
     <>
       {/* Optional Rank Number */}
       {rank !== undefined && (
-        <span className="hidden sm:inline-block font-pixel text-caption font-bold text-[var(--color-dark)] w-7 text-center shrink-0 text-[var(--color-text-muted)]">
+        <span className="mw-row-rank hidden sm:inline-block font-pixel text-caption font-bold text-[var(--color-dark)] w-7 text-center shrink-0 text-[var(--color-text-muted)]">
           {rank}
         </span>
       )}
@@ -151,7 +153,7 @@ export const MediaRow = React.memo(function MediaRow({
           kind={morphKind}
           entityId={morphEntityId}
           morphId={morphId}
-          className={`${shapeClass} shrink-0 overflow-hidden`}
+          className={`mw-row-cover ${shapeClass} shrink-0 overflow-hidden`}
         >
           {artworkNode}
         </MorphArtwork>
@@ -223,7 +225,7 @@ export const MediaRow = React.memo(function MediaRow({
 
       {/* Duration (flush right in consistent column) */}
       {formattedDuration && (
-        <span className="hidden sm:block relative z-10 font-pixel text-caption font-bold text-[var(--color-text-muted)] shrink-0 w-14 text-right tabular-nums pointer-events-none">
+        <span className="mw-row-time hidden sm:block relative z-10 font-pixel text-caption font-bold text-[var(--color-text-muted)] shrink-0 w-14 text-right tabular-nums pointer-events-none">
           {formattedDuration}
         </span>
       )}

@@ -171,7 +171,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
               }
             }}
             aria-label={isPaused ? "Play" : "Pause"}
-            className="mw-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-sm"
+            className="mw-btn mw-deck-play w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center"
           >
             {isPaused || !currentTrack ? (
               <PlayIcon size={18} className="ml-0.5" />

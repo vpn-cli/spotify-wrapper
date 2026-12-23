@@ -4,8 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { logoutSpotify } from "@/lib/spotifyAuth";
 import { usePlaylists } from "@/hooks/useSpotify";
-import { PlaylistCover } from "../PlaylistCover";
-import { formatCount } from "@/lib/plural";
+import { PlaylistShelf } from "./PlaylistShelf";
 import { MusicNavTab } from "./PlayerSidebar";
 import { ResponsiveSheet, preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
@@ -157,94 +156,24 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
           })}
         </div>
 
-        {/* Your Playlists Quick Picker */}
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="font-pixel text-caption font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
-              Your Playlists
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                suppressReturnFocusRef.current = true;
-                setIsMoreOpen(false);
-                onCreatePlaylist();
-              }}
-              className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] bg-white/90"
-            >
-              <div className="w-9 h-9 rounded-[var(--radius-thumb)] bg-[var(--color-light)] border border-[var(--color-muted)] flex items-center justify-center shrink-0 text-[var(--color-dark)]">
-                <span aria-hidden="true" className="text-lg font-bold leading-none">+</span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="font-pixel text-meta font-semibold text-[var(--color-dark)] leading-tight">
-                  New Playlist
-                </div>
-                <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
-                  Create a new mix
-                </div>
-              </div>
-            </button>
-
-            {playlists.slice(0, 10).map((p: any, idx: number) => {
-              const songCount =
-                p.items?.total ??
-                p.tracks?.total ??
-                p.total_tracks ??
-                (Array.isArray(p.items)
-                  ? p.items.length
-                  : Array.isArray(p.tracks?.items)
-                  ? p.tracks.items.length
-                  : Array.isArray(p.tracks)
-                  ? p.tracks.length
-                  : 0);
-
-              return (
-                <button
-                  key={`${p.id || "playlist"}-${idx}`}
-                  type="button"
-                  data-testid="more-playlist-tile"
-                  onClick={() => {
-                    onOpenPlaylist(p.id);
-                    setIsMoreOpen(false);
-                  }}
-                  className="mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] bg-white/90"
-                >
-                  <div className="w-[52px] h-[52px] rounded-[var(--radius-thumb)] overflow-hidden shrink-0 border border-[var(--color-muted)]/30">
-                    <PlaylistCover images={p.images} playlistId={p.id} size={52} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-pixel text-meta font-semibold text-[var(--color-dark)] leading-tight truncate">
-                      {p.name}
-                    </div>
-                    <div className="font-pixel text-[11px] text-[var(--color-text-muted)] leading-tight mt-0.5">
-                      {formatCount(songCount, "song")}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-            {playlists.length === 0 && (
-              <div className="py-4 text-center font-pixel text-caption text-[var(--color-text-muted)]">
-                No playlists loaded yet
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Logout */}
-        <button
-          type="button"
-          onClick={() => {
+        {/* Your playlists as a sticker shelf, then Logout (round 3). */}
+        <PlaylistShelf
+          place="sheet"
+          playlists={playlists}
+          onCreate={() => {
+            suppressReturnFocusRef.current = true;
+            setIsMoreOpen(false);
+            onCreatePlaylist();
+          }}
+          onOpen={(id) => {
+            onOpenPlaylist(id);
+            setIsMoreOpen(false);
+          }}
+          onLogout={() => {
             setIsMoreOpen(false);
             onLogout();
           }}
-          className="mw-btn w-full min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl border-2 border-[var(--color-vibrant)] text-[var(--color-vibrant)] font-pixel text-body font-bold hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)]"
-        >
-          Logout
-        </button>
+        />
       </ResponsiveSheet>
 
       {/* Bottom Tab Bar */}

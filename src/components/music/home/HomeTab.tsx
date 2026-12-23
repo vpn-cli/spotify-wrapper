@@ -219,7 +219,7 @@ export const HomeTab = React.memo(function HomeTab({
             <p className="font-pixel text-body text-[var(--color-dark)] font-bold text-[var(--color-text-muted)]">Nothing here yet! Start playing some tunes ~</p>
           </div>
         ) : isMobile ? (
-          <div className="flex flex-col">
+          <div className="mw-song-rows flex flex-col">
             {homeRecentOrLiked.map((track: any, idx: number) => {
               const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
               const dur = formatTime(track.duration_ms);
@@ -255,82 +255,51 @@ export const HomeTab = React.memo(function HomeTab({
             })}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {homeRecentOrLiked.map((track: any, idx: number) => (
-              <StaggerItem
-                key={`${track.id || track.uri || 'track'}-${idx}`}
-                index={idx}
-                enabled={staggerRecent}
-                className="h-full"
-              >
-              <button
-                onClick={() => playTrack(track.uri)}
-                className="w-full mw-card group flex items-center gap-3.5 overflow-hidden rounded-2xl bg-[var(--color-bg)]/95 text-left p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] h-full"
-              >
-                <div className="relative w-14 h-14 shrink-0 rounded-xl overflow-hidden shadow-xs bg-[var(--color-light)]">
-                  {track.album?.images?.[0]?.url ? (
-                    <img
-                      src={(track.album.images[1] || track.album.images[0]).url}
-                      loading="lazy"
-                      alt={track.name}
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
-                  ) : isMobile ? (
-          <div className="flex flex-col">
+          /* Desktop (round 4): the songs sit in one paper panel with thin lines, as in the Queue. Each row has a
+             small tilted sticker cover, the title and artist, when it played and its length. The whole row plays. */
+          <div className="mw-panel-rows rounded-[var(--radius-card)] border border-[var(--color-muted)] bg-[var(--color-surface)] overflow-hidden">
             {homeRecentOrLiked.map((track: any, idx: number) => {
               const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
-              const dur = formatTime(track.duration_ms);
-              const ago = formatAgo(track._playedAt);
-              const subtitle = [artistNames, dur, ago].filter(Boolean).join(' · ');
               const coverUrl = pickImage(track.album?.images, 96);
+              const ago = formatAgo(track._playedAt);
+              const dur = formatTime(track.duration_ms);
               return (
                 <StaggerItem
                   key={`${track.id || track.uri || 'track'}-${idx}`}
                   index={idx}
                   enabled={staggerRecent}
                 >
-                  <MobileListRow
-                    title={track.name}
-                    trackUri={track.uri}
-                    subtitle={subtitle}
-                    imageUrl={coverUrl}
+                  <button
+                    type="button"
                     onClick={() => playTrack(track.uri)}
-                    onAddToQueue={onAddToQueue ? () => onAddToQueue(track) : undefined}
-                    onAddToPlaylist={onAddToPlaylist ? () => onAddToPlaylist(track.uri) : undefined}
-                    onLongPress={() => {
-                      void preloadResponsiveSheet();
-                      useMobileTrackActionsStore.getState().openTrackActions({
-                        track,
-                        onAddToQueue,
-                        onAddToPlaylist,
-                        onAddMemory,
-                      });
-                    }}
-                  />
+                    className="group w-full flex items-center gap-3.5 px-4 py-2.5 text-left hover:bg-[var(--row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-dark)]"
+                  >
+                    <span className="mw-mini-sticker relative w-12 h-12 shrink-0 rounded-xl overflow-hidden bg-[var(--color-light)] flex items-center justify-center">
+                      {coverUrl ? (
+                        <img src={coverUrl} loading="lazy" alt="" className="absolute inset-0 w-full h-full object-cover" />
+                      ) : (
+                        <MusicNoteIcon size={18} className="text-[var(--color-text-muted)]" />
+                      )}
+                      <span aria-hidden="true" className="absolute inset-0 bg-[var(--color-dark)]/45 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity motion-reduce:transition-none flex items-center justify-center">
+                        <PlayIcon size={16} className="text-[var(--color-surface)] ml-0.5" />
+                      </span>
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block truncate font-pixel text-body font-bold text-[var(--color-dark)] leading-snug">{track.name}</span>
+                      <span className="block truncate font-pixel text-meta font-medium text-[var(--color-text-muted)] mt-0.5">{artistNames}</span>
+                    </span>
+                    {ago && (
+                      <span className="hidden xl:inline-flex shrink-0 rounded-full bg-[var(--color-light)] px-2.5 py-0.5 font-pixel text-caption font-medium text-[var(--color-dark)]">
+                        {ago}
+                      </span>
+                    )}
+                    {dur && (
+                      <span className="shrink-0 w-11 text-right font-pixel text-caption font-bold text-[var(--color-text-muted)] tabular-nums">{dur}</span>
+                    )}
+                  </button>
                 </StaggerItem>
               );
             })}
-          </div>
-        ) : (
-                    <div className="absolute inset-0 bg-[var(--color-muted)] flex items-center justify-center">
-                      <MusicNoteIcon size={20} className="text-[var(--color-text-muted)]" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                    <PlayIcon size={20} className="text-white drop-shadow-sm ml-0.5" />
-                  </div>
-                </div>
-                <div className="flex-1 min-w-0 pr-1">
-                  <div className="truncate font-pixel text-body font-bold text-[var(--color-dark)] leading-snug">
-                    {track.name}
-                  </div>
-                  <div className="truncate font-pixel text-meta text-[var(--color-dark)] font-medium opacity-80 mt-0.5">
-                    {track.artists?.map((a: any) => a.name).join(', ')}
-                  </div>
-                </div>
-              </button>
-              </StaggerItem>
-            ))}
           </div>
         )}
       </section>

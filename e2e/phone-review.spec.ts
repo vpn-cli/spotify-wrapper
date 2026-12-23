@@ -885,50 +885,87 @@ test.describe('Phase 8a Phone Review Checks', () => {
     }
   });
 
+  // v33 (round 3, 23 Dec 2026): the playlists are a sticker shelf. Before v33 each playlist was a tile
+  // in the style of the four top tiles; Vipin approved the shelf ("ok i like this") and the new PR-3 row.
   test('PR-3 More drawer playlists @phone-review', async ({ page }) => {
     await loadMobile(page);
 
     await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'More', exact: true }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await expect(drawer.getByRole('heading', { name: 'Your playlists' })).toBeVisible();
 
-    const vibesTile = drawer.getByRole('button', { name: /Vibes/i }).first();
-    await expect(vibesTile).toBeVisible();
+    const playlistCards = drawer.locator('[data-testid="more-playlist-tile"]');
+    await expect(playlistCards.first()).toBeVisible({ timeout: 5_000 });
+    const newCard = drawer.getByRole('button', { name: /New playlist/i });
+    await expect(newCard).toBeVisible();
 
-    const playlistTiles = drawer.locator('[data-testid="more-playlist-tile"]');
-    await expect(playlistTiles.first()).toBeVisible({ timeout: 5_000 });
-
-    const getTileStyle = (loc: typeof vibesTile) =>
-      loc.evaluate((el) => {
-        const s = window.getComputedStyle(el);
-        const norm = (c: string) => {
-          const ctx = document.createElement('canvas').getContext('2d')!;
-          ctx.fillStyle = c;
-          return ctx.fillStyle;
+    await expect(async () => {
+      const facts = await drawer.evaluate((dialog) => {
+        const cards = Array.from(dialog.querySelectorAll<HTMLElement>('[data-testid="more-playlist-tile"]'));
+        const shelf = cards[0]?.parentElement;
+        const items = shelf ? Array.from(shelf.children) as HTMLElement[] : [];
+        const card = (el: HTMLElement) => {
+          const s = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return {
+            label: el.getAttribute('aria-label') ?? (el.textContent ?? '').trim(),
+            sticker: el.classList.contains('mw-card') && el.classList.contains('mw-sticker-card'),
+            stickerCover: !!el.querySelector('[data-sticker-shadow]'),
+            background: s.backgroundColor,
+            borderWidth: s.borderTopWidth,
+            width: r.width,
+            height: r.height,
+            text: (el.textContent ?? '').trim(),
+          };
         };
+        const logout = Array.from(dialog.querySelectorAll('button')).find((b) => (b.textContent ?? '').trim() === 'Logout');
+        const title = Array.from(dialog.querySelectorAll('h3')).find((h) => (h.textContent ?? '').trim() === 'Your playlists');
+        const lr = logout?.getBoundingClientRect();
         return {
-          borderRadius: s.borderRadius,
-          borderWidth: s.borderTopWidth,
-          borderColor: norm(s.borderTopColor),
-          backgroundColor: norm(s.backgroundColor),
-          paddingTop: s.paddingTop,
-          paddingLeft: s.paddingLeft,
+          shelfOverflowX: shelf ? getComputedStyle(shelf).overflowX : '',
+          itemTops: items.map((el) => Math.round(el.getBoundingClientRect().top)),
+          items: items.map(card),
+          playlistCount: cards.length,
+          pageFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+          dialogFits: (dialog as HTMLElement).scrollWidth <= (dialog as HTMLElement).clientWidth,
+          logout: logout && lr
+            ? {
+                height: lr.height,
+                round: parseFloat(getComputedStyle(logout).borderTopLeftRadius) >= lr.height / 2 - 0.5,
+                color: getComputedStyle(logout).color,
+                belowShelf: !!shelf && lr.top >= shelf.getBoundingClientRect().bottom - 0.5,
+              }
+            : null,
+          titleColor: title ? getComputedStyle(title).color : '',
         };
       });
 
-    const playlistCount = await playlistTiles.count();
-    expect(playlistCount).toBeGreaterThan(0);
+      // One row that scrolls sideways; the page and the drawer don't.
+      expect(facts.shelfOverflowX, 'the shelf scrolls sideways').toBe('auto');
+      expect(new Set(facts.itemTops).size, 'all cards in one row').toBe(1);
+      expect(facts.pageFits, 'the page does not scroll sideways').toBe(true);
+      expect(facts.dialogFits, 'the drawer does not scroll sideways').toBe(true);
 
-    await expect(async () => {
-      const refStyle = await getTileStyle(vibesTile);
-      for (let i = 0; i < playlistCount; i++) {
-        const tileStyle = await getTileStyle(playlistTiles.nth(i));
-        expect(tileStyle).toEqual(refStyle);
+      // "New playlist" first, then every playlist.
+      expect(facts.items.length).toBe(facts.playlistCount + 1);
+      expect(facts.items[0].label).toMatch(/New playlist/i);
+      for (const [i, item] of facts.items.entries()) {
+        expect(item.sticker, `card ${i}: the Home sticker card`).toBe(true);
+        expect(item.stickerCover, `card ${i}: a sticker cover`).toBe(true);
+        expect(item.background, `card ${i}: no card box`).toBe('rgba(0, 0, 0, 0)');
+        expect(item.borderWidth, `card ${i}: no border`).toBe('0px');
+        expect(item.width, `card ${i}: at least 104px wide`).toBeGreaterThanOrEqual(103.5);
+        expect(item.height, `card ${i}: at least 44px to tap`).toBeGreaterThanOrEqual(44);
+        if (i > 0) expect(item.text, `card ${i}: name and song count`).toMatch(/\S.*\d+ songs?$/);
       }
-      const newPlaylistTile = drawer.getByRole('button', { name: /New Playlist/i }).first();
-      await expect(newPlaylistTile).toBeVisible();
-      const newStyle = await getTileStyle(newPlaylistTile);
-      expect(newStyle).toEqual(refStyle);
+
+      // Logout: a round pill under the row, in the ink color of the title.
+      expect(facts.logout, 'Logout').not.toBeNull();
+      expect(facts.logout!.height).toBeGreaterThanOrEqual(44);
+      expect(facts.logout!.round, 'Logout is a pill').toBe(true);
+      expect(facts.logout!.belowShelf, 'Logout is under the row').toBe(true);
+      expect(facts.logout!.color, 'Logout text is ink, not pink').toBe(facts.titleColor);
     }).toPass({ timeout: 3000 });
   });
 
@@ -2142,7 +2179,13 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     await nav.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog');
     await expect(more).toBeVisible();
-    expect(await more.locator('[data-cushion]').count(), 'More drawer tiles must not use the cushion').toBe(0);
+    // Only the four tiles: the playlist shelf under them has sticker covers with a cushion since round 3
+    // (Vipin, 23 Dec 2026: "yes, change both checks to match the approved shelf").
+    for (const name of [/Vibes Genres/i, /Library/i, /Frequencies/i, /Recent Plays/i]) {
+      const tile = more.getByRole('button', { name });
+      await expect(tile, `More drawer: one ${name} tile`).toHaveCount(1);
+      expect(await tile.locator('[data-cushion]').count(), `More drawer: the ${name} tile must not use the cushion`).toBe(0);
+    }
     await more.getByRole('button', { name: /Vibes Genres/i }).click();
     await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
     await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
@@ -3169,7 +3212,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
           stacked: !!t && !!n && n.top >= t.bottom - 0.5,
           titleText: (title?.textContent ?? '').trim(),
           noteSmaller: !!title && !!note && parseFloat(getComputedStyle(note).fontSize) < parseFloat(getComputedStyle(title).fontSize),
-          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => (tab.textContent ?? '').trim()),
+          // Round 3 (23 Dec 2026): the tab shows the count in a chip, and its name is what it shows ("Up Next 20").
+          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => (tab.textContent ?? '').replace(/\s+/g, ' ').trim()),
+          tabChips: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] [data-testid="count-pop"]')).map((chip) => (chip.textContent ?? '').trim()),
           heading: (dialog.querySelector('h1, h2')?.textContent ?? '').trim(),
         };
       });
@@ -3179,12 +3224,14 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     expect(upNextHeader.noteSmaller, 'the note is smaller than the title').toBe(true);
     expect(upNextHeader.titleText, 'no count in the section title').not.toMatch(/\d/);
     expect(upNextHeader.heading, 'the header is "Queue" with no count pill').toBe('Queue');
-    expect(upNextHeader.tabs).toEqual(['Up Next (20)', 'Recently Played (20)']);
+    expect(upNextHeader.tabs).toEqual(['Up Next 20', 'Recently Played 20']);
+    expect(upNextHeader.tabChips, 'each count shows in its tab chip').toEqual(['20', '20']);
 
     // Remove keeps today's behavior: the song leaves Up Next.
     await rows.first().getByRole('button', { name: 'Remove from queue', exact: true }).click();
     await expect(rows).toHaveCount(19);
-    await expect(queue.getByRole('button', { name: /^Up Next/ })).toHaveText('Up Next (19)');
+    await expect(queue.getByRole('button', { name: 'Up Next 19', exact: true })).toBeVisible();
+    await expect(queue.getByTestId('queue-tabs').getByTestId('count-pop').first()).toHaveText('19');
 
     // Recently Played: Add to queue and Add to playlist, with the time in line 2.
     await queue.getByRole('button', { name: /^Recently Played/ }).click();
@@ -4932,6 +4979,166 @@ test.describe('Round 3 Checks', () => {
       expect(space!.above, `${width}: room above the sticker for the lift of 3px`).toBeGreaterThanOrEqual(4);
       expect(space!.left, `${width}: room at the left of the first card for its shadow`).toBeGreaterThanOrEqual(12);
       expect(space!.right, `${width}: room at the right of the last card for its shadow, with the row at its end`).toBeGreaterThanOrEqual(12);
+    }
+  });
+});
+
+/**
+ * PR-43 (Vipin, 23 Dec 2026): the round 4 look was only on the player, the Queue and the Playlists tab:
+ * "the revamped UI is not implemented in your top vibes, in the liked songs, ... listening profile, and in
+ * the ... daily birthday mix, because ... the buttons and the songs arrangement and the list is not updated
+ * to the newest UI, and this is the same case in multiple screens of phone itself".
+ * The checks read the drawn style (white edge, tilt, lip), not class names.
+ */
+test.describe('Round 4b Checks', () => {
+  /** A cover is a sticker: a white edge of 2px or more, and a small tilt. */
+  const rowsWithoutSticker = (col: Locator, rowSelector: string) =>
+    col.evaluate((root, selector) => {
+      const rows = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((r) => r.getBoundingClientRect().height > 0);
+      const isSticker = (el: Element) => {
+        const s = getComputedStyle(el);
+        return (
+          el.getBoundingClientRect().width >= 36 &&
+          s.borderTopColor === 'rgb(255, 255, 255)' &&
+          parseFloat(s.borderTopWidth) >= 2 &&
+          s.rotate !== 'none'
+        );
+      };
+      return {
+        rows: rows.length,
+        plain: rows.filter((r) => !Array.from(r.querySelectorAll('*')).some(isSticker)).map((r) => (r.textContent ?? '').slice(0, 40)),
+      };
+    }, rowSelector);
+
+  /** A primary button is a cushion sticker: a white edge and a darker lip under it. */
+  const isCushionSticker = (button: Locator) =>
+    button.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return s.borderTopColor === 'rgb(255, 255, 255)' && parseFloat(s.borderTopWidth) >= 2 && s.boxShadow !== 'none';
+    });
+
+  test('PR-43 phone screens share the round 4 look @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'The phone screens');
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const col = page.locator('.mw-content-column');
+    const fromMore = async (tile: RegExp) => {
+      await nav.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: tile }).first().click();
+      await expect(page.getByRole('dialog')).toBeHidden({ timeout: 10_000 });
+    };
+    const expectStickerRows = async (screen: string) => {
+      const row = col.locator('[data-testid="mobile-list-row"]').first();
+      await expect(row, `${screen}: a row shows`).toBeVisible({ timeout: 10_000 });
+      const look = await rowsWithoutSticker(col, '[data-testid="mobile-list-row"]');
+      expect(look.rows, `${screen}: rows found`).toBeGreaterThan(0);
+      expect(look.plain, `${screen}: rows with a plain cover`).toEqual([]);
+      // Phones: the rows lie on the page, without a box (PR-1).
+      const box = await row.evaluate((el) => {
+        for (let node = el.parentElement; node && !node.classList.contains('mw-content-column'); node = node.parentElement) {
+          const s = getComputedStyle(node);
+          if (parseFloat(s.borderTopWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor)) return node.className;
+        }
+        return null;
+      });
+      expect(box, `${screen}: a box around the rows`).toBeNull();
+    };
+
+    await expectStickerRows('Home');
+    expect(
+      await isCushionSticker(page.locator('[data-testid="mobile-mini-player"]').getByRole('button', { name: /^(Play|Pause)/i })),
+      'the mini player Play/Pause is a cushion sticker'
+    ).toBe(true);
+
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(col.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Mix');
+    expect(await isCushionSticker(col.getByRole('button', { name: /Play mix/i })), 'Mix: Play mix is a cushion sticker').toBe(true);
+
+    await fromMore(/Frequencies/i);
+    await expect(col.getByText('Listening Profile')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Frequencies');
+    expect(await isCushionSticker(col.getByRole('button', { name: 'Play All' })), 'Frequencies: Play All is a cushion sticker').toBe(true);
+
+    await fromMore(/Library/i);
+    await expect(col.getByText('Liked Songs').first()).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Liked Songs');
+
+    await fromMore(/Recent Plays/i);
+    await expect(col.getByRole('heading', { name: 'Recently Played' })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Recent Plays');
+
+    await fromMore(/Vibes Genres/i);
+    const vibe = col.getByRole('button', { name: /Open vibe/i }).first();
+    await expect(vibe).toBeVisible({ timeout: 10_000 });
+    expect(await vibe.locator('[data-cushion]').count(), 'Vibes: the cover is a cushion, as on Home').toBeGreaterThan(0);
+    await vibe.click();
+    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Vibe page');
+
+    const search = page.getByPlaceholder(/Search/i).first();
+    await search.fill('Radiohead');
+    await search.press('Enter');
+    const artist = col.getByRole('button', { name: /Open artist Radiohead/i }).first();
+    await expect(artist).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Search');
+    await artist.click();
+    await expect(col.locator('[data-testid="detail-header"]')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Artist page');
+
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await col.locator('[data-playlist-row-id] button').first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Playlist page');
+  });
+
+  test('PR-43 desktop screens share the round 4 look, and titles fit from 1024 wide @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The desktop screens');
+    const col = page.locator('.mw-content-column');
+    const nav = page.getByRole('navigation', { name: 'Main Navigation' });
+    await setupPhoneReviewRoutes(page);
+
+    for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await waitForHydration(page);
+      await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+
+      for (const [tab, ready] of [['Library', 'Liked Songs'], ['Mix', 'Top tracks'], ['Vibes', 'Your top vibes'], ['Frequencies', 'Top Tracks']] as const) {
+        const at = `${width}, ${tab}`;
+        await nav.getByRole('button', { name: tab, exact: true }).click();
+        await expect(col.getByRole('heading', { name: ready })).toBeVisible({ timeout: 10_000 });
+        if (tab !== 'Vibes') await expect(col.locator('.mw-row').first()).toBeVisible({ timeout: 10_000 });
+        // The mouse stays on the sidebar, so no row shows its hover state.
+        const active = nav.locator('[aria-current="page"]');
+        await expect(active, `${at}: one open page in the sidebar`).toHaveCount(1);
+        expect(await active.evaluate((el) => getComputedStyle(el).boxShadow), `${at}: the open page is a sticker (white inner edge)`).toMatch(/rgb\(255, 255, 255\)[^,]*inset/);
+
+        // A title is never cut to a few letters, and no button lies over it.
+        const headers = await col.evaluate((root) =>
+          Array.from(root.querySelectorAll<HTMLElement>('header')).filter((h) => h.querySelector('h1, h2, h3')).map((h) => {
+            const title = h.querySelector<HTMLElement>('h1, h2, h3')!;
+            const t = title.getBoundingClientRect();
+            const covered = Array.from(h.querySelectorAll('button')).some((b) => {
+              const r = b.getBoundingClientRect();
+              return r.left < t.right - 1 && r.right > t.left + 1 && r.top < t.bottom - 1 && r.bottom > t.top + 1;
+            });
+            return { title: title.textContent, cut: title.scrollWidth > title.clientWidth + 1, covered };
+          })
+        );
+        expect(headers.length, `${at}: section headers`).toBeGreaterThan(0);
+        expect(headers.filter((h) => h.cut || h.covered), `${at}: titles that are cut or covered`).toEqual([]);
+
+        if (tab === 'Vibes') continue;
+        const look = await rowsWithoutSticker(col, '.mw-row');
+        expect(look.plain, `${at}: rows with a plain cover`).toEqual([]);
+        const narrow = await col.evaluate((root) =>
+          Array.from(root.querySelectorAll<HTMLElement>('.mw-row .mw-row-main div[title]'))
+            .filter((t) => t.scrollWidth > t.clientWidth + 1 && t.clientWidth < 90)
+            .map((t) => `${t.title}: ${t.clientWidth}px`)
+        );
+        expect(narrow, `${at}: song titles with less than 90px`).toEqual([]);
+      }
     }
   });
 });

@@ -38,7 +38,7 @@ export interface MobileDetailHeaderProps {
 const FLOATING_BUTTON_CLASS =
   'absolute top-0 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full text-[var(--color-dark)] cursor-pointer flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]';
 const FLOATING_SURFACE_CLASS =
-  'w-10 h-10 rounded-full bg-[var(--color-surface)] border border-[var(--color-muted)] shadow-xs flex items-center justify-center';
+  'mw-paper-btn w-10 h-10 rounded-full flex items-center justify-center';
 
 export function MobileDetailHeader({
   backLabel,
@@ -202,7 +202,7 @@ export function MobileDetailHeader({
                 onClick={onToggleSave}
                 aria-label={isSaved ? 'Remove from library' : 'Save to library'}
                 aria-pressed={!!isSaved}
-                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center shadow-xs scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 ${
+                className={`w-11 h-11 min-w-[44px] min-h-[44px] mw-paper-btn rounded-full flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 ${
                   isSaved ? 'text-[var(--color-vibrant)]' : 'text-[var(--color-dark)]'
                 }`}
               >
@@ -238,7 +238,7 @@ export function MobileDetailHeader({
                 onClick={onShuffle}
                 disabled={shuffleDisabled}
                 aria-label="Shuffle"
-                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50"
+                className="w-14 h-14 min-w-[56px] min-h-[56px] mw-paper-btn rounded-full text-[var(--color-dark)] flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 <ShuffleIcon size={22} />
               </button>
@@ -249,7 +249,7 @@ export function MobileDetailHeader({
                 onClick={onPlay}
                 disabled={playDisabled}
                 aria-label={playAriaLabel}
-                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-md scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50"
+                className="w-14 h-14 min-w-[56px] min-h-[56px] mw-deck-play rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 <PlayIcon size={22} className="ml-0.5" />
               </button>

@@ -4,10 +4,8 @@
 import React from "react";
 import { logoutSpotify } from "@/lib/spotifyAuth";
 import { usePlaylists } from "@/hooks/useSpotify";
-import { MediaRow } from "../MediaRow";
-import { PlaylistCover } from "../PlaylistCover";
+import { PlaylistShelf } from "./PlaylistShelf";
 import { StickerIcon } from "../StickerIcon";
-import { formatCount } from "@/lib/plural";
 import { SIDEBAR_CARD_TITLE, SIDEBAR_CARD_SUBTITLE } from "../textConfig";
 import {
   HomeIcon,
@@ -17,7 +15,6 @@ import {
   LibraryIcon,
   MemoriesIcon,
   FrequenciesIcon,
-  PlusIcon,
 } from "../icons";
 
 export type MusicNavTab = 'home' | 'playlists' | 'mix' | 'vibes' | 'library' | 'memories' | 'frequencies';
@@ -69,7 +66,9 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
       className="w-[var(--sidebar-width)] border-r-2 border-[var(--color-muted)] flex-col shrink-0 bg-white/90 hidden lg:flex"
       style={{ backgroundColor: 'color-mix(in srgb, var(--color-bg) 8%, white)' }}
     >
-      <div className="border-2 border-[var(--color-muted)] bg-[var(--color-light)] flex items-center gap-3 justify-start pl-3 pr-2 py-2.5 m-4 rounded-2xl shrink-0">
+      <div className="mw-side-card relative flex items-center gap-3 justify-start pl-3 pr-2 py-2.5 m-4 rounded-2xl shrink-0">
+        {/* The card is a sticker taped to the sidebar (round 4b). Decoration only. */}
+        <span aria-hidden="true" className="mw-deck-tape absolute -top-1.5 right-6 rounded-[2px]" />
         <StickerIcon name="kawaiiCard" size={60} className="w-[60px] h-[60px] object-contain shrink-0" />
         <div>
           <div className="font-pixel text-body font-bold text-[var(--color-dark)] whitespace-nowrap">{SIDEBAR_CARD_TITLE}</div>
@@ -91,11 +90,8 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
             <button
               key={item.id}
               onClick={() => onNavigate(item.id)}
-              className={`flex items-center gap-3 w-full px-4 py-2 text-left font-pixel rounded-xl mw-nav-item ${
-                isActive
-                  ? 'bg-[var(--color-light)] text-[var(--color-dark)] font-bold border border-[var(--color-muted)] shadow-xs'
-                  : 'text-[var(--color-dark)] font-medium border border-transparent'
-              }`}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex items-center gap-3 w-full px-4 py-2 text-left font-pixel text-[var(--color-dark)] rounded-2xl mw-nav-item border border-transparent ${isActive ? 'font-bold' : 'font-medium'}`}
             >
               {iconStyle === 'stickers' ? (
                 <img
@@ -120,53 +116,15 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
         })}
       </nav>
 
-      <div className="flex flex-col flex-1 overflow-hidden mt-2">
-        <div className="px-4 py-2 flex justify-between items-center text-[var(--color-dark)] shrink-0 border-t border-[var(--color-light)]">
-          <span className="font-pixel text-body font-bold uppercase tracking-wider text-[var(--color-dark)]">Your Playlists</span>
-          <button
-            onClick={onCreatePlaylist}
-            className="mw-btn font-bold text-[var(--color-dark)] w-6 h-6 min-w-[24px] min-h-[24px] rounded flex items-center justify-center hover:text-[var(--color-vibrant)]"
-            aria-label="Create new playlist"
-            title="Create new playlist"
-          >
-            <PlusIcon size={16} />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto px-2 pb-4 custom-scrollbar flex flex-col gap-0.5">
-          {playlists.slice(0, 15).map((p: any, idx: number) => {
-            const songCount =
-              p.items?.total ??
-              p.tracks?.total ??
-              p.total_tracks ??
-              (Array.isArray(p.items)
-                ? p.items.length
-                : Array.isArray(p.tracks?.items)
-                ? p.tracks.items.length
-                : Array.isArray(p.tracks)
-                ? p.tracks.length
-                : 0);
-
-            return (
-              <MediaRow
-                key={`${p.id || 'playlist'}-${idx}`}
-                title={p.name}
-                subtitle={formatCount(songCount, 'song')}
-                imageSlot={<PlaylistCover images={p.images} size={44} />}
-                imageSize={44}
-                imageShape="rounded"
-                onClick={() => onOpenPlaylist(p.id)}
-              />
-            );
-          })}
-        </div>
-      </div>
-      <div className="p-4 mt-auto border-t border-[var(--color-light)]">
-        <button
-          onClick={onLogout}
-          className="mw-btn w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-[var(--color-vibrant)] text-[var(--color-vibrant)] font-pixel text-body font-bold hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)]"
-        >
-          Logout
-        </button>
+      {/* Your playlists as a sticker grid, then Logout (round 3). */}
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden mt-2 border-t border-[var(--color-light)] pt-2">
+        <PlaylistShelf
+          place="sidebar"
+          playlists={playlists}
+          onCreate={onCreatePlaylist}
+          onOpen={onOpenPlaylist}
+          onLogout={onLogout}
+        />
       </div>
     </div>
   );

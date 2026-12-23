@@ -53,7 +53,7 @@ export const SegmentedControl = React.memo(function SegmentedControl<T extends s
       ref={groupRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`inline-flex items-center bg-[var(--color-light)] p-1 rounded-full lg:rounded-xl border border-[var(--color-light)] shrink-0 gap-1 ${className}`}
+      className={`mw-seg inline-flex items-center p-1 rounded-full shrink-0 gap-1 ${className}`}
     >
       {options.map((option) => {
         const isSelected = value === option.value;
@@ -68,10 +68,10 @@ export const SegmentedControl = React.memo(function SegmentedControl<T extends s
               if (!consumeClick(option.value)) return;
               onChange(option.value);
             }}
-            className={`relative font-pixel text-meta min-h-[44px] lg:min-h-[32px] px-3.5 py-1.5 rounded-full lg:rounded-lg font-bold transition-[color,background-color,border-color,scale] flex items-center justify-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] active:scale-95 ${
+            className={`relative font-pixel text-meta min-h-[44px] lg:min-h-[32px] px-3.5 py-1.5 rounded-full font-bold transition-[color,background-color,border-color,scale] flex items-center justify-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] active:scale-95 ${
               isSelected
                 ? 'text-[var(--on-vibrant)]'
-                : 'text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-white/60'
+                : 'text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-[var(--color-light)]'
             }`}
           >
             {isSelected && (
@@ -79,7 +79,7 @@ export const SegmentedControl = React.memo(function SegmentedControl<T extends s
                 layoutId={pillLayoutId}
                 aria-hidden="true"
                 transition={prefersReducedMotion ? { duration: 0 } : spring.snappy}
-                className="absolute inset-0 rounded-full lg:rounded-lg bg-[var(--color-vibrant)] shadow-xs pointer-events-none"
+                className="mw-seg-pill absolute inset-0 rounded-full pointer-events-none"
               />
             )}
             <span className="relative z-10">{option.label}</span>

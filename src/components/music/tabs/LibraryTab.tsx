@@ -34,6 +34,10 @@ export const LibraryTab = React.memo(function LibraryTab({
     <div className="flex flex-col h-full">
       <SectionHeader
         title="Liked Songs"
+        tape
+        sticker="r1c1"
+        stickerSize={48}
+        titleClassName="text-[length:var(--text-mobile-lg)] lg:text-heading"
         actions={
           <div className="flex items-center gap-3 flex-wrap">
             {totalPages > 1 && (

@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { usePlaylists } from "@/hooks/useSpotify";
 import { MediaRow } from "../MediaRow";
 import { PlaylistCover } from "../PlaylistCover";
-import { PlusIcon } from "../icons";
+import { PlusIcon, SearchIcon } from "../icons";
 import { StaggerItem, useFirstMountStagger } from "../motion/StaggerItem";
 import { prefetchPlaylistDetail, useOptionalQueryClient } from "@/lib/motion/prefetchDetail";
 import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
@@ -43,7 +43,8 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
 
   return (
     <div className="flex flex-col gap-2">
-      {/* A sticker header, sticker covers and an end of list, at every width. */}
+      {/* Round 4: the header with its tape stays, with the count under the title. The filter is a paper
+          pill, "New" is a cushion sticker pill beside it (PR-9), and the moon Snoopy closes the list. */}
       <SectionHeader
         title="Your playlists"
         tape
@@ -51,21 +52,33 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
         stickerSize={48}
         titleClassName="text-[length:var(--text-mobile-lg)] lg:text-heading"
         className="!mb-0 lg:!mb-2"
+        subtitle={playlists.length > 0 ? formatCount(playlists.length, "playlist") : undefined}
       />
-      <div className="flex items-center gap-2 shrink-0">
-        <input
-          id="playlist-filter"
-          name="playlist-filter"
-          type="text"
-          value={playlistSearch}
-          onChange={(e) => setPlaylistSearch(e.target.value)}
-          placeholder="Filter playlists..."
-          aria-label="Filter playlists"
-          className="flex-1 min-w-0 bg-white/95 border-2 border-[var(--color-muted)] rounded-full px-4 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75 focus:outline-none focus:border-[var(--color-vibrant)] focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]/20"
-        />
+      <div className="flex items-center gap-2.5 shrink-0">
+        <div className="relative flex-1 min-w-0">
+          <SearchIcon
+            size={18}
+            aria-hidden="true"
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none"
+          />
+          <input
+            id="playlist-filter"
+            name="playlist-filter"
+            type="text"
+            value={playlistSearch}
+            onChange={(e) => setPlaylistSearch(e.target.value)}
+            placeholder="Filter playlists..."
+            aria-label="Filter playlists"
+            autoComplete="off"
+            spellCheck={false}
+            className="mw-paper-field w-full min-h-[44px] rounded-full pl-11 pr-4 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] focus:outline-none"
+          />
+        </div>
+        {/* "New" is a cushion sticker pill: the album color, a white paper edge and a lower lip (as Play). */}
         <button
+          type="button"
           onClick={onCreatePlaylist}
-          className="bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-2 border-transparent px-4 py-2 rounded-full font-pixel text-base sm:text-body font-bold hover:scale-105 active:scale-95 transition-transform shadow-xs flex items-center gap-1.5 shrink-0"
+          className="mw-deck-play kitty-pill-bounce min-h-[44px] px-4 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-base sm:text-body font-bold flex items-center gap-1.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2"
           title="Create Playlist"
         >
           <PlusIcon size={14} /> New
@@ -128,12 +141,12 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
               );
             })}
           </div>
-          {/* End of the list: a resting sticker and the count. */}
+          {/* End of the list: the moon Snoopy (PR-keep: the picture and its size are unchanged) and a tape note. */}
           {playlistSearch.trim() === "" && (
-            <div className="flex flex-col items-center gap-1.5 pt-7 pb-3">
+            <div className="flex flex-col items-center gap-2 pt-6 pb-3">
               <StickerIcon name="r5c3" size={84} />
-              <p className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)]">
-                {formatCount(playlists.length, "playlist")}
+              <p className="mw-tape font-pixel text-[length:var(--text-mobile-sm)] lg:text-caption font-semibold text-[var(--color-dark)]">
+                That’s all your playlists
               </p>
             </div>
           )}

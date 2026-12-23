@@ -15,7 +15,6 @@ import {
 } from "@/store/useMusicModalsStore";
 import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
-import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import {
   SheetLoadingContext,
   SheetLoadingShell,
@@ -124,7 +123,6 @@ function QueueModalSlot({
   const isQueueModalOpen = useMusicModalsStore((s) => s.isQueueModalOpen);
   const queueModalTab = useMusicModalsStore((s) => s.queueModalTab);
   const closeQueueModal = useMusicModalsStore((s) => s.closeQueueModal);
-  const isMobile = useIsBelowBreakpoint("lg");
   const [hasOpened, setHasOpened] = useState(isQueueModalOpen);
   const slotRef = useRef<SheetLoadingSlotState>({ wasShown: false, wasSettled: false });
 
@@ -161,7 +159,7 @@ function QueueModalSlot({
           <SheetLoadingShell
             open={isQueueModalOpen}
             onClose={closeQueueModal}
-            title={isMobile ? "Queue" : "Playback Queue"}
+            title="Queue"
             closeButtonAriaLabel="Close queue modal"
             fullHeight
             backdropClassName="bg-black/50 backdrop-blur-sm"

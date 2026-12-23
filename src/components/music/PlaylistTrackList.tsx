@@ -14,7 +14,7 @@ interface PlaylistTrackListProps {
 
 export function PlaylistTrackList({ tracks, isLoading, onPlayTrack, onAddToQueue, onAddToPlaylist, onRemoveFromPlaylist, onReorder, onAddMemory }: PlaylistTrackListProps) {
   return (
-    <div className="flex flex-col px-2 pb-2">
+    <div className="flex flex-col lg:px-4 pb-2">
       <TrackList tracks={tracks} isLoading={isLoading} onPlayTrack={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={onAddToPlaylist} onRemoveFromPlaylist={onRemoveFromPlaylist} onReorder={onReorder} onAddMemory={onAddMemory} emptyMessage="NO TRACKS IN PLAYLIST" />
     </div>
   );

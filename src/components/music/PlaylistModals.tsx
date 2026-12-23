@@ -4,8 +4,9 @@ import { useLikedTracks } from '@/hooks/useLikedTracks';
 import { usePlaylistMutations } from '@/hooks/usePlaylistMutations';
 import { useRetainedValue } from '@/hooks/useRetainedValue';
 import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
-import { PlusIcon, CheckIcon } from './icons';
+import { PlusIcon, CheckIcon, MusicNoteIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
+import { CushionCover } from './CushionShape';
 import { useToastStore } from '@/store/toastStore';
 import { useConfettiStore } from '@/store/confettiStore';
 import { haptic } from '@/lib/haptics';
@@ -244,66 +245,100 @@ export function CreatePlaylistForm({
     }
   };
 
+  // Round 4: a sticker monogram of the name beside the field. Decoration only (aria-hidden): an edited
+  // playlist shows its own cover; a new one shows the first letter, or a note until a name is typed.
+  // By code point, so an emoji at the start stays whole (charAt(0) would split it in two).
+  const firstCodePoint = name.trim().codePointAt(0);
+  const monogram = firstCodePoint === undefined ? '' : String.fromCodePoint(firstCodePoint).toLocaleUpperCase();
+  const editCoverImages = playlistToEdit?.images?.length ? playlistToEdit.images : null;
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div>
-        <label
-          htmlFor="playlist-name"
-          className="block font-pixel text-caption font-bold text-[var(--color-dark)] uppercase tracking-wider mb-1"
-        >
-          Name
-        </label>
-        <input
-          id="playlist-name"
-          ref={nameInputRef}
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="w-full bg-white border border-[var(--color-muted)] rounded-xl p-2.5 font-pixel text-body text-[var(--color-dark)] outline-none focus:ring-2 focus:ring-[var(--color-dark)]/30 transition-all"
-          disabled={isPending}
-          required
-        />
+      <div className="flex items-start gap-3.5">
+        <div aria-hidden="true" className="relative w-[76px] h-[76px] shrink-0 mt-1 -rotate-3">
+          <CushionCover sticker className="bg-[var(--color-light)] flex items-center justify-center">
+            {editCoverImages ? (
+              <PlaylistCover images={editCoverImages} playlistId={playlistToEdit?.id} size={68} className="w-full h-full" />
+            ) : monogram ? (
+              <span className="font-pixel text-heading leading-none font-bold text-[var(--color-vibrant)]">{monogram}</span>
+            ) : (
+              <MusicNoteIcon size={26} className="text-[var(--color-text-muted)]" />
+            )}
+          </CushionCover>
+        </div>
+        <div className="flex-1 min-w-0 flex flex-col gap-2">
+          <div>
+            <label
+              htmlFor="playlist-name"
+              className="block font-pixel text-meta font-bold text-[var(--color-dark)] mb-1"
+            >
+              Name
+            </label>
+            <input
+              id="playlist-name"
+              name="playlist-name"
+              ref={nameInputRef}
+              type="text"
+              autoComplete="off"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={100}
+              className="mw-paper-field w-full rounded-2xl px-3.5 py-2 min-h-[44px] font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] outline-none"
+              disabled={isPending}
+              required
+            />
+          </div>
+          <label htmlFor="isPublic" className="flex items-center gap-2.5 cursor-pointer min-h-[44px] select-none">
+            <input
+              type="checkbox"
+              role="switch"
+              id="isPublic"
+              checked={isPublic}
+              onChange={(e) => setIsPublic(e.target.checked)}
+              disabled={isPending}
+              className="mw-switch"
+            />
+            <span className="font-pixel text-meta font-bold text-[var(--color-dark)]">Public Playlist</span>
+          </label>
+        </div>
       </div>
       <div>
-        <label
-          htmlFor="playlist-description"
-          className="block font-pixel text-caption font-bold text-[var(--color-dark)] uppercase tracking-wider mb-1"
-        >
-          Description
-        </label>
+        <div className="flex items-baseline justify-between gap-2 mb-1">
+          <label
+            htmlFor="playlist-description"
+            className="block font-pixel text-meta font-bold text-[var(--color-dark)]"
+          >
+            Description
+          </label>
+          <span id="playlist-description-count" className="font-pixel text-caption text-[var(--color-text-muted)] tabular-nums">
+            <span aria-hidden="true">{description.length}/300</span>
+            <span className="sr-only">{description.length} of 300 characters</span>
+          </span>
+        </div>
         <textarea
           id="playlist-description"
+          name="playlist-description"
+          autoComplete="off"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="w-full bg-white border border-[var(--color-muted)] rounded-xl p-2.5 font-pixel text-body text-[var(--color-dark)] outline-none focus:ring-2 focus:ring-[var(--color-dark)]/30 resize-none h-20 transition-all"
+          maxLength={300}
+          aria-describedby="playlist-description-count"
+          className="mw-paper-field mw-ruled w-full rounded-2xl px-3.5 py-2.5 font-pixel text-body text-[var(--color-dark)] outline-none resize-none h-[106px]"
           disabled={isPending}
         />
       </div>
-      <div className="flex items-center gap-2">
-        <label htmlFor="isPublic" className="flex items-center gap-2 cursor-pointer min-h-[24px] select-none">
-          <input
-            type="checkbox"
-            id="isPublic"
-            checked={isPublic}
-            onChange={(e) => setIsPublic(e.target.checked)}
-            disabled={isPending}
-            className="accent-[var(--color-vibrant)] w-6 h-6 min-w-[24px] min-h-[24px] rounded cursor-pointer"
-          />
-          <span className="font-pixel text-meta font-bold text-[var(--color-dark)]">Public Playlist</span>
-        </label>
-      </div>
-      <div className="flex gap-2 mt-2">
+      <div className="flex gap-2.5 mt-1">
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 bg-white border border-[var(--color-muted)] text-[var(--color-dark)] hover:text-[var(--color-dark)] rounded-xl py-2.5 font-pixel text-meta font-bold transition-colors"
+          className="mw-btn mw-btn-secondary flex-1 min-h-[44px] rounded-full font-pixel text-meta font-bold"
           disabled={isPending}
         >
           Cancel
         </button>
         <button
           type="submit"
-          className="flex-1 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] rounded-xl py-2.5 font-pixel text-meta font-bold transition-colors disabled:opacity-50 shadow-xs"
+          className="mw-deck-play kitty-pill-bounce flex-1 min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-meta font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
           disabled={isPending || !name.trim()}
         >
           {isPending ? 'Saving…' : 'Save'}

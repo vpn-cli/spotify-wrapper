@@ -8,6 +8,17 @@ import { PlaylistCard } from './PlaylistCard';
 import { MomentSticker } from './MomentSticker';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 
+/** Sticker covers at every width; on desktop the rows lie in one paper panel. */
+const LIST_CLASS = 'mw-song-rows mw-song-lines mw-song-panel flex flex-col';
+
+function SearchHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mw-tape self-start">
+      <h4 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)]">{children}</h4>
+    </div>
+  );
+}
+
 interface SearchResultsProps {
   query: string;
   /** True while the typed text differs from `query` (the debounce has not fired yet). */
@@ -108,38 +119,46 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
   return (
     <div className="flex flex-col gap-6" data-testid="search-results" aria-busy={isBusy}>
       {tracks.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Tracks</h4>
+        <div className="flex flex-col gap-2">
+          <SearchHeading>Tracks</SearchHeading>
+          <div className={LIST_CLASS}>
           {tracks.map((t, idx) => (
             <TrackRow key={`${t.id}-${idx}`} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={isMobile ? onAddToPlaylist : undefined} onAddMemory={(track) => onAddMemory(track, 'track')} variant="compact" />
           ))}
+          </div>
         </div>
       )}
 
       {artists.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Artists</h4>
+        <div className="flex flex-col gap-2">
+          <SearchHeading>Artists</SearchHeading>
+          <div className={LIST_CLASS}>
           {artists.map((a, idx) => (
             <ArtistCard key={`${a.id}-${idx}`} artist={a} onClick={handleArtistClick} onAddMemory={(artist) => onAddMemory(artist, 'artist')} variant="compact" morphOrigin="search-artists" morphIndex={idx} />
           ))}
+          </div>
         </div>
       )}
 
       {albums.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Albums</h4>
+        <div className="flex flex-col gap-2">
+          <SearchHeading>Albums</SearchHeading>
+          <div className={LIST_CLASS}>
           {albums.map((a, idx) => (
             <AlbumCard key={`${a.id}-${idx}`} album={a} onClick={handleAlbumClick} variant="compact" morphOrigin="search-albums" morphIndex={idx} />
           ))}
+          </div>
         </div>
       )}
 
       {matchingPlaylists.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Playlists</h4>
+        <div className="flex flex-col gap-2">
+          <SearchHeading>Playlists</SearchHeading>
+          <div className={LIST_CLASS}>
           {matchingPlaylists.map((p: any, idx: number) => (
             <PlaylistCard key={`${p.id}-${idx}`} playlist={p} onClick={(e) => onClickPlaylist(p.id, e?.currentTarget)} onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')} variant="compact" morphOrigin="search-playlists" morphIndex={idx} />
           ))}
+          </div>
         </div>
       )}
 
@@ -147,7 +166,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
         <button
           onClick={() => fetchNextPage()}
           disabled={isFetchingNextPage}
-          className="w-full bg-white hover:bg-[var(--color-light)] border border-[var(--color-muted)] text-[var(--color-dark)] transition-colors py-2.5 rounded-xl font-pixel text-caption font-bold disabled:opacity-50 mt-2 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
+          className="mw-btn-secondary mw-paper-btn self-center mt-2"
         >
           {isFetchingNextPage ? 'Loading more…' : 'Load more results'}
         </button>
