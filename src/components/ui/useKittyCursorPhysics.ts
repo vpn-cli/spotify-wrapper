@@ -20,6 +20,8 @@ import { ParticleType, spawnCursorParticle } from "./CursorParticles";
 const PARTICLE_COLORS = ["#FF7597", "#FF8FB3", "#FFEAA7", "#B9D7C0", "#C8B8F1"];
 const DEFAULT_PARTICLE_TYPES: ParticleType[] = ["heart", "star", "sakura", "bow"];
 const MUSIC_PARTICLE_TYPES: ParticleType[] = ["note_single", "note_double", "note_beam"];
+/** Kitty falls asleep when the mouse has not moved for this long. */
+const IDLE_SLEEP_MS = 8000;
 
 interface UseKittyCursorPhysicsOptions {
   activeMode: CursorMode;
@@ -237,7 +239,19 @@ export function useKittyCursorPhysics({
       document.documentElement.classList.remove("custom-cursor-active");
     }
 
-    let animationFrameId: number;
+    // The loop runs only after a move. The "dom" cursor has springs and a sway, so there it runs all the time.
+    let animationFrameId = 0;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const checkIdle = () => {
+      const left = IDLE_SLEEP_MS - (performance.now() - lastPointerMoveTime.current);
+      if (left > 0) {
+        idleTimer = setTimeout(checkIdle, left);
+        return;
+      }
+      isIdleSleepRef.current = true;
+      setIsIdleSleep(true);
+    };
 
     const handlePointerMove = (e: PointerEvent) => {
       // Coalesced hardware events for latest sub-millisecond coordinates
@@ -249,6 +263,7 @@ export function useKittyCursorPhysics({
       coords.current.x = clientX;
       coords.current.y = clientY;
       pointerMovedRef.current = true;
+      if (!animationFrameId) animationFrameId = requestAnimationFrame(renderLoop);
 
       // Zero-latency position write directly to DOM (NO RAF, NO spring, NO lerp)
       if (kittyRef.current) {
@@ -267,6 +282,7 @@ export function useKittyCursorPhysics({
       if (isIdleSleepRef.current) {
         isIdleSleepRef.current = false;
         setIsIdleSleep(false);
+        checkIdle();
         if (!prefersReducedMotion) {
           setIsWaking(true);
           setTimeout(() => setIsWaking(false), 140);
@@ -383,13 +399,7 @@ export function useKittyCursorPhysics({
       lastRafTime.current = now;
       const step = dtSeconds * 60;
 
-      // 1. Idle sleep check (8s+)
-      if (!isIdleSleepRef.current && now - lastPointerMoveTime.current > 8000) {
-        isIdleSleepRef.current = true;
-        setIsIdleSleep(true);
-      }
-
-      // Throttled elementFromPoint check (~100ms, only when pointer moved) to detect disabled/locked elements
+      // 1. Throttled elementFromPoint check (~100ms, only when pointer moved) to detect disabled/locked elements
       if (pointerMovedRef.current && now - lastElementCheckTime.current >= 100) {
         pointerMovedRef.current = false;
         lastElementCheckTime.current = now;
@@ -495,7 +505,8 @@ export function useKittyCursorPhysics({
         }
       }
 
-      animationFrameId = requestAnimationFrame(renderLoop);
+      const goesOn = CURSOR_RENDER_MODE === "dom" || pointerMovedRef.current;
+      animationFrameId = goesOn ? requestAnimationFrame(renderLoop) : 0;
     };
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -509,6 +520,7 @@ export function useKittyCursorPhysics({
     window.addEventListener("focus", () => setIsVisible(true));
 
     animationFrameId = requestAnimationFrame(renderLoop);
+    if (!isIdleSleepRef.current) checkIdle();
 
     return () => {
       if (CURSOR_RENDER_MODE === "dom") {
@@ -522,6 +534,7 @@ export function useKittyCursorPhysics({
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
       cancelAnimationFrame(animationFrameId);
+      clearTimeout(idleTimer);
     };
   }, [
     isFinePointer,
