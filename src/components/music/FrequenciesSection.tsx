@@ -237,7 +237,7 @@ export function FrequenciesSection({
         {isTopArtistsError ? renderError(topArtistsError, 'TOP ARTISTS') :
          isTopArtistsLoading ? renderLoading('top artists') :
          topArtists && topArtists.length > 0 ? (
-           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 gap-x-3 lg:gap-y-3">
+           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 lg:max-xl:grid-cols-1 gap-x-3 lg:gap-y-3">
              {topArtists.slice(0, 10).map((artist: any, idx: number) => (
                <MediaRow 
                  key={artist.id} 

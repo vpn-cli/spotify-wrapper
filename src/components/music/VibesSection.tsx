@@ -259,7 +259,7 @@ export function VibesSection({
               </button>
             </div>
             
-            <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row items-center sm:items-start gap-6 shadow-sm">
+            <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row lg:max-xl:flex-col items-center sm:items-start gap-6 lg:max-xl:gap-4 shadow-sm">
               <MorphArtwork
                 kind="vibe"
                 entityId={selectedVibe.id}
@@ -274,7 +274,7 @@ export function VibesSection({
                   VIBE
                 </span>
                 <h2
-                  className="font-pixel text-heading sm:text-display font-bold text-[var(--color-dark)] truncate mb-1.5"
+                  className="font-pixel text-heading sm:text-display lg:max-xl:text-heading font-bold text-[var(--color-dark)] line-clamp-2 break-words mb-1.5"
                   title={selectedVibe.label}
                 >
                   {selectedVibe.label}
@@ -304,7 +304,7 @@ export function VibesSection({
           {selectedVibe.artists.length > 0 && (
             <section>
               <SectionHeader title="Vibe Artists" headingTag="h3" tape titleClassName="text-[length:var(--text-mobile-lg)] lg:text-title" className="lg:!mb-3" />
-              <div className="mw-song-rows mw-paper-cards grid grid-cols-1 md:grid-cols-2 gap-x-3 lg:gap-y-3">
+              <div className="mw-song-rows mw-paper-cards grid grid-cols-1 md:grid-cols-2 lg:max-xl:grid-cols-1 gap-x-3 lg:gap-y-3">
                 {selectedVibe.artists.map((artist, idx) => (
                   <MediaRow 
                     key={artist.id} 
@@ -386,7 +386,7 @@ export function VibesSection({
          vibeCategories.length > 0 ? (
            <div
              ref={vibesGridRef}
-             className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4 gap-y-5 pt-1"
+             className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:max-xl:grid-cols-2 gap-x-4 gap-y-5 pt-1"
            >
              {vibeCategories.map((vibe, idx) => {
                const artistCount = vibe.artists.length;

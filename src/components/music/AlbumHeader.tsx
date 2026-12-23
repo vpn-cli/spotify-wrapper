@@ -61,7 +61,7 @@ export function AlbumHeader({
   }
   
   return (
-    <div className="mw-panel mx-4 mt-4 flex items-center gap-4 shrink-0">
+    <div className="mw-panel lg:max-xl:p-3 mx-4 mt-4 flex items-center gap-4 lg:max-xl:gap-3 shrink-0">
       <button 
         ref={backButtonRef}
         onClick={handleBackClick} 
@@ -74,7 +74,7 @@ export function AlbumHeader({
         kind="album"
         entityId={album.id}
         isTarget
-        className="w-16 h-16 sm:w-20 sm:h-20 mw-photo-print rounded-xl overflow-hidden shrink-0"
+        className="w-16 h-16 sm:w-20 sm:h-20 lg:max-xl:w-16 lg:max-xl:h-16 mw-photo-print rounded-xl overflow-hidden shrink-0"
       >
         {album.images && album.images[0] ? (
           <img src={album.images[0].url} alt="" className="w-full h-full object-cover" />
@@ -85,7 +85,7 @@ export function AlbumHeader({
         )}
       </MorphArtwork>
       <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-center">
-        <h2 className="font-pixel text-title sm:text-heading font-bold text-[var(--color-dark)] truncate" title={album.name}>{album.name}</h2>
+        <h2 className="font-pixel text-title sm:text-heading lg:max-xl:text-title font-bold text-[var(--color-dark)] truncate" title={album.name}>{album.name}</h2>
         <div className="font-pixel text-caption sm:text-body text-[var(--color-dark)] font-medium mt-1 truncate" title={artistName}>
           {artistName}
         </div>

@@ -338,7 +338,7 @@ export function MixSection({
                })}
              </div>
            ) : (
-           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 gap-3">
+           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 lg:max-xl:grid-cols-1 gap-3">
              {topArtists.map((artist: any, idx: number) => (
                <StaggerItem key={artist.id} index={idx} enabled={staggerArtists}>
                  <ArtistCard 
@@ -392,7 +392,7 @@ export function MixSection({
                })}
              </div>
            ) : (
-           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 gap-3">
+           <div className="mw-song-rows mw-paper-cards grid grid-cols-1 sm:grid-cols-2 lg:max-xl:grid-cols-1 gap-3">
              {playlists.slice(0, 10).map((playlist: any, idx: number) => (
                <StaggerItem key={playlist.id} index={idx} enabled={staggerPlaylists}>
                  <PlaylistCard 

@@ -104,7 +104,7 @@ export function PlaylistHeader({
           </div>
 
           {/* Desktop mw-panel */}
-          <div className="mw-panel shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-6">
+          <div className="mw-panel shadow-sm flex flex-col sm:flex-row lg:max-xl:flex-col items-center sm:items-start gap-6 lg:max-xl:gap-4">
             <MorphArtwork
               kind="playlist"
               entityId={playlist.id}
@@ -129,7 +129,7 @@ export function PlaylistHeader({
                 PLAYLIST
               </span>
               <h1
-                className="font-pixel text-heading sm:text-display font-bold text-[var(--color-dark)] truncate mb-1.5"
+                className="font-pixel text-heading sm:text-display lg:max-xl:text-heading font-bold text-[var(--color-dark)] line-clamp-2 break-words mb-1.5"
                 title={playlist.name}
               >
                 {playlist.name}

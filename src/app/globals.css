@@ -1470,6 +1470,19 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
 }
 @media (min-width: 1024px) and (hover: hover) {
   .mw-paper-cards .mw-row:hover { background-color: var(--color-bg); }
+  /* The hidden row buttons take no width until the pointer or the keyboard focus is on the row, so a
+     title can use the whole line. They stay focusable. */
+  .mw-song-rows .mw-row:not(:hover, :focus-within) > .mw-row-action { position: absolute; }
+}
+/* Small desktops and tablets (the middle column is about 320px wide): the song title comes first. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .mw-song-rows .mw-row { padding-inline: 12px; }
+  .mw-song-rows .mw-row-rank { display: none; }
+  .mw-song-rows .mw-row-time { width: auto; }
+  .mw-song-rows .mw-row:is(:hover, :focus-within):has(> .mw-row-action) .mw-row-time { display: none; }
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) and (hover: none) {
+  .mw-song-rows .mw-row:has(> .mw-row-action) .mw-row-time { display: none; }
 }
 
 /* Desktop sidebar: the open page is a die-cut sticker (album tint, white paper edge, lower lip). The edge
