@@ -6,6 +6,7 @@ import { usePlayerVolumeStore } from '@/providers/volumeStore';
 import { useCanSetVolume } from '@/hooks/useCanSetVolume';
 import { SpeakerIcon } from '../icons';
 import { VolumeControl } from './VolumeControl';
+import { usePopOnVolumeStep } from './usePopOnVolumeStep';
 import './now-playing.css';
 
 export interface VolumeButtonProps {
@@ -25,6 +26,7 @@ const VolumeButtonInner = memo(function VolumeButtonInner({
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const iconRef = usePopOnVolumeStep(volume);
 
   const handleToggle = useCallback(() => {
     setIsOpen((prev) => !prev);
@@ -90,7 +92,9 @@ const VolumeButtonInner = memo(function VolumeButtonInner({
             : 'border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]'
         }`}
       >
-        <SpeakerIcon volume={volume} size={16} />
+        <span ref={iconRef} className="inline-flex">
+          <SpeakerIcon volume={volume} size={16} />
+        </span>
       </button>
 
       <div

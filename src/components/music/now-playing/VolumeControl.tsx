@@ -5,6 +5,8 @@ import { useSpotifyPlayer } from '@/providers/SpotifyPlayerProvider';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { usePlayerVolumeStore, DEFAULT_VOLUME } from '@/providers/volumeStore';
 import { SpeakerIcon } from '../icons';
+import { usePopOnVolumeStep } from './usePopOnVolumeStep';
+import '../motion/player-motion.css';
 import './now-playing.css';
 
 export interface VolumeControlProps {
@@ -140,6 +142,7 @@ export const VolumeControl = memo(function VolumeControl({
   }, [isReady, applyVolumeToPlayer]);
 
   const percent = Math.round(localVolume * 100);
+  const iconRef = usePopOnVolumeStep(localVolume);
 
   return (
     <div
@@ -157,7 +160,9 @@ export const VolumeControl = memo(function VolumeControl({
         title={localVolume === 0 ? 'Unmute' : 'Mute'}
         className="w-6 h-6 min-w-[24px] min-h-[24px] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-dark)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
       >
-        <SpeakerIcon volume={localVolume} size={15} />
+        <span ref={iconRef} className="inline-flex">
+          <SpeakerIcon volume={localVolume} size={15} />
+        </span>
       </button>
 
       <label htmlFor="now-playing-volume-slider" className="sr-only">

@@ -104,7 +104,7 @@ export const SnoopyMenu = memo(function SnoopyMenu({ onChoose, reducedMotion, di
   };
 
   const handleChoose = (choice: SnoopyMenuChoice) => {
-    haptic();
+    haptic('tap');
     close(false);
     onChoose(choice);
   };
@@ -178,7 +178,7 @@ export const SnoopyMenu = memo(function SnoopyMenu({ onChoose, reducedMotion, di
         aria-label={isOpen ? 'Close the queue menu' : 'Queue menu'}
         title={isOpen ? 'Close' : 'Queue and history'}
         onClick={() => {
-          haptic();
+          haptic('tap');
           if (isOpen) {
             close(true);
             return;

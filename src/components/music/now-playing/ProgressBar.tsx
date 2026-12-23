@@ -11,9 +11,11 @@ import React, {
 } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { formatTime } from '../playback/playbackHelpers';
+import { haptic, playedHapticWithin } from '@/lib/haptics';
 import { StickerIcon } from '../StickerIcon';
 import { SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
 import './now-playing.css';
+import '../motion/player-motion.css';
 
 const KEY_STEP_MS = 5_000;
 const KEY_PAGE_MS = 30_000;
@@ -64,6 +66,9 @@ export const ProgressBar = memo(
     const isPausedRef = useRef(isPaused);
     const isDraggingRef = useRef(false);
     const [isDragging, setIsDragging] = useState(false);
+    /** 0 or 1 while the finger holds the thumb at that end of the bar. */
+    const heldEndRef = useRef<number | null>(null);
+    const hasMovedRef = useRef(false);
     const lastPositionMsRef = useRef(0);
     const lastTrackIdRef = useRef(currentTrackId);
 
@@ -191,6 +196,10 @@ export const ProgressBar = memo(
       const percent = Math.max(0, Math.min(1, (clientX - bounds.left) / bounds.width));
       const newPos = percent * currentDuration;
 
+      const end = percent === 0 || percent === 1 ? percent : null;
+      if (hasMovedRef.current && end !== null && end !== heldEndRef.current) haptic('select');
+      heldEndRef.current = end;
+
       onDragSeek(newPos);
 
       if (positionLabelRef.current) {
@@ -210,7 +219,9 @@ export const ProgressBar = memo(
       const currentDuration = durationRef.current;
       if (!player || !currentDuration || currentDuration <= 0) return;
       isDraggingRef.current = true;
+      hasMovedRef.current = false;
       setIsDragging(true);
+      haptic('select');
       e.currentTarget.setPointerCapture?.(e.pointerId);
       updatePositionFromPointer(e.clientX);
     };
@@ -218,6 +229,7 @@ export const ProgressBar = memo(
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
       const currentDuration = durationRef.current;
       if (!isDraggingRef.current || !player || !currentDuration || currentDuration <= 0) return;
+      hasMovedRef.current = true;
       updatePositionFromPointer(e.clientX);
     };
 
@@ -228,6 +240,8 @@ export const ProgressBar = memo(
       setIsDragging(false);
       e.currentTarget.releasePointerCapture?.(e.pointerId);
       const percent = updatePositionFromPointer(e.clientX);
+      // A tap on the bar has had its feeling. A drag gets a second one where it lets go.
+      if (hasMovedRef.current && !playedHapticWithin(120)) haptic('select');
       if (percent !== undefined) {
         const seekPos = percent * currentDuration;
         lastPositionMsRef.current = seekPos;
@@ -300,7 +314,7 @@ export const ProgressBar = memo(
     };
 
     return (
-      <div className="w-full flex flex-col gap-1 mt-2 lg:mt-4 group/slider">
+      <div className="mw-seek w-full flex flex-col gap-1 mt-2 lg:mt-4 group/slider" data-dragging={isDragging}>
         <div
           ref={progressBarRef}
           role="slider"
@@ -333,10 +347,10 @@ export const ProgressBar = memo(
               size={36}
               className={
                 SNOOPY_STICKERS_ENABLED
-                  ? `progress-handle-scooter absolute right-0 bottom-2 translate-x-1/2 origin-bottom z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
+                  ? `mw-seek-thumb progress-handle-scooter absolute right-0 bottom-2 translate-x-1/2 origin-bottom z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
                       isDragging ? 'scale-125' : ''
                     }`
-                  : `absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 origin-center z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
+                  : `mw-seek-thumb absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 origin-center z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
                       isDragging ? 'scale-125' : ''
                     }`
               }
@@ -357,7 +371,7 @@ export const ProgressBar = memo(
           </div>
         </div>
         <div className="flex justify-between w-full lg:mt-1">
-          <span ref={positionLabelRef} className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">
+          <span ref={positionLabelRef} className="mw-seek-time font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">
             0:00
           </span>
           <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">

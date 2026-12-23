@@ -75,12 +75,19 @@
   border: none;
   margin-top: -12.5px;
   cursor: pointer;
-  transition: transform 150ms ease;
+  transition: transform var(--spring-pop);
   box-shadow: none;
 }
 
-.volume-slider:hover:not(:disabled)::-webkit-slider-thumb {
-  transform: scale(1.15);
+@media (hover: hover) {
+  .volume-slider:hover:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+}
+/* Held: the sticker grows and leans, and it springs back when you let go. */
+.volume-slider:active:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.35) rotate(-8deg);
+  transition: transform 140ms var(--ease-out);
 }
 
 .volume-slider::-moz-range-thumb {
@@ -90,7 +97,11 @@
   background: url('/hampter/hello_kitty_pin.png') center / contain no-repeat;
   border: none;
   cursor: pointer;
+  transition: transform var(--spring-pop);
   box-shadow: none;
+}
+.volume-slider:active:not(:disabled)::-moz-range-thumb {
+  transform: scale(1.35) rotate(-8deg);
 }
 
 /* Volume Popover */
@@ -126,6 +137,7 @@
   transform: translateY(-4px) scale(0.96);
   pointer-events: none;
   visibility: hidden;
+  transition-duration: 100ms; /* it leaves faster than it comes */
 }
 
 /* Vinyl 3D Perspective & Flipper */
@@ -322,6 +334,14 @@
     animation: none !important;
   }
   .mw-volume-popover {
+    transition: none !important;
+  }
+  .volume-slider:not(:disabled)::-webkit-slider-thumb {
+    transform: none !important;
+    transition: none !important;
+  }
+  .volume-slider:not(:disabled)::-moz-range-thumb {
+    transform: none !important;
     transition: none !important;
   }
 }
@@ -588,6 +608,16 @@
 /* Snoopy menu items: keyboard focus shows as a ring on the round disc. */
 .mw-snoopy-item:focus-visible .mw-snoopy-item-disc {
   box-shadow: 0 0 0 2px var(--color-light), 0 0 0 4px var(--color-vibrant);
+}
+
+/* The disc presses in under the finger. */
+.mw-snoopy-item-disc { transition: scale var(--spring-pop); }
+.mw-snoopy-item:active .mw-snoopy-item-disc {
+  scale: 0.9;
+  transition: scale var(--motion-fast) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-snoopy-item:active .mw-snoopy-item-disc { scale: 1; }
 }
 
 /* The record and its arm are always square and in the middle of the box. */
