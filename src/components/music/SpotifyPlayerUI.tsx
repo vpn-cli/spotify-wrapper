@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { ViewTransition, useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef } from "react";
+import React, { ViewTransition, createContext, useContext, useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
 import {
@@ -58,6 +58,7 @@ import {
   useIsBackgroundLocked,
   useIsContentInert,
   useOverlayActions,
+  useOverlayLayer,
 } from "@/context/OverlayStackContext";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { CushionClipDefs } from "./CushionShape";
@@ -123,8 +124,33 @@ const RecentTab = dynamic(
 );
 const LyricsView = dynamic(
   () => import("./lyrics/LyricsView").then((m) => m.LyricsView),
-  { ssr: false }
+  { ssr: false, loading: () => <LyricsLoadingLayer /> }
 );
+
+const CloseLyricsContext = createContext<() => void>(() => {});
+
+/**
+ * Lyrics is open from the tap, but its code may still load. Until it mounts, this layer is the top one,
+ * so Escape closes Lyrics and not the Now Playing sheet under it. Android Back already does that: the
+ * tap registers the 'lyrics' close watcher. Escape must take that watcher away, because LyricsView,
+ * which does it later, never mounted.
+ */
+function LyricsLoadingLayer() {
+  const closeLyrics = useContext(CloseLyricsContext);
+  const { unregisterCloseWatcher } = useOverlayActions();
+  const { isTopLayer } = useOverlayLayer("lyrics-loading", true);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !isTopLayer()) return;
+      e.preventDefault();
+      unregisterCloseWatcher("lyrics");
+      closeLyrics();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeLyrics, isTopLayer, unregisterCloseWatcher]);
+  return null;
+}
 
 function preloadLazyViews() {
   void import("./tabs/PlaylistsTab");
@@ -664,6 +690,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           )}
 
           {/* Lyrics View Overlay */}
+          <CloseLyricsContext.Provider value={handleCloseLyrics}>
           <AnimatePresence>
             {showLyrics && (
               <LyricsView
@@ -678,6 +705,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
               />
             )}
           </AnimatePresence>
+          </CloseLyricsContext.Provider>
         </div>
 
         {/* Mobile Mini Player & Bottom Navigation */}
