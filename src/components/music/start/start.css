@@ -1,0 +1,483 @@
+/* The start screen (nobody is logged in) and the "session expired" screen.
+   One picture: a big splatter record on its platter, with a guest on its edge. The words stand beside it
+   on a wide screen, and above it on a phone, where the login button lies on a paper deck at the thumb.
+   Every arrival is CSS, so the words and the button are there before any motion code. */
+
+.mw-start {
+  position: absolute;
+  inset: 0;
+  overflow: clip auto;
+  overscroll-behavior: contain;
+  outline: none;
+  color: var(--color-dark);
+  background:
+    radial-gradient(color-mix(in srgb, var(--color-muted) 48%, transparent) 1.5px, transparent 2px) 0 0 / 24px 24px,
+    var(--color-light);
+  animation: mw-start-fade 200ms linear backwards;
+
+  /* spring.playful from src/lib/motion/presets.ts (visualDuration 0.5, bounce 0.28) as CSS: motion's own curve. */
+  --start-bounce: linear(0, 0.0346, 0.1204, 0.2346, 0.3604, 0.4857, 0.6026, 0.7063, 0.7944, 0.8665, 0.9232, 0.9659, 0.9966, 1.0173, 1.03, 1.0364, 1.0384, 1.0372, 1.034, 1.0297, 1.0248, 1.02, 1.0155, 1.0115, 1.0081, 1.0053, 1);
+  --start-ink-soft: color-mix(in srgb, var(--color-dark) 18%, transparent);
+}
+
+.mw-start-page {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(12.5rem, 1fr) auto;
+  grid-template-areas: "brand" "copy" "stage" "deck";
+  width: 100%;
+  min-height: 100%;
+  overflow: clip;
+}
+
+/* ── Words ── */
+.mw-start-brand {
+  grid-area: brand;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-6) 0;
+  font-size: var(--text-body);
+  font-weight: 700;
+  animation: mw-start-rise 420ms var(--ease-soft) backwards;
+}
+.mw-start-brand img { width: 34px; height: auto; }
+
+.mw-start-copy {
+  grid-area: copy;
+  z-index: 3;
+  padding: var(--space-6) var(--space-6) 0;
+}
+.mw-start-title {
+  font-size: clamp(2.75rem, 13.6vw, 4.5rem);
+  line-height: 0.98;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  animation: mw-start-rise 520ms var(--ease-soft) 60ms backwards;
+}
+/* The text stays as it was, for the screen reader and the tests; the eye reads sentence case. */
+.mw-start-title-expired { font-size: clamp(2.25rem, 10.6vw, 3.75rem); text-transform: lowercase; }
+.mw-start-title-expired::first-letter { text-transform: uppercase; }
+
+/* A strip of washi tape under the word, as under the section titles of the app. */
+.mw-start-tape { position: relative; display: inline-block; isolation: isolate; padding: 0 0.12em; margin-left: -0.12em; }
+.mw-start-tape::before {
+  content: "";
+  position: absolute;
+  inset: 0.16em -0.06em 0.02em;
+  z-index: -1;
+  rotate: -1.6deg;
+  transform-origin: 0 50%;
+  background:
+    repeating-linear-gradient(135deg, var(--gloss-42) 0 8px, transparent 8px 16px),
+    color-mix(in srgb, var(--color-vibrant) 30%, var(--color-paper));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 20%, 100% 40%, calc(100% - 5px) 60%, 100% 80%, calc(100% - 5px) 100%, 5px 100%, 0 80%, 5px 60%, 0 40%, 5px 20%);
+  animation: mw-start-tape-on 460ms var(--ease-sheet) 320ms backwards;
+}
+
+.mw-start-text {
+  max-width: 26rem;
+  margin-top: var(--space-4);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  font-weight: 500;
+  text-wrap: pretty;
+  animation: mw-start-rise 520ms var(--ease-soft) 130ms backwards;
+}
+.mw-start-note {
+  width: fit-content;
+  max-width: 26rem;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+  font-size: var(--text-meta);
+  line-height: 1.4;
+  font-weight: 600;
+  animation: mw-start-rise 520ms var(--ease-soft) 180ms backwards;
+}
+
+/* ── The paper deck with the login ── */
+.mw-start-deck {
+  grid-area: deck;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-5) var(--space-5) calc(var(--space-2) + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 -5px 0 0 var(--color-muted);
+  animation: mw-start-deck-in 480ms var(--ease-sheet) backwards;
+}
+
+/* A key: the face lies on a darker lip and goes down into it. Only the face moves. */
+.mw-start-button {
+  position: relative;
+  width: 100%;
+  max-width: 26rem;
+  height: 66px;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark));
+  color: var(--on-vibrant);
+  font-size: var(--text-title);
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mw-start-button-face {
+  position: absolute;
+  inset: 0 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--color-vibrant);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--color-paper) 32%, transparent);
+  transition: transform var(--spring-snappy);
+}
+@media (hover: hover) {
+  .mw-start-button:hover .mw-start-button-face { transform: translateY(-3px); }
+}
+.mw-start-button:active .mw-start-button-face {
+  transform: translateY(5px);
+  transition: transform 60ms var(--ease-out);
+}
+/* On the way to Spotify the key stays down. */
+.mw-start-button[aria-disabled="true"] { cursor: progress; }
+.mw-start-button[aria-disabled="true"] .mw-start-button-face { transform: translateY(4px); }
+.mw-start-button:focus-visible { outline: 3px solid var(--color-dark); outline-offset: 3px; }
+.mw-start-button-swap { animation: mw-start-rise 260ms var(--ease-soft) backwards; }
+
+.mw-start-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  cursor: pointer;
+  scale: 1;
+  transition: scale var(--motion-fast) var(--ease-out);
+}
+.mw-start-quiet:active { scale: 0.96; }
+.mw-start-quiet:focus-visible { outline: 2px solid var(--color-dark); }
+
+/* ── The record player. Everything is a share of --deck, the width of the whole player. ── */
+.mw-start-stage {
+  grid-area: stage;
+  position: relative;
+  container-type: size;
+  z-index: 1;
+}
+.mw-start-player {
+  --deck: min(126cqw, 134cqh);
+  position: absolute;
+  left: 46%;
+  /* The guest needs about a tenth of the player above the record. */
+  top: calc(var(--deck) * 0.075);
+  width: var(--deck);
+  height: var(--deck);
+  margin-left: calc(var(--deck) * -0.5);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mw-start-player img { display: block; width: 100%; height: auto; max-width: none; }
+
+.mw-start-platter {
+  position: absolute;
+  inset: 6.5%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-paper) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-muted);
+  animation: mw-start-grow 620ms var(--ease-soft) 60ms backwards;
+}
+.mw-start-platter::before {
+  content: "";
+  position: absolute;
+  inset: 1.3%;
+  border-radius: inherit;
+  border: 3px dotted color-mix(in srgb, var(--color-vibrant) 42%, var(--color-paper));
+}
+
+.mw-start-disc {
+  position: absolute;
+  inset: 10%;
+  z-index: 2;
+  border-radius: 50%;
+  background: var(--color-paper);
+  /* A die-cut white edge, an album ring, then the shadow that lifts the record off the platter. */
+  box-shadow:
+    0 0 0 1px var(--color-muted),
+    0 calc(var(--deck) * 0.008) 0 0 var(--color-muted),
+    0 calc(var(--deck) * 0.045) calc(var(--deck) * 0.07) calc(var(--deck) * -0.02) color-mix(in srgb, var(--color-vibrant) 62%, transparent);
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: mw-start-roll-in 760ms var(--ease-soft) backwards;
+}
+.mw-start-disc:active { cursor: grabbing; }
+.mw-start-disc:focus-visible { outline: 3px solid var(--color-dark); outline-offset: 4px; }
+.mw-start-pressing {
+  position: absolute;
+  inset: 1.3%;
+  will-change: transform;
+}
+.mw-start-pressing svg { display: block; width: 100%; height: 100%; }
+.mw-start-wax { fill: color-mix(in srgb, var(--color-vibrant) 90%, var(--color-dark)); }
+.mw-start-bit-0 { fill: color-mix(in srgb, var(--color-muted) 85%, var(--color-paper)); }
+.mw-start-bit-1 { fill: var(--color-paper); opacity: 0.86; }
+.mw-start-bit-2 { fill: color-mix(in srgb, var(--color-vibrant) 58%, var(--color-dark)); }
+.mw-start-label-ring { fill: var(--color-paper); stroke: color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark)); stroke-width: 2.5; }
+.mw-start-label-text { font-family: var(--font-pixel); font-size: 13px; font-weight: 600; fill: var(--color-dark); }
+
+.mw-start-grooves {
+  position: absolute;
+  inset: 1.3%;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 24deg, rgb(255 255 255 / 0) 0 6%, rgb(255 255 255 / 0.3) 13%, rgb(255 255 255 / 0) 20% 56%, rgb(255 255 255 / 0.2) 63%, rgb(255 255 255 / 0) 70% 100%),
+    radial-gradient(circle closest-side, transparent 0 51%, var(--shade-15) 51.4% 52.6%, transparent 53% 69%, var(--shade-15) 69.4% 70.4%, transparent 70.8% 86%, var(--shade-15) 86.4% 87.4%, transparent 87.8%),
+    repeating-radial-gradient(circle closest-side, rgb(0 0 0 / 0) 0 0.9%, rgb(0 0 0 / 0.07) 0.95% 1.3%);
+  mask-image: radial-gradient(circle closest-side, transparent 0 34%, #000 34.4%);
+  pointer-events: none;
+}
+
+/* The label's face, as on the record in the player: awake while it turns, asleep at rest. */
+.mw-start-face {
+  position: absolute;
+  inset: 39.5%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-vibrant) 10%, var(--color-paper));
+  pointer-events: none;
+}
+.mw-start-face svg { width: 100%; height: 100%; overflow: visible; }
+.mw-start-blush { fill: color-mix(in srgb, var(--color-vibrant) 42%, var(--color-paper)); }
+.mw-start-eyes-open circle { fill: var(--color-dark); }
+.mw-start-eyes-shut path,
+.mw-start-mouth { fill: none; stroke: var(--color-dark); stroke-width: 1.7; stroke-linecap: round; }
+.mw-start-eyes-open,
+.mw-start-eyes-shut { transform-origin: 16px 15px; transition: transform var(--motion-base) var(--ease-out), opacity var(--motion-fast) linear; }
+[data-awake="false"][data-playing="false"] .mw-start-eyes-open { opacity: 0; transform: scaleY(0.1); }
+[data-awake="true"] .mw-start-eyes-shut,
+[data-playing="true"] .mw-start-eyes-shut { opacity: 0; }
+
+/* ── The guest on the edge. The box turns around the record's middle, so "top" is always the edge. ── */
+.mw-start-guest {
+  position: absolute;
+  inset: 10%;
+  z-index: 1;
+  rotate: -27deg;
+  pointer-events: none;
+  /* Nobody shows before there is a record to hide behind. */
+  animation: mw-start-fade 40ms linear 500ms backwards;
+}
+.mw-start-guest-front { z-index: 3; }
+.mw-start-kitty,
+.mw-start-paws {
+  position: absolute;
+  left: 50%;
+  width: 34%;
+  aspect-ratio: 275 / 214;
+  margin-left: -17%;
+  /* The edge of the record crosses the sticker under the nose. */
+  top: -19.4%;
+}
+.mw-start-kitty {
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The hop when the music starts, and the way up on arrival, are on the picture; the duck is on its box. */
+.mw-start-kitty > img { transition: transform 700ms var(--start-bounce); animation: mw-start-peek 700ms var(--start-bounce) 520ms backwards; }
+@media (hover: hover) {
+  .mw-start-player:has(.mw-start-disc:hover) .mw-start-kitty > img,
+  .mw-start-kitty:hover > img { transform: translateY(-9%); }
+}
+[data-playing="true"] .mw-start-kitty > img { transform: translateY(-15%) rotate(5deg) !important; }
+/* The paws hold the edge from the front. */
+.mw-start-paws > img { position: absolute; inset: 0; animation: mw-start-grab 260ms var(--ease-soft) 800ms backwards; }
+.mw-start-paw-left { clip-path: ellipse(12.2% 15.5% at 32.6% 81.5%); }
+.mw-start-paw-right { clip-path: ellipse(11.9% 15.5% at 66.6% 83%); }
+
+.mw-start-snoopy {
+  position: absolute;
+  left: 50%;
+  bottom: 98.4%;
+  width: 46%;
+  margin-left: -23%;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform-origin: 50% 100%;
+}
+.mw-start-snoopy > img { transform-origin: 50% 100%; transition: transform 700ms var(--start-bounce); animation: mw-start-drop-in 620ms var(--ease-sheet) 420ms backwards; }
+@media (hover: hover) {
+  .mw-start-snoopy:hover > img { transform: scaleY(1.07); }
+}
+[data-playing="true"] .mw-start-snoopy > img { transform: translateY(-14%) rotate(-3deg) !important; }
+
+/* A tap: the guest hides behind the record, then looks again. Snoopy only turns over. */
+.mw-start-kitty.mw-start-duck-a { animation: mw-start-duck-a 1050ms backwards; }
+.mw-start-kitty.mw-start-duck-b { animation: mw-start-duck-b 1050ms backwards; }
+.mw-start-snoopy.mw-start-duck-a { animation: mw-start-duck-snore-a 700ms backwards; }
+.mw-start-snoopy.mw-start-duck-b { animation: mw-start-duck-snore-b 700ms backwards; }
+@keyframes mw-start-duck-a {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  14%, 38% { transform: translateY(84%); animation-timing-function: var(--start-bounce); }
+  100% { transform: translateY(0); }
+}
+@keyframes mw-start-duck-b {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  14%, 38% { transform: translateY(84%); animation-timing-function: var(--start-bounce); }
+  100% { transform: translateY(0); }
+}
+@keyframes mw-start-duck-snore-a {
+  0%, 100% { transform: scale(1, 1); }
+  25% { transform: scale(1.05, 0.86); }
+  60% { transform: scale(0.98, 1.08); }
+}
+@keyframes mw-start-duck-snore-b {
+  0%, 100% { transform: scale(1, 1); }
+  25% { transform: scale(1.05, 0.86); }
+  60% { transform: scale(0.98, 1.08); }
+}
+
+/* ── The arm (the same drawing as in the player) ── */
+.mw-start-arm {
+  position: absolute;
+  top: 3%;
+  right: 9%;
+  z-index: 4;
+  width: 16.4%;
+  aspect-ratio: 40 / 104;
+  pointer-events: none;
+  animation: mw-start-fade 260ms linear 360ms backwards;
+}
+.mw-start-arm-base,
+.mw-start-arm-cap {
+  position: absolute;
+  left: 50%;
+  top: 19.23%;
+  width: 65%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--color-vibrant) 16%, var(--color-paper)) 0 58%, var(--color-paper) 61% 100%);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 4px 0 0 var(--color-muted), 0 10px 18px -4px var(--start-ink-soft);
+}
+.mw-start-arm-cap {
+  width: 25%;
+  background: radial-gradient(circle at 36% 32%, rgb(255 255 255 / 0.8) 0 16%, transparent 19%), var(--color-vibrant);
+  box-shadow: 0 0 0 1.5px var(--color-paper), 0 0 0 2.5px var(--color-muted);
+}
+.mw-start-arm-tube {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 19.23%;
+  transform: rotate(-19deg);
+  transition: transform 460ms cubic-bezier(0.3, 0, 0.2, 1);
+  filter: drop-shadow(0 5px 5px var(--start-ink-soft));
+  animation: mw-start-arm-in 900ms var(--ease-soft) 360ms backwards;
+}
+/* The drop goes a little too far and comes back, like the arm in the player. */
+[data-playing="true"] .mw-start-arm-tube { transform: rotate(24deg); transition: transform 620ms cubic-bezier(0.3, 1.3, 0.5, 1); }
+.mw-start-ink-line { fill: var(--color-muted); }
+.mw-start-arm-paper { fill: var(--color-paper); }
+.mw-start-arm-weight { fill: color-mix(in srgb, var(--color-vibrant) 62%, var(--color-paper)); stroke: var(--color-paper); stroke-width: 1.5; }
+.mw-start-arm-head { fill: var(--color-vibrant); }
+.mw-start-arm-edge,
+.mw-start-arm-core { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke: var(--color-muted); stroke-width: 7; }
+.mw-start-arm-core { stroke: var(--color-paper); stroke-width: 5; }
+
+.mw-start-spark {
+  position: absolute;
+  left: -82%;
+  top: 70%;
+  width: 40%;
+  overflow: visible;
+  opacity: 0;
+  fill: var(--color-paper);
+  stroke: var(--color-dark);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.mw-start-spark-small { left: -40%; top: 92%; width: 24%; }
+[data-playing="true"] .mw-start-spark { animation: mw-start-spark 620ms var(--ease-out) 420ms both; }
+[data-playing="true"] .mw-start-spark-small { animation-delay: 540ms; }
+
+/* ── Arrivals ── */
+@keyframes mw-start-fade { from { opacity: 0; } }
+@keyframes mw-start-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes mw-start-tape-on { from { transform: scaleX(0); } }
+@keyframes mw-start-deck-in { from { transform: translateY(70%); } }
+@keyframes mw-start-grow { from { opacity: 0; transform: scale(0.86); } }
+@keyframes mw-start-roll-in { from { transform: translateX(108%); } }
+@keyframes mw-start-peek { from { transform: translateY(84%); } }
+@keyframes mw-start-grab { from { opacity: 0; transform: translateY(-16%); } }
+@keyframes mw-start-drop-in { from { opacity: 0; transform: translateY(-90%); } }
+@keyframes mw-start-arm-in { from { transform: rotate(-62deg); } }
+@keyframes mw-start-spark {
+  0% { opacity: 0; transform: scale(0.2) rotate(-25deg); }
+  35% { opacity: 1; transform: scale(1.1) rotate(0deg); }
+  100% { opacity: 0; transform: scale(0.7) rotate(20deg); }
+}
+
+/* ── Wide screens, and a phone on its side: the words on the left, the record as large as the wall ── */
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 540px) {
+  .mw-start-page {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1.15fr);
+    grid-template-areas: "brand stage" ". stage" "copy stage" "deck stage" ". stage";
+  }
+  .mw-start-brand { padding: clamp(1rem, 3.4svh, 2rem) 0 0 clamp(1.5rem, 5.5vw, 6rem); font-size: var(--text-title); }
+  .mw-start-brand img { width: 44px; }
+  .mw-start-copy { padding: 0 0 0 clamp(1.5rem, 5.5vw, 6rem); }
+  .mw-start-title { font-size: clamp(2.5rem, min(7.2vw, 13svh), 7.5rem); }
+  .mw-start-title-expired { font-size: clamp(2.25rem, min(5vw, 11svh), 5.25rem); }
+  .mw-start-text { font-size: clamp(1rem, 1.5vw, 1.375rem); margin-top: clamp(0.5rem, 2.4svh, 1.5rem); }
+  .mw-start-deck {
+    align-items: flex-start;
+    padding: clamp(0.75rem, 4svh, 2.25rem) 0 0 clamp(1.5rem, 5.5vw, 6rem);
+    background: none;
+    box-shadow: none;
+    animation: mw-start-rise 520ms var(--ease-soft) 200ms backwards;
+  }
+  .mw-start-button { width: min(100%, 20rem); }
+  .mw-install-link,
+  .mw-start-quiet { margin-left: calc(var(--space-4) * -1); }
+  .mw-start-player {
+    --deck: min(116cqw, 108cqh);
+    left: 46%;
+    top: 58%;
+    margin-top: calc(var(--deck) * -0.5);
+  }
+  .mw-start-kitty,
+  .mw-start-paws { width: 27%; margin-left: -13.5%; top: -15.4%; }
+  .mw-start-snoopy { width: 36%; margin-left: -18%; }
+  .mw-start-guest { rotate: -36deg; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1023.98px) {
+  .mw-start-disc { touch-action: pan-y; }
+  .mw-start-brand { font-size: var(--text-body); }
+  .mw-start-brand img { width: 30px; }
+}
+
+/* ── Reduced motion: one short fade. The record still follows a finger. ── */
+@media (prefers-reduced-motion: reduce) {
+  .mw-start *,
+  .mw-start *::before { animation: none !important; transition: none !important; }
+  .mw-start { animation: mw-start-fade 150ms linear backwards; }
+  .mw-start-button .mw-start-button-face,
+  .mw-start-kitty > img,
+  .mw-start-snoopy > img { transform: none !important; }
+  .mw-start-quiet:active { scale: 1; }
+}
