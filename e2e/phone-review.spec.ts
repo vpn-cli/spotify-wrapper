@@ -4675,15 +4675,27 @@ test.describe('Phase 8c.5 Phone Review Checks', () => {
     // (A row that is fully out of view goes to the middle of the list. The case is a row that is partly cut off at the top.)
     await scrollTo(1400);
     await expect.poll(barState, { timeout: 5_000 }).toEqual(SHOWN);
-    const focusedRowTop = await contentCol.evaluate((el) => {
+    const focusRow = await contentCol.evaluate((el) => {
       const colTop = el.getBoundingClientRect().top;
       const rowButtons = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="mobile-list-row"] button.mw-row-main'));
       const row = rowButtons.find((b) => b.getBoundingClientRect().top > colTop)!;
-      // Cut off the first 10px of this row, then give it the focus.
+      // Cut off the first 10px of this row. The control after it takes the focus without a scroll.
       el.scrollTop += row.getBoundingClientRect().top - colTop + 10;
-      row.focus();
-      return row.getBoundingClientRect().top - colTop;
+      const controls = Array.from(el.querySelectorAll<HTMLElement>('button, a[href], input')).filter((c) => c.tabIndex >= 0 && !c.hasAttribute('disabled'));
+      controls[controls.indexOf(row) + 1].focus({ preventScroll: true });
+      return { index: rowButtons.indexOf(row), top: row.getBoundingClientRect().top - colTop };
     });
+    expect(focusRow.top, 'the row is partly cut off before it gets the focus').toBeLessThan(0);
+    // A real key press moves the focus back to the row. After a script focus() that follows a click,
+    // WebKit does not match :focus-visible, so that would not be keyboard focus.
+    await page.keyboard.press('Shift+Tab');
+    const readFocusedRow = () =>
+      contentCol.evaluate((el, index) => {
+        const row = el.querySelectorAll<HTMLElement>('[data-testid="mobile-list-row"] button.mw-row-main')[index];
+        return { focused: document.activeElement === row, top: row.getBoundingClientRect().top - el.getBoundingClientRect().top };
+      }, focusRow.index);
+    await expect.poll(async () => (await readFocusedRow()).focused, { message: 'Shift+Tab moves the focus to the row' }).toBe(true);
+    const focusedRowTop = (await readFocusedRow()).top;
     const barHeight = (await bar.boundingBox())!.height;
     expect(focusedRowTop, `the focused row starts ${focusedRowTop}px from the top, below the ${barHeight}px bar`).toBeGreaterThanOrEqual(barHeight);
 
