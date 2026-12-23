@@ -165,7 +165,7 @@ export function ResponsiveSheetImpl({
         return;
       }
       if (!nextOpen) {
-        haptic();
+        haptic("select");
       }
       onOpenChange(nextOpen);
     },
@@ -177,7 +177,7 @@ export function ResponsiveSheetImpl({
       nextSnapPoint: Parameters<NonNullable<DrawerRoot.Props["onSnapPointChange"]>>[0],
       eventDetails: DrawerRoot.SnapPointChangeEventDetails
     ) => {
-      haptic();
+      haptic("select");
       onSnapPointChange?.(nextSnapPoint, eventDetails);
     },
     [onSnapPointChange]
