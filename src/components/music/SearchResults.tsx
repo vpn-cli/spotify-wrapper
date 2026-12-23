@@ -14,7 +14,7 @@ const LIST_CLASS = 'mw-song-rows mw-song-lines mw-song-panel flex flex-col';
 function SearchHeading({ children }: { children: React.ReactNode }) {
   return (
     <div className="mw-tape self-start">
-      <h4 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)]">{children}</h4>
+      <h2 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)]">{children}</h2>
     </div>
   );
 }
