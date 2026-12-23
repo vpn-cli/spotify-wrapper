@@ -37,24 +37,52 @@ function runsInstalled(): boolean {
   );
 }
 
+const INSTALLED_KEY = "punkrose_installed";
+
+/** A normal tab can't see the installed app, so this browser remembers that it installed it. */
+function rememberInstalled(isInstalled: boolean): void {
+  try {
+    if (isInstalled) window.localStorage.setItem(INSTALLED_KEY, "1");
+    else window.localStorage.removeItem(INSTALLED_KEY);
+  } catch {
+    // Without storage the button only shows again.
+  }
+}
+
+function hasInstalled(): boolean {
+  if (runsInstalled()) {
+    rememberInstalled(true);
+    return true;
+  }
+  try {
+    return window.localStorage.getItem(INSTALLED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function listen(): void {
   if (isListening || typeof window === "undefined") return;
   isListening = true;
   // The prompt may have come before this code loaded: a script in <head> kept it.
-  state = { prompt: window.__mwInstallPrompt ?? null, isInstalled: runsInstalled(), isGuideOpen: false };
+  // A browser offers its prompt only while the app is not installed.
+  if (window.__mwInstallPrompt) rememberInstalled(false);
+  state = { prompt: window.__mwInstallPrompt ?? null, isInstalled: hasInstalled(), isGuideOpen: false };
 
   window.addEventListener("beforeinstallprompt", (event) => {
     // Without this, Chrome shows its own bar at a time that it picks.
     event.preventDefault();
-    set({ prompt: event as InstallPromptEvent, isInstalled: runsInstalled() });
+    rememberInstalled(false);
+    set({ prompt: event as InstallPromptEvent, isInstalled: hasInstalled() });
   });
   window.addEventListener("appinstalled", () => {
     window.__mwInstallPrompt = null;
+    rememberInstalled(true);
     set({ prompt: null, isInstalled: true, isGuideOpen: false });
     haptic("success");
     useToastStore.getState().showToast({ message: "punkrose is installed" });
   });
-  window.matchMedia?.(RUNS_INSTALLED).addEventListener?.("change", () => set({ isInstalled: runsInstalled() }));
+  window.matchMedia?.(RUNS_INSTALLED).addEventListener?.("change", () => set({ isInstalled: hasInstalled() }));
 }
 
 listen();
@@ -85,7 +113,10 @@ export async function installApp(): Promise<void> {
   try {
     await prompt.prompt();
     const { outcome } = await prompt.userChoice;
-    if (outcome === "accepted") set({ isInstalled: true });
+    if (outcome === "accepted") {
+      rememberInstalled(true);
+      set({ isInstalled: true });
+    }
   } catch (error) {
     console.warn("[Install] The browser's prompt did not open:", error);
     set({ isGuideOpen: true });

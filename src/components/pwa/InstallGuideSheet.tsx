@@ -76,7 +76,7 @@ export function InstallGuideSheet() {
       popupClassName="max-w-lg lg:max-w-md mx-auto border-2 border-[var(--color-muted)] max-lg:border-b-0 bg-[var(--color-bg)]"
       headerClassName="pt-2.5 pb-2 px-4 lg:py-3 border-b border-[var(--color-muted)]/40 bg-white/75"
       titleClassName="font-pixel text-title font-bold text-[var(--color-dark)]"
-      bodyClassName="p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+      bodyClassName="p-5 pb-6"
     >
       <div className="mw-guide font-pixel">
         <div className="mw-guide-app">

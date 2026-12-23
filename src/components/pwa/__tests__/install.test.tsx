@@ -89,6 +89,7 @@ describe('the install buttons', () => {
   beforeEach(() => {
     vi.resetModules();
     window.__mwInstallPrompt = null;
+    window.localStorage.clear();
     setInstalled(false);
   });
   afterEach(() => {
@@ -116,6 +117,21 @@ describe('the install buttons', () => {
     expect(late.defaultPrevented).toBe(true);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Install punkrose' })); });
     expect(screen.queryByRole('button', { name: 'Install punkrose' })).toBeNull();
+  });
+
+  it('stay away in a later visit in a normal tab, until the browser offers the app again', async () => {
+    (await load())();
+    act(() => { window.dispatchEvent(new Event('appinstalled')); });
+    vi.resetModules();
+    const { unmount } = (await load())();
+    expect(screen.queryByRole('button', { name: 'Install punkrose' })).toBeNull();
+    unmount();
+
+    // Chrome offers an app only while it is not installed: it was removed.
+    window.__mwInstallPrompt = offer('dismissed') as never;
+    vi.resetModules();
+    (await load())();
+    expect(screen.getByRole('button', { name: 'Install punkrose' })).toBeInTheDocument();
   });
 
   it('do not show in the installed app', async () => {
