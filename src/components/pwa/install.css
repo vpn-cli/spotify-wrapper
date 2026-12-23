@@ -1,0 +1,176 @@
+/* Installing punkrose, and the settings rows of the More drawer. */
+
+/* ── The arrow that says "onto this device": it drops once when the pointer or the finger comes. ── */
+.mw-install-arrow {
+  display: inline-flex;
+  transition: transform var(--motion-hover) var(--ease-soft);
+}
+@keyframes mw-install-drop {
+  0% { transform: translateY(0); opacity: 1; }
+  45% { transform: translateY(60%); opacity: 0; }
+  46% { transform: translateY(-60%); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@media (hover: hover) {
+  .mw-install-link:hover .mw-install-arrow > svg,
+  .mw-setting-press:hover .mw-install-arrow > svg,
+  .mw-install-top:hover .mw-install-arrow > svg { animation: mw-install-drop 420ms var(--ease-out) backwards; }
+}
+.mw-install-link:focus-visible .mw-install-arrow > svg,
+.mw-setting-press:focus-visible .mw-install-arrow > svg,
+.mw-install-top:focus-visible .mw-install-arrow > svg { animation: mw-install-drop 420ms var(--ease-out) backwards; }
+
+/* The app icon as a sticker: white paper, an album ring and a thin lower lip. */
+.mw-install-icon {
+  flex-shrink: 0;
+  border-radius: 28%;
+  background: var(--color-launch);
+  box-shadow:
+    inset 0 0 0 2px var(--color-paper),
+    0 0 0 1px var(--color-muted),
+    0 3px 0 0 var(--color-muted);
+}
+
+/* ── The quiet link on the start screen ── */
+.mw-install-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  color: var(--color-dark);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  cursor: pointer;
+  scale: 1;
+  transition: scale var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out);
+}
+.mw-install-link .mw-install-arrow { color: var(--color-vibrant); }
+@media (hover: hover) {
+  .mw-install-link:hover { background-color: color-mix(in srgb, var(--color-vibrant) 10%, transparent); }
+}
+.mw-install-link:active { scale: 0.96; }
+.mw-install-link:focus-visible { outline: 2px solid var(--color-dark); outline-offset: 0; }
+
+/* ── The rows in the More drawer. Whole pixels only: the drawer rests on the bottom edge, and half a
+   pixel here blurs the four tiles above (see PlaylistShelf). ── */
+.mw-settings {
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+.mw-settings:empty { display: none; }
+.mw-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 60px;
+  padding: 0 14px 0 12px;
+  text-align: left;
+  color: var(--color-dark);
+  font-family: var(--font-pixel);
+  cursor: pointer;
+}
+.mw-setting-row + .mw-setting-row {
+  background-image: linear-gradient(var(--color-light), var(--color-light));
+  background-repeat: no-repeat;
+  background-position: 64px 0;
+  background-size: 100% 1px;
+}
+.mw-setting-row .mw-install-icon { width: 38px; height: 38px; }
+.mw-setting-words { flex: 1; min-width: 0; }
+.mw-setting-name,
+.mw-setting-note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw-setting-name { font-size: 15px; line-height: 20px; font-weight: 600; }
+.mw-setting-note { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--color-text-muted); }
+
+/* The row's contents press in, the paper stays. */
+.mw-setting-press > * { scale: 1; transition: scale var(--motion-fast) var(--ease-out); }
+.mw-setting-press:active > * { scale: 0.95; }
+.mw-setting-row:active { background-color: var(--color-light); }
+.mw-setting-press:focus-visible,
+.mw-setting-row:has(> :focus-visible) { outline: 2px solid var(--color-dark); outline-offset: -3px; border-radius: var(--radius-card); }
+.mw-setting-row .mw-switch:focus-visible { outline: none; }
+
+.mw-install-badge {
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--color-vibrant);
+  color: var(--on-vibrant);
+}
+
+/* A small phone that shakes once when the vibration goes on. Its waves go away with the switch. */
+.mw-setting-buzz {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 28%;
+  background: var(--color-light);
+}
+.mw-setting-buzz svg { overflow: visible; }
+.mw-buzz-phone,
+.mw-buzz-wave { transform-box: fill-box; transform-origin: center; }
+.mw-buzz-wave { transition: transform var(--motion-hover) var(--ease-soft), opacity var(--motion-base) var(--ease-out); }
+.mw-setting-buzz[data-on="false"] .mw-buzz-wave { transform: scaleY(0.2); opacity: 0; }
+@keyframes mw-buzz {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-9deg); }
+  40% { transform: rotate(8deg); }
+  60% { transform: rotate(-6deg); }
+  80% { transform: rotate(4deg); }
+}
+.mw-setting-buzz[data-shake="true"] .mw-buzz-phone { animation: mw-buzz 340ms linear; }
+
+/* ── The steps ── */
+.mw-guide { display: grid; gap: 20px; color: var(--color-dark); }
+.mw-guide-app { display: flex; align-items: center; gap: 16px; }
+.mw-guide-app p { font-size: var(--text-body); line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.mw-guide-app .mw-install-icon { width: 64px; height: 64px; }
+.mw-guide-steps { display: grid; gap: 4px; }
+.mw-guide-steps > li {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  font-size: var(--text-body);
+  line-height: 1.35;
+  font-weight: 600;
+  animation: mw-guide-in 320ms var(--ease-soft) calc(140ms + var(--i) * 70ms) backwards;
+}
+@keyframes mw-guide-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.mw-guide-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+  color: var(--color-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-install-arrow > svg,
+  .mw-setting-row .mw-buzz-phone,
+  .mw-guide-steps > li { animation: none !important; }
+  .mw-install-arrow,
+  .mw-buzz-wave,
+  .mw-install-link,
+  .mw-setting-press > * { transition: none; }
+  .mw-install-link:active,
+  .mw-setting-press:active > * { scale: 1; }
+}

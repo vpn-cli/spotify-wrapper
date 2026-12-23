@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { KEEP_INSTALL_PROMPT_SCRIPT } from './earlyInstallPrompt';
 
 /**
  * The wink frame is optional (MOTION_PLAN Phase 8e, task 3). It plays only when this file is there:
@@ -28,11 +29,12 @@ const LAUNCH_SCRIPT =
   "}catch(e){}})();";
 
 /**
- * Goes in <head>. An inline script runs while the browser reads the HTML, so `data-launch` is on
+ * Goes in <head>. It also keeps Chrome's install offer, which can come before the app's code has loaded.
+ * An inline script runs while the browser reads the HTML, so `data-launch` is on
  * <html> before the first paint (Next guide "How to prevent flash before hydration").
  */
 export function LaunchScript() {
-  return <script dangerouslySetInnerHTML={{ __html: LAUNCH_SCRIPT }} />;
+  return <script dangerouslySetInnerHTML={{ __html: LAUNCH_SCRIPT + KEEP_INSTALL_PROMPT_SCRIPT }} />;
 }
 
 /**
