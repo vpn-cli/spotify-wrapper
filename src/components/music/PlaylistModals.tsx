@@ -13,6 +13,7 @@ import { useToastStore } from '@/store/toastStore';
 import { useConfettiStore } from '@/store/confettiStore';
 import { haptic } from '@/lib/haptics';
 import { plainText } from '@/lib/plainText';
+import { useReplay } from './pageMotion';
 
 function showLikeError(wasLiked: boolean) {
   useToastStore.getState().showToast({
@@ -35,6 +36,9 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
   const { toggleSave } = useSpotifyMutations();
   const { open, value: activeTrackUri, onOpenChangeComplete } = useRetainedValue(trackUri);
   const [isCreating, setIsCreating] = useState(false);
+  // The way between the list and the form: the form comes from the right, the list from the left. Empty
+  // when the sheet opens, because the sheet itself comes in then.
+  const [step, setStep] = useState<'' | 'form' | 'list'>('');
   const [isPending, setIsPending] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const createBtnRef = useRef<HTMLButtonElement>(null);
@@ -75,6 +79,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
     addItems
       .mutateAsync({ playlistId: playlist.id, uris: [activeTrackUri] })
       .then(() => {
+        haptic('success');
         useToastStore.getState().showToast({
           message: `Added to ${playlist.name}`,
           onUndo: () => {
@@ -82,7 +87,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
           },
         });
       })
-      .catch(() => {});
+      .catch(() => haptic('warning'));
     onClose();
   };
 
@@ -90,7 +95,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
     if (!activeTrackId) return;
     const wasLiked = isLiked;
     if (!wasLiked) {
-      haptic();
+      haptic('like');
       const rect = e.currentTarget.getBoundingClientRect();
       useConfettiStore.getState().triggerConfetti({
         x: rect.left + rect.width / 2,
@@ -121,6 +126,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
         onOpenChangeComplete(nextOpen);
         if (!nextOpen) {
           setIsCreating(false);
+          setStep('');
           setIsPending(false);
         }
       }}
@@ -133,20 +139,28 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
       bodyClassName={isCreating ? 'p-4' : 'p-2 max-h-60'}
     >
       {isCreating ? (
-        <CreatePlaylistForm
-          trackUriToAdd={activeTrackUri ?? undefined}
-          onCancel={() => setIsCreating(false)}
-          onSuccessComplete={onClose}
-          nameInputRef={nameInputRef}
-          onPendingChange={setIsPending}
-        />
+        <div key="form" className="pg-step">
+          <CreatePlaylistForm
+            trackUriToAdd={activeTrackUri ?? undefined}
+            onCancel={() => {
+              setStep('list');
+              setIsCreating(false);
+            }}
+            onSuccessComplete={onClose}
+            nameInputRef={nameInputRef}
+            onPendingChange={setIsPending}
+          />
+        </div>
       ) : (
-        <>
+        <div key="list" className={step === 'list' ? 'pg-step' : undefined} style={{ '--pg-dx': '-24px' } as React.CSSProperties}>
           <button
             ref={createBtnRef}
             type="button"
-            onClick={() => setIsCreating(true)}
-            className="w-full p-3 flex items-center gap-3 hover:bg-white rounded-xl transition-colors font-pixel text-[var(--color-dark)] text-body font-bold border border-transparent hover:border-[var(--color-muted)] mb-2"
+            onClick={() => {
+              setStep('form');
+              setIsCreating(true);
+            }}
+            className="w-full p-3 flex items-center gap-3 hover:bg-white active:bg-white active:scale-[0.98] rounded-xl transition-[background-color,border-color,scale] font-pixel text-[var(--color-dark)] text-body font-bold border border-transparent hover:border-[var(--color-muted)] mb-2"
           >
             <div className="w-8 h-8 rounded bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
               <PlusIcon size={16} />
@@ -157,7 +171,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
           <button
             type="button"
             onClick={handleToggleLiked}
-            className="w-full p-2.5 min-h-[48px] flex items-center gap-3 hover:bg-white rounded-xl transition-colors text-left border border-transparent hover:border-[var(--color-muted)]"
+            className="w-full p-2.5 min-h-[48px] flex items-center gap-3 hover:bg-white active:bg-white active:scale-[0.98] rounded-xl transition-[background-color,border-color,scale] text-left border border-transparent hover:border-[var(--color-muted)]"
           >
             <div className="w-10 h-10 rounded-[var(--radius-thumb)] bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shrink-0">
               <svg viewBox="0 0 24 24" width={18} height={18} fill="currentColor" aria-hidden="true">
@@ -183,8 +197,10 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
               <button
                 key={playlist.id}
                 type="button"
+                // The feeling comes with the answer of Spotify, together with the message.
+                data-haptic="none"
                 onClick={() => handleSelectPlaylist(playlist)}
-                className="w-full p-2 min-h-[48px] flex items-center gap-3 hover:bg-white rounded-xl transition-colors text-left border border-transparent hover:border-[var(--color-muted)]"
+                className="w-full p-2 min-h-[48px] flex items-center gap-3 hover:bg-white active:bg-white active:scale-[0.98] rounded-xl transition-[background-color,border-color,scale] text-left border border-transparent hover:border-[var(--color-muted)]"
               >
                 <div className="w-10 h-10 rounded-[var(--radius-thumb)] overflow-hidden shrink-0">
                   <PlaylistCover images={playlist.images} playlistId={playlist.id} size={40} />
@@ -195,7 +211,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
               </button>
             ))
           )}
-        </>
+        </div>
       )}
     </ResponsiveSheet>
   );
@@ -225,6 +241,8 @@ export function CreatePlaylistForm({
   const [description, setDescription] = useState(plainText(playlistToEdit?.description));
   const [isPublic, setIsPublic] = useState(playlistToEdit?.public ?? true);
   const [isNameMissing, setIsNameMissing] = useState(false);
+  const [refusals, setRefusals] = useState(0);
+  const refusalRun = useReplay(refusals);
   const ownNameInputRef = useRef<HTMLInputElement>(null);
   const nameRef = nameInputRef ?? ownNameInputRef;
 
@@ -247,6 +265,8 @@ export function CreatePlaylistForm({
     e.preventDefault();
     if (!name.trim()) {
       setIsNameMissing(true);
+      setRefusals((n) => n + 1);
+      haptic('warning');
       nameRef.current?.focus();
       return;
     }
@@ -256,6 +276,7 @@ export function CreatePlaylistForm({
         { playlistId: playlistToEdit.id, data: { name, description, public: isPublic } },
         {
           onSuccess: () => {
+            haptic('success');
             onSuccessComplete();
           },
         }
@@ -277,6 +298,7 @@ export function CreatePlaylistForm({
                 if (trackUriToAdd) return;
               }
             }
+            haptic('success');
             onSuccessComplete();
           },
         }
@@ -289,6 +311,7 @@ export function CreatePlaylistForm({
   // By code point, so an emoji at the start stays whole (charAt(0) would split it in two).
   const firstCodePoint = name.trim().codePointAt(0);
   const monogram = firstCodePoint === undefined ? '' : String.fromCodePoint(firstCodePoint).toLocaleUpperCase();
+  const monogramRun = useReplay(monogram);
   const editCoverImages = playlistToEdit?.images?.length ? playlistToEdit.images : null;
 
   return (
@@ -299,14 +322,14 @@ export function CreatePlaylistForm({
             {editCoverImages ? (
               <PlaylistCover images={editCoverImages} playlistId={playlistToEdit?.id} size={68} className="w-full h-full" />
             ) : monogram ? (
-              <span className="font-pixel text-heading leading-none font-bold text-[var(--color-vibrant)]">{monogram}</span>
+              <span className={`inline-block font-pixel text-heading leading-none font-bold text-[var(--color-vibrant)] ${monogramRun && `pg-pop-${monogramRun}`}`}>{monogram}</span>
             ) : (
               <MusicNoteIcon size={26} className="text-[var(--color-text-muted)]" />
             )}
           </CushionCover>
         </div>
         <div className="flex-1 min-w-0 flex flex-col gap-2">
-          <div>
+          <div className={refusalRun && `pg-shake-${refusalRun}`}>
             <label
               htmlFor="playlist-name"
               className="block font-pixel text-meta font-bold text-[var(--color-dark)] mb-1"
@@ -335,7 +358,7 @@ export function CreatePlaylistForm({
               <p
                 id="playlist-name-error"
                 role="alert"
-                className="mt-1.5 flex items-center gap-1.5 font-pixel text-caption font-bold text-[var(--color-dark)]"
+                className="pg-message mt-1.5 flex items-center gap-1.5 font-pixel text-caption font-bold text-[var(--color-dark)]"
               >
                 <WarningIcon size={14} className="shrink-0" />
                 Give the playlist a name.
@@ -408,6 +431,8 @@ export function CreatePlaylistForm({
         </button>
         <button
           type="submit"
+          // Saved or refused: the form says which, with one feeling.
+          data-haptic="none"
           className="mw-deck-play kitty-pill-bounce flex-1 min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-meta font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
           disabled={isPending}
         >
@@ -511,7 +536,7 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
         &quot;{activePlaylist?.name}&quot; will be removed<br />from your Spotify playlists.
       </p>
       {removePlaylist?.isError && (
-        <p className="font-pixel text-caption font-bold text-[var(--color-dark)]">
+        <p role="alert" className="pg-message font-pixel text-caption font-bold text-[var(--color-dark)]">
           Failed to remove. {((removePlaylist.error as any)?.status === 403) ? 'Not authorized.' : ''}
         </p>
       )}
@@ -520,15 +545,16 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
           ref={cancelRef}
           type="button"
           onClick={onClose}
-          className="flex-1 bg-white border border-[var(--color-muted)] text-[var(--color-dark)] hover:text-[var(--color-dark)] rounded-xl py-2.5 font-pixel text-meta font-bold hover:bg-[var(--color-light)] transition-colors"
+          className="flex-1 bg-white border border-[var(--color-muted)] text-[var(--color-dark)] hover:text-[var(--color-dark)] rounded-xl py-2.5 font-pixel text-meta font-bold hover:bg-[var(--color-light)] active:scale-95 transition-[background-color,scale]"
           disabled={isPending}
         >
           Cancel
         </button>
         <button
           type="button"
+          data-haptic="warning"
           onClick={handleRemove}
-          className="flex-1 bg-[var(--color-dark)] hover:bg-red-800 text-white rounded-xl py-2.5 font-pixel text-meta font-bold transition-colors disabled:opacity-50 shadow-xs"
+          className="flex-1 bg-[var(--color-dark)] hover:bg-red-800 text-white rounded-xl py-2.5 font-pixel text-meta font-bold active:scale-95 transition-[background-color,opacity,scale] disabled:opacity-50 shadow-xs"
           disabled={isPending}
         >
           {isPending ? 'Removing…' : 'Remove'}

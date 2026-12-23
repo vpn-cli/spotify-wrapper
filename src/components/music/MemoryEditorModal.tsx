@@ -4,7 +4,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useMemoriesStore, type Memory } from '@/store/useMemoriesStore';
 import { useRetainedValue } from '@/hooks/useRetainedValue';
 import { ResponsiveSheet } from '@/components/ui/ResponsiveSheet';
+import { haptic } from '@/lib/haptics';
 import { CloseIcon, WarningIcon, MusicNoteIcon } from './icons';
+import './pages.css';
 
 interface MemoryEditorModalProps {
   isOpen: boolean;
@@ -122,6 +124,7 @@ function MemoryEditorBody({
       });
     }
 
+    haptic('success');
     onClose();
   };
 
@@ -132,7 +135,7 @@ function MemoryEditorBody({
   return (
     <>
       {error && (
-        <div className="bg-[var(--color-light)] border border-[var(--color-vibrant)] text-[var(--color-vibrant)] p-2.5 rounded-xl font-pixel text-caption flex items-center justify-between font-bold shadow-2xs">
+        <div className="pg-message bg-[var(--color-light)] border border-[var(--color-vibrant)] text-[var(--color-vibrant)] p-2.5 rounded-xl font-pixel text-caption flex items-center justify-between font-bold shadow-2xs">
           <span className="flex items-center gap-1.5">
             <WarningIcon size={14} className="shrink-0 text-[var(--color-vibrant)]" />
             {error}
@@ -220,7 +223,7 @@ function MemoryEditorBody({
         <button
           type="button"
           onClick={onClose}
-          className="flex-1 bg-white text-[var(--color-dark)] border-2 border-[var(--color-muted)] py-2.5 rounded-xl font-pixel text-caption font-bold hover:bg-[var(--color-light)] transition-colors"
+          className="flex-1 bg-white text-[var(--color-dark)] border-2 border-[var(--color-muted)] py-2.5 rounded-xl font-pixel text-caption font-bold hover:bg-[var(--color-light)] active:scale-95 transition-[background-color,scale]"
         >
           CANCEL
         </button>
@@ -228,7 +231,7 @@ function MemoryEditorBody({
           type="button"
           onClick={handleSave}
           disabled={!note.trim()}
-          className="flex-1 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] py-2.5 rounded-xl font-pixel text-caption font-bold hover:scale-105 active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed transition-[transform,scale,background-color,color,box-shadow] duration-150 ease-in-out shadow-xs"
+          className="flex-1 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] py-2.5 rounded-xl font-pixel text-caption font-bold hover:scale-105 active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed transition-[transform,scale,opacity,background-color,color,box-shadow] duration-150 ease-in-out shadow-xs"
         >
           SAVE
         </button>
