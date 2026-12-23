@@ -1,5 +1,5 @@
 /* How the frame of the app answers: header, sidebar, bottom bar, More drawer, playlist shelf.
-   Only transform, translate, rotate, scale and opacity move. At rest everything looks as it did.
+   Only transform, translate, rotate, scale and opacity move. At rest the bar and the tiles look as they did.
    A sticker's move uses `rotate` and `translate`, because `transform` already carries the lift and the
    icon scale (globals.css). */
 
@@ -138,7 +138,7 @@ button:active > .mw-tab-icon { rotate: -7deg; }
     translate: none !important;
     scale: 1 !important;
   }
-  .mw-frame-sticker, .mw-frame-card .mw-sticker-card-cover, .mw-frame-plus, .mw-tab-icon, .mw-search-icon { rotate: none !important; }
+  .mw-frame-sticker, .mw-side-item .mw-nav-icon, .mw-frame-card .mw-sticker-card-cover, .mw-frame-plus, .mw-tab-icon, .mw-search-icon { rotate: none !important; }
   .mw-side-card:hover > .mw-frame-sticker, .mw-player-header .mw-frame-sticker:hover,
   .mw-side-arrived .mw-nav-icon, .mw-tab-hop, .mw-more-tile, .mw-search-clear { animation: none !important; }
   .mw-side-pill, .mw-search-halo { transition: opacity 120ms linear !important; }
