@@ -11,6 +11,7 @@ import React, {
 } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { formatTime } from '../playback/playbackHelpers';
+import { subscribeToClockJumps } from '../playback/playbackClock';
 import { haptic, playedHapticWithin } from '@/lib/haptics';
 import { StickerIcon } from '../StickerIcon';
 import { SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
@@ -19,6 +20,10 @@ import '../motion/player-motion.css';
 
 const KEY_STEP_MS = 5_000;
 const KEY_PAGE_MS = 30_000;
+
+const SECOND_MS = 1000;
+/** The bar reaches the place of the next full second this long before it, and rests there. That is less than half a pixel. */
+const GLIDE_REST_MS = 200;
 
 /**
  * Distance from lowest non-transparent pixel in r5c2.png (129x160) to the bottom of the image:
@@ -69,7 +74,10 @@ export const ProgressBar = memo(
     /** 0 or 1 while the finger holds the thumb at that end of the bar. */
     const heldEndRef = useRef<number | null>(null);
     const hasMovedRef = useRef(false);
-    const lastPositionMsRef = useRef(0);
+    /** The place that the bar shows, or glides to. */
+    const shownMsRef = useRef(0);
+    /** Looks at the clock now and sets the next look. Empty while the bar is closed or covered. */
+    const wakeClockRef = useRef<() => void>(() => {});
     const lastTrackIdRef = useRef(currentTrackId);
 
     /** What a screen reader says: "0:46 of 4:21", not a number of milliseconds. */
@@ -82,64 +90,60 @@ export const ProgressBar = memo(
       if (durationMs > 0) slider.setAttribute('aria-valuetext', `${formatTime(position)} of ${formatTime(durationMs)}`);
     }, []);
 
-    // Render helper applying transform directly to fill and thumb
+    const showTime = useCallback((positionMs: number) => {
+      const label = positionLabelRef.current;
+      if (!label) return;
+      const durationMs = durationRef.current;
+      const ts = Math.floor((durationMs > 0 ? Math.min(positionMs, durationMs) : positionMs) / 1000);
+      const text = `${Math.floor(ts / 60)}:${(ts % 60).toString().padStart(2, '0')}`;
+      if (label.textContent !== text) label.textContent = text;
+    }, []);
+
+    /** Puts the fill and the thumb at a position: at once, or with a straight glide of `glideMs`. */
+    const placeBar = useCallback((positionMs: number, glideMs: number) => {
+      shownMsRef.current = positionMs;
+      const durationMs = durationRef.current;
+      const fill = progressBarFillRef.current;
+      const thumb = progressBarThumbRef.current;
+      if (!fill || !thumb || !durationMs || durationMs <= 0) return;
+      const percent = Math.max(0, Math.min(1, positionMs / durationMs));
+      const transition = glideMs > 0 ? `transform ${glideMs}ms linear` : 'none';
+      fill.style.transition = transition;
+      thumb.style.transition = transition;
+      fill.style.transform = `scaleX(${percent})`;
+      thumb.style.transform = `translateX(${percent * 100 - 100}%)`;
+      if (glideMs <= 0) void fill.offsetHeight; // Force reflow so jump is committed immediately without transition
+    }, []);
+
+    /** A jump: a seek, a new song, a pause. The clock then goes on from there. */
     const renderProgress = useCallback(
-      (positionMs: number, disableTransition: boolean) => {
-        lastPositionMsRef.current = positionMs;
-
-        const durationMs = durationRef.current;
-        const clampedPos = durationMs > 0 ? Math.min(positionMs, durationMs) : positionMs;
-        if (positionLabelRef.current) {
-          const ts = Math.floor(clampedPos / 1000);
-          positionLabelRef.current.textContent = `${Math.floor(ts / 60)}:${(ts % 60).toString().padStart(2, '0')}`;
-        }
-
-        if (!durationMs || durationMs <= 0) {
-          return;
-        }
-
-        const percent = Math.max(0, Math.min(1, positionMs / durationMs));
-        const fill = progressBarFillRef.current;
-        const thumb = progressBarThumbRef.current;
-        if (!fill || !thumb) return;
-
-        if (disableTransition) {
-          fill.style.transition = 'none';
-          thumb.style.transition = 'none';
-          fill.style.transform = `scaleX(${percent})`;
-          thumb.style.transform = `translateX(${percent * 100 - 100}%)`;
-          void fill.offsetHeight; // Force reflow so jump is committed immediately without transition
-        } else {
-          fill.style.transition = 'transform 250ms linear';
-          thumb.style.transition = 'transform 250ms linear';
-          fill.style.transform = `scaleX(${percent})`;
-          thumb.style.transform = `translateX(${percent * 100 - 100}%)`;
-        }
+      (positionMs: number) => {
+        showTime(positionMs);
+        placeBar(positionMs, 0);
+        wakeClockRef.current();
       },
-      []
+      [showTime, placeBar]
     );
 
     // Sync duration changes from store without overwriting valid duration with 0/missing
     useEffect(() => {
       if (duration && duration > 0) {
         durationRef.current = duration;
-        renderProgress(getPositionMs(), true);
+        renderProgress(getPositionMs());
       }
     }, [duration, getPositionMs, renderProgress]);
 
     // Sync isPaused changes from store
     useEffect(() => {
       isPausedRef.current = isPaused;
-      if (isPaused) {
-        renderProgress(getPositionMs(), true);
-      }
+      renderProgress(getPositionMs());
     }, [isPaused, getPositionMs, renderProgress]);
 
     // Handle jumps on track changes
     useEffect(() => {
       if (currentTrackId && currentTrackId !== lastTrackIdRef.current) {
         lastTrackIdRef.current = currentTrackId;
-        renderProgress(getPositionMs(), true);
+        renderProgress(getPositionMs());
       }
     }, [currentTrackId, getPositionMs, renderProgress]);
 
@@ -147,7 +151,9 @@ export const ProgressBar = memo(
     useEffect(() => {
       const handleSync = () => {
         if (document.visibilityState === 'visible') {
-          renderProgress(getPositionMs(), true);
+          renderProgress(getPositionMs());
+        } else {
+          wakeClockRef.current(); // The page is hidden: the clock sees that and stops.
         }
       };
       document.addEventListener('visibilitychange', handleSync);
@@ -160,7 +166,7 @@ export const ProgressBar = memo(
 
     // Initial mount sync
     useEffect(() => {
-      renderProgress(getPositionMs(), true);
+      renderProgress(getPositionMs());
     }, [getPositionMs, renderProgress]);
 
     useImperativeHandle(
@@ -174,7 +180,7 @@ export const ProgressBar = memo(
             isPausedRef.current = paused;
           }
           const targetPos = typeof positionMs === 'number' ? positionMs : getPositionMs();
-          renderProgress(targetPos, true);
+          renderProgress(targetPos);
         },
         showPosition: (ms: number) => {
           const storeState = useSpotifyPlayerStore.getState();
@@ -182,7 +188,7 @@ export const ProgressBar = memo(
             durationRef.current = storeState.duration;
           }
           isPausedRef.current = storeState.isPaused;
-          renderProgress(ms, true);
+          renderProgress(ms);
           tellPosition(ms);
         },
       }),
@@ -202,10 +208,7 @@ export const ProgressBar = memo(
 
       onDragSeek(newPos);
 
-      if (positionLabelRef.current) {
-        const ts = Math.floor(newPos / 1000);
-        positionLabelRef.current.textContent = `${Math.floor(ts / 60)}:${(ts % 60).toString().padStart(2, '0')}`;
-      }
+      showTime(newPos);
       if (progressBarFillRef.current && progressBarThumbRef.current) {
         progressBarFillRef.current.style.transition = 'none';
         progressBarThumbRef.current.style.transition = 'none';
@@ -243,59 +246,40 @@ export const ProgressBar = memo(
       // A tap on the bar has had its feeling. A drag gets a second one where it lets go.
       if (hasMovedRef.current && !playedHapticWithin(120)) haptic('select');
       if (percent !== undefined) {
-        const seekPos = percent * currentDuration;
-        lastPositionMsRef.current = seekPos;
-        onSeek(seekPos);
+        onSeek(percent * currentDuration);
       }
+      wakeClockRef.current();
     };
 
-    // Update numeric time label, and progress bar ~4 times a second in rAF loop
+    // The clock of the bar: one look each full second. It writes the time and starts the glide to the next second.
+    // Nothing runs while the song is paused, the finger holds the bar, the page is hidden or the bar is covered.
     useEffect(() => {
       if (!isActive) return;
 
-      let frameId: number;
-      let lastAriaUpdate = 0;
-      let lastProgressUpdate = 0;
+      let timer: number | undefined;
 
-      renderProgress(getPositionMs(), true);
-
-      const updateClock = () => {
-        if (!isPausedRef.current && !isDraggingRef.current) {
-          const currentPos = getPositionMs();
-
-          // Update numeric time label
-          const durationMs = durationRef.current;
-          const clampedPos = durationMs > 0 ? Math.min(currentPos, durationMs) : currentPos;
-          if (positionLabelRef.current) {
-            const ts = Math.floor(clampedPos / 1000);
-            positionLabelRef.current.textContent = `${Math.floor(ts / 60)}:${(ts % 60).toString().padStart(2, '0')}`;
-          }
-
-          const now = Date.now();
-          const diff = Math.abs(currentPos - lastPositionMsRef.current);
-
-          // For jumps (> 1s), apply new transform with transition disabled immediately
-          if (diff > 1000) {
-            renderProgress(currentPos, true);
-            lastProgressUpdate = now;
-          } else if (now - lastProgressUpdate >= 250) {
-            // Periodic update about four times a second (~250ms)
-            renderProgress(currentPos, false);
-            lastProgressUpdate = now;
-          }
-
-          if (now - lastAriaUpdate >= 1000) {
-            tellPosition(currentPos);
-            lastAriaUpdate = now;
-          }
-        }
-
-        frameId = requestAnimationFrame(updateClock);
+      const look = () => {
+        window.clearTimeout(timer);
+        if (isPausedRef.current || isDraggingRef.current || document.hidden) return;
+        const positionMs = getPositionMs();
+        // The song is somewhere else than the bar: jump there, no glide across the bar.
+        if (Math.abs(positionMs - shownMsRef.current) > SECOND_MS) placeBar(positionMs, 0);
+        const untilNextMs = SECOND_MS - (positionMs % SECOND_MS);
+        showTime(positionMs);
+        tellPosition(positionMs);
+        if (untilNextMs > GLIDE_REST_MS) placeBar(positionMs + untilNextMs, Math.round(untilNextMs - GLIDE_REST_MS));
+        timer = window.setTimeout(look, Math.ceil(untilNextMs));
       };
 
-      frameId = requestAnimationFrame(updateClock);
-      return () => cancelAnimationFrame(frameId);
-    }, [isActive, getPositionMs, renderProgress, tellPosition]);
+      wakeClockRef.current = look;
+      renderProgress(getPositionMs());
+      const unsubscribe = subscribeToClockJumps(look);
+      return () => {
+        window.clearTimeout(timer);
+        unsubscribe();
+        wakeClockRef.current = () => {};
+      };
+    }, [isActive, getPositionMs, renderProgress, placeBar, showTime, tellPosition]);
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
       const durationMs = durationRef.current;
