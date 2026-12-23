@@ -287,8 +287,11 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     const boxAfterScrub = await panel.boundingBox();
     expect(Math.abs(boxAfterScrub!.y)).toBeLessThan(2);
 
-    // Drag inside QueuePanel area -> sheet must not move
-    const queueList = panel.locator('.mw-queue-panel-container .overflow-y-auto');
+    // On phones the queue opens as its own sheet over Now Playing (PR-11). Drag inside its list -> Now Playing must not move
+    await panel.getByRole('button', { name: /Open Queue/i }).click();
+    const queueList = page.getByRole('dialog', { name: /Queue/i }).locator('.overflow-y-auto').first();
+    await expect(queueList).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(450);
     const queueBox = await queueList.boundingBox();
     expect(queueBox).not.toBeNull();
     await performTouchDrag(
