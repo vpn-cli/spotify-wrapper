@@ -5322,3 +5322,45 @@ test.describe('Phase 8e Phone Review Checks', () => {
       .toEqual({ showsNow: false, showsAtStart: false, animations: 0 });
   });
 });
+
+test.describe('Small app faults (23 Dec 2026)', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(!['iphone', 'pixel'].includes(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
+  });
+
+  test('PR-44 Escape right after the Lyrics tap closes Lyrics, not Now Playing @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+
+    // The first time, the Lyrics code still loads when the key comes: one turn after the tap, in the page.
+    await panel.getByRole('button', { name: 'Toggle Lyrics' }).first().evaluate(async (button: HTMLElement) => {
+      button.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    // Longer than the time Lyrics needs to come in.
+    await page.waitForTimeout(1500);
+    await expect(page.locator('[aria-label="Lyrics"]'), 'Escape closes Lyrics').toHaveCount(0);
+    await expect(panel, 'Now Playing stays open').toHaveAttribute('data-sheet-state', 'open');
+
+    await page.keyboard.press('Escape');
+    await expect(panel, 'the next Escape closes Now Playing').toHaveAttribute('data-sheet-state', 'closed', { timeout: 15_000 });
+  });
+
+  test('PR-45 a tap on a bottom bar tab leaves no outline; the Tab key still shows one @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const tab = nav.getByRole('button', { name: 'Playlists' });
+    await tab.tap();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    // With the focus on the tab, any key press draws the keyboard outline.
+    await page.keyboard.press('Shift');
+    expect(await tab.evaluate((el) => el.matches(':focus-visible')), 'no keyboard outline after a tap').toBe(false);
+
+    await nav.getByRole('button', { name: 'Home' }).focus();
+    await page.keyboard.press('Tab');
+    expect(await tab.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'), 'the Tab key shows the outline').toBe(true);
+  });
+});
