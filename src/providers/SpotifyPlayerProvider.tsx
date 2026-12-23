@@ -15,6 +15,7 @@ import {
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { getPersistedVolume } from "./volumeStore";
 import { MediaSessionHost } from "@/components/music/pip/MediaSessionHost";
+import { SongAnnouncer } from "@/components/music/SongAnnouncer";
 import { updateSharedPlaybackState } from "@/components/music/playback/playbackClock";
 import { PLAYBACK_DEBUG, shouldIgnoreIncomingTrack } from "@/components/music/playback/playbackHelpers";
 import { loadSpotifySDK } from "./spotifySdkLoader";
@@ -393,6 +394,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
   return (
     <SpotifyPlayerContext.Provider value={value}>
       <MediaSessionHost />
+      <SongAnnouncer />
       {children}
     </SpotifyPlayerContext.Provider>
   );

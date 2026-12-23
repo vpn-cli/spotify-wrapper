@@ -47,6 +47,40 @@ function LoginNote({ children }: { children: string }) {
   );
 }
 
+/** Covers the whole player until the listener logs in, so the keyboard stays in it and Escape does not close it. */
+function BlockingDialog({ labelledBy, children }: { labelledBy: string; children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  // The box itself takes the focus: a screen reader reads the card, and no button shows a focus ring.
+  React.useEffect(() => ref.current?.focus(), []);
+
+  const keepFocusInside = (e: React.KeyboardEvent) => {
+    if (e.key !== "Tab" || !ref.current) return;
+    const buttons = ref.current.querySelectorAll<HTMLElement>("button:not(:disabled)");
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    const from = document.activeElement;
+    if (e.shiftKey ? from === first || from === ref.current : from === last) {
+      e.preventDefault();
+      (e.shiftKey ? last : first)?.focus();
+    }
+  };
+
+  return (
+    <div
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={labelledBy}
+      tabIndex={-1}
+      onKeyDown={keepFocusInside}
+      className="absolute inset-0 z-(--z-blocking) flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4 outline-none"
+    >
+      {children}
+    </div>
+  );
+}
+
 export interface PlayerOverlaysProps {
   isReconnecting: boolean;
   recoveryError: string | null;
@@ -141,7 +175,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
       )}
 
       {isSessionExpired && (
-        <div className="absolute inset-0 z-(--z-blocking) flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
+        <BlockingDialog labelledBy="session-expired-title">
           {onGoHome && (
             <div className="absolute top-4 left-4 z-10">
               <button
@@ -160,7 +194,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
 
           <div className="bg-white/95 rounded-3xl border-2 border-[var(--color-muted)] shadow-[0_18px_45px_var(--color-muted)] shadow-opacity-20 p-8 flex flex-col items-center gap-4 max-w-sm text-center w-full">
             <div className="animate-bounce text-[var(--color-vibrant)]"><KeyIcon size={36} /></div>
-            <h3 className="font-pixel text-title font-bold text-[var(--color-dark)] leading-snug">SESSION EXPIRED</h3>
+            <h3 id="session-expired-title" className="font-pixel text-title font-bold text-[var(--color-dark)] leading-snug">SESSION EXPIRED</h3>
             <p className="font-pixel text-caption text-[var(--color-dark)] leading-relaxed">
               Your music is still playing! But the controls need a fresh login to keep working.
             </p>
@@ -181,11 +215,11 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
               </button>
             )}
           </div>
-        </div>
+        </BlockingDialog>
       )}
 
       {!token && !isSessionExpired && !isSessionPending && (
-        <div className="absolute inset-0 z-(--z-blocking) flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
+        <BlockingDialog labelledBy="connect-spotify-title">
           {onGoHome && (
             <div className="absolute top-4 left-4 z-10">
               <button
@@ -204,7 +238,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
 
           <div className="bg-white/95 rounded-3xl border-2 border-[var(--color-muted)] shadow-[0_18px_45px_var(--color-muted)] shadow-opacity-20 p-8 flex flex-col items-center gap-4 max-w-sm text-center w-full">
             <img src="/hampter/hello_kitty_pin.png" alt="" className="w-16 h-16 object-contain" />
-            <h3 className="font-pixel text-heading font-bold text-[var(--color-dark)] leading-snug">{HEADER_TITLE}</h3>
+            <h3 id="connect-spotify-title" className="font-pixel text-heading font-bold text-[var(--color-dark)] leading-snug">{HEADER_TITLE}</h3>
             <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed font-medium">
               Connect Spotify to load your playlists, queue, and soundscape controls.
             </p>
@@ -233,7 +267,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
               </button>
             )}
           </div>
-        </div>
+        </BlockingDialog>
       )}
     </>
   );
