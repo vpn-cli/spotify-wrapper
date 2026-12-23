@@ -40,7 +40,7 @@ function LoginNote({ children }: { children: string }) {
   return (
     <p
       role="status"
-      className="w-full rounded-2xl border border-[var(--color-muted)] bg-[var(--color-light)] px-3 py-2 font-pixel text-caption text-[var(--color-dark)] leading-relaxed"
+      className="w-full rounded-2xl border border-[var(--color-muted)] bg-[var(--color-light)] px-3 py-2 font-pixel text-caption text-[var(--color-dark)] leading-relaxed text-balance"
     >
       {children}
     </p>
