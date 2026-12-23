@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Memory } from '@/store/useMemoriesStore';
 import { StickerIcon } from './StickerIcon';
 import { PlayIcon, MusicNoteIcon, EditIcon, TrashIcon } from './icons';
 import { MorphArtwork } from './motion/MorphArtwork';
+import { peelOff, useReplay } from './pageMotion';
+import { rememberPreview } from './detailPreview';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import {
   prefetchArtistDetail,
@@ -207,6 +209,10 @@ export function MemoryCard({
 }: MemoryCardProps) {
   const queryClient = useOptionalQueryClient();
   const isFailed = !isLoading && !entity;
+  const cardRef = useRef<HTMLDivElement>(null);
+  // A saved change shows on the card that it changed.
+  const editRun = useReplay([memory.note, memory.category, memory.dateLabel].join('\n'));
+  const [hadToWait] = useState(!entity);
 
   const coverImage =
     entity?.album?.images?.[0]?.url ||
@@ -231,7 +237,10 @@ export function MemoryCard({
   const openEntity = (element: HTMLElement) => {
     if (!entity) return;
     if (memory.entityType === 'track') onPlayTrack(entity.uri);
-    else if (memory.entityType === 'artist') onClickArtist(entity.id, element);
+    else if (memory.entityType === 'artist') {
+      rememberPreview('artist', entity);
+      onClickArtist(entity.id, element);
+    }
     else if (memory.entityType === 'playlist') onClickPlaylist(entity.id, element);
   };
   const artwork = coverImage ? (
@@ -242,11 +251,12 @@ export function MemoryCard({
     </div>
   );
   const iconButton =
-    'w-11 h-11 flex items-center justify-center rounded-full text-[var(--color-text-muted)] active:bg-[var(--color-light)] transition-colors';
+    'pg-icon-btn w-11 h-11 flex items-center justify-center rounded-full text-[var(--color-text-muted)] active:bg-[var(--color-light)] transition-colors';
 
   return (
     <div
-      className="mw-card mw-memory-card relative bg-[var(--color-surface)] rounded-2xl px-4 pt-2 pb-4 flex flex-col select-none group"
+      ref={cardRef}
+      className={`mw-card mw-memory-card relative bg-[var(--color-surface)] rounded-2xl px-4 pt-2 pb-4 flex flex-col select-none group ${editRun && `pg-pop-soft pg-pop-${editRun}`}`}
       style={{ '--memory-tilt': `${decor.tilt}deg` } as React.CSSProperties}
     >
       <div
@@ -282,7 +292,11 @@ export function MemoryCard({
           <button
             type="button"
             aria-label="Delete memory"
-            onClick={() => onDeleteMemory(memory.id)}
+            data-haptic="warning"
+            onClick={() => {
+              peelOff(cardRef.current);
+              onDeleteMemory(memory.id);
+            }}
             className={iconButton}
           >
             <TrashIcon size={18} />
@@ -329,6 +343,7 @@ export function MemoryCard({
             <div
               role="button"
               tabIndex={0}
+              data-haptic={memory.entityType === 'track' ? 'tap' : undefined}
               aria-label={`Play ${entity.name || 'item'}`}
               onPointerDown={() => {
                 if (!canMorph || !morphId) return;
@@ -343,7 +358,7 @@ export function MemoryCard({
                   openEntity(e.currentTarget);
                 }
               }}
-              className="w-[168px] bg-white border border-[var(--color-muted)] rounded-md shadow-xs p-2 pb-1.5 cursor-pointer active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-[var(--color-dark)] focus-visible:outline-offset-2"
+              className={`${hadToWait ? 'pg-develop ' : ''}w-[168px] bg-white border border-[var(--color-muted)] rounded-md shadow-xs p-2 pb-1.5 cursor-pointer active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-[var(--color-dark)] focus-visible:outline-offset-2`}
             >
               <div className="relative w-full aspect-square overflow-hidden rounded-[3px] bg-[var(--color-muted)]/20">
                 {canMorph && morphId ? (

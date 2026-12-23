@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useMemoriesStore, type Memory } from '@/store/useMemoriesStore';
 import { useQueries } from '@tanstack/react-query';
 import { proxyFetch } from '@/lib/spotifyClient';
 import { SectionHeader } from './SectionHeader';
 import { WarningIcon, CloseIcon, SearchIcon } from './icons';
 import { MemoryCard } from './MemoryCard';
-import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
+import { arriveItem, useArrival, useCameBack, useGlide, useReplay } from './pageMotion';
 import { getMemoryDecor, MemoryDecor } from './memoryDecor';
 import { StickerIcon } from './StickerIcon';
 import { SegmentedControl } from './SegmentedControl';
@@ -125,6 +125,12 @@ export function MemoriesSection({
     };
   }, [memories, hasTools, query, sort, today, entityMap]);
 
+  const cameBack = useCameBack();
+  const isArriving = useArrival(true);
+  const title = arriveItem(isArriving, 0).className;
+  const countRun = useReplay(memories.length);
+  const countClass = `inline-block font-pixel text-[length:var(--text-mobile-sm)] font-normal lowercase text-[var(--color-text-muted)] ${countRun && `pg-pop-${countRun}`}`;
+
   if (memories.length === 0) {
     return (
       <div className="flex flex-col h-full overflow-y-auto min-h-0 pb-10">
@@ -132,14 +138,11 @@ export function MemoriesSection({
           title="My memories"
           tape
           sticker="r3c4"
-          actions={
-            <span className="font-pixel text-[length:var(--text-mobile-sm)] font-normal lowercase text-[var(--color-text-muted)]">
-              0 SAVED
-            </span>
-          }
+          className={title}
+          actions={<span className={countClass}>0 SAVED</span>}
         />
         <div className="flex flex-col items-center justify-center flex-1 min-h-[200px] gap-2 px-6 text-center">
-          <StickerIcon name="r4c3" size={96} />
+          <div className="pg-land"><StickerIcon name="r4c3" size={96} /></div>
           <div className="font-pixel text-[length:var(--text-mobile-lg)] font-bold text-[var(--color-dark)] mt-1">No memories yet</div>
           <p className="font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] max-w-[270px] leading-snug">
             Save a song, artist, or playlist here when it means something special to you.
@@ -157,20 +160,17 @@ export function MemoriesSection({
   const grid = { entityMap, isLoading, onPlayTrack, onClickArtist, onClickPlaylist, onEditMemory, deleteMemory };
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto min-h-0 pb-10">
+    <div className={`flex flex-col h-full overflow-y-auto min-h-0 pb-10 ${cameBack ? 'pg-return' : ''}`}>
       <SectionHeader
         title="My memories"
         tape
         sticker="r3c4"
-        actions={
-          <span className="font-pixel text-[length:var(--text-mobile-sm)] font-normal lowercase text-[var(--color-text-muted)]">
-            {memories.length} SAVED
-          </span>
-        }
+        className={title}
+        actions={<span className={countClass}>{memories.length} SAVED</span>}
       />
 
       {error && (
-        <div className="bg-[var(--color-light)] border border-[var(--color-vibrant)] text-[var(--color-vibrant)] p-2.5 rounded-xl font-pixel text-caption flex items-center justify-between font-bold mb-3 shrink-0 shadow-2xs">
+        <div className="pg-message bg-[var(--color-light)] border border-[var(--color-vibrant)] text-[var(--color-vibrant)] p-2.5 rounded-xl font-pixel text-caption flex items-center justify-between font-bold mb-3 shrink-0 shadow-2xs">
           <span className="flex items-center gap-1.5">
             <WarningIcon size={14} className="shrink-0 text-[var(--color-vibrant)]" />
             {error}
@@ -185,11 +185,9 @@ export function MemoriesSection({
         </div>
       )}
 
-      {isLoading && (
-        <div className="text-center font-pixel text-caption text-[var(--color-dark)] font-medium animate-pulse my-4">
-          RECALLING MEMORIES…
-        </div>
-      )}
+      {/* The cards hold their own places while they load, so this line is for screen readers only: a line
+          that comes and goes above the cards would push them down and up. */}
+      {isLoading && <div role="status" className="sr-only">RECALLING MEMORIES…</div>}
 
       {hasTools && (
         <div className="flex flex-col gap-2.5 px-3 pt-1 pb-2 sm:px-4 lg:flex-row lg:items-center">
@@ -215,7 +213,7 @@ export function MemoriesSection({
 
       {onThisDay.length > 0 && (
         <>
-          <h3 className={GROUP_TITLE}>
+          <h3 className={`${GROUP_TITLE} ${title ?? ''}`}>
             On this day, {yearsAgoToday(onThisDay[0].memory, today) === 1 ? 'a year' : `${yearsAgoToday(onThisDay[0].memory, today)} years`} ago
           </h3>
           <MemoriesGrid memoriesWithDecor={onThisDay} {...grid} />
@@ -228,7 +226,7 @@ export function MemoriesSection({
 
       {others.length === 0 && onThisDay.length === 0 && (
         <div role="status" className="flex flex-col items-center gap-2 px-6 pt-6 text-center">
-          <StickerIcon name="r5c1" size={80} />
+          <div className="pg-land"><StickerIcon name="r5c1" size={80} /></div>
           <p className="font-pixel text-[length:var(--text-mobile-base)] font-medium text-[var(--color-dark)]">
             No memory matches &ldquo;{query.trim()}&rdquo;.
           </p>
@@ -272,14 +270,17 @@ function MemoriesGrid({
   onEditMemory: (entity: any | null, type: 'track' | 'artist' | 'playlist', memoryId?: string) => void;
   deleteMemory: (id: string) => void;
 }) {
-  const staggerMemories = useFirstMountStagger(memoriesWithDecor.length);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const isArriving = useArrival(memoriesWithDecor.length > 0);
+  // A deleted card, a new sort or a search: the cards that stay go to their new places.
+  useGlide(gridRef, memoriesWithDecor.map(({ memory }) => memory.id).join());
   return (
     // Two columns only where each card gets 300px or more: the scrapbook card does not fit a narrower cell.
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-6 pt-3 px-3 sm:px-4">
+    <div ref={gridRef} className="relative grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-6 pt-3 px-3 sm:px-4">
       {memoriesWithDecor.map(({ memory, decor }, idx) => {
         const entity = entityMap.get(memory.spotifyUri);
         return (
-          <StaggerItem key={memory.id} index={idx} enabled={staggerMemories}>
+          <div key={memory.id} {...arriveItem(isArriving, idx + 1, 'grid grid-cols-1')}>
             <MemoryCard
               memory={memory}
               entity={entity}
@@ -292,7 +293,7 @@ function MemoriesGrid({
               onEditMemory={onEditMemory}
               onDeleteMemory={deleteMemory}
             />
-          </StaggerItem>
+          </div>
         );
       })}
     </div>
