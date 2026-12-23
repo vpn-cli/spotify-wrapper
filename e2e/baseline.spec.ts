@@ -164,14 +164,37 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await expect(page.locator('.lyrics-container')).toContainText('Karma police', {
       timeout: 10_000,
     });
-    // The lines glide to their place for up to 920 ms (600 ms and a 320 ms delay): wait for the end, not in the middle.
+    // The view slides in and the lines glide to their place for up to 920 ms (600 ms and a 320 ms delay).
+    // Take the picture when nothing has moved for 300 ms. The active line and the dots of the current
+    // pause always animate; they are masked.
+    await page.waitForTimeout(450);
     await expect
-      .poll(() => page.locator('.lyrics-container').evaluate((el) => el.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition && a.playState !== 'finished')), { timeout: 5_000 })
-      .toBe(false);
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const view = document.querySelector('[aria-label="Lyrics"]')!;
+            const places = () =>
+              [view, ...Array.from(view.querySelectorAll('*'))]
+                .filter((el) => !el.closest('.lyric-line-active') && !el.matches('[class*="interlude-dot-"]'))
+                .map((el) => { const r = el.getBoundingClientRect(); return `${r.x},${r.y},${r.width}`; })
+                .join(' ');
+            const before = places();
+            await new Promise((done) => setTimeout(done, 300));
+            const gliding = view.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition && a.playState === 'running');
+            return !gliding && places() === before;
+          }),
+        { message: 'the Lyrics view still moves', timeout: 10_000 }
+      )
+      .toBe(true);
+
+    // The lines rest at a part of a pixel. With will-change, Chromium can keep the text as it was drawn
+    // during the glide (432 px different in 1 of 15 runs), so draw it again where it rests.
+    await page.addStyleTag({ content: '.lyrics-container, .lyrics-container * { will-change: auto !important; }' });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
     await expect(page).toHaveScreenshot('lyrics.png', {
-      // The dots of the current pause grow with the song position.
-      mask: [page.locator('.lyric-line-active'), page.locator('[class*="interlude-dot-"]')],
+      // The dots of the current pause pulse and grow: their whole row is masked, so the mask keeps its size.
+      mask: [page.locator('.lyric-line-active'), page.locator('.interlude-dot-1').locator('..')],
     });
   });
 
