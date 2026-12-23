@@ -50,6 +50,7 @@ import { useRecoveryStatus } from "./hooks/useRecoveryStatus";
 import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
 import { usePlayerStateSync } from "./hooks/usePlayerStateSync";
 import { useMusicNavigation, TabType, NAV_FORWARD, NAV_BACK } from "./hooks/useMusicNavigation";
+import { useSleepTimer } from "./hooks/useSleepTimer";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   OverlayStackProvider,
@@ -508,6 +509,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     progressBarRef, lyricsViewRef, userPausedRef, selectedDevice,
   });
 
+  useSleepTimer(getPositionMs);
+
   // Prefetch lyrics for current and next track
   useEffect(() => {
     if (currentTrack?.id) {
@@ -738,6 +741,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           onPlayTrack={handleModalPlayTrack}
           playQueueItem={playQueueItem}
           onPlaylistRemoved={handlePlaylistRemoved}
+          onOpenArtist={openArtist}
+          onOpenAlbum={openAlbum}
         />
 
         <RowIconSprite />

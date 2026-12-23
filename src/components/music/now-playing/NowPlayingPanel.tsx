@@ -11,6 +11,7 @@ import {
   useTransform,
   type PanInfo,
 } from 'motion/react';
+import { useSleepTimerStore } from '@/store/sleepTimerStore';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
@@ -74,6 +75,8 @@ export interface NowPlayingPanelProps {
   prepareOpenRef?: React.MutableRefObject<(() => void) | null>;
   onSheetSettledOpenChange?: (settledOpen: boolean) => void;
 }
+
+const openSleepTimer = () => useSleepTimerStore.getState().openSheet();
 
 /** Dragged down, the sheet moves this much of the finger's distance. */
 const SHEET_DRAG_ELASTIC = 0.8;
@@ -837,6 +840,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     onAddMemory={onAddMemory}
                     onOpenArtist={onOpenArtist}
                     onOpenAlbum={onOpenAlbum}
+                    onOpenSleepTimer={openSleepTimer}
                     buttonClassName="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px] flex items-center justify-center text-title text-[var(--color-dark)] hover:text-[var(--color-vibrant)] pb-1 font-bold transition-transform hover:scale-110 active:scale-95"
                   />
                 </div>

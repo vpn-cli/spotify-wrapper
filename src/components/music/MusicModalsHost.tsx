@@ -14,6 +14,7 @@ import {
   useMusicModalsStore,
 } from "@/store/useMusicModalsStore";
 import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
+import { useSleepTimerStore } from "@/store/sleepTimerStore";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import {
   SheetLoadingContext,
@@ -25,6 +26,8 @@ interface MusicModalsHostProps {
   onPlayTrack: (uri: string, contextUri?: string, track?: any) => void;
   playQueueItem: (index: number) => Promise<void> | void;
   onPlaylistRemoved: (playlistId: string) => void;
+  onOpenArtist: (artistId: string) => void;
+  onOpenAlbum: (albumId: string) => void;
 }
 
 let loadedQueueModal: typeof QueueModalType | null = null;
@@ -461,7 +464,23 @@ const LazyTrackActionsSheet = React.lazy(() =>
   import("./TrackActionsSheet").then((m) => ({ default: m.TrackActionsSheet }))
 );
 
-function TrackActionsSlot() {
+const LazySleepTimerSheet = React.lazy(() =>
+  import("./SleepTimerSheet").then((m) => ({ default: m.SleepTimerSheet }))
+);
+
+function SleepTimerSlot() {
+  const isOpen = useSleepTimerStore((s) => s.isSheetOpen);
+  const [mounted, setMounted] = useState(false);
+  if (isOpen && !mounted) setMounted(true);
+  if (!mounted) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazySleepTimerSheet />
+    </Suspense>
+  );
+}
+
+function TrackActionsSlot({ onOpenArtist, onOpenAlbum }: Pick<MusicModalsHostProps, "onOpenArtist" | "onOpenAlbum">) {
   const hasPayload = useMobileTrackActionsStore((s) => Boolean(s.payload));
   const [mounted, setMounted] = useState(false);
   if (hasPayload && !mounted) {
@@ -470,7 +489,7 @@ function TrackActionsSlot() {
   if (!mounted && !hasPayload) return null;
   return (
     <Suspense fallback={null}>
-      <LazyTrackActionsSheet />
+      <LazyTrackActionsSheet onOpenArtist={onOpenArtist} onOpenAlbum={onOpenAlbum} />
     </Suspense>
   );
 }
@@ -484,6 +503,8 @@ export const MusicModalsHost = React.memo(function MusicModalsHost({
   onPlayTrack,
   playQueueItem,
   onPlaylistRemoved,
+  onOpenArtist,
+  onOpenAlbum,
 }: MusicModalsHostProps) {
   return (
     <>
@@ -493,7 +514,8 @@ export const MusicModalsHost = React.memo(function MusicModalsHost({
       <CreatePlaylistSlot />
       <EditPlaylistSlot />
       <RemovePlaylistSlot onPlaylistRemoved={onPlaylistRemoved} />
-      <TrackActionsSlot />
+      <TrackActionsSlot onOpenArtist={onOpenArtist} onOpenAlbum={onOpenAlbum} />
+      <SleepTimerSlot />
     </>
   );
 });

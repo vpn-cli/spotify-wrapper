@@ -5,10 +5,21 @@ import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
 import { useRetainedValue } from "@/hooks/useRetainedValue";
 import { pickImage } from "@/lib/spotify/images";
+import { useSpotifyMutations, useTrackSavedStatus } from "@/hooks/useSpotify";
+import { shareSong, songLink } from "@/lib/shareSong";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
+import { useToastStore } from "@/store/toastStore";
 import { MusicNoteIcon } from "./icons";
 
-export function TrackActionsSheet() {
+const ACTION =
+  "w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors";
+
+interface TrackActionsSheetProps {
+  onOpenArtist: (artistId: string) => void;
+  onOpenAlbum: (albumId: string) => void;
+}
+
+export function TrackActionsSheet({ onOpenArtist, onOpenAlbum }: TrackActionsSheetProps) {
   const payload = useMobileTrackActionsStore((s) => s.payload);
   const closeTrackActions = useMobileTrackActionsStore((s) => s.closeTrackActions);
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
@@ -18,6 +29,27 @@ export function TrackActionsSheet() {
   const track = active?.track;
   const coverUrl = pickImage(track?.album?.images, 96);
   const artistNames = track?.artists?.map((a: any) => a.name).join(", ") || "Unknown artist";
+
+  const { data: isSaved } = useTrackSavedStatus(track?.id);
+  const { toggleSave } = useSpotifyMutations();
+  const artistId = track?.artists?.[0]?.id;
+  const albumId = track?.album?.id;
+
+  const changeLiked = (trackId: string, wasSaved: boolean, withUndo = true) => {
+    const { showToast } = useToastStore.getState();
+    toggleSave.mutate(
+      { trackId, isSaved: wasSaved },
+      {
+        onSuccess: () =>
+          showToast({
+            message: wasSaved ? "Removed from Liked Songs" : "Saved to Liked Songs",
+            onUndo: withUndo ? () => changeLiked(trackId, !wasSaved, false) : undefined,
+          }),
+        onError: () =>
+          showToast({ message: wasSaved ? "Couldn't remove from Liked Songs" : "Couldn't save to Liked Songs" }),
+      }
+    );
+  };
 
   const runAction = (fn?: () => void) => {
     closeTrackActions();
@@ -69,7 +101,7 @@ export function TrackActionsSheet() {
             <button
               type="button"
               onClick={() => runAction(() => active.onAddToQueue?.(track))}
-              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+              className={ACTION}
             >
               Add to Queue
             </button>
@@ -79,7 +111,7 @@ export function TrackActionsSheet() {
             <button
               type="button"
               onClick={() => runAction(() => active.onAddToPlaylist?.(track.uri))}
-              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+              className={ACTION}
             >
               Add to Playlist
             </button>
@@ -89,9 +121,33 @@ export function TrackActionsSheet() {
             <button
               type="button"
               onClick={() => runAction(() => active.onAddMemory?.(track))}
-              className="w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-left font-pixel text-[var(--text-mobile-base)] font-semibold text-[var(--color-dark)] hover:bg-[var(--color-light)] active:bg-[var(--color-light)] transition-colors"
+              className={ACTION}
             >
               Save Memory
+            </button>
+          )}
+
+          {track.id && isSaved !== undefined && (
+            <button type="button" onClick={() => runAction(() => changeLiked(track.id, isSaved))} className={ACTION}>
+              {isSaved ? "Remove from Liked Songs" : "Save to Liked Songs"}
+            </button>
+          )}
+
+          {artistId && (
+            <button type="button" onClick={() => runAction(() => onOpenArtist(artistId))} className={ACTION}>
+              Go to Artist
+            </button>
+          )}
+
+          {albumId && (
+            <button type="button" onClick={() => runAction(() => onOpenAlbum(albumId))} className={ACTION}>
+              Go to Album
+            </button>
+          )}
+
+          {songLink(track) && (
+            <button type="button" onClick={() => runAction(() => void shareSong(track))} className={ACTION}>
+              Share
             </button>
           )}
 
