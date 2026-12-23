@@ -13,6 +13,7 @@ import {
   clearNeedsRecovery,
 } from "@/lib/spotifyRecovery";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
+import { useToastStore } from "@/store/toastStore";
 import { getPersistedVolume } from "./volumeStore";
 import { MediaSessionHost } from "@/components/music/pip/MediaSessionHost";
 import { SongAnnouncer } from "@/components/music/SongAnnouncer";
@@ -364,6 +365,10 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           console.error(`[Spotify SDK ${evt}] ${message}`);
           useSpotifyPlayerStore.getState().setError(message);
         });
+      });
+      // The browser refused to start the sound without a tap (phones, most often an iPhone).
+      spotifyPlayer.addListener("autoplay_failed", () => {
+        useToastStore.getState().showToast({ message: "Tap play to start the sound" });
       });
       spotifyPlayer.addListener("account_error", ({ message }: { message: string }) => {
         console.error(`[Spotify SDK account_error] ${message}`);

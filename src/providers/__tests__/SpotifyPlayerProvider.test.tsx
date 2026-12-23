@@ -8,6 +8,7 @@ import {
   disconnectSpotifyPlayer,
 } from '../SpotifyPlayerProvider';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { useToastStore } from '@/store/toastStore';
 import { recordPendingTrackId, clearPendingTrackId } from '@/components/music/playback/playbackHelpers';
 
 let mockSessionToken: string | null = 'test_token_123';
@@ -112,6 +113,20 @@ describe('SpotifyPlayerProvider', () => {
 
     expect(playerConstructorSpy).not.toHaveBeenCalled();
     expect(mockPlayerInstance.connect).not.toHaveBeenCalled();
+  });
+
+  // iPhone and Android can refuse to start the sound without a tap. Silence without a word looks broken.
+  it('says what to do when the phone blocks the sound', () => {
+    useToastStore.setState({ toast: null });
+    render(
+      <SpotifyPlayerProvider>
+        <div>Child</div>
+      </SpotifyPlayerProvider>
+    );
+    const blocked = mockPlayerInstance.addListener.mock.calls.find(([name]: [string]) => name === 'autoplay_failed');
+    expect(blocked).toBeTruthy();
+    act(() => blocked[1]());
+    expect(useToastStore.getState().toast?.message).toBe('Tap play to start the sound');
   });
 
   it('creates player once when user has a token', () => {
