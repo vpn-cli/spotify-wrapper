@@ -7,6 +7,7 @@ import { SegmentedControl } from './SegmentedControl';
 import { pickImage } from '@/lib/spotify/images';
 import { ChevronLeftIcon, PlayIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
+import { CushionCover } from './CushionShape';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
@@ -263,7 +264,7 @@ export function VibesSection({
                 kind="vibe"
                 entityId={selectedVibe.id}
                 isTarget
-                className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
+                className="mw-photo-print w-40 h-40 rounded-xl overflow-hidden shrink-0"
               >
                 <PlaylistCover images={selectedVibeCoverUrls} size={160} />
               </MorphArtwork>
@@ -302,8 +303,8 @@ export function VibesSection({
         <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6">
           {selectedVibe.artists.length > 0 && (
             <section>
-              <h3 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] mb-[var(--mobile-section-header-gap)] lg:mb-3 px-1">Vibe Artists</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-2 lg:gap-y-2">
+              <SectionHeader title="Vibe Artists" headingTag="h3" tape titleClassName="text-[length:var(--text-mobile-lg)] lg:text-title" className="lg:!mb-3" />
+              <div className="mw-song-rows mw-paper-cards grid grid-cols-1 md:grid-cols-2 gap-x-3 lg:gap-y-3">
                 {selectedVibe.artists.map((artist, idx) => (
                   <MediaRow 
                     key={artist.id} 
@@ -341,7 +342,7 @@ export function VibesSection({
 
           {selectedVibe.tracks.length > 0 && (
             <section>
-              <h3 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] mb-[var(--mobile-section-header-gap)] lg:mb-3 px-1">Vibe Tracks</h3>
+              <SectionHeader title="Vibe Tracks" headingTag="h3" tape titleClassName="text-[length:var(--text-mobile-lg)] lg:text-title" className="lg:!mb-3" />
               <TrackList 
                 tracks={selectedVibe.tracks} 
                 onPlayTrack={(uri, contextUri, trackObj) => {
@@ -367,6 +368,7 @@ export function VibesSection({
       <section className="flex flex-col">
         <SectionHeader
           title="Your top vibes"
+          tape
           sticker="r2c3"
           subtitle="Based on your top artists' genres in the selected time range."
           actions={
@@ -384,8 +386,7 @@ export function VibesSection({
          vibeCategories.length > 0 ? (
            <div
              ref={vibesGridRef}
-             className="grid gap-4"
-             style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}
+             className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4 gap-y-5 pt-1"
            >
              {vibeCategories.map((vibe, idx) => {
                const artistCount = vibe.artists.length;
@@ -411,8 +412,7 @@ export function VibesSection({
                      openVibeDetail(vibe.id, e.currentTarget);
                    }}
                    data-cursor="music"
-                   className="mw-card p-3 flex flex-col items-start text-left cursor-pointer select-none group rounded-[1rem] overflow-hidden"
-                   style={{ backgroundColor: 'color-mix(in srgb, var(--color-vibrant) 8%, #ffffff)' }}
+                   className="mw-card mw-sticker-card flex flex-col items-start text-left cursor-pointer select-none group rounded-[var(--radius-card)] bg-transparent border-0 overflow-visible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-dark)]"
                    role="button"
                    tabIndex={0}
                    onKeyDown={(e) => {
@@ -423,14 +423,15 @@ export function VibesSection({
                    }}
                    aria-label={`Open vibe ${vibe.label}`}
                  >
-                   {/* Collage filling full width at 1/1 aspect ratio with 0.75rem radius */}
-                   <div className="relative w-full aspect-square rounded-xl overflow-hidden shrink-0">
+                   {/* The cover is a cushion sticker, as the playlist cards on Home (round 4b) */}
+                   <div className="mw-sticker-card-cover relative w-full aspect-square shrink-0">
                      <MorphArtwork
                        kind="vibe"
                        entityId={vibe.id}
                        morphId={makeMorphId('vibe', vibe.id, 'vibes-grid')}
                        className="w-full h-full"
                      >
+                       <CushionCover sticker className="bg-[var(--color-light)]">
                        {coverUrls.length >= 4 ? (
                          <div className="w-full h-full grid grid-cols-2 grid-rows-2">
                            {coverUrls.slice(0, 4).map((src: any, idx: number) => (
@@ -442,6 +443,7 @@ export function VibesSection({
                        ) : (
                          <div className="w-full h-full bg-[var(--color-muted)]/20 flex items-center justify-center text-[var(--color-dark)] font-bold text-caption">♪</div>
                        )}
+                       </CushionCover>
                      </MorphArtwork>
 
                      {vibe.tracks.length > 0 && (
@@ -451,16 +453,16 @@ export function VibesSection({
                            e.stopPropagation();
                            onPlayTracks(vibe.tracks.map((t: any) => t.uri), vibe.tracks);
                          }}
-                         className="mw-card-play absolute bottom-2 right-2"
+                         className="mw-card-play absolute bottom-4 right-4 lg:bottom-5 lg:right-5"
                          aria-label={`Play ${vibe.label} vibe`}
                        >
-                         <PlayIcon size={18} className="text-white ml-0.5" />
+                         <PlayIcon size={16} className="ml-0.5" />
                        </button>
                      )}
                    </div>
 
                    {/* Name & counts with 12px padding; name clamps to 2 lines */}
-                   <div className="pt-3 w-full flex flex-col">
+                   <div className="pt-2.5 px-1 w-full flex flex-col">
                      <span
                        className="font-pixel text-body font-bold text-[var(--color-dark)] mb-1 mw-card-title line-clamp-2 w-full"
                        style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
