@@ -3424,7 +3424,8 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     await kitty.click();
     await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page', { timeout: 5_000 });
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
-    expect(await iconMotion(), 'a transform animation runs on the icon').toEqual(['transform']);
+    // WebKit can send animationstart after Home is already on the screen, so wait for it.
+    await expect.poll(iconMotion, { message: 'a transform animation runs on the icon', timeout: 3_000 }).toEqual(['transform']);
 
     // From a playlist page
     await nav.getByRole('button', { name: 'Playlists' }).click();
