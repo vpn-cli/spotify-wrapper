@@ -164,10 +164,14 @@ test.describe('Phase 1 Baseline Screenshots', () => {
     await expect(page.locator('.lyrics-container')).toContainText('Karma police', {
       timeout: 10_000,
     });
-    await page.waitForTimeout(450);
+    // The lines glide to their place for up to 920 ms (600 ms and a 320 ms delay): wait for the end, not in the middle.
+    await expect
+      .poll(() => page.locator('.lyrics-container').evaluate((el) => el.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition && a.playState !== 'finished')), { timeout: 5_000 })
+      .toBe(false);
 
     await expect(page).toHaveScreenshot('lyrics.png', {
-      mask: [page.locator('.lyric-line-active')],
+      // The dots of the current pause grow with the song position.
+      mask: [page.locator('.lyric-line-active'), page.locator('[class*="interlude-dot-"]')],
     });
   });
 
