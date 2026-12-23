@@ -166,6 +166,7 @@ export const LyricsView = React.memo(
       }
       isManualBrowsingRef.current = false;
       manualOffsetRef.current = 0;
+      lyricsContainerRef.current?.removeAttribute('data-browsing');
       setIsManualBrowsing((prev) => (prev ? false : prev));
 
       if (!isSynced || !lyricsData?.synced) {

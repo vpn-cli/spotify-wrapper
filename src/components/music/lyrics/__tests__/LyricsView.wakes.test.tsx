@@ -60,6 +60,18 @@ describe('LyricsView: it sleeps until the next line', () => {
     expect(reads).toBeLessThanOrEqual(12);
   });
 
+  it('a new song after a hand scroll glides again: the mark of the scroll is gone', async () => {
+    setCachedLyrics('next-song', { synced: SYNCED, plain: null } as never);
+    const { rerender } = render(view());
+    await wait(100);
+    const box = document.querySelector('.lyrics-container')!;
+    act(() => void box.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, bubbles: true, cancelable: true })));
+    expect(document.querySelector('[data-browsing]')).not.toBeNull();
+    rerender(view({ trackId: 'next-song' }));
+    await wait(50);
+    expect(document.querySelector('[data-browsing]')).toBeNull();
+  });
+
   it('shows each line within a frame of its time', async () => {
     render(view());
     await wait(990);
