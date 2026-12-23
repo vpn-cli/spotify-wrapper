@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import type { SharedSong } from '@/app/api/share/sharedSong';
 
 const getSharedSong = vi.hoisted(() => vi.fn());
