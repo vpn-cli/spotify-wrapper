@@ -95,7 +95,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
       aria-hidden={resolvedHidden ? true : undefined}
       className="lg:hidden shrink-0 px-2.5 pb-2 pt-1 bg-transparent z-(--z-chrome)"
     >
-      <div className="relative overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-white/95 backdrop-blur-md shadow-[0_6px_20px_rgba(32,35,63,0.12)] flex items-center gap-2 pr-2">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-white/95 backdrop-blur-md shadow-[var(--shadow-mini-player)] flex items-center gap-2 pr-2">
         {/* Progress hairline */}
         {currentTrack && !isFree && (
           <div
