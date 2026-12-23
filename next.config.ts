@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
     SPOTIFY_LIVE: process.env.SPOTIFY_LIVE || '',
   },
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
+  // No upgrade prompts in `next dev` and `next build`, and no upgrade block in AGENTS.md.
+  experimental: { agentUpgrade: false },
   images: {
     unoptimized: true,
     remotePatterns: [
