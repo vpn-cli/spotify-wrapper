@@ -362,6 +362,7 @@ export function usePlaybackActions({
       store.setIsShuffle(nextShuffle);
     } catch (e: any) {
       console.error('Failed to toggle shuffle:', e);
+      haptic('warning');
       useToastStore.getState().showToast({ message: "Couldn't change shuffle" });
     }
   }, []);
@@ -384,6 +385,7 @@ export function usePlaybackActions({
     } catch (e: any) {
       console.error('Failed to toggle repeat mode:', e);
       store.setRepeatMode(prevMode);
+      haptic('warning');
       useToastStore.getState().showToast({ message: "Couldn't change repeat" });
     }
   }, []);

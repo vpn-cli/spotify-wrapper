@@ -3,6 +3,7 @@ import { useAlbum, useAlbumTracks, useAlbumSavedStatus, useAlbumMutations } from
 import { AlbumHeader } from './AlbumHeader';
 import { AlbumActions } from './AlbumActions';
 import { useToastStore } from '@/store/toastStore';
+import { haptic } from "@/lib/haptics";
 import { AlbumTrackList } from './AlbumTrackList';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { previewOf } from './detailPreview';
@@ -99,6 +100,7 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
       await toggleSaveAlbum.mutateAsync({ albumId, isSaved });
     } catch (e: any) {
       console.error('Failed to toggle album save status', e);
+      haptic("warning");
       useToastStore.getState().showToast({ message: isSaved ? "Couldn't remove the album" : "Couldn't save the album" });
     }
   };

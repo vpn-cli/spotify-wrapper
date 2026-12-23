@@ -2,6 +2,7 @@
 
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useToastStore } from "@/store/toastStore";
+import { haptic } from "@/lib/haptics";
 import { proxyFetch } from "@/lib/spotifyClient";
 import {
   recoverPlaybackDevice,
@@ -102,6 +103,7 @@ export async function playTrackGlobal(
     }
   } catch (e: any) {
     console.error("[playTrackGlobal] Error playing track:", e);
+    haptic('warning');
     useToastStore.getState().showToast({ message: "Couldn't play that song" });
   }
 }
@@ -180,6 +182,7 @@ export async function playQueueItemGlobal(index: number): Promise<void> {
       if (before.currentTrack) now.setCurrentTrack(before.currentTrack);
     }
     if (before.orderChanged) now.setOrderChanged(true);
+    haptic('warning');
     useToastStore.getState().showToast({ message: "Couldn't play that song" });
   }
 }

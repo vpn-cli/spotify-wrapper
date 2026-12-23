@@ -299,6 +299,16 @@ describe('the queue on screen is the order that plays', () => {
     expect(useToastStore.getState().toast?.message).toBe("Couldn't play that song");
   });
 
+  it('a request that fails also gives the "went wrong" vibration, once', async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    const actions = await playPlaylist();
+    spotify.fail = true;
+    await act(async () => { await actions.current.playQueueItem(3); });
+    Reflect.deleteProperty(navigator, 'vibrate');
+    expect(vibrate.mock.calls).toEqual([[[28, 70, 28]]]);
+  });
+
   it('Play after a refresh: the saved list goes along', async () => {
     store().startQueue({ queue: tracks(6).map((track) => ({ track })), index: 2, contextUri: null });
     useSpotifyPlayerStore.setState({ currentTrack: tracks(6)[2] });
