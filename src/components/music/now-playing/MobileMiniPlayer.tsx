@@ -7,7 +7,9 @@ import { pickImage } from "@/lib/spotify/images";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 import { SongLikeButton } from "../SongLikeButton";
-import { MusicNoteIcon, PlayIcon, PauseIcon } from "../icons";
+import { MusicNoteIcon } from "../icons";
+import { PlayPauseIcon } from "../motion/IconSwap";
+import { SongSwap } from "../motion/SongSwap";
 import { haptic } from "@/lib/haptics";
 
 export interface MobileMiniPlayerProps {
@@ -125,27 +127,31 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
               isCoverHidden ? "opacity-0" : "opacity-100"
             }`}
           >
-            {coverUrl && !imgError ? (
-              <img
-                src={coverUrl}
-                alt=""
-                width={44}
-                height={44}
-                onError={() => setImgError(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <MusicNoteIcon size={20} className="text-[var(--color-vibrant)]" />
-            )}
+            <SongSwap songKey={currentTrack?.id} travel="cover" className="w-full h-full" contentClassName="flex items-center justify-center">
+              {coverUrl && !imgError ? (
+                <img
+                  src={coverUrl}
+                  alt=""
+                  width={44}
+                  height={44}
+                  onError={() => setImgError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <MusicNoteIcon size={20} className="text-[var(--color-vibrant)]" />
+              )}
+            </SongSwap>
           </div>
 
-          <div className="flex-1 min-w-0 flex flex-col justify-center">
-            <span className="font-pixel text-body font-semibold text-[var(--color-dark)] truncate leading-snug">
-              {currentTrack ? currentTrack.name : "No track loaded"}
-            </span>
-            <span className="font-pixel text-caption text-[var(--color-text-muted)] truncate leading-tight">
-              {artistNames}
-            </span>
+          <div className="flex-1 min-w-0 overflow-hidden">
+            <SongSwap songKey={currentTrack?.id} contentClassName="flex flex-col justify-center">
+              <span className="font-pixel text-body font-semibold text-[var(--color-dark)] truncate leading-snug">
+                {currentTrack ? currentTrack.name : "No track loaded"}
+              </span>
+              <span className="font-pixel text-caption text-[var(--color-text-muted)] truncate leading-tight">
+                {artistNames}
+              </span>
+            </SongSwap>
             <span className="sr-only">, open Now Playing</span>
           </div>
         </button>
@@ -168,18 +174,14 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
               if (!currentTrack) {
                 onOpen();
               } else {
-                haptic();
+                haptic("tap");
                 void togglePlay();
               }
             }}
             aria-label={isPaused ? "Play" : "Pause"}
             className="mw-btn mw-deck-play w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center"
           >
-            {isPaused || !currentTrack ? (
-              <PlayIcon size={18} className="ml-0.5" />
-            ) : (
-              <PauseIcon size={18} />
-            )}
+            <PlayPauseIcon isPaused={isPaused || !currentTrack} size={18} />
           </button>
         </div>
       </div>

@@ -15,6 +15,10 @@ import { formatTime } from "../playback/playbackHelpers";
 import { useMusicView, isStandaloneMode } from "../hooks/useMusicView";
 import { PaletteBackground } from "../palette/PaletteBackground";
 import { SongLikeButton } from "../SongLikeButton";
+import { PlayPauseIcon } from "../motion/IconSwap";
+import { SongSwap } from "../motion/SongSwap";
+import { nudge } from "../motion/play";
+import { noteSkip } from "../motion/songDirection";
 import { haptic } from "@/lib/haptics";
 
 export function WidgetPlayer() {
@@ -163,6 +167,14 @@ export function WidgetPlayer() {
     }
   }, [token, currentTrack?.id, toggleSave]);
 
+  const skip = (button: HTMLElement, direction: 1 | -1) => {
+    haptic("tap");
+    noteSkip(direction);
+    nudge(button.querySelector("svg"), direction);
+    if (direction === 1) nextTrackGlobal();
+    else prevTrackGlobal();
+  };
+
   const artUrl =
     currentTrack?.album?.images?.[0]?.url ||
     (typeof currentTrack?.album?.images?.[0] === "string" ? currentTrack.album.images[0] : null) ||
@@ -195,18 +207,20 @@ export function WidgetPlayer() {
       >
         {/* Left: Album Artwork (rounded square, full card height minus padding) */}
         <div className="h-full aspect-square max-w-[42%] shrink-0 rounded-2xl border-2 border-[var(--color-muted)] overflow-hidden bg-[var(--color-light)] flex items-center justify-center relative shadow-xs">
-          <img
-            src={artUrl}
-            alt={currentTrack?.album?.name || "Album Artwork"}
-            className="w-full h-full object-cover"
-          />
+          <SongSwap songKey={currentTrack?.id} travel="cover" className="w-full h-full">
+            <img
+              src={artUrl}
+              alt={currentTrack?.album?.name || "Album Artwork"}
+              className="w-full h-full object-cover"
+            />
+          </SongSwap>
         </div>
 
         {/* Right Column */}
         <div className="flex-1 min-w-0 flex flex-col justify-between overflow-hidden">
           {/* Top: Title & Artist + Expand Button */}
           <div className="flex items-start justify-between gap-1.5">
-            <div className="flex-1 min-w-0">
+            <SongSwap songKey={currentTrack?.id} className="flex-1 min-w-0 overflow-hidden">
               <div
                 className="font-pixel text-title font-bold text-[var(--color-dark)] truncate leading-tight"
                 title={currentTrack?.name || (!token ? "NOT SIGNED IN" : "No track loaded")}
@@ -219,7 +233,7 @@ export function WidgetPlayer() {
               >
                 {!token ? "Open the full app to sign in" : artistName}
               </div>
-            </div>
+            </SongSwap>
 
             <button
               onClick={expandToFull}
@@ -258,7 +272,7 @@ export function WidgetPlayer() {
               {/* Middle: Controls (at least 36px targets) + Like Button */}
               <div className="flex items-center gap-2 py-0.5">
                 <button
-                  onClick={prevTrackGlobal}
+                  onClick={(e) => skip(e.currentTarget, -1)}
                   className="mw-btn app-region-no-drag w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[var(--color-dark)] hover:text-[var(--color-vibrant)] hover:scale-110 active:scale-95 transition-all cursor-pointer"
                   aria-label="Previous track"
                   title="Previous"
@@ -270,7 +284,7 @@ export function WidgetPlayer() {
 
                 <button
                   onClick={() => {
-                    haptic();
+                    haptic("tap");
                     void togglePlayGlobal();
                   }}
                   disabled={isLoading}
@@ -304,19 +318,25 @@ export function WidgetPlayer() {
                     <svg className="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24">
                       <path d="M8 5v14l11-7z" />
                     </svg>
-                  ) : isPaused ? (
-                    <svg className="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
                   ) : (
-                    <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                      <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
-                    </svg>
+                    <PlayPauseIcon
+                      isPaused={isPaused}
+                      play={
+                        <svg className="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24">
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                      }
+                      pause={
+                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                        </svg>
+                      }
+                    />
                   )}
                 </button>
 
                 <button
-                  onClick={nextTrackGlobal}
+                  onClick={(e) => skip(e.currentTarget, 1)}
                   className="mw-btn app-region-no-drag w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[var(--color-dark)] hover:text-[var(--color-vibrant)] hover:scale-110 active:scale-95 transition-all cursor-pointer"
                   aria-label="Next track"
                   title="Next"

@@ -40,6 +40,8 @@ import { ChevronDownIcon, MusicNoteIcon, QuoteIcon } from '../icons';
 import { TrackActionsMenu } from '../TrackActionsMenu';
 import { LikeButton } from '../LikeButton';
 import { SongLikeButton } from '../SongLikeButton';
+import { IconSwap } from '../motion/IconSwap';
+import { SongSwap } from '../motion/SongSwap';
 import { VinylRecord } from './VinylRecord';
 import { SoundWaves } from './SoundWaves';
 import { FALLBACK_COVER_URL } from '@/lib/spotify/images';
@@ -82,6 +84,11 @@ const openSleepTimer = () => useSleepTimerStore.getState().openSheet();
 
 /** Dragged down, the sheet moves this much of the finger's distance. */
 const SHEET_DRAG_ELASTIC = 0.8;
+
+/** Let go lower than this, the sheet closes. */
+function getCloseDistance(): number {
+  return (window.innerHeight > 0 ? window.innerHeight : 844) * 0.25;
+}
 
 type SheetPhase = 'closed' | 'opening' | 'open' | 'closing';
 
@@ -181,10 +188,17 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
 
   const dragControls = useDragControls();
   const sheetY = useMotionValue(0);
+  const isFingerDownRef = useRef(false);
+  const isPastCloseRef = useRef(false);
   useMotionValueEvent(sheetY, 'change', (latest) => {
     if (latest < 0) {
       sheetY.set(0);
     }
+    if (!isFingerDownRef.current) return;
+    // The finger feels the point from where the sheet closes when it lets go.
+    const willClose = latest > getCloseDistance();
+    if (willClose && !isPastCloseRef.current) haptic('grip');
+    isPastCloseRef.current = willClose;
   });
   const openProgress = useMotionValue(isMobileOpen ? 1 : 0);
   const dragFade = useTransform(sheetY, (latestY) => {
@@ -605,15 +619,16 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   const handleDragEnd = useCallback(
     (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
       if (!isMobile || !isMobileOpen) return;
-      const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 844;
+      isFingerDownRef.current = false;
       // Motion starts the spring back to the top as soon as the finger lifts, and calls this one frame
       // later. sheetY can then be nearer the top than where the finger left the sheet, so the finger's
       // own distance counts too (PR-37).
       const releasedY = Math.max(sheetY.get(), info.offset.y * SHEET_DRAG_ELASTIC);
-      const shouldDismiss = releasedY > vh * 0.25 || info.velocity.y > 500;
+      const shouldDismiss = releasedY > getCloseDistance() || info.velocity.y > 500;
 
       if (shouldDismiss) {
-        haptic();
+        // A quick flick closes the sheet before it passes the point.
+        if (!isPastCloseRef.current) haptic('grip');
         sheetY.stop();
         requestAnimationFrame(() => sheetY.stop());
         onMobileClose?.();
@@ -693,6 +708,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             ? { bounceStiffness: 1200, bounceDamping: 90 }
             : { bounceStiffness: 350, bounceDamping: 32 }
         }
+        onDragStart={() => {
+          isFingerDownRef.current = true;
+          isPastCloseRef.current = false;
+        }}
         onDragEnd={handleDragEnd}
         style={isMobile ? { y: sheetY, opacity: sheetOpacity } : undefined}
         className={`mw-now-playing-panel outline-none shrink-0 bg-[var(--color-light)] flex-col fixed inset-0 z-(--z-player-sheet) flex w-full overflow-y-auto overscroll-contain custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:visible lg:opacity-100 lg:pointer-events-auto lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0 ${
@@ -721,7 +740,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   <button
                     type="button"
                     onClick={() => {
-                      haptic();
+                      haptic('tap');
                       onMobileClose();
                     }}
                     className="lg:hidden mw-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs shrink-0"
@@ -747,7 +766,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     title="Toggle Lyrics"
                     aria-label="Toggle Lyrics"
                   >
-                    {showLyrics ? <ChevronDownIcon size={12} /> : <QuoteIcon size={12} />} Lyrics
+                    <IconSwap isSecond={showLyrics} first={<QuoteIcon size={12} />} second={<ChevronDownIcon size={12} />} /> Lyrics
                   </button>
                 )}
                 <button
@@ -789,69 +808,69 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
 
               {/* Current lyric line (PR-30) and Track Info (Section 1) */}
               <div className="mw-np-words">
-              <m.div
-                initial={false}
-                animate={sectionMotion(1).animate}
-                transition={sectionMotion(1).transition}
-              >
-                <NowPlayingLyricLine
-                  trackId={currentTrack.id}
-                  trackName={currentTrack.name}
-                  artistName={currentTrack.artists?.[0]?.name}
-                  getPositionMs={getPositionMs}
-                  isPaused={isPaused}
-                  isActive={!isPanelInactive && !isPanelAriaHidden}
-                  reducedMotion={prefersReducedMotion}
-                  onOpenLyrics={openLyrics}
-                />
-              </m.div>
-              <m.div
-                initial={false}
-                animate={sectionMotion(1).animate}
-                transition={sectionMotion(1).transition}
-                className="mw-np-song flex items-start justify-between mb-2"
-              >
-                <div className="flex flex-col overflow-hidden flex-1">
-                  <h3
-                    className="font-pixel text-title font-bold text-[var(--color-dark)] line-clamp-2"
-                    title={currentTrack.name}
-                  >
-                    {currentTrack.name}
-                  </h3>
-                  <p
-                    className="font-pixel text-body text-[var(--color-dark)] font-medium truncate"
-                    title={
-                      currentTrack.artists
-                        ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
-                        : 'Unknown Artist'
-                    }
-                  >
-                    {currentTrack.artists
-                      ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
-                      : 'Unknown Artist'}
-                  </p>
-                </div>
-                <div className="flex gap-1.5 sm:gap-2 shrink-0 ml-2 items-center">
-                  <SongLikeButton
+                <m.div
+                  initial={false}
+                  animate={sectionMotion(1).animate}
+                  transition={sectionMotion(1).transition}
+                >
+                  <NowPlayingLyricLine
                     trackId={currentTrack.id}
-                    isSaved={isSaved}
-                    onToggle={handleToggleLike}
-                    disableSnoopyPop
-                    className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px]"
+                    trackName={currentTrack.name}
+                    artistName={currentTrack.artists?.[0]?.name}
+                    getPositionMs={getPositionMs}
+                    isPaused={isPaused}
+                    isActive={!isPanelInactive && !isPanelAriaHidden}
+                    reducedMotion={prefersReducedMotion}
+                    onOpenLyrics={openLyrics}
                   />
+                </m.div>
+                <m.div
+                  initial={false}
+                  animate={sectionMotion(1).animate}
+                  transition={sectionMotion(1).transition}
+                  className="mw-np-song flex items-start justify-between mb-2"
+                >
+                  <SongSwap songKey={currentTrack.id} className="overflow-hidden flex-1 min-w-0">
+                    <h3
+                      className="font-pixel text-title font-bold text-[var(--color-dark)] line-clamp-2"
+                      title={currentTrack.name}
+                    >
+                      {currentTrack.name}
+                    </h3>
+                    <p
+                      className="font-pixel text-body text-[var(--color-dark)] font-medium truncate"
+                      title={
+                        currentTrack.artists
+                          ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
+                          : 'Unknown Artist'
+                      }
+                    >
+                      {currentTrack.artists
+                        ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
+                        : 'Unknown Artist'}
+                    </p>
+                  </SongSwap>
+                  <div className="flex gap-1.5 sm:gap-2 shrink-0 ml-2 items-center">
+                    <SongLikeButton
+                      trackId={currentTrack.id}
+                      isSaved={isSaved}
+                      onToggle={handleToggleLike}
+                      disableSnoopyPop
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px]"
+                    />
 
-                  <TrackActionsMenu
-                    track={currentTrack}
-                    onAddToQueue={handleAddToQueue}
-                    onAddToPlaylist={onAddToPlaylist}
-                    onAddMemory={onAddMemory}
-                    onOpenArtist={onOpenArtist}
-                    onOpenAlbum={onOpenAlbum}
-                    onOpenSleepTimer={openSleepTimer}
-                    buttonClassName="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px] flex items-center justify-center text-title text-[var(--color-dark)] hover:text-[var(--color-vibrant)] pb-1 font-bold transition-transform hover:scale-110 active:scale-95"
-                  />
-                </div>
-              </m.div>
+                    <TrackActionsMenu
+                      track={currentTrack}
+                      onAddToQueue={handleAddToQueue}
+                      onAddToPlaylist={onAddToPlaylist}
+                      onAddMemory={onAddMemory}
+                      onOpenArtist={onOpenArtist}
+                      onOpenAlbum={onOpenAlbum}
+                      onOpenSleepTimer={openSleepTimer}
+                      buttonClassName="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px] flex items-center justify-center text-title text-[var(--color-dark)] hover:text-[var(--color-vibrant)] pb-1 font-bold transition-transform hover:scale-110 active:scale-95"
+                    />
+                  </div>
+                </m.div>
               </div>
 
               {/* Progress Bar (Section 2) */}
