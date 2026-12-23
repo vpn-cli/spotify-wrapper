@@ -10,6 +10,10 @@ import { ResponsiveSheet, preloadResponsiveSheet } from "@/components/ui/Respons
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
+import { InstallRow } from "@/components/pwa/InstallRow";
+import { HapticsRow } from "@/components/pwa/HapticsRow";
+import { useHasChanged } from "./useSelectionMotion";
+import "./frame-motion.css";
 
 export interface MobileBottomNavProps {
   activeTab: string;
@@ -90,6 +94,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
     highlightedKey === "more"
       ? PRIMARY_TABS.length
       : PRIMARY_TABS.findIndex((t) => t.id === highlightedKey);
+  const hasMoved = useHasChanged(highlightedKey);
   const lastPillIndexRef = useRef(0);
   if (highlightedIndex >= 0) {
     lastPillIndexRef.current = highlightedIndex;
@@ -128,7 +133,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
         {/* Secondary Sections. The tiles take their transition from .mw-card (lift, shadow and colors):
             a transition-colors utility here would replace it, and the lift would jump. */}
         <div className="grid grid-cols-2 gap-2.5">
-          {MORE_TABS.map((item) => {
+          {MORE_TABS.map((item, index) => {
             const isActive = activeTab === item.id;
             return (
               <button
@@ -138,7 +143,8 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   onNavigate(item.id);
                   setIsMoreOpen(false);
                 }}
-                className={`mw-card flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] ${
+                style={{ "--i": index } as React.CSSProperties}
+                className={`mw-card mw-more-tile flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] ${
                   isActive
                     ? "bg-[var(--color-light)] border-[var(--color-vibrant)]"
                     : "bg-white/90"
@@ -151,7 +157,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   height={32}
                   loading="lazy"
                   decoding="async"
-                  className="w-8 h-8 object-contain shrink-0"
+                  className="mw-frame-sticker w-8 h-8 object-contain shrink-0"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="font-pixel text-meta font-semibold text-[var(--color-dark)] leading-tight">
@@ -183,7 +189,17 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             setIsMoreOpen(false);
             onLogout();
           }}
-        />
+        >
+          <div className="mw-settings">
+            <InstallRow
+              onStart={() => {
+                suppressReturnFocusRef.current = true;
+                setIsMoreOpen(false);
+              }}
+            />
+            <HapticsRow />
+          </div>
+        </PlaylistShelf>
       </ResponsiveSheet>
 
       {/* Bottom Tab Bar */}
@@ -230,7 +246,9 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   width={26}
                   height={26}
                   alt=""
-                  className={`relative z-10 w-[26px] h-[26px] object-contain transition-transform ${
+                  className={`mw-tab-icon relative z-10 w-[26px] h-[26px] object-contain transition-transform ${
+                    isActive && hasMoved ? "mw-tab-hop " : ""
+                  }${
                     isActive ? "scale-110" : "opacity-85"
                   }`}
                 />
@@ -244,6 +262,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
           <button
             ref={moreButtonRef}
             type="button"
+            data-haptic="tap"
             onPointerDown={() => {
               void preloadResponsiveSheet();
             }}

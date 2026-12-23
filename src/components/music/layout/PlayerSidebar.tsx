@@ -6,6 +6,7 @@ import { logoutSpotify } from "@/lib/spotifyAuth";
 import { usePlaylists } from "@/hooks/useSpotify";
 import { PlaylistShelf } from "./PlaylistShelf";
 import { StickerIcon } from "../StickerIcon";
+import { useHasChanged, useLastShownIndex } from "./useSelectionMotion";
 import { SIDEBAR_CARD_TITLE, SIDEBAR_CARD_SUBTITLE } from "../textConfig";
 import {
   HomeIcon,
@@ -16,6 +17,7 @@ import {
   MemoriesIcon,
   FrequenciesIcon,
 } from "../icons";
+import "./frame-motion.css";
 
 export type MusicNavTab = 'home' | 'playlists' | 'mix' | 'vibes' | 'library' | 'memories' | 'frequencies';
 
@@ -60,6 +62,9 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
   iconStyle = NAV_ICON_STYLE,
 }: PlayerSidebarProps) {
   const { data: playlists = [] } = usePlaylists({ enabled: true });
+  const activeIndex = NAV_ITEMS.findIndex((item) => item.id === activeTab);
+  const pillIndex = useLastShownIndex(activeIndex);
+  const hasMoved = useHasChanged(activeTab);
 
   return (
     <div
@@ -69,14 +74,28 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
       <div className="mw-side-card relative flex items-center gap-3 justify-start pl-3 pr-2 py-2.5 m-4 rounded-2xl shrink-0">
         {/* The card is a sticker taped to the sidebar (round 4b). Decoration only. */}
         <span aria-hidden="true" className="mw-deck-tape absolute -top-1.5 right-6 rounded-[2px]" />
-        <StickerIcon name="kawaiiCard" size={60} className="w-[60px] h-[60px] object-contain shrink-0" />
+        <span className="mw-frame-sticker shrink-0">
+          <StickerIcon name="kawaiiCard" size={60} className="w-[60px] h-[60px] object-contain shrink-0" />
+        </span>
         <div>
           <div className="font-pixel text-body font-bold text-[var(--color-dark)] whitespace-nowrap">{SIDEBAR_CARD_TITLE}</div>
           <div className="font-pixel text-caption text-[var(--on-vibrant)] bg-[var(--color-vibrant)] font-bold px-2.5 py-0.5 rounded-full inline-block whitespace-nowrap">{SIDEBAR_CARD_SUBTITLE}</div>
         </div>
       </div>
 
-      <nav className="flex flex-col gap-1 px-4 py-2 shrink-0" aria-label="Main Navigation">
+      <nav className="mx-4 my-2 shrink-0 relative flex flex-col gap-1" aria-label="Main Navigation">
+        {/* The sticker under the open page glides to the next one. All items have the same height, so its
+            place is a number and nothing has to be measured. */}
+        <span
+          aria-hidden="true"
+          data-testid="sidebar-pill"
+          className="mw-side-pill"
+          style={{
+            height: `calc((100% - ${NAV_ITEMS.length - 1} * 0.25rem) / ${NAV_ITEMS.length})`,
+            transform: `translateY(calc(${pillIndex} * (100% + 0.25rem)))`,
+            opacity: activeIndex >= 0 ? 1 : 0,
+          }}
+        />
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;
           const IconComp = item.icon;
@@ -91,7 +110,7 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
               key={item.id}
               onClick={() => onNavigate(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex items-center gap-3 w-full px-4 py-2 text-left font-pixel text-[var(--color-dark)] rounded-2xl mw-nav-item border border-transparent ${isActive ? 'font-bold' : 'font-medium'}`}
+              className={`flex items-center gap-3 w-full px-4 py-2 text-left font-pixel text-[var(--color-dark)] rounded-2xl mw-nav-item mw-side-item border border-transparent ${isActive && hasMoved ? 'mw-side-arrived' : ''} ${isActive ? 'font-bold' : 'font-medium'}`}
             >
               {iconStyle === 'stickers' ? (
                 <img

@@ -5,6 +5,7 @@ import { PlaylistCover } from "../PlaylistCover";
 import { CushionCover } from "../CushionShape";
 import { formatCount } from "@/lib/plural";
 import { LogoutIcon, PlusIcon } from "../icons";
+import "./frame-motion.css";
 
 /** The number of songs in a playlist, from whichever field the Spotify answer has. */
 export function songCountOf(p: any): number {
@@ -29,6 +30,8 @@ export interface PlaylistShelfProps {
   onLogout: () => void;
   /** "sheet": the phone More sheet, a row that scrolls sideways. "sidebar": the desktop sidebar, a grid of three. */
   place: "sheet" | "sidebar";
+  /** What lies between the shelf and Logout: the settings of the phone's More sheet. */
+  children?: React.ReactNode;
 }
 
 /* The sticker cards use the Home card hover: the cover lifts, the box is not drawn, and .mw-card keeps
@@ -37,7 +40,7 @@ export interface PlaylistShelfProps {
    .mw-sticker-card on the page, and the sidebar comes before Home.
    No transition utility on them (it would replace the .mw-card list). */
 const stickerCardClass = (isSheet: boolean) =>
-  `mw-card ${isSheet ? "mw-sticker-card" : "mw-shelf-card"} bg-transparent border-0 overflow-visible text-left shrink-0`;
+  `mw-card mw-frame-card ${isSheet ? "mw-sticker-card" : "mw-shelf-card"} bg-transparent border-0 overflow-visible text-left shrink-0`;
 
 /* In the sheet, every line height is a whole pixel (22, 18, 15). The More sheet sits on the bottom edge, so
    a shelf of 206.5px put the four PR-keep tiles above it on a half pixel and blurred their edges. */
@@ -48,7 +51,7 @@ const SHEET_NAME_LEADING = "leading-[18px]";
  * "Your playlists" as a shelf of sticker covers, then Logout as a small ink pill
  * (round 3, More option B, Vipin 23 Dec 2026). The four More tiles above stay as they are.
  */
-export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: PlaylistShelfProps) {
+export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place, children }: PlaylistShelfProps) {
   const isSheet = place === "sheet";
   const cardStyle = isSheet ? { width: 104 } : undefined;
   const titleId = `playlist-shelf-title-${place}`;
@@ -80,7 +83,7 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
           >
             <div className="mw-sticker-card-cover relative aspect-square w-full">
               <CushionCover sticker className="bg-[var(--color-light)] flex items-center justify-center">
-                <span className="w-11 h-11 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-xs">
+                <span className="mw-frame-plus w-11 h-11 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-xs">
                   <PlusIcon size={18} />
                 </span>
               </CushionCover>
@@ -134,15 +137,17 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place }: 
         )}
       </section>
 
+      {children}
+
       <div className={isSheet ? "flex justify-center" : "p-3 mt-auto border-t border-[var(--color-light)] flex justify-center"}>
         <button
           type="button"
           onClick={onLogout}
-          className={`mw-btn-secondary inline-flex items-center justify-center gap-2 rounded-full font-pixel text-caption font-bold text-[var(--color-dark)] ${
+          className={`mw-btn-secondary mw-frame-press inline-flex items-center justify-center gap-2 rounded-full font-pixel text-caption font-bold text-[var(--color-dark)] ${
             isSheet ? "border border-[var(--color-muted)] bg-[var(--color-surface)] min-h-[44px] px-5" : "mw-paper-btn min-h-[36px] px-4"
           }`}
         >
-          <LogoutIcon size={16} /> Logout
+          <span className="mw-frame-door" aria-hidden="true"><LogoutIcon size={16} /></span> Logout
         </button>
       </div>
     </>

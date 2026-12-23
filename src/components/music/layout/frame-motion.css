@@ -1,0 +1,146 @@
+/* How the frame of the app answers: header, sidebar, bottom bar, More drawer, playlist shelf.
+   Only transform, translate, rotate, scale and opacity move. At rest everything looks as it did.
+   A sticker's move uses `rotate` and `translate`, because `transform` already carries the lift and the
+   icon scale (globals.css). */
+
+:root {
+  /* spring.playful in src/lib/motion/presets.ts (visualDuration 0.5, bounce 0.28), motion's own curve. */
+  --spring-playful: 700ms linear(0, 0.0346, 0.1204, 0.2346, 0.3604, 0.4857, 0.6026, 0.7063, 0.7944, 0.8665, 0.9232, 0.9659, 0.9966, 1.0173, 1.03, 1.0364, 1.0384, 1.0372, 1.034, 1.0297, 1.0248, 1.02, 1.0155, 1.0115, 1.0081, 1.0053, 1);
+}
+
+/* ── A real press: paper goes down onto its lip ── */
+.mw-frame-press {
+  translate: 0 0;
+  transition: translate var(--spring-snappy), transform var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out);
+}
+.mw-frame-press:active { translate: 0 2px; transition-duration: 60ms, var(--motion-fast), var(--motion-fast); }
+.mw-install-top { box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted); }
+.mw-install-top:focus-visible { outline: 2px solid var(--color-dark); outline-offset: 3px; }
+@media (hover: hover) {
+  .mw-install-top:hover { translate: 0 -1px; }
+  .mw-install-top:hover:active { translate: 0 2px; }
+}
+
+/* ── Stickers: a small shake of the head under the pointer, a squeeze under the finger ── */
+.mw-frame-sticker { display: inline-block; rotate: 0deg; scale: 1; transition: rotate var(--spring-playful), scale var(--spring-playful); }
+@keyframes mw-frame-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-9deg) translateY(-2px); }
+  55% { transform: rotate(7deg); }
+  80% { transform: rotate(-3deg); }
+}
+@media (hover: hover) {
+  .mw-side-card:hover > .mw-frame-sticker,
+  .mw-player-header .mw-frame-sticker:hover { animation: mw-frame-wiggle 520ms var(--ease-out); }
+}
+.mw-side-card:active > .mw-frame-sticker { scale: 0.92; transition-duration: 80ms; }
+
+/* ── Sidebar ── */
+.mw-side-pill {
+  position: absolute;
+  inset: 0 0 auto;
+  border-radius: 1rem;
+  background: var(--color-light);
+  box-shadow:
+    inset 0 0 0 3px var(--color-paper),
+    0 0 0 1px var(--color-muted),
+    0 4px 0 0 var(--color-muted);
+  pointer-events: none;
+  transition: transform var(--spring-playful), opacity var(--motion-base) var(--ease-out);
+}
+.mw-side-item { position: relative; }
+/* The gliding sticker has the tint, the ring and the lip now. The item keeps its white paper edge, which
+   does not show on the white sidebar until the sticker lies under it. */
+.mw-nav-item.mw-side-item[aria-current="page"] {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 3px var(--color-paper);
+}
+.mw-side-item .mw-nav-icon { rotate: 0deg; translate: 0 0; transition: transform var(--spring-playful), rotate var(--spring-playful), translate var(--spring-playful); }
+.mw-side-item[aria-current="page"] .mw-nav-icon { rotate: -5deg; }
+@media (hover: hover) {
+  .mw-side-item:hover .mw-nav-icon { rotate: -8deg; translate: 0 -2px; }
+}
+.mw-side-item:active .mw-nav-icon { transform: scale(calc(var(--icon-scale, 1) * 0.88)); transition-duration: 80ms; }
+.mw-side-item > span:last-child { transition: translate var(--motion-hover) var(--ease-soft); }
+@media (hover: hover) {
+  .mw-side-item:not([aria-current="page"]):hover > span:last-child { translate: 3px 0; }
+}
+/* The picked sticker jumps for joy, once, while the pill comes in under it. */
+@keyframes mw-frame-hop {
+  0% { transform: translateY(0) scale(var(--icon-scale, 1)); }
+  30% { transform: translateY(-9px) scale(calc(var(--icon-scale, 1) * 1.1), calc(var(--icon-scale, 1) * 1.16)) rotate(7deg); }
+  62% { transform: translateY(0) scale(calc(var(--icon-scale, 1) * 1.1), calc(var(--icon-scale, 1) * 0.9)); }
+  82% { transform: translateY(-2px) scale(var(--icon-scale, 1)); }
+  100% { transform: translateY(0) scale(var(--icon-scale, 1)); }
+}
+.mw-side-arrived .mw-nav-icon { animation: mw-frame-hop 480ms var(--ease-out); }
+
+/* ── Phone, bottom bar (PR-keep: the same picture at rest) ── */
+.mw-tab-hop { animation: mw-frame-hop 420ms var(--ease-out); }
+button:active > .mw-tab-icon { rotate: -7deg; }
+.mw-tab-icon { rotate: 0deg; transition: scale var(--motion-base) var(--ease-out), rotate var(--spring-playful); }
+
+/* ── More drawer: the tiles come up one after the other, behind the sheet's own slide ── */
+@keyframes mw-frame-tile-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+}
+.mw-more-tile { animation: mw-frame-tile-in 300ms var(--ease-soft) calc(40ms + var(--i, 0) * 35ms) backwards; }
+.mw-more-tile:active > .mw-frame-sticker { rotate: -10deg; scale: 1.14; transition-duration: 90ms; }
+@media (hover: hover) {
+  .mw-more-tile:hover > .mw-frame-sticker { rotate: -8deg; scale: 1.1; }
+}
+
+/* ── Playlist shelf: each cover is a sticker that leans when it is picked up; neighbours lean apart ── */
+.mw-frame-card { --lean: -2.5deg; }
+.mw-frame-card:nth-child(even) { --lean: 2.5deg; }
+.mw-frame-card .mw-sticker-card-cover {
+  rotate: 0deg;
+  transition: transform var(--motion-hover) var(--ease-soft), rotate var(--spring-playful);
+}
+.mw-frame-card:focus-visible .mw-sticker-card-cover,
+.mw-frame-card:active .mw-sticker-card-cover { rotate: var(--lean); }
+.mw-frame-plus { rotate: 0deg; transition: rotate var(--spring-playful), scale var(--spring-playful); scale: 1; }
+.mw-frame-card:active .mw-frame-plus { scale: 0.86; transition-duration: 80ms; }
+.mw-frame-door { display: inline-flex; transition: translate var(--motion-hover) var(--ease-soft); }
+@media (hover: hover) {
+  .mw-frame-card:hover .mw-sticker-card-cover { rotate: var(--lean); }
+  .mw-frame-card:hover .mw-frame-plus { rotate: 90deg; }
+  .mw-btn-secondary:hover > .mw-frame-door { translate: 3px 0; }
+}
+
+/* ── Search field: a soft halo opens around it, and the glass leans in ── */
+.mw-search-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-vibrant) 20%, transparent);
+  opacity: 0;
+  transform: scale(0.97, 0.8);
+  pointer-events: none;
+  transition: transform var(--spring-snappy), opacity var(--motion-base) var(--ease-out);
+}
+.mw-search:focus-within > .mw-search-halo { opacity: 1; transform: scale(1); }
+.mw-search-icon { rotate: 0deg; scale: 1; transition: rotate var(--spring-playful), scale var(--spring-playful), color var(--motion-base) var(--ease-out); }
+.mw-search:focus-within > .mw-search-icon { rotate: -14deg; scale: 1.18; color: var(--color-dark); }
+@media (hover: hover) {
+  .mw-search:hover:not(:focus-within) > .mw-search-icon { rotate: -8deg; }
+}
+@keyframes mw-search-clear-in {
+  from { opacity: 0; transform: scale(0.4) rotate(-90deg); }
+}
+.mw-search-clear { animation: mw-search-clear-in 260ms var(--ease-soft) backwards; }
+
+/* ── Reduced motion: the picked item changes at once, or with a short fade ── */
+@media (prefers-reduced-motion: reduce) {
+  .mw-frame-press, .mw-frame-sticker, .mw-side-item .mw-nav-icon, .mw-side-item > span:last-child,
+  .mw-tab-icon, .mw-frame-card .mw-sticker-card-cover, .mw-frame-plus, .mw-frame-door, .mw-search-icon {
+    transition: none !important;
+    translate: none !important;
+    scale: 1 !important;
+  }
+  .mw-frame-sticker, .mw-frame-card .mw-sticker-card-cover, .mw-frame-plus, .mw-tab-icon, .mw-search-icon { rotate: none !important; }
+  .mw-side-card:hover > .mw-frame-sticker, .mw-player-header .mw-frame-sticker:hover,
+  .mw-side-arrived .mw-nav-icon, .mw-tab-hop, .mw-more-tile, .mw-search-clear { animation: none !important; }
+  .mw-side-pill, .mw-search-halo { transition: opacity 120ms linear !important; }
+  .mw-search-halo { transform: none !important; }
+}
