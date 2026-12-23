@@ -109,7 +109,7 @@ export function PlaylistHeader({
               kind="playlist"
               entityId={playlist.id}
               isTarget
-              className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
+              className="mw-photo-print w-40 h-40 rounded-xl overflow-hidden shrink-0"
             >
               {coverUrl ? (
                 <img
@@ -173,7 +173,7 @@ export function PlaylistHeader({
                     type="button"
                     onClick={onShuffle}
                     disabled={shuffleDisabled}
-                    className="mw-btn-secondary"
+                    className="mw-btn-secondary mw-paper-btn"
                     title="Shuffle Play"
                     aria-label="Shuffle Play"
                   >
@@ -185,7 +185,7 @@ export function PlaylistHeader({
                   <button
                     ref={editButtonRef}
                     onClick={handleEditClick}
-                    className="w-10 h-10 rounded-full bg-[var(--color-bg)] border-2 border-[var(--color-muted)] text-[var(--color-dark)] hover:bg-[var(--color-muted)]/20 active:scale-95 transition-all flex items-center justify-center shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
+                    className="mw-btn mw-paper-btn w-10 h-10 rounded-full text-[var(--color-dark)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
                     title="Edit Playlist"
                     aria-label="Edit Playlist"
                   >
@@ -196,7 +196,7 @@ export function PlaylistHeader({
                 {onRemove && (
                   <button
                     onClick={onRemove}
-                    className="w-10 h-10 rounded-full bg-[var(--color-bg)] border-2 border-[var(--color-muted)] text-[var(--color-dark)] hover:bg-[var(--color-muted)]/20 active:scale-95 transition-all flex items-center justify-center shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
+                    className="mw-btn mw-paper-btn w-10 h-10 rounded-full text-[var(--color-dark)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
                     title="Delete Playlist"
                     aria-label="Delete Playlist"
                   >

@@ -50,11 +50,11 @@ export function ArtistHeader({
   }
   
   return (
-    <div className="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 border-b-2 border-[var(--color-light)] shrink-0">
+    <div className="mw-panel mx-4 mt-4 flex items-center gap-4 shrink-0">
       <button 
         ref={backButtonRef}
         onClick={handleBackClick} 
-        className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] text-[var(--color-dark)] hover:text-[var(--color-dark)] transition-[color,background-color,border-color,scale] cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
+        className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] text-[var(--color-dark)] mw-paper-btn transition-[color,background-color,border-color,scale] cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-full flex items-center justify-center shrink-0"
         aria-label="Go back"
       >
         <ChevronLeftIcon size={20} />
@@ -63,7 +63,7 @@ export function ArtistHeader({
         kind="artist"
         entityId={artist.id}
         isTarget
-        className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden shadow-md shrink-0 border-2 border-[var(--color-muted)]"
+        className="w-16 h-16 sm:w-20 sm:h-20 mw-photo-sticker rounded-full overflow-hidden shrink-0"
       >
         {artist.images && artist.images[0] ? (
           <img src={artist.images[0].url} alt="" className="w-full h-full object-cover" />

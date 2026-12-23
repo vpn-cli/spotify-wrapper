@@ -5,17 +5,15 @@ import { AlbumCard } from './AlbumCard';
 import { TrackList } from './TrackList';
 import { SectionHeader } from './SectionHeader';
 
-/** Mobile: the shared section heading (title case, Home's size). Desktop keeps its small pink label. */
-function ArtistSectionHeading({ title, desktopLabel }: { title: string; desktopLabel: string }) {
+/** The shared section heading on a strip of tape (title case, Home's size on phones), at every width. */
+function ArtistSectionHeading({ title }: { title: string }) {
   return (
-    <>
-      <SectionHeader
-        title={title}
-        className="lg:hidden"
-        titleClassName="text-[length:var(--text-mobile-lg)]"
-      />
-      <h3 className="hidden lg:block font-pixel text-meta text-[var(--color-vibrant)]">{desktopLabel}</h3>
-    </>
+    <SectionHeader
+      title={title}
+      tape
+      className="lg:!mb-0"
+      titleClassName="text-[length:var(--text-mobile-lg)] lg:text-title"
+    />
   );
 }
 
@@ -150,7 +148,7 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
               </div>
             ) : (featuredTracksData?.tracks?.items && featuredTracksData.tracks.items.length > 0) ? (
               <div className="flex flex-col lg:gap-3">
-                <ArtistSectionHeading title="Featured Tracks" desktopLabel="FEATURED TRACKS" />
+                <ArtistSectionHeading title="Featured Tracks" />
                 <TrackList 
                   tracks={featuredTracksData.tracks.items.slice(0, 5)} 
                   isLoading={isLoadingFeaturedTracks} 
@@ -176,8 +174,8 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
 
             {albums.length > 0 && (
               <div className="flex flex-col lg:gap-3">
-                <ArtistSectionHeading title="Albums" desktopLabel="ALBUMS" />
-                <div className="flex flex-col lg:gap-2">
+                <ArtistSectionHeading title="Albums" />
+                <div className="mw-song-rows mw-song-lines mw-song-panel flex flex-col">
                   {albums.map((album: any, idx: number) => (
                     <AlbumCard key={album.id} album={album} onClick={onClickAlbum} variant="default" morphOrigin="artist-albums" morphIndex={idx} />
                   ))}
@@ -187,8 +185,8 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
             
             {singles.length > 0 && (
               <div className="flex flex-col lg:gap-3">
-                <ArtistSectionHeading title="Singles & EPs" desktopLabel="SINGLES & EPS" />
-                <div className="flex flex-col lg:gap-2">
+                <ArtistSectionHeading title="Singles & EPs" />
+                <div className="mw-song-rows mw-song-lines mw-song-panel flex flex-col">
                   {singles.map((single: any, idx: number) => (
                     <AlbumCard key={single.id} album={single} onClick={onClickAlbum} variant="default" morphOrigin="artist-singles" morphIndex={idx} />
                   ))}

@@ -85,7 +85,7 @@ export function DetailStickyBar({ titleRef, title, onBack, onPlay, playDisabled 
           aria-label={`Play ${title}`}
           className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] disabled:opacity-50"
         >
-          <span className="w-10 h-10 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] shadow-sm flex items-center justify-center">
+          <span className="mw-deck-play w-10 h-10 rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center">
             <PlayIcon size={18} className="ml-0.5" />
           </span>
         </button>

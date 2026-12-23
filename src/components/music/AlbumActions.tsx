@@ -31,7 +31,7 @@ export function AlbumActions({ onPlay, onShuffle, onToggleSave, isSaved, disable
           aria-label={isSaved ? 'Remove album from Library' : 'Save album to Library'}
           title={isSaved ? 'Remove album from Library' : 'Save album to Library'}
           aria-pressed={!!isSaved}
-          className={`h-10 min-h-[40px] px-3.5 bg-white border border-[var(--color-muted)] rounded-full flex items-center justify-center cursor-pointer hover:bg-[var(--color-light)] active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 ${
+          className={`h-10 min-h-[40px] px-3.5 mw-paper-btn rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 ${
             isSaved ? 'text-[var(--color-vibrant)]' : 'text-[var(--color-dark)]'
           }`}
         >
@@ -43,7 +43,7 @@ export function AlbumActions({ onPlay, onShuffle, onToggleSave, isSaved, disable
         type="button"
         onClick={onShuffle}
         disabled={disabled}
-        className="mw-btn-secondary"
+        className="mw-btn-secondary mw-paper-btn"
         title="Shuffle Play"
         aria-label="Shuffle Play"
       >
