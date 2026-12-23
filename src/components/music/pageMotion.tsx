@@ -167,11 +167,15 @@ const LEAVE = { duration: 220, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
 /**
  * The children of a list or grid glide to their new places when `order` changes (a filter, a sort, a
  * deleted card), and a new child comes up. React keeps the element of a child with the same key.
+ * It measures after each draw: a card that only got taller also moves the cards under it.
  */
 export function useGlide(ref: React.RefObject<HTMLElement | null>, order: string): void {
   const places = useRef(new Map<Element, { x: number; y: number }>());
   const width = useRef(0);
+  const lastOrder = useRef(order);
   useLayoutEffect(() => {
+    const isSameOrder = lastOrder.current === order;
+    lastOrder.current = order;
     const box = ref.current;
     if (!box) {
       places.current.clear();
@@ -184,7 +188,7 @@ export function useGlide(ref: React.RefObject<HTMLElement | null>, order: string
     const children = Array.from(box.children).filter((el): el is HTMLElement => el instanceof HTMLElement && !el.dataset.ghost);
     for (const el of children) after.set(el, { x: el.offsetLeft, y: el.offsetTop });
     places.current = after;
-    if (before.size === 0 || !canAnimate(box)) return;
+    if (isSameOrder || before.size === 0 || !canAnimate(box)) return;
     let moving = 0;
     for (const el of children) {
       if (moving >= MAX_MOVING) break;
@@ -199,7 +203,7 @@ export function useGlide(ref: React.RefObject<HTMLElement | null>, order: string
       if (from && Math.abs(dy) < 700) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], GLIDE);
       else el.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], GLIDE);
     }
-  }, [ref, order]);
+  });
 }
 
 /** New rows at the end of a list ("Show all") come up one after the other, at most 8. */

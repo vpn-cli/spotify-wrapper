@@ -5,7 +5,7 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { morphStore } from "@/lib/motion/morphStore";
 import { stagger } from "@/lib/motion/presets";
-import { Arrive, arriveItem, peelOff, Swap, useArrival, useKept, useReplay } from "../pageMotion";
+import { Arrive, arriveItem, peelOff, Swap, useArrival, useGlide, useKept, useReplay } from "../pageMotion";
 
 describe("arriving on a page", () => {
   beforeEach(() => {
@@ -154,5 +154,46 @@ describe("pages.css", () => {
     for (const name of ["pg-pop-a", "pg-pop-b", "pg-turn-a", "pg-turn-b", "pg-shake-a", "pg-shake-b", "pg-return", "pg-swap", "pg-rise-a", "pg-rise-b", "pg-message", "pg-step", "pg-land"]) {
       expect(reduced, name).toContain(`.${name}`);
     }
+  });
+});
+
+describe("cards that glide to a new place", () => {
+  const animate = vi.fn();
+  const heights: Record<string, number> = {};
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetTop")!;
+
+  beforeEach(() => {
+    animate.mockReset();
+    Object.assign(heights, { a: 100, b: 100, c: 100 });
+    HTMLElement.prototype.animate = animate as never;
+    Object.defineProperty(HTMLElement.prototype, "offsetTop", {
+      configurable: true,
+      get(this: HTMLElement) {
+        let top = 0;
+        for (let el = this.previousElementSibling; el; el = el.previousElementSibling) top += heights[el.textContent!] ?? 0;
+        return top;
+      },
+    });
+  });
+  afterEach(() => {
+    Object.defineProperty(HTMLElement.prototype, "offsetTop", original);
+    Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  });
+
+  function Cards({ ids }: { ids: string[] }) {
+    const ref = React.useRef<HTMLDivElement>(null);
+    useGlide(ref, ids.join());
+    return <div ref={ref}>{ids.map((id) => <p key={id}>{id}</p>)}</div>;
+  }
+
+  it("start from where they stood, also after a card above got taller", () => {
+    const { rerender } = render(<Cards ids={["a", "b", "c"]} />);
+    heights.a = 160;
+    rerender(<Cards ids={["a", "b", "c"]} />);
+    expect(animate).not.toHaveBeenCalled();
+    rerender(<Cards ids={["a", "c"]} />);
+    // c stood at 260 (160 + 100) and goes to 160.
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.calls[0][0][0]).toEqual({ transform: "translate(0px, 100px)" });
   });
 });
