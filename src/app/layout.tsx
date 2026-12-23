@@ -7,6 +7,7 @@ import { SpotifyModeBadge } from "@/components/SpotifyModeBadge";
 import { CursorProvider } from "@/context/CursorContext";
 import { MotionProvider } from "@/providers/MotionProvider";
 import HelloKittyCursor from "@/components/ui/HelloKittyCursor";
+import { TapHaptics } from "@/components/ui/TapHaptics";
 import { HydrationMarker } from "@/components/HydrationMarker";
 import { LaunchOverlay, LaunchScript } from "@/components/pwa/LaunchOverlay";
 import "./globals.css";
@@ -43,6 +44,7 @@ export default function RootLayout({
                 <ServiceWorkerRegister />
                 <ConnectionNotice />
                 <HelloKittyCursor />
+                <TapHaptics />
                 {children}
                 <HydrationMarker />
                 <div className="hidden lg:flex fixed bottom-3 right-3 z-(--z-overlay) items-center gap-2 pointer-events-none select-none">
