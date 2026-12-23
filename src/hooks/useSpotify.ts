@@ -3,6 +3,7 @@ import { proxyFetch, getSpotifySession, getLastSessionFailureReason } from '@/li
 import { useSpotifyPlayerStore, type AccountTier } from '@/store/spotifyStore';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import { getMyPlaylists } from '@/lib/spotify/playlists';
+import { getSongLikes, savedSongKey } from '@/lib/spotify/songLikes';
 import { fetchLikedTracks } from './useLikedTracks';
 
 const FREE_SPOTIFY_PRODUCTS = new Set(['free', 'open']);
@@ -178,7 +179,7 @@ export function useTrackSavedStatus(trackId?: string) {
   const isMockTrack = Boolean(trackId && trackId.startsWith('track_mock_'));
 
   return useQuery({
-    queryKey: ['spotify', 'saved', trackId],
+    queryKey: savedSongKey(trackId ?? ''),
     queryFn: async () => {
       if (!trackId) return false;
       const data = await proxyFetch(`/me/library/contains?uris=spotify:track:${trackId}`, { isPolling: true });
@@ -220,16 +221,7 @@ export function useSpotifyMutations() {
     }
   });
 
-  const toggleSave = useMutation({
-    mutationFn: async ({ trackId, isSaved }: { trackId: string, isSaved: boolean }) => {
-      const method = isSaved ? 'DELETE' : 'PUT';
-      await proxyFetch(`/me/library?uris=spotify:track:${trackId}`, { method });
-      return { trackId, newStatus: !isSaved };
-    },
-    onSuccess: (data) => {
-      queryClient.setQueryData(['spotify', 'saved', data.trackId], data.newStatus);
-    }
-  });
+  const toggleSave = getSongLikes(queryClient);
 
   const toggleShuffle = useMutation({
     mutationFn: async ({ state, device_id }: { state: boolean, device_id?: string }) => {

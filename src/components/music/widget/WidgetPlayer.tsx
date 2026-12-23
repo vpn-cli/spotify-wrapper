@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useCallback } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
-import { useSpotifySession, useTrackSavedStatus, useSpotifyMutations } from "@/hooks/useSpotify";
+import { useSpotifySession, useSpotifyMutations } from "@/hooks/useSpotify";
 import { getSharedPositionMs } from "../playback/playbackClock";
 import { ArrowUpRightIcon } from "../icons";
 import {
@@ -14,7 +14,7 @@ import {
 import { formatTime } from "../playback/playbackHelpers";
 import { useMusicView, isStandaloneMode } from "../hooks/useMusicView";
 import { PaletteBackground } from "../palette/PaletteBackground";
-import { LikeButton } from "../LikeButton";
+import { SongLikeButton } from "../SongLikeButton";
 import { haptic } from "@/lib/haptics";
 
 export function WidgetPlayer() {
@@ -30,7 +30,6 @@ export function WidgetPlayer() {
   const isLoading = accountTier === 'unknown';
   const isFree = accountTier === 'free';
 
-  const { data: isSaved = false } = useTrackSavedStatus(currentTrack?.id);
   const { toggleSave } = useSpotifyMutations();
 
   const fillRef = useRef<HTMLDivElement>(null);
@@ -154,17 +153,15 @@ export function WidgetPlayer() {
     [seekToClientX]
   );
 
-  const handleToggleLike = useCallback(async () => {
+  const handleToggleLike = useCallback(async (save: boolean) => {
     if (!token || !currentTrack?.id) return;
     try {
-      await toggleSave.mutateAsync({
-        trackId: currentTrack.id,
-        isSaved: Boolean(isSaved),
-      });
+      await toggleSave.mutateAsync({ trackId: currentTrack.id, isSaved: !save });
     } catch (err) {
       console.error("[WidgetPlayer] toggleLike error:", err);
+      haptic("warning");
     }
-  }, [token, currentTrack?.id, toggleSave, isSaved]);
+  }, [token, currentTrack?.id, toggleSave]);
 
   const artUrl =
     currentTrack?.album?.images?.[0]?.url ||
@@ -329,8 +326,8 @@ export function WidgetPlayer() {
                   </svg>
                 </button>
 
-                <LikeButton
-                  isSaved={Boolean(isSaved)}
+                <SongLikeButton
+                  trackId={currentTrack?.id}
                   onToggle={handleToggleLike}
                   className="mw-btn app-region-no-drag w-9 h-9 min-w-[36px] min-h-[36px] rounded-full ml-auto"
                 />

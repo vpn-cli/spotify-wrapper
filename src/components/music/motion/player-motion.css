@@ -1,0 +1,143 @@
+/* Small answers of the player: likes, icon swaps, song changes, tabs and rows.
+   Transform and opacity only. Under reduced motion nothing moves (the last block). */
+:root {
+  /* The CSS form of spring.playful in src/lib/motion/presets.ts (visualDuration 0.5, bounce 0.28). */
+  --spring-playful: 850ms linear(0, 0.0463, 0.1568, 0.2979, 0.4459, 0.5854, 0.7078, 0.809, 0.8883, 0.9472, 0.9884, 1.015, 1.0303, 1.0372, 1.0383, 1.0357, 1.031, 1.0254, 1.0198, 1.0146, 1.0101, 1.0064, 1.0036, 1.0015, 1.0001, 0.9992, 0.9987, 1);
+  /* cssSpring.pop in the same file: a small, quick swap. */
+  --spring-pop: 700ms linear(0, 0.12, 0.3667, 0.6221, 0.8271, 0.9637, 1.0379, 1.0658, 1.0652, 1.051, 1.0332, 1.0174, 1.006, 0.9992, 0.9961, 0.996, 0.9972, 0.9984, 0.9993, 0.9999, 1, 1);
+}
+
+/* Confetti of a like: plain elements, so the burst costs the main thread almost nothing. */
+@keyframes mw-confetti-fly {
+  from { transform: translate(-50%, -50%) scale(0.3); }
+  to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(var(--s)) rotate(var(--turn)); }
+}
+@keyframes mw-confetti-fade {
+  to { opacity: 0; }
+}
+.mw-confetti-piece {
+  position: absolute;
+  animation: mw-confetti-fly var(--spring-playful) both, mw-confetti-fade 850ms ease-in both;
+}
+
+/* Un-saving on a computer: the same small settle as on phones (globals.css has the phone rule). */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .mw-like-star-settle { animation: mw-star-settle 240ms var(--ease-out); }
+}
+
+/* Two icons in one place: the old one shrinks away fast, the new one springs in. */
+.mw-icon-swap {
+  display: inline-grid;
+  place-items: center;
+}
+.mw-icon-swap > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  opacity: 0;
+  transform: scale(0.45) rotate(-24deg);
+  transition: transform 140ms var(--ease-out), opacity 90ms linear;
+}
+.mw-icon-swap[data-show="first"] > :first-child,
+.mw-icon-swap[data-show="second"] > :last-child {
+  opacity: 1;
+  transform: none;
+  transition: transform var(--spring-pop), opacity 90ms linear;
+}
+
+/* Shuffle and Repeat: the disc grows from the middle and the dot under it pops out. */
+.mw-mode-fill,
+.mw-mode-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: var(--color-vibrant);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 140ms var(--ease-out), opacity 120ms linear;
+}
+.mw-mode-fill {
+  inset: 0;
+  transform: scale(0.4);
+}
+.mw-mode-dot {
+  bottom: -4px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  transform: translateY(-6px) scale(0);
+}
+.mw-mode-fill[data-on="true"],
+.mw-mode-dot[data-on="true"] {
+  opacity: 1;
+  transform: none;
+  transition: transform var(--spring-pop), opacity 80ms linear;
+}
+.mw-mode-dot[data-on="true"] { transition-delay: 60ms; }
+.mw-mode-one {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: scale(0.2);
+  transition: transform 120ms var(--ease-out), opacity 80ms linear;
+}
+.mw-mode-one[data-on="true"] {
+  opacity: 1;
+  transform: none;
+  transition: transform var(--spring-pop), opacity 80ms linear;
+}
+
+/* The progress bar while it is held: Snoopy grows and leans on his scooter, the time grows, and both settle. */
+.mw-seek-thumb { transition: scale var(--spring-pop), rotate var(--spring-pop); }
+.mw-seek[data-dragging="true"] .mw-seek-thumb {
+  rotate: -7deg;
+  transition: scale 140ms var(--ease-out), rotate 140ms var(--ease-out);
+}
+.mw-seek-time {
+  display: inline-block;
+  transform-origin: 0 50%;
+  transition: transform var(--spring-pop);
+}
+.mw-seek[data-dragging="true"] .mw-seek-time {
+  transform: scale(1.22);
+  transition: transform 140ms var(--ease-out);
+}
+.mw-seek[data-dragging="true"] .progress-track { scale: 1; }
+
+/* The items of an opened menu come one after the other, in the direction in which the menu opens. */
+@keyframes mw-item-in {
+  from { opacity: 0; transform: translateY(var(--from, -6px)); }
+}
+.mw-item-in {
+  animation: mw-item-in var(--motion-base) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-confetti-piece, .mw-item-in { animation: none; }
+  .mw-icon-swap > span,
+  .mw-mode-fill, .mw-mode-dot, .mw-mode-one {
+    transform: none !important;
+    transition: opacity 120ms linear !important;
+  }
+  .mw-seek[data-dragging="true"] .mw-seek-thumb { rotate: none; }
+  .mw-seek[data-dragging="true"] .mw-seek-time { transform: none; }
+  .mw-seek-thumb, .mw-seek-time { transition: none !important; }
+}
+.mw-mode-arrows { transform-origin: 12px 12px; }
+/* The actions of the song sheet come in while the sheet rises. */
+.mw-item-stagger > * {
+  --from: 10px;
+  animation: mw-item-in var(--motion-slow) var(--ease-out) backwards;
+}
+.mw-item-stagger > :nth-child(2) { animation-delay: 40ms; }
+.mw-item-stagger > :nth-child(3) { animation-delay: 65ms; }
+.mw-item-stagger > :nth-child(4) { animation-delay: 90ms; }
+.mw-item-stagger > :nth-child(5) { animation-delay: 115ms; }
+.mw-item-stagger > :nth-child(6) { animation-delay: 140ms; }
+.mw-item-stagger > :nth-child(n + 7) { animation-delay: 165ms; }
+
+/* The docked Queue and Recent tabs: the words change color while the pill glides over. */
+.mw-tab.kitty-pill-bounce { transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), color var(--motion-base) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .mw-item-stagger > * { animation: none; }
+}

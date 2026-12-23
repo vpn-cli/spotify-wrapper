@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   animate,
@@ -39,6 +39,7 @@ import { SnoopyMenu } from './SnoopyMenu';
 import { ChevronDownIcon, MusicNoteIcon, QuoteIcon } from '../icons';
 import { TrackActionsMenu } from '../TrackActionsMenu';
 import { LikeButton } from '../LikeButton';
+import { SongLikeButton } from '../SongLikeButton';
 import { VinylRecord } from './VinylRecord';
 import { SoundWaves } from './SoundWaves';
 import { FALLBACK_COVER_URL } from '@/lib/spotify/images';
@@ -48,8 +49,9 @@ export interface NowPlayingPanelProps {
   progressBarRef?: React.Ref<ProgressBarHandle>;
   showLyrics: boolean;
   onToggleLyrics: () => void;
-  isSaved: boolean;
-  toggleSaveTrack: () => Promise<void>;
+  /** Only for a view that already knows it. Without it, the star reads the song's own state. */
+  isSaved?: boolean;
+  toggleSaveTrack: (save: boolean) => Promise<void>;
   getPositionMs: () => number;
   onSeek: (positionMs: number) => void;
   onDragSeek: (newPosMs: number) => void;
@@ -569,13 +571,14 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     setRecordHidden,
   ]);
 
-  const handleToggleLike = useCallback(async () => {
-    const willSave = !isSaved;
-    await toggleSaveTrack();
-    if (willSave) {
-      setLikeTrigger((n) => n + 1);
-    }
-  }, [isSaved, toggleSaveTrack]);
+  const handleToggleLike = useCallback(
+    (save: boolean) => {
+      // The record joins in at once, but after the star: a transition never holds up the tap.
+      if (save) startTransition(() => setLikeTrigger((n) => n + 1));
+      return toggleSaveTrack(save);
+    },
+    [toggleSaveTrack]
+  );
 
   // The lyric line opens Lyrics; it never closes it.
   const openLyrics = useCallback(() => {
@@ -829,7 +832,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   </p>
                 </div>
                 <div className="flex gap-1.5 sm:gap-2 shrink-0 ml-2 items-center">
-                  <LikeButton
+                  <SongLikeButton
+                    trackId={currentTrack.id}
                     isSaved={isSaved}
                     onToggle={handleToggleLike}
                     disableSnoopyPop

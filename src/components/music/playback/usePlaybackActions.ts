@@ -6,8 +6,8 @@ import {
   useSpotifyMutations,
   useSpotifySession,
   usePlayerQueue,
-  useTrackSavedStatus,
 } from '@/hooks/useSpotify';
+import { haptic } from '@/lib/haptics';
 import { recoverPlaybackDevice } from '@/lib/spotifyRecovery';
 import {
   UsePlaybackActionsOptions,
@@ -47,7 +47,6 @@ export function usePlaybackActions({
   birthdayMixTracks,
   likedTracks,
   recentTracks,
-  isSaved: propIsSaved,
   effectiveQueue: propEffectiveQueue,
 }: UsePlaybackActionsOptions): UsePlaybackActionsReturn {
   const { data: sessionData } = useSpotifySession();
@@ -61,10 +60,6 @@ export function usePlaybackActions({
 
   const storePlayer = useSpotifyPlayerStore((s) => s.player);
   const player = providerPlayer || storePlayer;
-
-  const storeCurrentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
-  const { data: queryIsSaved = false } = useTrackSavedStatus(storeCurrentTrack?.id);
-  const isSaved = propIsSaved !== undefined ? propIsSaved : queryIsSaved;
 
   const { data: playerQueueData } = usePlayerQueue({ enabled: false });
   const {
@@ -82,7 +77,6 @@ export function usePlaybackActions({
     birthdayMixTracks,
     likedTracks,
     recentTracks,
-    isSaved,
     effectiveQueue: propEffectiveQueue,
   });
 
@@ -394,21 +388,21 @@ export function usePlaybackActions({
     }
   }, []);
 
-  const toggleSaveTrack = useCallback(async () => {
+  const toggleSaveTrack = useCallback(async (save: boolean) => {
     const currentTrack = useSpotifyPlayerStore.getState().currentTrack;
     if (!tokenRef.current || !currentTrack) return;
     sfx.select();
-    const wasSaved = optionsRef.current.isSaved;
     try {
       // No message here: the star's own state and the confetti are the feedback (Vipin, 20 Dec 2026).
       await mutationsRef.current.toggleSave.mutateAsync({
         trackId: currentTrack.id,
-        isSaved: wasSaved,
+        isSaved: !save,
       });
     } catch (e: any) {
       console.error('Failed to change Liked Songs:', e);
+      haptic('warning');
       useToastStore.getState().showToast({
-        message: wasSaved ? "Couldn't remove from Liked Songs" : "Couldn't save to Liked Songs",
+        message: save ? "Couldn't save to Liked Songs" : "Couldn't remove from Liked Songs",
       });
     }
   }, []);
@@ -425,7 +419,6 @@ export function usePlaybackActions({
       birthdayMixTracks,
       likedTracks,
       recentTracks,
-      isSaved,
       effectiveQueue: propEffectiveQueue,
     };
     providerRef.current = { player, deviceIdRef, needsRecoveryRef };

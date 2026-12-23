@@ -8,7 +8,6 @@ export interface UsePlaybackActionsOptions {
   birthdayMixTracks?: any[];
   likedTracks?: any[];
   recentTracks?: any[];
-  isSaved?: boolean;
   effectiveQueue?: any[];
 }
 
@@ -25,7 +24,8 @@ export interface UsePlaybackActionsReturn {
   prevTrack: () => void;
   toggleShuffle: () => Promise<void>;
   toggleRepeat: () => Promise<void>;
-  toggleSaveTrack: () => Promise<void>;
+  /** Saves the playing song, or removes it. The star shows it at once; a refusal gives a message. */
+  toggleSaveTrack: (save: boolean) => Promise<void>;
   handleAddToQueue: (trackOrUri: any, contextUri?: any) => Promise<void>;
   userPausedRef: React.RefObject<boolean>;
 }

@@ -6,7 +6,7 @@ import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { pickImage } from "@/lib/spotify/images";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
-import { LikeButton } from "../LikeButton";
+import { SongLikeButton } from "../SongLikeButton";
 import { MusicNoteIcon, PlayIcon, PauseIcon } from "../icons";
 import { haptic } from "@/lib/haptics";
 
@@ -14,8 +14,9 @@ export interface MobileMiniPlayerProps {
   onOpen: () => void;
   onPressStart?: () => void;
   togglePlay: () => Promise<void>;
-  isSaved: boolean;
-  toggleSaveTrack: () => Promise<void>;
+  /** Only for a view that already knows it. Without it, the star reads the song's own state. */
+  isSaved?: boolean;
+  toggleSaveTrack: (save: boolean) => Promise<void>;
   getPositionMs: () => number;
   coverRef?: React.RefObject<HTMLDivElement | null>;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
@@ -152,7 +153,8 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
         {/* Quick Controls */}
         <div className="flex items-center gap-1 shrink-0">
           {currentTrack && (
-            <LikeButton
+            <SongLikeButton
+              trackId={currentTrack.id}
               isSaved={isSaved}
               onToggle={toggleSaveTrack}
               disableSnoopyPop

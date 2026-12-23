@@ -6,7 +6,8 @@ import { useConfettiStore } from "@/store/confettiStore";
 
 export interface LikeButtonProps {
   isSaved?: boolean;
-  onToggle?: () => void | Promise<void>;
+  /** Gets the state that the person asks for. The star shows it at once and keeps it until this is done. */
+  onToggle?: (save: boolean) => void | Promise<void>;
   disabled?: boolean;
   className?: string;
   size?: number;
@@ -16,7 +17,7 @@ export interface LikeButtonProps {
 }
 
 export const LikeButton = React.memo(function LikeButton({
-  isSaved = false,
+  isSaved: savedState = false,
   onToggle,
   disabled = false,
   className = "",
@@ -26,6 +27,10 @@ export const LikeButton = React.memo(function LikeButton({
   showSnoopyPop = true,
 }: LikeButtonProps) {
   const shouldShowSnoopy = showSnoopyPop && !disableSnoopyPop;
+  // What the last tap asked for, until it is done. The star never waits for Spotify.
+  const [wish, setWish] = useState<boolean | null>(null);
+  const tapRef = useRef(0);
+  const isSaved = wish ?? savedState;
   const [isAnimating, setIsAnimating] = useState(false);
   // Un-saving: one small settle of the star, so the tap shows it landed (no sparkles).
   const [isSettling, setIsSettling] = useState(false);
@@ -52,14 +57,16 @@ export const LikeButton = React.memo(function LikeButton({
     async (e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
       if (disabled || !onToggle) return;
-      haptic();
+      const save = !isSaved;
+      const tap = ++tapRef.current;
+      setWish(save);
 
-      if (!isSaved) {
+      if (save) {
+        haptic("like");
         const rect = e.currentTarget.getBoundingClientRect();
-        useConfettiStore.getState().triggerConfetti({
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-        });
+        const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        // One frame later: this frame belongs to the star.
+        requestAnimationFrame(() => useConfettiStore.getState().triggerConfetti(origin));
         setIsSettling(false);
         if (!reducedMotion) {
           setIsAnimating(true);
@@ -79,7 +86,11 @@ export const LikeButton = React.memo(function LikeButton({
         }
       }
 
-      await onToggle();
+      try {
+        await onToggle(save);
+      } finally {
+        if (tapRef.current === tap) setWish(null);
+      }
     },
     [disabled, onToggle, isSaved, reducedMotion]
   );

@@ -8,7 +8,6 @@ import {
   useSpotifySession,
   usePlaylists,
   useBirthdayMix,
-  useTrackSavedStatus,
   useRecentlyPlayed,
 } from "@/hooks/useSpotify";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
@@ -29,6 +28,7 @@ import { PlayerOverlays } from "./layout/PlayerOverlays";
 import { HomeTab } from "./home/HomeTab";
 import { PaletteBackground } from "./palette/PaletteBackground";
 import { FeedbackToast } from "./FeedbackToast";
+import { LikeConfetti } from "./LikeConfetti";
 import { RowIconSprite } from "./icons/RowIconSprite";
 import { useConfettiStore } from "@/store/confettiStore";
 import { useDelegatedRowGestures } from "@/lib/motion/useDelegatedRowGestures";
@@ -38,13 +38,11 @@ import { useDelegatedRowGestures } from "@/lib/motion/useDelegatedRowGestures";
 const DETAIL_ENTER = { [NAV_FORWARD]: "mw-vt-enter-fwd", [NAV_BACK]: "mw-vt-enter-back", default: "mw-vt-enter" };
 const DETAIL_EXIT = { [NAV_FORWARD]: "mw-vt-exit-fwd", [NAV_BACK]: "mw-vt-exit-back", default: "mw-vt-exit" };
 
-const LazyLikeConfetti = dynamic(() => import("./LikeConfetti"), { ssr: false });
-
 function ConfettiHost() {
   const burst = useConfettiStore((s) => s.burst);
   useDelegatedRowGestures();
   if (!burst) return null;
-  return <LazyLikeConfetti />;
+  return <LikeConfetti />;
 }
 import { useRecoveryStatus } from "./hooks/useRecoveryStatus";
 import { useRateLimitTimer } from "./hooks/useRateLimitTimer";
@@ -481,15 +479,13 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     return () => clearTimeout(t);
   }, [globalSearch]);
 
-  const { data: isSaved = false } = useTrackSavedStatus(currentTrack?.id);
-
   const {
     playTrack, playTracks, playPlaylist, playContextTrack, playQueueItem,
     togglePlay, nextTrack, prevTrack, toggleShuffle, toggleRepeat,
     toggleSaveTrack, handleAddToQueue, userPausedRef,
   } = usePlaybackActions({
     selectedDevice, setRecoveryError, birthdayMixTracks,
-    likedTracks: likedData?.tracks, recentTracks, isSaved, effectiveQueue,
+    likedTracks: likedData?.tracks, recentTracks, effectiveQueue,
   });
 
   const handleShufflePlay = useCallback(
@@ -702,7 +698,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           {(!isMobile || isNowPlayingMounted || isMobilePlayerOpen) && (
             <NowPlayingPanel
               progressBarRef={progressBarRef} showLyrics={showLyrics} onToggleLyrics={handleToggleLyrics}
-              isSaved={isSaved} toggleSaveTrack={toggleSaveTrack} getPositionMs={getPositionMs}
+              toggleSaveTrack={toggleSaveTrack} getPositionMs={getPositionMs}
               onSeek={handleSeek} onDragSeek={handleDragSeek} token={token} togglePlay={togglePlay}
               prevTrack={prevTrack} nextTrack={nextTrack} toggleShuffle={toggleShuffle}
               toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
@@ -743,7 +739,6 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           onOpen={handleOpenMobilePlayer}
           onPressStart={handlePressStartMobilePlayer}
           togglePlay={togglePlay}
-          isSaved={isSaved}
           toggleSaveTrack={toggleSaveTrack}
           getPositionMs={getPositionMs}
           coverRef={miniCoverRef}
