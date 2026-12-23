@@ -411,8 +411,11 @@ interface LyricRow {
 }
 
 interface LyricsRead {
-  /** `overflowX` is scrollWidth - clientWidth: how far the Lyrics box could scroll sideways. */
-  container: { left: number; right: number; top: number; bottom: number; overflowX: number; scrollLeft: number };
+  /**
+   * `sideways` is the scrollLeft the Lyrics box takes when it is asked to scroll to its full width:
+   * how far it can scroll sideways, whatever clips its content. `scrollLeft` is its position at rest.
+   */
+  container: { left: number; right: number; top: number; bottom: number; sideways: number; scrollLeft: number };
   /** The list of rows. It clips sideways at its own edges, 24px inside the Lyrics box. */
   list: { left: number; right: number };
   rows: LyricRow[];
@@ -461,15 +464,13 @@ function readLyricRows(page: Page): Promise<LyricsRead> {
         transitionDuration: s.transitionDuration,
       };
     });
+    // After the rows are read: push the box to its far right, read where it went, put it back.
+    const scrollLeft = container.scrollLeft;
+    container.scrollLeft = container.scrollWidth;
+    const sideways = container.scrollLeft;
+    container.scrollLeft = scrollLeft;
     return {
-      container: {
-        left: c.left,
-        right: c.right,
-        top: c.top,
-        bottom: c.bottom,
-        overflowX: container.scrollWidth - container.clientWidth,
-        scrollLeft: container.scrollLeft,
-      },
+      container: { left: c.left, right: c.right, top: c.top, bottom: c.bottom, sideways, scrollLeft },
       list: { left: l.left, right: l.right },
       rows,
     };
@@ -700,7 +701,7 @@ function expectLyricsLayout({ container, rows }: LyricsRead, label: string, phon
   // The scaled active line grows to the right (origin left). Its box must not make the Lyrics box
   // scrollable sideways: a click there would scroll it and move the text off its 24px edge.
   expect
-    .soft(container.overflowX, `${label}: the Lyrics box can't scroll sideways (scrollWidth - clientWidth)`)
+    .soft(container.sideways, `${label}: the Lyrics box can't scroll sideways (scrollLeft after a push to its full width)`)
     .toBeLessThanOrEqual(1);
   expect.soft(container.scrollLeft, `${label}: the Lyrics box is not scrolled sideways`).toBe(0);
 
