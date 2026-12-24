@@ -68,7 +68,7 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
 
   return (
     <div
-      className="w-[var(--sidebar-width)] border-r-2 border-[var(--color-muted)] flex-col shrink-0 bg-white/90 hidden lg:flex"
+      className="mw-sidebar w-[var(--sidebar-width)] border-r-2 border-[var(--color-muted)] flex-col shrink-0 bg-white/90 hidden lg:flex"
       style={{ backgroundColor: 'color-mix(in srgb, var(--color-bg) 8%, white)' }}
     >
       <div className="mw-side-card relative flex items-center gap-3 justify-start pl-3 pr-2 py-2.5 m-4 rounded-2xl shrink-0">
@@ -136,7 +136,7 @@ export const PlayerSidebar = React.memo(function PlayerSidebar({
       </nav>
 
       {/* Your playlists as a sticker grid, then Logout (round 3). */}
-      <div className="flex flex-col flex-1 min-h-0 overflow-hidden mt-2 border-t border-[var(--color-light)] pt-2">
+      <div className="mw-side-shelf flex flex-col flex-1 min-h-0 overflow-hidden mt-2 border-t border-[var(--color-light)] pt-2">
         <PlaylistShelf
           place="sidebar"
           playlists={playlists}
