@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { useMemoriesStore } from '@/store/useMemoriesStore';
-import { trackChange, SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
+import { seasonAt, seasonNow } from '@/lib/season';
+import { SEASON_TRACK_CHANGE, trackChange, SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
 import { rampSpinRate, setSpinRate } from './vinylSpin';
 import './now-playing.css';
 
@@ -111,8 +112,11 @@ export const VinylRecord = memo(function VinylRecord({
     isMidAnimationRef.current = true;
     setIsFlipped(false);
 
-    const sticker = SNOOPY_STICKERS_ENABLED && trackChange.length > 0
-      ? trackChange[trackChangeIndexRef.current++ % trackChange.length] : null;
+    const season = seasonAt(seasonNow());
+    const pool = season
+      ? SEASON_TRACK_CHANGE[season].map((file) => `/stickers/snoopy-winter/${file}.webp`)
+      : trackChange.map((file) => `/stickers/snoopy-v1/${file}.png`);
+    const sticker = SNOOPY_STICKERS_ENABLED && pool.length > 0 ? pool[trackChangeIndexRef.current++ % pool.length] : null;
     setCurrentTrackChangeSticker(sticker);
 
     setSleevePhase('slide-in');
@@ -310,11 +314,11 @@ export const VinylRecord = memo(function VinylRecord({
           sleevePhase !== 'idle' ? 'vinyl-sleeve-jacket-active' : ''
         }`}
       >
-        {/* Snoopy sits on sleeve top edge at 64px for whole time */}
+        {/* Snoopy sits on the top edge of the sleeve, in front of it: above it, the record's box cut off his head. */}
         {SNOOPY_STICKERS_ENABLED && currentTrackChangeSticker && sleevePhase !== 'idle' && (
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[82%] z-0 pointer-events-none select-none">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[34%] z-20 pointer-events-none select-none">
             <img
-              src={`/stickers/snoopy-v1/${currentTrackChangeSticker}.png`}
+              src={currentTrackChangeSticker}
               alt=""
               aria-hidden="true"
               width={64}

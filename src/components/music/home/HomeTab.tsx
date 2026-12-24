@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { usePlaylists, useBirthdayMix, useRecentlyPlayed, useSpotifySession } from "@/hooks/useSpotify";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
@@ -27,6 +28,10 @@ import { Shelf } from "./Shelf";
 import { RowPlayMark } from "../RowPlayMark";
 import { arriveItem, CardsLoading, RowsLoading, useArrival, useCameBack, useGlide } from "../pageMotion";
 import { formatAgo } from "@/lib/relativeTime";
+import { useSeason } from "@/lib/season";
+
+// Loaded only on the holidays. The empty card keeps the place, so the page does not jump.
+const SeasonCard = dynamic(() => import("../season/SeasonCard").then((m) => m.SeasonCard), { ssr: false, loading: () => <div className="h-[160px] lg:h-[172px]" /> });
 
 export interface HomeTabProps {
   token?: string | null;
@@ -52,6 +57,7 @@ export const HomeTab = React.memo(function HomeTab({
   onAddMemory,
 }: HomeTabProps) {
   const queryClient = useOptionalQueryClient();
+  const season = useSeason();
   const continueGridRef = useRef<HTMLDivElement>(null);
   const { consumeClick: consumeContinueClick } = useDelegatedTapRecovery<string>({
     containerRef: continueGridRef,
@@ -138,6 +144,8 @@ export const HomeTab = React.memo(function HomeTab({
         playTracks={playTracks}
         togglePlay={togglePlay}
       />
+
+      {season && <SeasonCard season={season} />}
 
       <section className="flex flex-col lg:gap-3">
         <SectionHeader

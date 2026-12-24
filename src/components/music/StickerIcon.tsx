@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
 import React from 'react';
+import { useSeason } from '@/lib/season';
 import {
+  SEASON_STICKERS,
   SNOOPY_STICKERS_ENABLED,
   SNOOPY_STICKER_MAP,
   StickerSlot,
@@ -24,6 +26,7 @@ export const StickerIcon = React.memo(function StickerIcon({
   style,
   fallback,
 }: StickerIconProps) {
+  const season = useSeason();
   const combinedStyle: React.CSSProperties = {
     ...(size ? { width: size, height: size } : {}),
     ...(scale !== undefined
@@ -122,7 +125,7 @@ export const StickerIcon = React.memo(function StickerIcon({
   }
 
   if (name === 'header') {
-    return (
+    const kitty = (
       <img
         src="/images/hello-kitty-header.png"
         alt=""
@@ -133,13 +136,25 @@ export const StickerIcon = React.memo(function StickerIcon({
         style={combinedStyle}
       />
     );
+    if (season !== 'christmas') return kitty;
+    // A Santa hat over her left ear; the bow stays in view.
+    return (
+      <span className="relative block shrink-0">
+        {kitty}
+        <svg aria-hidden="true" className="absolute -left-[16%] -top-[19%] w-[62%] h-[62%] pointer-events-none -rotate-[20deg]" viewBox="0 0 24 24">
+          <path d="M4 17C5 9 9 3.500 15 3.500c4 0 6 3 7 7-3-2-4-1.500-3.500 6.500z" fill="var(--color-vibrant)" stroke="var(--color-dark)" strokeWidth="1.600" strokeLinejoin="round" />
+          <rect x="1.500" y="15.500" width="19" height="5.500" rx="2.750" fill="var(--color-paper)" stroke="var(--color-dark)" strokeWidth="1.600" />
+          <circle cx="21" cy="11.500" r="2.600" fill="var(--color-paper)" stroke="var(--color-dark)" strokeWidth="1.500" />
+        </svg>
+      </span>
+    );
   }
 
-  const stickerFile = SNOOPY_STICKER_MAP[name];
+  const seasonFile = season && SEASON_STICKERS[season][name];
 
   return (
     <img
-      src={`/stickers/snoopy-v1/${stickerFile}.png`}
+      src={seasonFile ? `/stickers/snoopy-winter/${seasonFile}.webp` : `/stickers/snoopy-v1/${SNOOPY_STICKER_MAP[name]}.png`}
       alt=""
       aria-hidden="true"
       width={size}

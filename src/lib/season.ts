@@ -1,0 +1,77 @@
+import { useSyncExternalStore } from 'react';
+
+/**
+ * The holiday looks: Christmas (23 to 30 December), New Year's Eve (31 December) and New Year (1 and 2 January).
+ * The date on the phone decides, every year, so nobody has to switch anything on or off.
+ */
+export type Season = 'christmas' | 'eve' | 'newyear';
+
+export function seasonAt(now: Date): Season | null {
+  const month = now.getMonth();
+  const day = now.getDate();
+  if (month === 11 && day === 31) return 'eve';
+  if (month === 11 && day >= 23) return 'christmas';
+  if (month === 0 && day <= 2) return 'newyear';
+  return null;
+}
+
+/** The next 1 January, 00:00, on the phone's own clock. */
+export const nextNewYear = (now: Date) => new Date(now.getFullYear() + 1, 0, 1);
+
+export const daysToNewYear = (now: Date) =>
+  Math.round((nextNewYear(now).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
+
+/** `?season=christmas|eve|midnight|newyear|off` shows a look on another day. It moves only this clock.
+    The tests set NEXT_PUBLIC_SEASON=off, so they give the same answer in December and in June. */
+function previewOffset(now: Date): number {
+  if (typeof window === 'undefined') return 0;
+  const year = now.getFullYear();
+  const at: Record<string, Date> = {
+    christmas: new Date(year, 11, 25, 18, 0),
+    eve: new Date(year, 11, 31, 18, 17, 42),
+    midnight: new Date(nextNewYear(now).getTime() - 16_000),
+    newyear: new Date(year + 1, 0, 1, 10, 0),
+    off: new Date(year, 5, 1),
+  };
+  const wanted = new URLSearchParams(window.location.search).get('season') ?? process.env.NEXT_PUBLIC_SEASON;
+  return wanted && at[wanted] ? at[wanted].getTime() - now.getTime() : 0;
+}
+
+let offset: number | null = null;
+export function seasonNow(): Date {
+  const now = new Date();
+  offset ??= previewOffset(now);
+  return new Date(now.getTime() + offset);
+}
+
+/** A look that `?season=` shows must not use up the real show of the new year. */
+export const isSeasonPreview = () => offset !== null && offset !== 0;
+
+export function _resetSeasonForTesting() {
+  offset = null;
+}
+
+const DAY_CHECK_MS = 60 * 60 * 1000;
+/** Looks again at midnight, each hour, and when the app comes back to the front (a phone stops timers). */
+function subscribe(onChange: () => void) {
+  let timer: ReturnType<typeof setTimeout>;
+  const wait = () => {
+    const now = seasonNow();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
+    timer = setTimeout(() => {
+      onChange();
+      wait();
+    }, Math.min(midnight + 50, DAY_CHECK_MS));
+  };
+  wait();
+  document.addEventListener('visibilitychange', onChange);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onChange);
+  };
+}
+
+export function useSeason(): Season | null {
+  // The server does not know the date on the phone, so its page has no holiday look.
+  return useSyncExternalStore(subscribe, () => seasonAt(seasonNow()), () => null);
+}

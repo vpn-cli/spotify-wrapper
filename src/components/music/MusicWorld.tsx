@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { sfx } from "@/lib/audio";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -9,11 +10,16 @@ import { useMusicView } from "./hooks/useMusicView";
 import { WidgetPlayer } from "./widget/WidgetPlayer";
 import { useMusicWorldMemories } from "./hooks/useMusicWorldMemories";
 import { MusicNoteIcon } from "./icons";
+import { useSeason } from "@/lib/season";
 import "./ambient.css";
+
+// Loaded only on the holidays.
+const SeasonLayer = dynamic(() => import("./season/SeasonLayer").then((m) => m.SeasonLayer), { ssr: false });
 
 export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   useMusicWorldMemories();
   const { isWidgetView } = useMusicView();
+  const season = useSeason();
   const prefersReducedMotion = usePrefersReducedMotion();
   const isMobile = useIsMobile();
   const [isAmbientPaused, setIsAmbientPaused] = useState(false);
@@ -156,6 +162,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
           }
         />
       </main>
+      {season && <SeasonLayer season={season} />}
     </div>
   );
 }

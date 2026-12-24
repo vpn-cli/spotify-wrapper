@@ -1,3 +1,5 @@
+import type { Season } from '@/lib/season';
+
 /**
  * Configuration and mappings for Snoopy stickers.
  *
@@ -59,3 +61,16 @@ export const SNOOPY_STICKER_MAP = {
 } as const;
 
 export type StickerSlot = keyof typeof SNOOPY_STICKER_MAP;
+
+/** What Snoopy wears on the holidays (files in public/stickers/snoopy-winter). The other places keep their sticker. */
+export const SEASON_STICKERS: Record<Season, Partial<Record<StickerSlot, string>>> = {
+  christmas: { queueTab: 'pink-puffer-heart', queueModal: 'pink-puffer-heart', progressThumb: 'skating' },
+  eve: { queueTab: 'pompoms', queueModal: 'pompoms', progressThumb: 'skating' },
+  newyear: { queueTab: 'pompoms', queueModal: 'pompoms' },
+};
+/** Who stands on the cover when the song changes, on the holidays. */
+export const SEASON_TRACK_CHANGE: Record<Season, readonly string[]> = {
+  christmas: ['snowman', 'pink-puffer-woodstock', 'skating', 'blue-puffer'],
+  eve: ['pompoms', 'happy-dance', 'birthday-cake'],
+  newyear: ['pompoms', 'happy-dance', 'birthday-cake'],
+};

@@ -1,9 +1,19 @@
 import React, { memo } from 'react';
+import { useSeason } from '@/lib/season';
 
 const Tulip = ({ at, size }: { at: string; size: number }) => (
   <svg className="absolute bottom-[4px] -translate-x-1/2" style={{ left: at }} width={size} height={size * 2} viewBox="0 0 10 20" fill="none">
     <path d="M5 19V8" stroke="var(--color-dark)" strokeWidth="1.6" strokeLinecap="round" />
     <path d="M1 1l2 3 2-4 2 4 2-3v5a4 4 0 0 1-8 0z" fill="var(--color-vibrant)" />
+  </svg>
+);
+
+/** On the holidays the tulips sleep, and pines with snow stand there. */
+const Pine = ({ at, size }: { at: string; size: number }) => (
+  <svg className="absolute bottom-[3px] -translate-x-1/2" style={{ left: at }} width={size * 1.7} height={size * 2.3} viewBox="0 0 20 27" fill="none">
+    <path d="M10 23v4" stroke="var(--color-dark)" strokeWidth="2.6" strokeLinecap="round" />
+    <path d="M10 1 4 10h3L2.5 17H6L1 24h18l-5-7h3.500L13 10h3z" fill="color-mix(in srgb, var(--color-vibrant) 70%, var(--color-dark))" />
+    <path d="M10 1 6.600 6 10 7.400 13.400 6zM4.300 14.300 2.500 17H6l2.200 1.300zM15.700 14.300l1.800 2.700H14l-2.200 1.300z" fill="var(--color-paper)" />
   </svg>
 );
 
@@ -18,6 +28,8 @@ const Cloud = ({ at, top, width }: { at: string; top: string; width: number }) =
  * (Vipin, 24 Dec 2026). Decoration only, in the album's colors, and it stands still.
  */
 export const SnoopyRoad = memo(function SnoopyRoad() {
+  const isWinter = useSeason() !== null;
+  const Plant = isWinter ? Pine : Tulip;
   return (
     <div aria-hidden="true" data-testid="np-road" className="mw-np-road">
       <svg className="absolute inset-0 w-full h-full" viewBox="0 0 332 44" preserveAspectRatio="none">
@@ -27,7 +39,7 @@ export const SnoopyRoad = memo(function SnoopyRoad() {
         />
         <path
           d="M0 44V40C8 36 30 32 62 33 104 34 120 39 160 38 206 36 226 31 268 32 306 33 324 36 332 40V44Z"
-          fill="color-mix(in srgb, var(--color-vibrant) 30%, var(--color-light))"
+          fill={isWinter ? 'var(--color-paper)' : 'color-mix(in srgb, var(--color-vibrant) 30%, var(--color-light))'}
         />
       </svg>
       <div className="mw-np-road-sky">
@@ -37,9 +49,9 @@ export const SnoopyRoad = memo(function SnoopyRoad() {
           <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" />
         </svg>
       </div>
-      <Tulip at="43%" size={10} />
-      <Tulip at="46.5%" size={7.5} />
-      <Tulip at="70%" size={10} />
+      <Plant at="43%" size={10} />
+      <Plant at="46.5%" size={7.5} />
+      <Plant at="70%" size={10} />
     </div>
   );
 });
