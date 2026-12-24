@@ -82,6 +82,7 @@ export function AddToPlaylistModal({ trackUri, onClose, finalFocus }: AddToPlayl
         haptic('success');
         useToastStore.getState().showToast({
           message: `Added to ${playlist.name}`,
+          sticker: 'addedToPlaylist',
           onUndo: () => {
             removeItems.mutate({ playlistId: playlist.id, uri: activeTrackUri });
           },

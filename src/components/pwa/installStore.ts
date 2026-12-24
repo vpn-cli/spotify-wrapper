@@ -80,7 +80,7 @@ function listen(): void {
     rememberInstalled(true);
     set({ prompt: null, isInstalled: true, isGuideOpen: false });
     haptic("success");
-    useToastStore.getState().showToast({ message: "punkrose is installed" });
+    useToastStore.getState().showToast({ message: "punkrose is installed", sticker: "installed" });
   });
   window.matchMedia?.(RUNS_INSTALLED).addEventListener?.("change", () => set({ isInstalled: hasInstalled() }));
 }
