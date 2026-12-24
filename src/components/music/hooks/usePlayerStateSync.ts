@@ -34,6 +34,7 @@ import {
   takePlayTicket,
 } from "../playback/queueOrder";
 import { setLiveQueueReader } from "../playback/liveQueue";
+import { isUnconfirmedEmpty, type SpotifyQueue } from "../now-playing/useNextSong";
 import { getPlayerQueue } from "@/lib/spotify/player";
 
 /**
@@ -164,13 +165,17 @@ export function usePlayerStateSync({
     queueDebounceTimerRef.current = setTimeout(async () => {
       // The screens show the app's own list then, so Spotify's list is of no use.
       if (useSpotifyPlayerStore.getState().queue.length > 0) return;
+      let freshQueue: SpotifyQueue | null | undefined;
       try {
-        const freshQueue = await getPlayerQueue(true);
-        if (freshQueue) {
-          queryClient.setQueryData(['spotify', 'playerQueue'], freshQueue);
-        }
+        freshQueue = await getPlayerQueue(true);
       } catch (e) {
         console.error('Debounced queue refresh error:', e);
+      }
+      if (freshQueue) {
+        queryClient.setQueryData(['spotify', 'playerQueue'], freshQueue);
+      } else if (isUnconfirmedEmpty(queryClient.getQueryData<SpotifyQueue | null>(['spotify', 'playerQueue']))) {
+        // Nobody knows what comes next. Do not wait for it any longer.
+        queryClient.setQueryData(['spotify', 'playerQueue'], null);
       }
     }, 1500);
   }, [queryClient]);
@@ -263,6 +268,7 @@ export function usePlayerStateSync({
       queryClient.setQueryData(['spotify', 'playerQueue'], {
         currently_playing: deferredTrack,
         queue: nextTracks || [],
+        isUnconfirmed: true,
       });
 
       refreshLiveQueueSoon();
@@ -308,6 +314,7 @@ export function usePlayerStateSync({
         queryClient.setQueryData(['spotify', 'playerQueue'], {
           currently_playing: newTrack,
           queue: nextTracks,
+          isUnconfirmed: true,
         });
 
         // Debounce remaining queue refresh by 1.5s after last track change (isPolling: true)

@@ -14,6 +14,13 @@ export interface NextSong {
 export interface SpotifyQueue {
   currently_playing?: NextSong | null;
   queue?: NextSong[];
+  /** The web player sent this list with the song. It knows two songs at most; Spotify's own list follows. */
+  isUnconfirmed?: boolean;
+}
+
+/** An empty list of the web player does not mean that nothing comes: it is often empty just after the start. */
+export function isUnconfirmedEmpty(list: SpotifyQueue | null | undefined): boolean {
+  return Boolean(list?.isUnconfirmed && !list.queue?.length);
 }
 
 /**
@@ -41,10 +48,12 @@ export function useNextSong(isActive: boolean): NextUp {
   const repeatMode = useSpotifyPlayerStore((s) => s.repeatMode);
   const currentId = useSpotifyPlayerStore((s) => s.currentTrack?.id);
   const { data: spotifyQueue } = usePlayerQueue({ enabled: false });
-  usePlayerQueue({ enabled: isActive && queue.length === 0 && Boolean(currentId) && spotifyQueue === undefined });
+  const isWaiting = spotifyQueue === undefined || isUnconfirmedEmpty(spotifyQueue);
+  usePlayerQueue({ enabled: isActive && queue.length === 0 && Boolean(currentId) && isWaiting });
 
   if (queue.length === 0) {
-    if (!spotifyQueue) return { kind: spotifyQueue === undefined ? 'asking' : 'unknown' };
+    if (isWaiting) return { kind: 'asking' };
+    if (!spotifyQueue) return { kind: 'unknown' };
     const song = nextInSpotifyQueue(spotifyQueue, currentId);
     return song ? { kind: 'song', song } : { kind: 'none' };
   }

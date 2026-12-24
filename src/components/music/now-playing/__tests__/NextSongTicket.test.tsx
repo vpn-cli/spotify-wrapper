@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextSongTicket } from '../NextSongTicket';
-import { nextInSpotifyQueue } from '../useNextSong';
+import { isUnconfirmedEmpty, nextInSpotifyQueue } from '../useNextSong';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
 /** Each time the ticket reads Spotify's queue: may it ask Spotify? */
@@ -23,9 +23,9 @@ const song = (id: string, name: string) => ({
 });
 const LIST = [song('a', 'Two Cats, One Moon'), song('b', 'Lake Day'), song('c', 'Swing Set')];
 
-function setup(spotifyQueue?: unknown[] | null, isActive = true) {
+function setup(spotifyQueue?: unknown[] | null, isActive = true, isUnconfirmed = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  if (spotifyQueue !== undefined) client.setQueryData(['spotify', 'playerQueue'], spotifyQueue && { queue: spotifyQueue });
+  if (spotifyQueue !== undefined) client.setQueryData(['spotify', 'playerQueue'], spotifyQueue && { queue: spotifyQueue, isUnconfirmed });
   const onPlayNext = vi.fn();
   render(
     <QueryClientProvider client={client}>
@@ -99,6 +99,16 @@ describe('NextSongTicket', () => {
     it('says that nothing comes only when Spotify said so', () => {
       const { ticket } = setup([]);
       expect(ticket().textContent).toBe('NextNothing yet');
+    });
+
+    it('does not say that nothing comes for the empty list that the web player sends at the start', () => {
+      expect(isUnconfirmedEmpty({ queue: [], isUnconfirmed: true })).toBe(true);
+      expect(isUnconfirmedEmpty({ queue: [LIST[1].track], isUnconfirmed: true })).toBe(false);
+      expect(isUnconfirmedEmpty({ queue: [] })).toBe(false);
+      expect(isUnconfirmedEmpty(null)).toBe(false);
+      const { ticket } = setup([], true, true);
+      expect(ticket().getAttribute('aria-busy')).toBe('true');
+      expect(ticket().textContent).not.toContain('Nothing yet');
     });
 
     it('still plays the next song when Spotify did not answer', () => {
