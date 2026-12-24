@@ -941,7 +941,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   >
                     <QuoteIcon size={16} className="text-[var(--color-vibrant)]" /> Lyrics
                   </button>
-                  <NextSongTicket onPlayNext={nextTrack} />
+                  {/* Without Premium there is no next button either: Spotify plays the song in its own app. */}
+                  {!isFree && (
+                    <NextSongTicket onPlayNext={nextTrack} isActive={!isPanelInactive && !isPanelAriaHidden} />
+                  )}
                   <SnoopyMenu
                     onChoose={onExpandQueue}
                     reducedMotion={prefersReducedMotion}

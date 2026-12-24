@@ -11,32 +11,45 @@ import { useNextSong } from './useNextSong';
 export interface NextSongTicketProps {
   /** The same action as the next button, so the ticket plays the song that it shows. */
   onPlayNext: () => void;
+  /** False while Now Playing is closed or covered: the ticket asks Spotify for nothing then. */
+  isActive: boolean;
 }
+
+const WORDS = 'mw-np-ticket-words font-pixel text-[var(--color-dark)]';
+const TITLE = 'block text-body font-bold leading-5 truncate';
 
 /**
  * A paper ticket with the next song, between Lyrics and Snoopy (phones). A tap plays it now.
  * When nothing comes after this song, Snoopy sleeps on the ticket and it is not a button.
  */
-export const NextSongTicket = memo(function NextSongTicket({ onPlayNext }: NextSongTicketProps) {
-  const next = useNextSong();
-  const isAgain = useSpotifyPlayerStore((s) => s.repeatMode === 'track' && s.currentTrack?.id === next?.id);
+export const NextSongTicket = memo(function NextSongTicket({ onPlayNext, isActive }: NextSongTicketProps) {
+  const next = useNextSong(isActive);
+  const song = next.kind === 'song' ? next.song : null;
+  const isAgain = useSpotifyPlayerStore((s) => s.repeatMode === 'track' && Boolean(song) && s.currentTrack?.id === song?.id);
   const tape = <span aria-hidden="true" className="mw-deck-tape mw-np-ticket-tape absolute rounded-[2px]" />;
 
-  if (!next?.name) {
+  if (next.kind === 'none' || next.kind === 'asking') {
+    const isAsking = next.kind === 'asking';
     return (
-      <div data-testid="np-next-ticket" className="mw-np-tile mw-np-ticket mw-deck">
+      <div data-testid="np-next-ticket" aria-busy={isAsking || undefined} className="mw-np-tile mw-np-ticket mw-deck">
         {tape}
-        <img src="/stickers/snoopy/snoopy-sleeping.webp" alt="" className="mw-np-ticket-cover object-contain" />
-        <span className="mw-np-ticket-words font-pixel text-[var(--color-dark)]">
+        {isAsking ? (
+          <span className="mw-np-ticket-cover mw-np-ticket-record bg-[var(--color-muted)]" />
+        ) : (
+          <img src="/stickers/snoopy/snoopy-sleeping.webp" alt="" className="mw-np-ticket-cover object-contain" />
+        )}
+        <span className={WORDS}>
           <span className="block text-caption">Next</span>
-          <span className="block text-body font-bold leading-5 truncate">Nothing yet</span>
+          <span className={TITLE}>{isAsking ? '\u00a0' : 'Nothing yet'}</span>
         </span>
       </div>
     );
   }
 
-  const artists = next.artists?.map((a) => a.name).join(', ');
+  const artists = song?.artists?.map((a) => a.name).join(', ');
+  const name = song?.name ?? 'A surprise';
   const label = isAgain ? 'Again' : 'Next';
+  const songKey = song?.id ?? song?.uri ?? 'surprise';
   return (
     <button
       type="button"
@@ -46,20 +59,22 @@ export const NextSongTicket = memo(function NextSongTicket({ onPlayNext }: NextS
         noteSkip(1);
         onPlayNext();
       }}
-      aria-label={`${label}: ${next.name}${artists ? ` by ${artists}` : ''}. Play it now`}
-      title={artists ? `${next.name} · ${artists}` : next.name}
+      aria-label={`${label}: ${name}${artists ? ` by ${artists}` : ''}. Play it now`}
+      title={artists ? `${name} · ${artists}` : name}
       className="mw-np-tile mw-np-ticket mw-deck mw-btn"
     >
       {tape}
-      <span className="mw-np-ticket-cover mw-np-ticket-record">
-        <SongSwap songKey={next.id ?? next.uri} travel="cover" className="w-full h-full rounded-full">
-          <img src={pickImage(next.album?.images, 52) || FALLBACK_COVER_URL} alt="" className="w-full h-full object-cover" />
-        </SongSwap>
+      <span className="mw-np-ticket-cover mw-np-ticket-record bg-[var(--color-muted)]">
+        {song && (
+          <SongSwap songKey={songKey} travel="cover" className="w-full h-full rounded-full">
+            <img src={pickImage(song.album?.images, 52) || FALLBACK_COVER_URL} alt="" className="w-full h-full object-cover" />
+          </SongSwap>
+        )}
       </span>
-      <span className="mw-np-ticket-words font-pixel text-[var(--color-dark)]">
+      <span className={WORDS}>
         <span className="block text-caption">{label}</span>
-        <SongSwap songKey={next.id ?? next.uri} className="overflow-hidden">
-          <span className="block text-body font-bold leading-5 truncate">{next.name}</span>
+        <SongSwap songKey={songKey} className="overflow-hidden">
+          <span className={TITLE}>{name}</span>
         </SongSwap>
       </span>
     </button>

@@ -6,18 +6,30 @@ import { NextSongTicket } from '../NextSongTicket';
 import { nextInSpotifyQueue } from '../useNextSong';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
+/** Each time the ticket reads Spotify's queue: may it ask Spotify? */
+const asked: boolean[] = [];
+vi.mock('@/hooks/useSpotify', async () => {
+  const { useQuery } = await import('@tanstack/react-query');
+  return {
+    usePlayerQueue: ({ enabled }: { enabled: boolean }) => {
+      asked.push(enabled);
+      return useQuery({ queryKey: ['spotify', 'playerQueue'], queryFn: () => new Promise(() => {}), enabled });
+    },
+  };
+});
+
 const song = (id: string, name: string) => ({
   track: { id, uri: `spotify:track:${id}`, name, artists: [{ name: 'Paper Boats' }], album: { images: [{ url: `/${id}.webp`, width: 64 }] } },
 });
 const LIST = [song('a', 'Two Cats, One Moon'), song('b', 'Lake Day'), song('c', 'Swing Set')];
 
-function setup(spotifyQueue?: unknown[]) {
+function setup(spotifyQueue?: unknown[] | null, isActive = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  if (spotifyQueue) client.setQueryData(['spotify', 'playerQueue'], { queue: spotifyQueue });
+  if (spotifyQueue !== undefined) client.setQueryData(['spotify', 'playerQueue'], spotifyQueue && { queue: spotifyQueue });
   const onPlayNext = vi.fn();
   render(
     <QueryClientProvider client={client}>
-      <NextSongTicket onPlayNext={onPlayNext} />
+      <NextSongTicket onPlayNext={onPlayNext} isActive={isActive} />
     </QueryClientProvider>
   );
   return { onPlayNext, ticket: () => screen.getByTestId('np-next-ticket') };
@@ -63,6 +75,39 @@ describe('NextSongTicket', () => {
     useSpotifyPlayerStore.setState({ queue: [], queueIndex: -1 });
     const { ticket } = setup([LIST[2].track]);
     expect(ticket().textContent).toContain('Swing Set');
+  });
+
+  describe('without a list of the app', () => {
+    beforeEach(() => {
+      useSpotifyPlayerStore.setState({ queue: [], queueIndex: -1 });
+      asked.length = 0;
+    });
+
+    it('asks Spotify once when the app opened again with the same song, and does not say that nothing comes', () => {
+      const { ticket } = setup();
+      expect(asked).toContain(true);
+      expect(ticket().getAttribute('aria-busy')).toBe('true');
+      expect(ticket().textContent).not.toContain('Nothing yet');
+    });
+
+    it('asks for nothing while the player is closed, and nothing when the list is known', () => {
+      setup(undefined, false);
+      setup([LIST[1].track]);
+      expect(asked).not.toContain(true);
+    });
+
+    it('says that nothing comes only when Spotify said so', () => {
+      const { ticket } = setup([]);
+      expect(ticket().textContent).toBe('NextNothing yet');
+    });
+
+    it('still plays the next song when Spotify did not answer', () => {
+      const { ticket, onPlayNext } = setup(null);
+      expect(ticket().textContent).toBe('NextA surprise');
+      fireEvent.click(ticket());
+      expect(onPlayNext).toHaveBeenCalledTimes(1);
+      expect(asked).not.toContain(true);
+    });
   });
 
   it('survives a late answer with the list of an older song', () => {

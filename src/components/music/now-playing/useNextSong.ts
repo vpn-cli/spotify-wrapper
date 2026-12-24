@@ -27,18 +27,28 @@ export function nextInSpotifyQueue(list: SpotifyQueue | null | undefined, curren
   return songs[at + 1] ?? null;
 }
 
+/** `song`: this one comes next. `none`: nothing comes. `asking`: Spotify was asked. `unknown`: it did not answer. */
+export type NextUp = { kind: 'song'; song: NextSong } | { kind: 'none' | 'asking' | 'unknown' };
+
 /**
  * The song that the next button plays, by the same rule (computeNextQueueIndex). Without a list of the app it is
- * the next one of Spotify's own queue: the player puts that list in the cache, so this asks Spotify for nothing.
+ * the next one of Spotify's own queue. The player puts that list in the cache when the song changes. An app that
+ * opens again with the same song has no list yet, so the open player asks for it, once.
  */
-export function useNextSong(): NextSong | null {
+export function useNextSong(isActive: boolean): NextUp {
   const queue = useSpotifyPlayerStore((s) => s.queue);
   const queueIndex = useSpotifyPlayerStore((s) => s.queueIndex);
   const repeatMode = useSpotifyPlayerStore((s) => s.repeatMode);
   const currentId = useSpotifyPlayerStore((s) => s.currentTrack?.id);
   const { data: spotifyQueue } = usePlayerQueue({ enabled: false });
+  usePlayerQueue({ enabled: isActive && queue.length === 0 && Boolean(currentId) && spotifyQueue === undefined });
 
-  if (queue.length === 0) return nextInSpotifyQueue(spotifyQueue, currentId);
+  if (queue.length === 0) {
+    if (!spotifyQueue) return { kind: spotifyQueue === undefined ? 'asking' : 'unknown' };
+    const song = nextInSpotifyQueue(spotifyQueue, currentId);
+    return song ? { kind: 'song', song } : { kind: 'none' };
+  }
   const index = computeNextQueueIndex(repeatMode, queue.length, queueIndex);
-  return index === null ? null : ((queue[index]?.track as NextSong | undefined) ?? null);
+  const song = index === null ? undefined : (queue[index]?.track as NextSong | undefined);
+  return song ? { kind: 'song', song } : { kind: 'none' };
 }
