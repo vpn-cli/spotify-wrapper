@@ -95,21 +95,33 @@ jobs:
           # shot <picture> <seconds> <address> [button to press]...
           shot() { name=$1; wait=$2; shift 2; xcrun simctl launch --terminate-running-process "$PHONE" fm.punkrose.pictures "$@" > /dev/null; sleep "$wait"; xcrun simctl io "$PHONE" screenshot "$OUT/app/$name.png"; }
           site=http://127.0.0.1:3000 mini='[data-testid="mobile-mini-player"] button'
-          shot home 25 "$site/"
-          shot home 12 "$site/"
+          # The holiday looks follow the date, so each picture says which day it shows.
+          shot home 25 "$site/?season=off"
+          shot home 12 "$site/?season=off"
           # Twice: the first start loads the live site over the network, and 15 seconds gave an empty page.
           shot login 30 "https://punkrose.vercel.app/"
           shot login 20 "https://punkrose.vercel.app/"
-          shot small-player 12 "$site/?view=widget"
-          for screen in library playlists mix memories; do shot "$screen" 12 "$site/?screen=$screen"; done
-          shot playlist 12 "$site/?playlist=playlist_mock_1"
-          shot now-playing 18 "$site/" "$mini"
-          shot queue 22 "$site/" "$mini" '[aria-label="Open Queue"]'
-          shot lyrics 22 "$site/" "$mini" '[aria-label="Toggle Lyrics"]'
-          shot more 18 "$site/" 'nav[aria-label="Mobile Navigation"] button:last-of-type'
+          shot small-player 12 "$site/?view=widget&season=off"
+          for screen in library playlists mix memories; do shot "$screen" 12 "$site/?screen=$screen&season=off"; done
+          shot playlist 12 "$site/?playlist=playlist_mock_1&season=off"
+          shot now-playing 18 "$site/?season=off" "$mini"
+          shot queue 22 "$site/?season=off" "$mini" '[aria-label="Open Queue"]'
+          shot lyrics 22 "$site/?season=off" "$mini" '[aria-label="Toggle Lyrics"]'
+          shot more 18 "$site/?season=off" 'nav[aria-label="Mobile Navigation"] button:last-of-type'
           shot widget-large 8 "http://127.0.0.1:3210/?only&family=large"
           shot widget-medium-dark 8 "http://127.0.0.1:3210/?only&family=medium&state=last&mode=dark"
           shot widget-small 8 "http://127.0.0.1:3210/?only&family=small"
+          shot christmas-home 16 "$site/?season=christmas"
+          shot christmas-now-playing 18 "$site/?season=christmas" "$mini"
+          shot christmas-queue 22 "$site/?season=christmas" "$mini" '[aria-label="Open Queue"]'
+          shot christmas-playlists 14 "$site/?screen=playlists&season=christmas"
+          shot christmas-memories 14 "$site/?screen=memories&season=christmas"
+          shot christmas-small-player 14 "$site/?view=widget&season=christmas"
+          shot newyear-eve 14 "$site/?season=eve"
+          shot newyear-home 20 "$site/?season=newyear" '[data-testid="midnight-show"]'
+          # The page starts 16 seconds before midnight: first the numbers, then the fireworks.
+          shot newyear-midnight-1 11 "$site/?season=midnight"
+          for more in 2 3 4 5 6 7; do sleep 2; xcrun simctl io "$PHONE" screenshot "$OUT/app/newyear-midnight-$more.png"; done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
