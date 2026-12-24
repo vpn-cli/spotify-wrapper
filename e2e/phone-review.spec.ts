@@ -1599,15 +1599,24 @@ test.describe('Phase 8b Phone Review Checks', () => {
     await expect(status).toContainText('Added to queue');
     const bottomNav = page.getByRole('navigation', { name: 'Mobile Navigation' });
     await assertNoOverlap(status, bottomNav, 'status vs bottomNav (no mini player)');
-    const statusBox = await status.boundingBox();
-    const navBox = await bottomNav.boundingBox();
-    expect(statusBox).not.toBeNull();
-    expect(navBox).not.toBeNull();
-    if (statusBox && navBox) {
-      const gap = navBox.y - (statusBox.y + statusBox.height);
-      expect(gap).toBeGreaterThanOrEqual(4);
-      expect(gap).toBeLessThanOrEqual(32);
-    }
+    // The message slides in on a spring, so measure it when it has stopped (Vipin, 24 Dec 2026). The limits are the same.
+    const readGap = async () => {
+      const statusBox = await status.boundingBox();
+      const navBox = await bottomNav.boundingBox();
+      expect(statusBox).not.toBeNull();
+      expect(navBox).not.toBeNull();
+      return navBox!.y - (statusBox!.y + statusBox!.height);
+    };
+    let gap = await readGap();
+    await expect
+      .poll(async () => {
+        const before = gap;
+        gap = await readGap();
+        return Math.abs(gap - before);
+      }, { intervals: [100] })
+      .toBeLessThan(0.05);
+    expect(gap).toBeGreaterThanOrEqual(4);
+    expect(gap).toBeLessThanOrEqual(32);
     await status.getByRole('button', { name: 'Undo' }).click();
   });
 
