@@ -34,7 +34,6 @@ export {
   ExpandIcon,
   LockIcon,
   InfoIcon,
-  BoltIcon,
   ArrowDownIcon,
   ArrowUpRightIcon,
   JournalIcon,

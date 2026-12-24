@@ -348,40 +348,5 @@ describe('Lyrics Modules & Extraction', () => {
       expect(classes.filter((c) => c.startsWith('transition'))).toEqual(['transition-[opacity,translate]']);
       expect(classes).toContain('motion-reduce:translate-y-0');
     });
-
-    it('Escape closes AddLyricsModal without closing LyricsView behind it, then closes LyricsView', async () => {
-      const trackId = 'escape-stack-track';
-      setCachedLyrics(trackId, {
-        synced: null,
-        plain: null,
-        instrumental: true,
-      });
-
-      const onClose = vi.fn();
-      window.localStorage.setItem('arh_edit_mode', 'true');
-
-      render(
-        <OverlayStackProvider>
-          <LyricsView
-            trackId={trackId}
-            trackDisplay={mockTrackDisplay}
-            isPaused={false}
-            getPositionMs={() => 0}
-            onSeek={vi.fn()}
-            onClose={onClose}
-          />
-        </OverlayStackProvider>
-      );
-
-      fireEvent.click(screen.getByRole('button', { name: /add lyrics/i }));
-      expect(screen.getByRole('dialog')).toBeDefined();
-
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(onClose).not.toHaveBeenCalled();
-
-      fireEvent.keyDown(window, { key: 'Escape' });
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
   });
 });

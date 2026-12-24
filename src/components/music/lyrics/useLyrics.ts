@@ -203,24 +203,6 @@ export function useLyrics(
     setIsLyricsLoading(Boolean(trackId && newCached === undefined));
   }
 
-  const setOffsetMs = useCallback((newOffset: number) => {
-    const clamped = Math.max(-5000, Math.min(5000, Math.round(newOffset)));
-    setOffsetMsState(clamped);
-    if (trackId && lyricsCache[trackId]) {
-      lyricsCache[trackId] = {
-        ...lyricsCache[trackId]!,
-        offsetMs: clamped,
-      };
-    }
-  }, [trackId]);
-
-  const setLyricsData = useCallback((data: LyricsData | null) => {
-    setBaseLyricsData(data);
-    if (data?.offsetMs !== undefined) {
-      setOffsetMsState(data.offsetMs);
-    }
-  }, []);
-
   const retryLyrics = useCallback(async () => {
     if (!trackId) return;
     clearCachedLyrics(trackId);
@@ -264,10 +246,7 @@ export function useLyrics(
 
   return {
     lyricsData,
-    setLyricsData,
     isLyricsLoading,
-    offsetMs,
-    setOffsetMs,
     retryLyrics,
   };
 }

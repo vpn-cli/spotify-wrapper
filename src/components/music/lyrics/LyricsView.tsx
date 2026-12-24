@@ -1,7 +1,6 @@
 import React, { useState, useRef, useCallback, useLayoutEffect, useEffect, useImperativeHandle, forwardRef } from 'react';
 import { m, useIsPresent } from 'motion/react';
 import './lyrics.css';
-import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { subscribeToClockJumps } from '../playback/playbackClock';
 import { exitTween, reducedFade, spring } from '@/lib/motion/presets';
@@ -9,8 +8,6 @@ import { useLyrics } from './useLyrics';
 import { useLyricsScroll, findActiveLyricIndex, syncActiveLineWordDelays } from './useLyricsScroll';
 import { LyricLines } from './LyricLines';
 import { LyricsLoadingView, LyricsInstrumentalView, LyricsPlainView, LyricsNotFoundView, LyricsErrorView } from './LyricsStates';
-import { AddLyricsModal } from './AddLyricsModal';
-import { SyncOffsetControl } from './SyncOffsetControl';
 import { useOverlayLayer } from '@/context/OverlayStackContext';
 import { trapTabWithinContainer } from '@/lib/focusTrap';
 import { CloseIcon, ChevronDownIcon, QuoteIcon } from '../icons';
@@ -48,9 +45,7 @@ export const LyricsView = React.memo(
     { trackId, trackDisplay, isPaused, getPositionMs, onSeek, onClose },
     ref
   ) {
-    const { lyricsData, setLyricsData, isLyricsLoading, offsetMs, setOffsetMs, retryLyrics } =
-      useLyrics(trackId, trackDisplay?.name, trackDisplay?.artists);
-    const playerDuration = useSpotifyPlayerStore((s) => s.duration);
+    const { lyricsData, isLyricsLoading, retryLyrics } = useLyrics(trackId, trackDisplay?.name, trackDisplay?.artists);
     const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
     const activeLyricIndexRef = useRef<number>(-1);
     const isSynced = Boolean(lyricsData?.synced && lyricsData.synced.length > 0);
@@ -67,19 +62,6 @@ export const LyricsView = React.memo(
       resumeToActive,
     } = useLyricsScroll({ activeLyricIndexRef, isSynced });
 
-    // Edit mode & manual lyrics states
-    const [editMode, setEditMode] = useState<boolean>(() => {
-      if (typeof window !== 'undefined') {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('edit') === 'true') return true;
-        return window.localStorage.getItem('arh_edit_mode') === 'true';
-      }
-      return false;
-    });
-
-    const [sessionSecret, setSessionSecret] = useState<string>('');
-    const [isAddLyricsOpen, setIsAddLyricsOpen] = useState<boolean>(false);
-    const [initialLyricsInput, setInitialLyricsInput] = useState<string>('');
     const isMobile = useIsMobile();
     const isPresent = useIsPresent();
     const containerRef = useRef<HTMLDivElement>(null);
@@ -308,11 +290,6 @@ export const LyricsView = React.memo(
       [onSeek, resumeToActive]
     );
 
-    const openAddLyrics = useCallback((initialText: string = '') => {
-      setInitialLyricsInput(initialText);
-      setIsAddLyricsOpen(true);
-    }, []);
-
     const handleLyricsKeyDown = useCallback(
       (e: React.KeyboardEvent<HTMLDivElement>) => {
         if (!isMobile || !isPresent || !isTopLayer()) return;
@@ -356,34 +333,6 @@ export const LyricsView = React.memo(
             <span className="text-[var(--color-vibrant)] inline-flex items-center"><QuoteIcon size={18} /></span> Lyrics
           </span>
           <div className="flex items-center gap-2 flex-wrap">
-            {editMode && isSynced && (
-              <SyncOffsetControl
-                trackId={trackId}
-                offsetMs={offsetMs}
-                onOffsetChange={setOffsetMs}
-                onResync={resync}
-                sessionSecret={sessionSecret}
-                onSessionSecretChange={setSessionSecret}
-              />
-            )}
-            <button
-              data-cursor="music"
-              onClick={() => {
-                const next = !editMode;
-                setEditMode(next);
-                if (typeof window !== 'undefined') {
-                  window.localStorage.setItem('arh_edit_mode', next ? 'true' : 'false');
-                }
-              }}
-              className={`kitty-pill-bounce font-pixel text-meta min-h-[36px] sm:min-h-[30px] px-3 py-1 rounded-full border transition-all ${
-                editMode
-                  ? 'bg-[var(--color-light)] text-[var(--color-dark)] border-[var(--color-dark)] font-bold shadow-xs'
-                  : 'bg-white hover:bg-[var(--color-light)] text-[var(--color-text-muted)] border-[var(--color-muted)]'
-              }`}
-              title="Toggle Edit Mode (for VPN)"
-            >
-              {editMode ? 'EDIT MODE: ON' : 'EDIT MODE'}
-            </button>
             <button
               data-cursor="music"
               onClick={onClose}
@@ -428,28 +377,14 @@ export const LyricsView = React.memo(
               onLineClick={handleLineClick}
             />
           ) : lyricsData?.instrumental ? (
-            <LyricsInstrumentalView
-              editMode={editMode}
-              onAddLyrics={() => openAddLyrics('')}
-            />
+            <LyricsInstrumentalView />
           ) : lyricsData?.plain ? (
-            <LyricsPlainView
-              plain={lyricsData.plain}
-              editMode={editMode}
-              trackId={trackId}
-              durationMs={playerDuration}
-              sessionSecret={sessionSecret}
-              onSessionSecretChange={setSessionSecret}
-              onAddLyrics={() => openAddLyrics(lyricsData.plain || '')}
-              onSaveSuccess={(newData) => setLyricsData(newData)}
-            />
+            <LyricsPlainView plain={lyricsData.plain} />
           ) : (
             <LyricsNotFoundView
               trackName={trackDisplay.name}
               artistName={trackDisplay.artists}
               albumArt={trackDisplay.art}
-              editMode={editMode}
-              onAddLyrics={() => openAddLyrics('')}
               onRecheck={retryLyrics}
               isRechecking={isLyricsLoading}
             />
@@ -479,20 +414,6 @@ export const LyricsView = React.memo(
             <ChevronDownIcon size={14} /> Back to now
           </button>
         </div>
-
-        {/* Manual Lyrics Modal */}
-        <AddLyricsModal
-          isOpen={isAddLyricsOpen}
-          onClose={() => setIsAddLyricsOpen(false)}
-          trackId={trackId}
-          trackName={trackDisplay.name}
-          artistName={trackDisplay.artists}
-          durationMs={playerDuration}
-          initialLyrics={initialLyricsInput}
-          sessionSecret={sessionSecret}
-          onSessionSecretChange={setSessionSecret}
-          onSaveSuccess={(newData) => setLyricsData(newData)}
-        />
       </m.div>
     );
   })

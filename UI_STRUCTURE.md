@@ -64,7 +64,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │   │       ├── PlaybackControls (Shuffle, Prev, Play/Pause, Next, Repeat) on a taped paper strip (.mw-deck); Play is a cushion sticker (.mw-deck-play)
 │   │       └── QueuePanel (.mw-queue-panel-container, Up Next / Recent tabs + drag/arrow reorder)
 │   └── LyricsView (overlay: fixed inset-0 z-50 on < lg; covers center content on >= lg)
-│       ├── Header: SyncOffsetControl (edit mode), EDIT MODE toggle, Close button
+│       ├── Header: Close button
 │       ├── Lyrics content: LyricsLoadingView / LyricsErrorView / LyricLines / LyricsInstrumentalView / LyricsPlainView / LyricsNotFoundView
 │       └── "Back to now" floating pill (when manually scrolled)
 ├── MobileMiniPlayer (lg:hidden, sticky bar above bottom nav: 3px top progress hairline, art, title/artist, Like, cushion sticker Play/Pause; tap opens NowPlayingPanel sheet)
@@ -73,8 +73,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 └── Modals
     ├── QueueModal (bottom-sheet on < sm, centered modal on >= sm; Up Next / Recently Played pill tabs with count chips, QueueNowCard (sticker cover, still record, washi tape), rows in one .mw-panel-rows panel, drag & arrow reorder)
     ├── MemoryEditorModal (bottom-sheet on < sm; note, category, dateLabel)
-    ├── AddToPlaylistModal / CreatePlaylistModal / RemovePlaylistModal (CreatePlaylistForm, shared by Create, Edit and Add to playlist → New: sticker monogram, pill switch, ruled description with a 300 count)
-    └── AddLyricsModal (inside LyricsView)
+    └── AddToPlaylistModal / CreatePlaylistModal / RemovePlaylistModal (CreatePlaylistForm, shared by Create, Edit and Add to playlist → New: sticker monogram, pill switch, ruled description with a 300 count)
 ```
 
 ---
