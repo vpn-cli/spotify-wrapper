@@ -6,6 +6,7 @@ import { Dialog, type DialogPopup, type DialogRoot } from "@base-ui/react/dialog
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import { useIsLayerCovered, useOverlayLayer } from "@/context/OverlayStackContext";
 import { CloseIcon } from "@/components/music/icons";
+import { CLOSE_BUTTON_DESK, CLOSE_BUTTON_TOUCH } from "./closeButton";
 import { haptic } from "@/lib/haptics";
 import { trapTabWithinContainer } from "@/lib/focusTrap";
 import type { ResponsiveSheetInternalProps } from "./ResponsiveSheet";
@@ -287,7 +288,7 @@ export function ResponsiveSheetImpl({
                     <Drawer.Close
                       disabled={!dismissible}
                       aria-label={closeButtonAriaLabel}
-                      className="mw-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] disabled:opacity-50 shrink-0"
+                      className={CLOSE_BUTTON_TOUCH}
                     >
                       <CloseIcon size={16} />
                     </Drawer.Close>
@@ -419,7 +420,7 @@ export function ResponsiveSheetImpl({
                     <Dialog.Close
                       disabled={!dismissible}
                       aria-label={closeButtonAriaLabel}
-                      className="mw-btn w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] disabled:opacity-50 shrink-0"
+                      className={CLOSE_BUTTON_DESK}
                     >
                       <CloseIcon size={15} />
                     </Dialog.Close>

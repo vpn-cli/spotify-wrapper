@@ -80,6 +80,11 @@ button:active > .mw-tab-icon { rotate: -7deg; }
   from { opacity: 0; transform: translateY(16px) scale(0.96); }
 }
 .mw-more-tile { animation: mw-frame-tile-in 300ms var(--ease-soft) calc(40ms + var(--i, 0) * 35ms) backwards; }
+/* The page that is open: the tint with a white paper edge, as in the desktop sidebar. */
+.mw-more-tile[aria-current="page"] {
+  background: var(--color-light);
+  box-shadow: inset 0 0 0 3px var(--color-paper), 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
 .mw-more-tile:active > .mw-frame-sticker { rotate: -10deg; scale: 1.14; transition-duration: 90ms; }
 @media (hover: hover) {
   .mw-more-tile:hover > .mw-frame-sticker { rotate: -8deg; scale: 1.1; }

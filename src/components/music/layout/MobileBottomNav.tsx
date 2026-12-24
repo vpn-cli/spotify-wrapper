@@ -145,11 +145,8 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   setIsMoreOpen(false);
                 }}
                 style={{ "--i": index } as React.CSSProperties}
-                className={`mw-card mw-more-tile flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px] ${
-                  isActive
-                    ? "bg-[var(--color-light)] border-[var(--color-vibrant)]"
-                    : "bg-white/90"
-                }`}
+                aria-current={isActive ? "page" : undefined}
+                className="mw-card mw-paper-note mw-more-tile flex items-center gap-2.5 p-2.5 rounded-2xl text-left min-h-[60px]"
               >
                 <img
                   src={item.icon}

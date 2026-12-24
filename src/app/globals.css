@@ -434,8 +434,8 @@ html.custom-cursor-active * {
   .mw-card:active { transform: scale(0.97); transition-duration: var(--motion-fast); }
 
   .mw-panel {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-muted);
+    background-color: var(--color-paper);
+    box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
     border-radius: 1.25rem;
     padding: var(--space-5);
   }
@@ -536,6 +536,8 @@ html.custom-cursor-active * {
 
   .mw-memory-card {
     background-color: var(--color-surface);
+    border: 0;
+    box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
     --memory-tilt: -1.2deg;
     transform: rotate(var(--memory-tilt));
     /* The same soft curve as the other cards. */
@@ -1474,7 +1476,36 @@ html[data-launch='out'] .mw-launch-name { animation: mw-launch-name-out 120ms va
 /* A paper note (the Listening Profile numbers). The strip of tape is .mw-deck-tape. */
 .mw-paper-note {
   background: var(--color-paper);
+  border: 0;
   box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+/* The same edge on a face that keeps its own color (the tab tracks, the Home card, the song in a dialog). */
+.mw-paper-edge {
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+/* A small window or notice that floats over the page: the same edge, and a soft shade under it. */
+.mw-paper-float {
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted), 0 12px 26px -8px var(--shade-14);
+}
+/* A paper button that is open or on: the album color with a darker lip, as the picked range has. */
+.mw-paper-on {
+  background: var(--color-vibrant);
+  color: var(--on-vibrant);
+  box-shadow:
+    0 0 0 1px var(--color-muted),
+    0 3px 0 0 color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark));
+}
+/* The same color under a mouse pointer (the close buttons, the buttons over the player). */
+@media (hover: hover) {
+  .mw-paper-hot:hover:not(:disabled) {
+    background: var(--color-vibrant);
+    color: var(--on-vibrant);
+    box-shadow:
+      0 0 0 1px var(--color-muted),
+      0 3px 0 0 color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark));
+  }
 }
 /* A round photo with the sticker edge (the Mix artists on phones). */
 .mw-photo-sticker {
@@ -1526,9 +1557,9 @@ html[data-launch='out'] .mw-launch-name { animation: mw-launch-name-out 120ms va
      they lie on the page, without a box. */
   .mw-song-panel {
     overflow: hidden;
-    border: 1px solid var(--color-muted);
     border-radius: var(--radius-card);
-    background: var(--color-surface);
+    background: var(--color-paper);
+    box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
   }
   .mw-song-lines > * + * {
     background-image: linear-gradient(color-mix(in srgb, var(--color-muted) 80%, transparent), color-mix(in srgb, var(--color-muted) 80%, transparent));

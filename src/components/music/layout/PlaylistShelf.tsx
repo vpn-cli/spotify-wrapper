@@ -143,8 +143,8 @@ export function PlaylistShelf({ playlists, onCreate, onOpen, onLogout, place, ch
         <button
           type="button"
           onClick={onLogout}
-          className={`mw-btn-secondary mw-frame-press inline-flex items-center justify-center gap-2 rounded-full font-pixel text-caption font-bold text-[var(--color-dark)] ${
-            isSheet ? "border border-[var(--color-muted)] bg-[var(--color-surface)] min-h-[44px] px-5" : "mw-paper-btn min-h-[36px] px-4"
+          className={`mw-btn-secondary mw-paper-btn mw-frame-press inline-flex items-center justify-center gap-2 rounded-full font-pixel text-caption font-bold text-[var(--color-dark)] ${
+            isSheet ? "min-h-[44px] px-5" : "min-h-[36px] px-4"
           }`}
         >
           <span className="mw-frame-door" aria-hidden="true"><LogoutIcon size={16} /></span> Logout
