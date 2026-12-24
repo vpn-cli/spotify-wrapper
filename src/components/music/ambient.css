@@ -1,3 +1,16 @@
+/* The page comes in once: up 20px and clear to solid, on the curve of spring.entrance (presets.ts). It waits
+   under the launch overlay, so it comes in as Kitty flies to the header. */
+.mw-world-main {
+  animation: mw-world-in 1000ms linear(0, 0.054, 0.179, 0.329, 0.48, 0.616, 0.73, 0.82, 0.889, 0.938, 0.972, 0.993, 1.006, 1.013, 1.015, 1.015, 1.013, 1.011, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1) backwards;
+}
+html[data-launch='1'] .mw-world-main { animation-play-state: paused; }
+@keyframes mw-world-in {
+  from { opacity: 0; transform: translateY(20px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-world-main { animation: none; }
+}
+
 /* The notes, the soft circles and the dots of MusicWorld lie behind the page. The page is solid, so once it
    has come in nobody can see them, but they still made the phone draw 60 pictures a second, also with no
    music. `content-visibility: hidden` stops their drawing and their animations and keeps their place.

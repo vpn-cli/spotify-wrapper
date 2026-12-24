@@ -1101,65 +1101,114 @@ html.custom-cursor-active * {
   background: var(--color-paper);
 }
 
-/* Launch overlay (PR-2, Phase 8e task 3). It shows only when the script in LaunchOverlay.tsx set
-   data-launch on <html>: in the installed app, once for each start. The color is the manifest's
-   background_color, and the image is the app icon, so it takes over from Android's splash.
-   Timeline (0.85 s): hold 100 ms, bounce 420 ms, then a 300 ms fade that starts at 550 ms. The fade
-   ends with visibility: hidden, so the overlay is gone and not only clear. It takes no input.
-   --launch-image-size and --launch-image-shift set the size and the vertical place of the image. */
+/* Launch overlay (PR-2). It shows only when the script in LaunchOverlay.tsx set data-launch on <html>:
+   in the installed app, once for each start. The first picture is Android's splash: the same color, the
+   same icon, the same place. Then (0.1 to 0.7 s) the icon becomes a sticker, a record slides out and the
+   name appears on tape. The record turns until the app is ready. data-launch="out": Kitty flies to the
+   header and the overlay fades. Only transform and opacity move. It takes no input.
+   --launch-image-size sets the size of the icon. --launch-logo-x and -y are the middle of the header's Kitty. */
 .mw-launch {
   display: none;
 }
 html[data-launch] .mw-launch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  --launch-image-size: 192px;
+  --launch-logo-x: 27px;
+  --launch-logo-y: calc(27px + env(safe-area-inset-top, 0px));
+  display: block;
   position: fixed;
   inset: 0;
   z-index: var(--z-blocking);
+  overflow: hidden;
   background-color: var(--color-launch);
   pointer-events: none;
-  animation: mw-launch-out 300ms var(--ease-out) 550ms forwards;
+}
+.mw-launch-stage,
+.mw-launch-slide {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+.mw-launch-slide {
+  top: 0;
+  left: 0;
+}
+.mw-launch-stage .mw-launch-image,
+.mw-launch-paper,
+.mw-launch-record {
+  position: absolute;
+  width: var(--launch-image-size);
+  height: var(--launch-image-size);
+  top: calc(var(--launch-image-size) / -2);
+  left: calc(var(--launch-image-size) / -2);
 }
 html[data-launch] .mw-launch-image {
-  width: var(--launch-image-size, 192px);
-  height: var(--launch-image-size, 192px);
-  margin-top: var(--launch-image-shift, 0px);
   background: url('/icons/app/icon-maskable-512.png') center / contain no-repeat;
-  animation: mw-launch-bounce 420ms var(--ease-soft) 100ms both;
+  clip-path: url(#mw-cushion);
 }
-/* With a wink frame: open, wink, open. The image does not bounce then. */
-html[data-launch] .mw-launch[data-wink] .mw-launch-image {
-  animation: none;
+.mw-launch-paper {
+  overflow: visible;
+  filter: drop-shadow(0 10px 14px var(--shade-12));
 }
-html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
+.mw-launch-paper path { transform-origin: 0.5px 0.5px; transform: scale(1.08); }
+.mw-launch-paper .mw-launch-ring { fill: var(--color-muted); transform: scale(1.095); }
+.mw-launch-paper .mw-launch-lip { fill: var(--color-muted); transform: translateY(0.026px) scale(1.09); }
+.mw-launch-record {
+  scale: 0.94;
+}
+.mw-launch-record > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+}
+.mw-launch-name {
   position: absolute;
-  background-position: center;
-  background-size: contain;
-  background-repeat: no-repeat;
-  opacity: 0;
-  animation: mw-launch-wink 420ms steps(1, end) 100ms both;
+  top: calc(var(--launch-image-size) * 0.66);
+  left: 0;
+  width: max-content;
+  translate: -50% 0;
+  font-family: var(--font-pixel);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-dark);
 }
-@keyframes mw-launch-out {
-  to { opacity: 0; visibility: hidden; }
+.mw-launch-name > .mw-tape { display: block; padding: 3px var(--space-5, 20px) 5px; }
+html[data-launch] .mw-launch-slide { animation: mw-launch-slide 520ms var(--ease-soft) 180ms both; }
+html[data-launch] .mw-launch-image { animation: mw-launch-pop 460ms var(--ease-soft) 100ms both; }
+html[data-launch] .mw-launch-paper { animation: mw-launch-peel 360ms var(--ease-soft) 100ms both; }
+html[data-launch] .mw-launch-record { animation: mw-launch-record 520ms var(--ease-soft) 180ms both; }
+/* The shine makes the turning visible. */
+.mw-launch-record > span::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: conic-gradient(from 30deg, transparent 0 6%, var(--gloss-42) 13%, transparent 20% 56%, var(--gloss-42) 63%, transparent 70%);
+  opacity: 0.55;
 }
-@keyframes mw-launch-bounce {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.08); }
-  75% { transform: scale(0.98); }
-  100% { transform: scale(1); }
+html[data-launch] .mw-launch-record > span { animation: mw-launch-turn 1800ms linear 180ms infinite; }
+html[data-launch] .mw-launch-name { animation: mw-launch-name 320ms var(--ease-soft) 380ms both; }
+html[data-launch='out'] .mw-launch { animation: mw-launch-out 260ms var(--ease-out) 180ms both; }
+html[data-launch='out'] .mw-launch-stage { animation: mw-launch-home 440ms var(--ease-sheet) both; }
+html[data-launch='out'] .mw-launch-slide { animation: mw-launch-slide-back 300ms var(--ease-out) both; }
+html[data-launch='out'] .mw-launch-record { animation: mw-launch-record-back 220ms var(--ease-out) both; }
+html[data-launch='out'] .mw-launch-name { animation: mw-launch-name-out 120ms var(--ease-out) both; }
+@keyframes mw-launch-pop { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.06); } }
+@keyframes mw-launch-peel { from { transform: scale(0.9); opacity: 0; } 40% { opacity: 1; } 55% { transform: scale(1.05); } }
+@keyframes mw-launch-slide { to { transform: translateX(-34px); } }
+@keyframes mw-launch-slide-back { from { transform: translateX(-34px); } }
+@keyframes mw-launch-record { from { transform: none; opacity: 0; } 30% { opacity: 1; } to { transform: translateX(104px); } }
+@keyframes mw-launch-record-back { from { transform: translateX(104px); } to { transform: none; opacity: 0; } }
+@keyframes mw-launch-turn { to { transform: rotate(1turn); } }
+@keyframes mw-launch-name { from { transform: translateY(8px) scale(0.9); opacity: 0; } }
+@keyframes mw-launch-name-out { to { opacity: 0; } }
+@keyframes mw-launch-home {
+  to { transform: translate(calc(var(--launch-logo-x) - 50vw), calc(var(--launch-logo-y) - 50vh)) scale(0.21); }
 }
-@keyframes mw-launch-wink {
-  0% { opacity: 0; }
-  35% { opacity: 1; }
-  70% { opacity: 0; }
-  100% { opacity: 0; }
-}
+@keyframes mw-launch-out { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
-  html[data-launch] .mw-launch {
-    display: none;
-    animation: none;
-  }
+  html[data-launch] .mw-launch { display: none; animation: none; }
 }
 
 /* Detail pages on phones: the sticky bar (PR-29). It lies over the top of the content column, so it

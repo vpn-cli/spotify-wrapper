@@ -1,22 +1,20 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { CUSHION_PATH } from '@/components/music/CushionShape';
 import { KEEP_INSTALL_PROMPT_SCRIPT } from './earlyInstallPrompt';
 
-/**
- * The wink frame is optional (MOTION_PLAN Phase 8e, task 3). It plays only when this file is there:
- * the same size and place as the launch image. Without it the image makes a small bounce.
- */
-const WINK_PATH = '/splash/kitty-wink.png';
-const hasWink = fs.existsSync(path.join(process.cwd(), 'public', 'splash', 'kitty-wink.png'));
+/** The show needs this long. An app that is ready sooner waits for it; after that nothing waits. */
+const SHOW_MS = 800;
+/** Kitty flies to her place in the header, and the overlay fades. */
+const LEAVE_MS = 460;
+/** Whatever went wrong, the overlay leaves this long after the load event: gone within 5 s, with the fade. */
+const LATEST_MS = 4500;
 
 /**
  * The overlay shows only in the installed app (where Android drew its own splash first), and once
  * for each start of the app: sessionStorage lasts as long as the app window. In a browser tab nothing
  * shows, and the image is never requested.
  *
- * The CSS fade starts at the first paint. On a slow start the first paint can come late, so the
- * script also takes the overlay away 1 s after the load event. The overlay is thus gone 1.2 s after
- * load at the latest, whatever the frame clock did.
+ * The page under it is clear until the app's code runs. So the overlay stays until then (HydrationMarker
+ * sets data-hydrated), and no empty page shows between the two.
  */
 const LAUNCH_SCRIPT =
   "(function(){try{var d=document.documentElement;" +
@@ -24,8 +22,13 @@ const LAUNCH_SCRIPT =
   "if(!installed||sessionStorage.getItem('mw-launched'))return;" +
   "sessionStorage.setItem('mw-launched','1');" +
   "d.setAttribute('data-launch','1');" +
-  "var off=function(){setTimeout(function(){d.removeAttribute('data-launch')},1000)};" +
-  "if(document.readyState==='complete')off();else window.addEventListener('load',off);" +
+  "var shown=false,left=false;" +
+  `var leave=function(){if(left)return;left=true;d.setAttribute('data-launch','out');setTimeout(function(){d.removeAttribute('data-launch')},${LEAVE_MS})};` +
+  "var look=function(){if(shown&&d.getAttribute('data-hydrated')){watch.disconnect();leave()}};" +
+  "var watch=new MutationObserver(look);watch.observe(d,{attributes:true,attributeFilter:['data-hydrated']});" +
+  `setTimeout(function(){shown=true;look()},${SHOW_MS});` +
+  `var latest=function(){setTimeout(leave,${LATEST_MS})};` +
+  "if(document.readyState==='complete')latest();else window.addEventListener('load',latest);" +
   "}catch(e){}})();";
 
 /**
@@ -44,16 +47,26 @@ export function LaunchScript() {
 }
 
 /**
- * PR-2, part 2: the app-drawn launch overlay. It has the manifest background color and the app icon
- * in the middle, so it takes over from Android's splash. It lies over the first content (which is in
- * the page already), takes no input, and CSS fades it out in 0.85 s, with no React state. Under
- * reduced motion it does not show. Styles: `.mw-launch` in globals.css.
+ * PR-2, part 2: the app-drawn launch overlay. It starts as Android's splash: the manifest background
+ * color with the app icon in the middle. Then the icon becomes a paper sticker, a record slides out
+ * behind it and turns while the app loads, and at the end Kitty flies to her place in the header.
+ * It takes no input and has no React state. Under reduced motion it does not show.
  */
 export function LaunchOverlay() {
   return (
-    <div id="mw-launch" className="mw-launch" data-wink={hasWink ? '' : undefined} aria-hidden="true">
-      <span className="mw-launch-image" />
-      {hasWink && <span className="mw-launch-image mw-launch-wink" style={{ backgroundImage: `url(${WINK_PATH})` }} />}
+    <div id="mw-launch" className="mw-launch" aria-hidden="true">
+      <span className="mw-launch-stage">
+        <span className="mw-launch-slide">
+          <span className="mw-launch-record"><span className="mw-queue-record" /></span>
+          <svg className="mw-launch-paper" viewBox="0 0 1 1">
+            <path d={CUSHION_PATH} className="mw-launch-lip" />
+            <path d={CUSHION_PATH} className="mw-launch-ring" />
+            <path d={CUSHION_PATH} fill="var(--color-paper)" />
+          </svg>
+          <span className="mw-launch-image" />
+          <span className="mw-launch-name"><span className="mw-tape">punkrose</span></span>
+        </span>
+      </span>
     </div>
   );
 }

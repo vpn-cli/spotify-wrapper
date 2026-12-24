@@ -1,9 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { m } from "motion/react";
+import React, { useEffect, useRef, useState } from "react";
 import { sfx } from "@/lib/audio";
-import { spring } from "@/lib/motion/presets";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import SpotifyPlayerUI from "./SpotifyPlayerUI";
@@ -23,6 +21,27 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   const [hasPageArrived, setHasPageArrived] = useState(false);
   const isAmbientCovered = hasPageArrived || prefersReducedMotion;
   if (isWidgetView && hasPageArrived) setHasPageArrived(false);
+
+  // The page comes in with a CSS animation (ambient.css), so it starts at the first paint. With Motion the page
+  // stayed invisible until the app's code and Motion's own code had loaded. On a slow phone the animation can
+  // end before this code runs, so ask the animation itself: an event would be missed.
+  const pageRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (isWidgetView) return;
+    let isGone = false;
+    const entrance = pageRef.current
+      ?.getAnimations?.()
+      .find((animation) => (animation as CSSAnimation).animationName === "mw-world-in");
+    Promise.resolve(entrance?.finished).then(
+      () => {
+        if (!isGone) setHasPageArrived(true);
+      },
+      () => {} // Cancelled: the page left before it had come in.
+    );
+    return () => {
+      isGone = true;
+    };
+  }, [isWidgetView]);
 
   interface FloatingNote {
     id: number;
@@ -121,11 +140,8 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
 
 
       {/* Main Content Flow */}
-      <m.main
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={prefersReducedMotion ? { duration: 0 } : spring.entrance}
-        onAnimationComplete={() => setHasPageArrived(true)}
+      <main
+        ref={pageRef}
         className="mw-world-main relative z-(--z-content) w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
@@ -139,7 +155,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
               : undefined
           }
         />
-      </m.main>
+      </main>
     </div>
   );
 }
