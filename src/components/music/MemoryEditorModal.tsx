@@ -230,7 +230,7 @@ function MemoryEditorBody({
           type="button"
           onClick={handleSave}
           disabled={!note.trim()}
-          className="mw-deck-play kitty-pill-bounce flex-1 min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-caption font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+          className="mw-deck-play transition-[transform,scale,opacity,background-color,color,box-shadow] duration-150 ease-in-out active:scale-95 motion-reduce:active:scale-100 flex-1 min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-caption font-bold disabled:opacity-50 disabled:cursor-not-allowed"
         >
           SAVE
         </button>

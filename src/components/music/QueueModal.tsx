@@ -747,7 +747,7 @@ function QueueModalContent({
               <button
                 type="button"
                 onClick={handleShuffleQueue}
-                className="mw-btn mw-paper-btn mw-paper-hot mw-frame-press text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 font-bold"
+                className="mw-paper-btn mw-paper-hot transition-[transform,scale,opacity,background-color,color,box-shadow] duration-150 ease-in-out active:scale-95 motion-reduce:active:scale-100 text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 font-bold"
                 title="Randomize upcoming tracks in queue"
               >
                 <ShuffleIcon size={12} /> Shuffle Queue
@@ -755,7 +755,7 @@ function QueueModalContent({
               <button
                 type="button"
                 onClick={() => clearUpcoming()}
-                className="mw-btn mw-paper-btn mw-paper-hot mw-frame-press text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full font-bold"
+                className="mw-paper-btn mw-paper-hot transition-[transform,scale,opacity,background-color,color,box-shadow] duration-150 ease-in-out active:scale-95 motion-reduce:active:scale-100 text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full font-bold"
                 title="Remove all tracks from queue"
               >
                 Clear All
