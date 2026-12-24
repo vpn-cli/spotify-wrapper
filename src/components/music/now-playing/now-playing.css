@@ -755,9 +755,9 @@
     min-height: 80px;
     margin-bottom: 4px;
   }
-  .mw-np-words {
-    position: relative;
-    z-index: 1;
+  /* Behind the words. The words must not get a layer of their own: it would hold their menu under the record. */
+  .mw-np-road {
+    z-index: -1;
   }
 }
 /* Short phones (a browser with its bars): the title stays on one line, and the record gets that room. */
