@@ -49,6 +49,7 @@ function measure(list: HTMLElement, keys: string[]): Map<string, Row> {
  * `list` holds one element per key, in the same order, first (more may follow). It must be `relative`.
  * `place` is the place of the playing song: it says if a row left because the queue went on.
  * `search` is the text that picks the rows, if there is one.
+ * A row that was dragged there (useRowDrag sets `data-settled`) lies in its new place already, and so do the others.
  */
 export function useListMotion(list: React.RefObject<HTMLElement | null>, keys: string[], place: number, search = ""): void {
   const before = useRef<{ list: HTMLElement; id: string; search: string; rows: Map<string, Row>; place: number } | null>(null);
@@ -68,7 +69,7 @@ export function useListMotion(list: React.RefObject<HTMLElement | null>, keys: s
     }
     const rows = measure(el, keys);
     before.current = { list: el, id, search, rows, place };
-    if (last?.list !== el || last.search !== search || prefersReducedMotion()) return;
+    if (last?.list !== el || last.search !== search || "settled" in el.dataset || prefersReducedMotion()) return;
     if (!keys.some((key) => last.rows.has(key))) return;
 
     const scroller = el.closest<HTMLElement>(".custom-scrollbar") ?? el;

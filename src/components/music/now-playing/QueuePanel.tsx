@@ -15,6 +15,7 @@ import { QueueAddButton } from '../motion/QueueAddButton';
 import { rowKeys, slideIn, useListMotion } from '../motion/listMotion';
 import { pop } from '../motion/play';
 import { useOnChange } from '../motion/useOnChange';
+import { useRowDrag } from '../motion/useRowDrag';
 import '../motion/player-motion.css';
 
 export interface QueuePanelProps {
@@ -121,6 +122,15 @@ export const QueuePanel = memo(function QueuePanel({
   const shownQueue = upcomingQueue.slice(0, QUEUE_ROWS_SHOWN);
   const queueKeys = rowKeys(shownQueue.map(({ item }) => item));
   useListMotion(rowsRef, queueKeys, queueIndex);
+  // With a finger. A mouse uses the drag of the browser, on the rows below.
+  useRowDrag(rowsRef, {
+    enabled: isTouchDevice && rightPanelTab === 'queue' && shownQueue.length > 1,
+    itemsKey: queueKeys.join(' '),
+    onMove: (from, to) => {
+      ensureQueueInitialized();
+      reorderQueue(shownQueue[from].storeIndex, shownQueue[to].storeIndex);
+    },
+  });
   useOnChange(rightPanelTab, (tab) => slideIn(listRef.current, tab === 'recent' ? 1 : -1));
   useOnChange(upcomingQueue.length, () => pop(countRef.current));
 

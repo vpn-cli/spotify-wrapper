@@ -35,6 +35,7 @@ import { QueueAddButton } from './motion/QueueAddButton';
 import { SongSwap } from './motion/SongSwap';
 import { rowKeys, slideIn, useListMotion } from './motion/listMotion';
 import { useOnChange } from './motion/useOnChange';
+import { useRowDrag } from './motion/useRowDrag';
 import { QueueNowCard } from './QueueNowCard';
 import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
@@ -423,6 +424,16 @@ function QueueModalContent({
   const shownQueue = filteredQueue.slice(0, QUEUE_ROWS_SHOWN);
   const queueKeys = rowKeys(shownQueue.map(({ item }) => item));
   useListMotion(rowsRef, queueKeys, queueIndex, searchFilter);
+  // A search shows a part of the queue, so a new place in it would say nothing about the whole.
+  const canHoldRows = isMobile && activeTab === 'queue' && !searchFilter.trim() && shownQueue.length > 1;
+  useRowDrag(rowsRef, {
+    enabled: canHoldRows,
+    itemsKey: queueKeys.join(' '),
+    onMove: (from, to) => {
+      ensureQueueInitialized();
+      reorderQueue(shownQueue[from].storeIndex, shownQueue[to].storeIndex);
+    },
+  });
   useOnChange(activeTab, (tab) => slideIn(listRef.current, tab === 'recent' ? 1 : -1));
 
   if (isMobile) {
@@ -564,7 +575,7 @@ function QueueModalContent({
                 <>
                   {sectionHeader(
                     'Up next',
-                    'Tap a song to play it',
+                    canHoldRows ? 'Hold a song to move it' : 'Tap a song to play it',
                     <div className="flex items-center shrink-0 -my-2 -mr-2">
                       <button type="button" onClick={handleShuffleQueue} aria-label="Shuffle the queue" className={actionButtonClass}>
                         <ShuffleIcon size={14} /> Shuffle

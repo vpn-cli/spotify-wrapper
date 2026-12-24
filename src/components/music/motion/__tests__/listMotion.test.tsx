@@ -73,6 +73,17 @@ describe("useListMotion", () => {
     expect(document.activeElement?.textContent).toBe("b");
   });
 
+  it("songs that a drag put in their places already do not move again", () => {
+    const { rerender, container } = render(<List rows={[a, b, c]} />);
+    const list = container.firstElementChild as HTMLElement;
+    list.dataset.settled = "";
+    rerender(<List rows={[b, c, a]} />);
+    expect(moves()).toEqual([]);
+    delete list.dataset.settled;
+    rerender(<List rows={[b, c]} />);
+    expect(moves()).toEqual(["a* none > translateX(28px)"]);
+  });
+
   it("a whole new list just shows", () => {
     const { rerender } = render(<List rows={[a, b]} />);
     rerender(<List rows={[c, d]} />);
