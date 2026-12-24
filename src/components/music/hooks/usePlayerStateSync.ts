@@ -162,6 +162,8 @@ export function usePlayerStateSync({
       clearTimeout(queueDebounceTimerRef.current);
     }
     queueDebounceTimerRef.current = setTimeout(async () => {
+      // The screens show the app's own list then, so Spotify's list is of no use.
+      if (useSpotifyPlayerStore.getState().queue.length > 0) return;
       try {
         const freshQueue = await getPlayerQueue(true);
         if (freshQueue) {

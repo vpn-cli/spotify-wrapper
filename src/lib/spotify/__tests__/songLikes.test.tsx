@@ -45,6 +45,22 @@ describe("Liked Songs: the app shows the change at once", () => {
     );
   });
 
+  it("the list of liked songs is out of date after a like, so it loads again when it opens", async () => {
+    const list = ["spotify", "likedTracks", 0, 50];
+    client.setQueryData(list, { tracks: [] });
+    const likes = setup(false);
+    let done!: Promise<unknown>;
+    act(() => {
+      done = likes.mutateAsync({ trackId: SONG, isSaved: false });
+    });
+    expect(client.getQueryState(list)?.isInvalidated).toBe(false);
+    await act(async () => {
+      answers[0].resolve();
+      await done;
+    });
+    expect(client.getQueryState(list)?.isInvalidated).toBe(true);
+  });
+
   it("is liked before Spotify answers, and does not draw the owner of the hook again", async () => {
     const likes = setup(false);
     let done!: Promise<unknown>;

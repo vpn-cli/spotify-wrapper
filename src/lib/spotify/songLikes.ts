@@ -70,6 +70,8 @@ function createSongLikes(queryClient: QueryClient): SongLikes {
     }
     running.delete(trackId);
     show(trackId, change.confirmed);
+    // The list of liked songs is now one song out of date.
+    void queryClient.invalidateQueries({ queryKey: ['spotify', 'likedTracks'] });
     change.settle.resolve();
   };
 
