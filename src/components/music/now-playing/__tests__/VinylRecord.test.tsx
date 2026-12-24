@@ -3,7 +3,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { VinylRecord, LIKE_REACTION_DURATION_MS } from '../VinylRecord';
 import { useMemoriesStore } from '@/store/useMemoriesStore';
-import { songChangeStickers, stickerSrc } from '../../stickerConfig';
+import { songChangeStickers } from '../../songChangeStickers';
+import { stickerSrc } from '../../stickerConfig';
 
 vi.mock('@/lib/memoriesClient', () => ({
   memoriesFetch: vi.fn().mockResolvedValue({ ok: true, json: async () => [] }),

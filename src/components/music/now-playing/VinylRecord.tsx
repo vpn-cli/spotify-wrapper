@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { useMemoriesStore } from '@/store/useMemoriesStore';
 import { seasonNow } from '@/lib/season';
-import { songChangeStickers, stickerSrc, SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
+import { songChangeStickers } from '../songChangeStickers';
+import { stickerSrc, SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
 import { rampSpinRate, setSpinRate } from './vinylSpin';
 import './now-playing.css';
 

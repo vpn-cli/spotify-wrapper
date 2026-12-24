@@ -3,13 +3,13 @@ import path from 'node:path';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { getMemoryDecor } from '../memoryDecor';
+import { songChangeStickers } from '../songChangeStickers';
 import { StickerIcon } from '../StickerIcon';
 import {
   MEMORY_STICKERS,
   SEASON_TRACK_CHANGE,
   moments,
   SNOOPY_STICKER_MAP,
-  songChangeStickers,
   stickerSrc,
   trackChange,
   winterTrackChange,

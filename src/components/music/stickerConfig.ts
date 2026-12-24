@@ -1,4 +1,4 @@
-import { seasonAt, type Season } from '@/lib/season';
+import type { Season } from '@/lib/season';
 
 /**
  * Configuration and mappings for Snoopy stickers.
@@ -99,11 +99,3 @@ export const SEASON_TRACK_CHANGE: Record<Season, readonly NewSticker[]> = {
   eve: ['pompoms', 'happy-dance', 'birthday-cake'],
   newyear: ['pompoms', 'happy-dance', 'birthday-cake'],
 };
-
-/** The stickers for a song change on this day. */
-export function songChangeStickers(now: Date): readonly string[] {
-  const season = seasonAt(now);
-  if (season) return SEASON_TRACK_CHANGE[season];
-  const isWinter = [11, 0, 1].includes(now.getMonth());
-  return isWinter ? [...winterTrackChange, ...trackChange] : trackChange;
-}
