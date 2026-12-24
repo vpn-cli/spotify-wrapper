@@ -144,7 +144,8 @@
 
 html {
   overflow-x: clip;
-  background-color: var(--color-paper);
+  /* Safari on an iPhone paints the strips above and below the page with this colour. */
+  background-color: var(--color-bg);
 }
 
 /* Fredoka. Family, optical sizing and letter-spacing stay unlayered, as before.
