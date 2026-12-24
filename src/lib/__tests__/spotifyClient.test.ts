@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { proxyFetch, spotifyQueue, registerDeviceRecoveryHandler, getFreshToken, getSpotifySession, clearClientSpotifyLock } from '../spotifyClient';
+import { proxyFetch, onLoginRequired, spotifyQueue, registerDeviceRecoveryHandler, getFreshToken, getSpotifySession, clearClientSpotifyLock } from '../spotifyClient';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
 describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
@@ -113,6 +113,19 @@ describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
     const data = await proxyFetch('/me/tracks');
     expect(data).toEqual({ items: ['recovered'] });
     expect(global.fetch).toHaveBeenCalledWith('/api/spotify/proxy/me/tracks', expect.any(Object));
+  });
+
+  it('a 401 while the login check has no answer does not ask the person to log in again', async () => {
+    const onLogin = vi.fn();
+    const stop = onLoginRequired(onLogin);
+    (global.fetch as any).mockImplementation(async (url: string) =>
+      url === '/api/spotify/session'
+        ? { ok: false, status: 503, json: async () => ({}) }
+        : { ok: false, status: 401, json: async () => ({ error: 'expired' }) }
+    );
+    await expect(proxyFetch('/me/playlists')).rejects.toMatchObject({ status: 503 });
+    expect(onLogin).not.toHaveBeenCalled();
+    stop();
   });
 
   it('should run device recovery and retry once on non-GET 404 Device not found', async () => {

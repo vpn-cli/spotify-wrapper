@@ -238,6 +238,10 @@ async function doFetch(
         if (newToken) {
           return doFetch(endpoint, options, retryAttempts);
         }
+        // No answer about the login is not a lost login: do not ask the person to log in again.
+        if (lastSessionFailureReason === 'unavailable') {
+          throw { status: 503, message: 'No connection to Spotify', details: errorData };
+        }
       }
       notifyLoginRequired();
       throw { status: 401, message: 'Unauthorized (Session Expired)', details: errorData };

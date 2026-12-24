@@ -74,6 +74,18 @@ describe('spotifyRecovery', () => {
     expect(getNeedsRecovery()).toBe(false);
   });
 
+  it('a login that ran out during a long sleep is refreshed, and the transfer goes out again', async () => {
+    const asked: string[] = [];
+    global.fetch = vi.fn(async (url: string) => {
+      asked.push(url);
+      if (url === '/api/spotify/session') return Response.json({ accessToken: 'new', expiresAt: 0 });
+      return new Response(null, { status: asked.length === 1 ? 401 : 204 });
+    }) as any;
+    registerPlayerForRecovery({ addListener: vi.fn(), removeListener: vi.fn() }, { current: 'device-1' });
+    await expect(recoverPlaybackDevice()).resolves.toBe('device-1');
+    expect(asked).toEqual(['/api/spotify/proxy/me/player', '/api/spotify/session', '/api/spotify/proxy/me/player']);
+  });
+
   it('Step 2: falls back to full reconnect if transfer in step 1 returns 404', async () => {
     deviceIdRef.current = 'stale_device_123';
 

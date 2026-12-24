@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { proxyFetch, getSpotifySession, getLastSessionFailureReason } from '@/lib/spotifyClient';
+import { proxyFetch, getSpotifySession, getLastSessionFailureReason, type SpotifySessionPayload } from '@/lib/spotifyClient';
 import { useSpotifyPlayerStore, type AccountTier } from '@/store/spotifyStore';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import { getMyPlaylists } from '@/lib/spotify/playlists';
@@ -28,20 +28,28 @@ export function resolveAccountTierFromProduct(
   return currentTier === 'free' ? 'free' : 'premium';
 }
 
+const SESSION_RETRY_MS = 5000;
+
 export function useSpotifySession() {
   return useQuery({
     queryKey: ['spotifySession'],
-    queryFn: async () => {
+    queryFn: async ({ client, queryKey }): Promise<SpotifySessionPayload | null> => {
       const session = await getSpotifySession();
       if (!session?.accessToken) {
-        if (getLastSessionFailureReason() === 'expired') {
+        const reason = getLastSessionFailureReason();
+        if (reason === 'expired') {
           throw new Error('Session expired');
         }
+        // No network for a moment is not a logout: the player stays connected and the music plays on.
+        if (reason === 'unavailable') return client.getQueryData<SpotifySessionPayload | null>(queryKey) ?? null;
         return null;
       }
       return session;
     },
     retry: false,
+    // Opened without a network: look again until there is an answer, so nobody has to reload.
+    refetchInterval: (query) =>
+      query.state.data === null && getLastSessionFailureReason() === 'unavailable' ? SESSION_RETRY_MS : false,
     staleTime: 55 * 60 * 1000, // 55 minutes
   });
 }

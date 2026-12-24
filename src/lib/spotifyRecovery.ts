@@ -99,6 +99,20 @@ export function clearNeedsRecovery() {
 export const USER_RECOVERY_ERROR_MESSAGE = "Couldn't connect to Spotify. Try again.";
 export const POST_READY_RETRY_DELAYS = [400, 800, 1600];
 
+/** Makes this browser Spotify's device. After an hour of sleep the login needs a refresh first. */
+async function sendTransfer(deviceId: string): Promise<Response> {
+  const send = () =>
+    fetch('/api/spotify/proxy/me/player', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_ids: [deviceId], play: false }),
+    });
+  const response = await send();
+  if (response.status !== 401) return response;
+  const { getFreshToken } = await import('./spotifyClient');
+  return (await getFreshToken()) ? send() : response;
+}
+
 export async function transferPlaybackWithRetry(
   deviceId: string,
   delays: number[] = POST_READY_RETRY_DELAYS
@@ -110,11 +124,7 @@ export async function transferPlaybackWithRetry(
       `[${new Date().toISOString()}] [Spotify Device Recovery] Transferring playback to device: ${deviceId} (attempt ${attempt + 1}/${maxAttempts})`
     );
 
-    const transferRes = await fetch('/api/spotify/proxy/me/player', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ device_ids: [deviceId], play: false }),
-    });
+    const transferRes = await sendTransfer(deviceId);
 
     if (transferRes.ok) {
       return transferRes;
@@ -171,11 +181,7 @@ export async function recoverPlaybackDevice(reason: string = 'unspecified'): Pro
       // Transfer playback to that ID directly. If the transfer succeeds, recovery is done.
       if (existingDeviceId && !notReady) {
         console.log(`[${new Date().toISOString()}] [Spotify Device Recovery] Device ID present (${existingDeviceId}) and not_ready not fired. Skipping connect, transferring directly.`);
-        const transferRes = await fetch('/api/spotify/proxy/me/player', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ device_ids: [existingDeviceId], play: false }),
-        });
+        const transferRes = await sendTransfer(existingDeviceId);
 
         if (transferRes.ok) {
           notifyDeviceId(existingDeviceId);
