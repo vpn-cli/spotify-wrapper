@@ -399,6 +399,7 @@ function refreshButton(parent, p, news, size, withTime) {
 /** Little Record: the cover on the plate, with the arm down while it plays. */
 function littleRecord(parent, p, news) {
   const W = 132, D = 94, d = 84, inset = (D - d) / 2, on = news.state === "playing", has = !!news.song;
+  const k = K * 0.9; // room for the title under it
   // The arm and Snoopy lie over the record and over the plate, so both pictures draw them, at the same place.
   const front = (c, dx, dy) => {
     arm(c, 116 - dx, 24 - dy, 55, on ? 35 : 3, p.base);
@@ -413,13 +414,13 @@ function littleRecord(parent, p, news) {
     front(c, 0, 0);
   });
   const stage = parent.addStack();
-  stage.size = new Size(W * K, (D + 4) * K);
+  stage.size = new Size(W * k, (D + 4) * k);
   stage.backgroundImage = plate;
-  stage.setPadding(inset * K, inset * K, (inset + 4) * K, 0);
+  stage.setPadding(inset * k, inset * k, (inset + 4) * k, 0);
   stage.topAlignContent();
   const disc = stage.addStack();
-  disc.size = new Size(d * K, d * K);
-  disc.cornerRadius = (d * K) / 2; // this makes the square cover round
+  disc.size = new Size(d * k, d * k);
+  disc.cornerRadius = (d * k) / 2; // this makes the square cover round
   if (has) disc.backgroundImage = news.song.image;
   put(disc, draw(d, d, (c) => {
     const m = d / 2;
@@ -436,7 +437,7 @@ function littleRecord(parent, p, news) {
     } else if (snoopyFor(news)) fit(c, snoopyFor(news), m - 32, m - 33, 64, 66);
     else face(c, m, m - 1, 30, false, hue(INK), hue(mix(p.base, "#ffffff", 0.4)));
     front(c, inset, inset);
-  }), d * K, d * K);
+  }), d * k, d * k);
   stage.addSpacer();
 }
 /** Paper Player: the sleeve, and the record that comes out of it. */
@@ -493,11 +494,13 @@ function small(news, p) {
   w.setPadding(12, 13, 11, 13);
   littleRecord(w, p, news);
   w.addSpacer();
+  const size = K < 1 ? 13 : 14;
+  if (!empty) say(w, news.song.title, size, "bold", p.ink); // alone in its line: Apple's letters are wide
   const row = w.addStack();
   row.centerAlignContent();
   const words = row.addStack();
   words.layoutVertically();
-  say(words, empty ? empty.title : news.song.title, K < 1 ? 12.5 : 14, "bold", p.ink, empty ? 2 : 1);
+  if (empty) say(words, empty.title, size, "bold", p.ink, 2);
   const below = !empty ? (news.state === "playing" ? news.song.artist : when(news)) : news.state === "login" ? "Tap to get a key" : "";
   if (below) say(words, below, 11.5, "medium", p.ink2);
   row.addSpacer(6);
