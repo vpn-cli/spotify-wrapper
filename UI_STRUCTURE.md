@@ -68,7 +68,8 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │       ├── Lyrics content: LyricsLoadingView / LyricsErrorView / LyricLines / LyricsInstrumentalView / LyricsPlainView / LyricsNotFoundView
 │       └── "Back to now" floating pill (when manually scrolled)
 ├── MobileMiniPlayer (lg:hidden, sticky bar above bottom nav: 3px top progress hairline, art, title/artist, Like, cushion sticker Play/Pause; tap opens NowPlayingPanel sheet)
-├── MobileBottomNav (lg:hidden, 5-tab bar: Home, Playlists, Mix, Memories, More)
+├── MobileBottomNav (lg:hidden, 5-tab bar on white paper: Home, Playlists, Mix, Memories, More; the open tab is a tinted sticker)
+├── SeasonLayer (`season/`, loaded only on the holidays: snow 23–31 Dec, the last ten seconds and the fireworks at New Year; SeasonCard stands on Home under the slideshow. The date on the phone decides, `src/lib/season.ts`; `?season=christmas|eve|midnight|newyear|off` shows a look on another day)
 │   └── More Drawer Sheet (fixed inset-0 z-50 bottom sheet: Vibes, Library, Frequencies, Recent Plays, then PlaylistShelf (place="sheet"): "Your playlists" sticker row that scrolls sideways, "New playlist" first, and the Logout pill)
 └── Modals
     ├── QueueModal (bottom-sheet on < sm, centered modal on >= sm; Up Next / Recently Played pill tabs with count chips, QueueNowCard (sticker cover, still record, washi tape), rows in one .mw-panel-rows panel, drag & arrow reorder)
