@@ -111,7 +111,8 @@ window.checkAll = async () => {
   }
   place.remove(); return found;
 };
-document.fonts.load('600 16px Fredoka').then(() => show()).then(async () => {
+const firstStart = () => window.renderWidget(window.optionsFor({ state: 'playing', family: 'small', mode: 'light', phone: Object.keys(SCREENS)[0] }));
+document.fonts.load('600 16px Fredoka').then(firstStart).then(() => show()).then(async () => {
   window.READY = true;
   // On an iPhone simulator nobody can press or read here, so the page sends its result to server.mjs.
   if (new URLSearchParams(location.search).has('report')) {

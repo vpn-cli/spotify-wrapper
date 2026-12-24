@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -124,4 +124,11 @@ describe('the song for the widget', () => {
     await settle();
     expect(calls).toHaveLength(2);
   });
+});
+
+it('every Snoopy that the widget asks for is a file of punkrose', () => {
+  const script = readFileSync('public/widget/punkrose-widget.js', 'utf8');
+  const files = [...script.matchAll(/"(snoopy[a-z0-9-]*\/[^"]+)"/g)].map((match) => match[1]);
+  expect(files).toHaveLength(5);
+  expect(files.filter((file) => !existsSync(`public/stickers/${file}`))).toEqual([]);
 });

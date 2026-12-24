@@ -7,7 +7,7 @@
  * It runs in the free app Scriptable 1.8 or newer, on iOS 17 or newer.
  *
  * It only reads: the last song and one memory a day, from punkrose. It never sees your Spotify login.
- * With an empty KEY it shows a demo, and it asks the server for nothing. Every picture but the covers is drawn here.
+ * With an empty KEY it shows a demo, and it asks the server for nothing but Snoopy.
  * To see another state in the demo, write one of these in the widget's Parameter field:
  *   demo playing, demo last, demo nothing, demo login
  */
@@ -193,37 +193,6 @@ function arm(c, x, y, length, turn, base) {
   dot(c, x, y, 3.2, hue(base));
 }
 
-/** The friend: a small cassette. mood: awake, asleep, singing (a note), waiting (a key). */
-function cassette(base, mood) {
-  const awake = mood !== "asleep", ink = hue(INK);
-  return draw(84, 70, (c) => {
-    for (const x of [27, 57]) rounded(c, box(x - 7, 58, 14, 8), 4, hue(mix(base, "#170d18", 0.4)));
-    softShadow(c, 6, 14, 72, 46, 13);
-    rounded(c, box(6, 14, 72, 46), 13, Color.white());
-    rounded(c, box(9, 17, 66, 40), 10.5, hue(mix(base, "#ffffff", 0.78)));
-    rounded(c, box(15, 21, 54, 25), 8, hue("#fffafc"));
-    shape(c, [[28, 57], [33, 50], [51, 50], [56, 57]], hue(mix(base, "#170d18", 0.4), 0.55));
-    for (const x of [27, 57]) {
-      dot(c, x, 38, 3.4, hue(mix(base, "#ffffff", 0.42)));
-      if (awake) {
-        dot(c, x + (x < 42 ? 3 : -3), 31, 3.6, ink);
-        dot(c, x + (x < 42 ? 4.2 : -1.8), 29.8, 1.2, Color.white());
-      } else bow(c, [x + (x < 42 ? -1 : -7), 30.5], [x + (x < 42 ? 7 : 1), 30.5], [x + (x < 42 ? 3 : -3), 35], 2.2, ink);
-    }
-    bow(c, [38.5, 36], [45.5, 36], [42, awake ? 42 : 39], 2.2, ink);
-    if (mood === "asleep") for (const [x, y, z] of [[66, 7, 5], [75, 1.5, 3.6]]) line(c, [[x, y], [x + z, y], [x, y + z], [x + z, y + z]], 1.7, hue(mix(base, "#170d18", 0.5)));
-    if (mood === "singing") {
-      line(c, [[74, 13], [74, 2], [80, 4.5]], 2.2, hue(mix(base, "#170d18", 0.55)));
-      dot(c, 71.4, 13, 3.1, hue(mix(base, "#170d18", 0.55)));
-    }
-    if (mood === "waiting") {
-      ring(c, 69, 7, 4, 2.4, hue(mix(base, "#170d18", 0.55)));
-      line(c, [[64.5, 7], [53, 7], [53, 11]], 2.4, hue(mix(base, "#170d18", 0.55)));
-      line(c, [[57.5, 7], [57.5, 10]], 2.4, hue(mix(base, "#170d18", 0.55)));
-    }
-  });
-}
-
 // ── The demo needs no server, so it paints its own covers ─
 function demoCover(kind) {
   const lake = kind === "lake", S = 200;
@@ -278,6 +247,28 @@ async function picture(address) {
     return null; // the widget is drawn without it
   }
 }
+// Snoopy, one for each state. All come at the first start, so the sleeping one is there when the internet is gone.
+const SNOOPY = {
+  playing: "snoopy-v1/r5c2.png", // on the scooter, as in the small player
+  asleep: "snoopy/snoopy-sleeping.webp",
+  nothing: "snoopy-v1/r2c2.png", // with a flower
+  login: "snoopy-v1/r4c3.png", // with a letter
+  memory: "snoopy-v1/r3c4.png", // with tulips
+};
+const snoopy = {};
+async function fetchSnoopy() {
+  const names = Object.keys(SNOOPY);
+  const pictures = await Promise.all(names.map((name) => picture(`${SITE}/stickers/${SNOOPY[name]}`)));
+  names.forEach((name, i) => { snoopy[name] = pictures[i]; });
+}
+const snoopyFor = (news) => snoopy[news.state] || snoopy.asleep;
+/** Draws a picture as large as the place allows, in the middle of it. */
+function fit(c, image, x, y, w, h) {
+  if (!image) return;
+  const { width, height } = image.size, k = Math.min(w / width, h / height);
+  c.drawImageInRect(image, box(x + (w - width * k) / 2, y + (h - height * k) / 2, width * k, height * k));
+}
+
 // ── The feed ─────────────────────────────────────────────
 function demo(state) {
   const minutes = (n) => new Date(Date.now() + n * 60000).toISOString();
@@ -348,9 +339,9 @@ function when(news) {
   return `Heard on ${f.string(heard)}`;
 }
 const EMPTY = {
-  nothing: { title: "What shall we play?", text: "Your next song shows up here.", mood: "singing" },
-  login: { title: "Hello again", text: "Get a new widget key in punkrose, then paste it in the script.", mood: "waiting" },
-  offline: { title: "No connection", text: "I look again in a while.", mood: "asleep" },
+  nothing: { title: "What shall we play?", text: "Your next song shows up here." },
+  login: { title: "Hello again", text: "Get a new widget key in punkrose, then paste it in the script." },
+  offline: { title: "No connection", text: "I look again in a while." },
 };
 
 // ── Small helpers for the layout ─────────────────────────
@@ -406,12 +397,13 @@ function refreshButton(parent, p, news, size, withTime) {
 
 // ── Pictures ─────────────────────────────────────────────
 /** Little Record: the cover on the plate, with the arm down while it plays. */
-function littleRecord(parent, p, news, friend) {
+function littleRecord(parent, p, news) {
   const W = 132, D = 94, d = 84, inset = (D - d) / 2, on = news.state === "playing", has = !!news.song;
-  // The arm and the friend lie over the record and over the plate, so both pictures draw them, at the same place.
+  // The arm and Snoopy lie over the record and over the plate, so both pictures draw them, at the same place.
   const front = (c, dx, dy) => {
     arm(c, 116 - dx, 24 - dy, 55, on ? 35 : 3, p.base);
-    if (has) c.drawImageInRect(friend, box(88 - dx, 60 - dy, 44, 36.7));
+    if (has && on) fit(c, snoopy.playing, 95 - dx, 53 - dy, 37, 45);
+    if (has && !on) fit(c, snoopy.asleep, 62 - dx, 70 - dy, 70, 27.6);
   };
   const plate = draw(W, D + 4, (c) => {
     for (const grow of [2, 1, 0]) dot(c, D / 2, D / 2 + 2.5, D / 2 - 0.5 + grow * 0.6, hue("#1d1026", 0.06));
@@ -441,22 +433,21 @@ function littleRecord(parent, p, news, friend) {
       dot(c, m, m, 15.4, Color.white());
       face(c, m, m - 0.6, 14, on, hue(INK), hue(mix(p.base, "#ffffff", 0.55)));
       ring(c, m, m, m - 1.3, 2.6, Color.white());
-    } else {
-      const s = friend.size, k = Math.min(62 / s.width, 66 / s.height);
-      c.drawImageInRect(friend, box(m - (s.width * k) / 2, m - (s.height * k) / 2, s.width * k, s.height * k));
-    }
+    } else if (snoopyFor(news)) fit(c, snoopyFor(news), m - 32, m - 33, 64, 66);
+    else face(c, m, m - 1, 30, false, hue(INK), hue(mix(p.base, "#ffffff", 0.4)));
     front(c, inset, inset);
   }), d * K, d * K);
   stage.addSpacer();
 }
 /** Paper Player: the sleeve, and the record that comes out of it. */
 function paperPlayer(news) {
-  const on = news.state === "playing", friend = cassette(news.colour, on ? "singing" : "asleep");
+  const on = news.state === "playing";
   return draw(148, 124, (c) => {
     darkRecord(c, on ? 98 : 78, 64, 47, news.colour);
     c.drawImageInRect(sleeve(news.song.image, 102), box(1, 9, 110, 112), -3);
     c.drawImageInRect(tape(news.colour, 50, 15), box(17, 4.5, 50, 15), -7);
-    c.drawImageInRect(friend, box(92, 79, 54, 45));
+    if (on) fit(c, snoopy.playing, 104, 75, 40, 49);
+    else fit(c, snoopy.asleep, 66, 93, 78, 31);
   });
 }
 function memoryPrint(news) {
@@ -470,7 +461,7 @@ function memoryPrint(news) {
     c.drawImageInRect(print(null), box(14, 7, 119, 137), 6);
     c.drawImageInRect(print(news.memory.image), box(5, 9, 118, 136), -3.5);
     c.drawImageInRect(tape(news.colour, 52, 16), box(33, 4.5, 52, 16), -7);
-    c.drawImageInRect(cassette(news.colour, "awake"), box(95, 101, 52, 43.3));
+    fit(c, snoopy.memory, 98, 91, 50, 54);
   });
 }
 /** For the Lock Screen: only white, because iOS gives it the colour. */
@@ -500,7 +491,7 @@ function card(p) {
 function small(news, p) {
   const w = card(p), empty = EMPTY[news.state];
   w.setPadding(12, 13, 11, 13);
-  littleRecord(w, p, news, cassette(news.colour, empty ? empty.mood : news.state === "playing" ? "singing" : "asleep"));
+  littleRecord(w, p, news);
   w.addSpacer();
   const row = w.addStack();
   row.centerAlignContent();
@@ -539,11 +530,14 @@ function songPart(parent, news, p) {
   row.addSpacer();
 }
 function emptyPart(parent, news, p) {
-  const empty = EMPTY[news.state], art = cassette(news.colour, empty.mood);
+  const empty = EMPTY[news.state], art = snoopyFor(news);
   const row = parent.addStack();
   row.centerAlignContent();
-  put(row, art, 112 * K, 93.3 * K);
-  row.addSpacer(18);
+  if (art) {
+    const k = K * Math.min(112 / art.size.width, 104 / art.size.height);
+    put(row, art, art.size.width * k, art.size.height * k);
+    row.addSpacer(18);
+  }
   const words = row.addStack();
   words.layoutVertically();
   say(words, empty.title, 18, "bold", p.ink, 2);
@@ -635,6 +629,8 @@ function build(family, news) {
 
 // ── Start ────────────────────────────────────────────────
 const news = await getNews();
+// The Lock Screen shows only white shapes, so he can't be there.
+if (!String(config.widgetFamily).startsWith("accessory")) await fetchSnoopy();
 if (config.runsInApp) {
   const menu = new Alert();
   menu.title = "punkrose widget";

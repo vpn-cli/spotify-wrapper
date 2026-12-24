@@ -110,10 +110,11 @@
    * Gives back the widget as HTML, and what the script set.
    */
   window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null }) => {
-    if (!keepFiles) store.clear();
+    // Snoopy stays on the phone after the first start, as in the real app.
+    if (!keepFiles) for (const file of [...store.keys()]) if (picturesFail || !file.includes('-stickers-')) store.delete(file);
     let widget = null, done = false; const asked = [];
     class Request { constructor(url) { this.url = url; this.response = {}; const go = async (what) => { asked.push(url + (this.headers ? ' ' + this.headers.Authorization : '')); if (offline) throw new Error('offline'); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
-          if (what === 'image') { this.response.statusCode = 200; return load(url); }
+          if (what === 'image') { this.response.statusCode = 200; return load(url.includes('/stickers/') ? new URL(url).pathname : url); }
           if (!this.headers || !this.headers.Authorization.startsWith('Bearer ')) throw new Error('No key was sent');
           if (key === null) return JSON.stringify(feed);
           // The real server: server.mjs passes this call on to the app.

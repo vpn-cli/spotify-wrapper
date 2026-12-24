@@ -44,6 +44,7 @@ createServer(async (request, response) => {
       await writeFile(process.env.REPORT, body);
       return send(200, 'text/plain', 'Thanks');
     }
+    if (/^\/stickers\/[a-z0-9-]+\/[a-z0-9-]+\.(png|webp)$/.test(pathname)) return send(200, `image/${pathname.split('.')[1]}`, await readFile(join(root, 'public', pathname)));
     const file = FILES[pathname];
     return file ? send(200, file[0], await readFile(file[1])) : send(404, 'text/plain', 'Not here');
   } catch (error) {
