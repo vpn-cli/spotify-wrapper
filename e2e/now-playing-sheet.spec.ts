@@ -287,6 +287,66 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     expect(lowestPoint, 'the cover never goes below where it lands').toBeLessThanOrEqual(endY + 4);
   });
 
+  // Vipin, 25 Dec 2026: "in the now playing full view mode, there should be a functionality so that we can
+  // actually swipe down in order to close and make sure to go into the small mini player."
+  test('mobile: a swipe down that starts on the record closes the player, and the record gets no tap', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+    const record = panel.getByRole('button', { name: /record/i }).first();
+    const name = await record.getAttribute('aria-label');
+    const box = (await record.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const { width, height } = page.viewportSize()!;
+
+    // To the side: the player stays where it is.
+    await performTouchDrag(page, x, y, x + width * 0.3, y + 12, 8, 15);
+    expect(Math.abs((await panel.boundingBox())!.y)).toBeLessThan(2);
+    // A short pull: the player springs back, and the record did not take it for a tap.
+    await performTouchDrag(page, x, y, x, y + height * 0.14, 12, 25);
+    await expect.poll(async () => Math.abs((await panel.boundingBox())!.y)).toBeLessThan(2);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    await expect(record).toHaveAttribute('aria-label', name!);
+    // A real swipe.
+    await performTouchDrag(page, x, y, x, y + height * 0.4, 12, 20);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+    await expect(page.locator('html')).not.toHaveAttribute('data-sheet-moving');
+  });
+
+  test('mobile: a real finger swipe down closes the player also on a screen where it scrolls', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'pixel', 'Real touch events need the Chromium protocol');
+    // Lower than the player, as Chrome with its address bar on a small phone.
+    await page.setViewportSize({ width: 360, height: 560 });
+    await loadMobileApp(page);
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+    const lost = await panel.evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(lost, 'the player is higher than this screen').toBeGreaterThan(20);
+
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (from: number, to: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: from }] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y: from + ((to - from) * i) / 12 }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // Up: the player scrolls, as before. Down again from there: it scrolls back and stays open.
+    await swipe(400, 300);
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(10);
+    await swipe(200, 420);
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    // From its top, the same move closes it.
+    await swipe(200, 460);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+  });
+
   test('mobile: scrubbing ProgressBar and scrolling queue do not move the sheet', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);

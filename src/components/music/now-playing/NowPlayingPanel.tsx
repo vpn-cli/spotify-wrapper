@@ -47,6 +47,7 @@ import { SongSwap } from '../motion/SongSwap';
 import { VinylRecord } from './VinylRecord';
 import { RestingRecord } from './recordParts';
 import { SoundWaves } from './SoundWaves';
+import { useSwipeDown } from './useSwipeDown';
 import { FALLBACK_COVER_URL } from '@/lib/spotify/images';
 
 
@@ -628,6 +629,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
       isFingerDownRef.current = false;
       // Motion starts the spring back to the top as soon as the finger lifts, and calls this one frame
       // later. sheetY can then be nearer the top than where the finger left the sheet, so the finger's
+  // Under the top bar, the player follows a clear swipe down from any place.
+  const swipeAreaRef = useRef<HTMLDivElement>(null);
+  useSwipeDown(swipeAreaRef, isMobile && isMobileOpen, (e) => dragControls.start(e));
+
       // own distance counts too (PR-37).
       const releasedY = Math.max(sheetY.get(), info.offset.y * SHEET_DRAG_ELASTIC);
       const shouldDismiss = releasedY > getCloseDistance() || info.velocity.y > 500;
@@ -788,7 +793,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             </div>
           </m.div>
 
-          <div className="mw-np-track flex flex-col">
+          <div ref={swipeAreaRef} className="mw-np-track flex flex-col">
             {/* Art, Vinyl & Frequencies (morph target stays stationary) */}
             <div className="mw-np-stage relative w-full aspect-square rounded-3xl">
               {/* The box is a paper sticker taped to the page, like the strip of controls. Decoration only. */}

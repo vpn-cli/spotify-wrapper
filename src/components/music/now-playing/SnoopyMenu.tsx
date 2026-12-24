@@ -271,6 +271,7 @@ export const SnoopyMenu = memo(function SnoopyMenu({ onChoose, reducedMotion, di
         aria-controls={menuId}
         aria-label={isOpen ? 'Close the queue menu' : 'Queue menu'}
         title={isOpen ? 'Close' : 'Queue and history'}
+        data-own-gesture
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
