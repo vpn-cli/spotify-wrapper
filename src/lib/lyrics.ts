@@ -513,3 +513,16 @@ export function detectLyrics(input: string, durationMs?: number): LyricsDetectio
   };
 }
 
+/** Synced words may run this much past the end of the song: rounding, or a credit line at the end. */
+const TIMING_SLACK_MS = 3000;
+
+/**
+ * False when the words go on after the song has ended. The timing then belongs to another version of the
+ * song (longer or slower), so it is wrong from the first line and no offset can put it right.
+ * An unknown song length gives true: there is nothing to check against.
+ */
+export function timingFitsSong(lrc: string | null | undefined, durationSec: number): boolean {
+  if (!lrc || !(durationSec > 0)) return true;
+  const lastWordsMs = parseLrc(lrc).reduce((last, line) => (line.text ? Math.max(last, line.timeMs) : last), 0);
+  return lastWordsMs <= durationSec * 1000 + TIMING_SLACK_MS;
+}

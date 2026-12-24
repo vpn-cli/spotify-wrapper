@@ -3,6 +3,7 @@
  * Supports 4-step LRCLIB fallback chain, candidate similarity matching,
  * duration threshold checks, and LRC parsing.
  */
+import { timingFitsSong } from './lyrics';
 
 export interface LrclibTrack {
   id?: number;
@@ -225,7 +226,7 @@ export function extractPlainFromLrc(lrc: string): string {
  * Filters and selects the best candidate from a search result list:
  * 1. Must closely match title and artist
  * 2. Must have lyrics or be instrumental
- * 3. Prefers results with syncedLyrics
+ * 3. Prefers results with synced lyrics that fit the song, then other synced lyrics
  * 4. Then closest duration
  */
 export function pickBestSearchResult(
@@ -248,27 +249,28 @@ export function pickBestSearchResult(
 
   if (valid.length === 0) return null;
 
-  // Sort: syncedLyrics first, then closest duration
-  valid.sort((a, b) => {
-    const aSynced = a.syncedLyrics && a.syncedLyrics.trim().length > 0 ? 1 : 0;
-    const bSynced = b.syncedLyrics && b.syncedLyrics.trim().length > 0 ? 1 : 0;
+  const ranked = valid.map((cand) => ({
+    cand,
+    synced: !cand.syncedLyrics?.trim() ? 0 : hasUsableTiming(cand, target.durationSec) ? 2 : 1,
+    diff: Math.abs((cand.duration || 0) - target.durationSec),
+  }));
+  ranked.sort((a, b) => b.synced - a.synced || a.diff - b.diff);
 
-    if (bSynced !== aSynced) {
-      return bSynced - aSynced;
-    }
+  return ranked[0].cand;
+}
 
-    const aDiff = Math.abs((a.duration || 0) - target.durationSec);
-    const bDiff = Math.abs((b.duration || 0) - target.durationSec);
-    return aDiff - bDiff;
-  });
-
-  return valid[0] || null;
+/** The record is of a song with the same length (3 s apart at most), and its words end with the song. */
+function hasUsableTiming(candidate: LrclibTrack, durationSec: number): boolean {
+  const candDuration = candidate.duration || 0;
+  if (candDuration > 0 && Math.abs(candDuration - durationSec) > 3) return false;
+  return timingFitsSong(candidate.syncedLyrics, durationSec);
 }
 
 /**
  * Applies duration threshold and tempo check:
  * - If isTempoModified is true: drop syncedLyrics (keep plain).
  * - If duration difference > 3 seconds, discard syncedLyrics and keep only plainLyrics.
+ * - The same when the words go on after the end of the song: the timing is of another version.
  */
 export function processCandidateLyrics(
   candidate: LrclibTrack,
@@ -293,11 +295,7 @@ export function processCandidateLyrics(
     };
   }
 
-  const candDuration = candidate.duration || 0;
-  const durationDiff = Math.abs(candDuration - spotifyDurationSec);
-
-  // If candidate has duration specified and diff > 3s, drop syncedLyrics
-  if (candDuration > 0 && durationDiff > 3) {
+  if (!hasUsableTiming(candidate, spotifyDurationSec)) {
     const plain = candidate.plainLyrics || (candidate.syncedLyrics ? extractPlainFromLrc(candidate.syncedLyrics) : null);
     return {
       syncedLyrics: null,
@@ -455,6 +453,19 @@ export async function lookupLyrics(query: LookupQuery): Promise<LookupOutcome> {
     return fetchLrclibWithRetry<LrclibTrack[]>(url, deadline, true);
   };
 
+  // Words whose timing is wrong for this song: the answer when no other record has the right timing.
+  let untimed: LookupOutcome | null = null;
+
+  /** The outcome for this record, or null when its timing is wrong and another record may have the right one. */
+  const take = (record: LrclibTrack, matchedStep: ChainStep): LookupOutcome | null => {
+    const result = processCandidateLyrics(record, durationSec, isTempoModified);
+    const outcome = { result, matchedStep, hasUpstreamError: false, lrclibRecordId: record.id };
+    const isTimingDropped = Boolean(record.syncedLyrics?.trim()) && !result.syncedLyrics;
+    if (!isTimingDropped || result.instrumental || isTempoModified) return outcome;
+    untimed ??= outcome;
+    return null;
+  };
+
   // Step a: /api/get with track, artist, album, duration
   if (album && album.trim().length > 0) {
     const resA = await fetchGet({
@@ -464,12 +475,8 @@ export async function lookupLyrics(query: LookupQuery): Promise<LookupOutcome> {
       duration: durationSec.toString(),
     });
     if (resA.status === 'hit' && resA.data) {
-      return {
-        result: processCandidateLyrics(resA.data, durationSec, isTempoModified),
-        matchedStep: 'a',
-        hasUpstreamError: false,
-        lrclibRecordId: resA.data.id,
-      };
+      const found = take(resA.data, 'a');
+      if (found) return found;
     } else if (resA.status === 'error') {
       encounteredError = resA.error;
     } else if (resA.status === 'not_found' && primaryArtist && primaryArtist !== artist) {
@@ -481,34 +488,26 @@ export async function lookupLyrics(query: LookupQuery): Promise<LookupOutcome> {
         duration: durationSec.toString(),
       });
       if (resAFallback.status === 'hit' && resAFallback.data) {
-        return {
-          result: processCandidateLyrics(resAFallback.data, durationSec, isTempoModified),
-          matchedStep: 'a',
-          hasUpstreamError: false,
-          lrclibRecordId: resAFallback.data.id,
-        };
+        const found = take(resAFallback.data, 'a');
+        if (found) return found;
       } else if (resAFallback.status === 'error') {
         encounteredError = resAFallback.error;
       }
     }
   }
 
-  // Step b: /api/get without album
-  const resB = await fetchGet({
+  // Step b: /api/get without album. The search does better when step a gave wrong timing.
+  const resB: FetchResult<LrclibTrack> = untimed ? { status: 'not_found' } : await fetchGet({
     track_name: title,
     artist_name: artist,
     duration: durationSec.toString(),
   });
   if (resB.status === 'hit' && resB.data) {
-    return {
-      result: processCandidateLyrics(resB.data, durationSec, isTempoModified),
-      matchedStep: 'b',
-      hasUpstreamError: false,
-      lrclibRecordId: resB.data.id,
-    };
+    const found = take(resB.data, 'b');
+    if (found) return found;
   } else if (resB.status === 'error') {
     encounteredError = resB.error;
-  } else if (resB.status === 'not_found' && primaryArtist && primaryArtist !== artist) {
+  } else if (!untimed && primaryArtist && primaryArtist !== artist) {
     // Primary artist fallback for step b
     const resBFallback = await fetchGet({
       track_name: cleanedTitle,
@@ -516,12 +515,8 @@ export async function lookupLyrics(query: LookupQuery): Promise<LookupOutcome> {
       duration: durationSec.toString(),
     });
     if (resBFallback.status === 'hit' && resBFallback.data) {
-      return {
-        result: processCandidateLyrics(resBFallback.data, durationSec, isTempoModified),
-        matchedStep: 'b',
-        hasUpstreamError: false,
-        lrclibRecordId: resBFallback.data.id,
-      };
+      const found = take(resBFallback.data, 'b');
+      if (found) return found;
     } else if (resBFallback.status === 'error') {
       encounteredError = resBFallback.error;
     }
@@ -542,17 +537,18 @@ export async function lookupLyrics(query: LookupQuery): Promise<LookupOutcome> {
       artist: primaryArtist,
       durationSec,
     });
-    if (bestC) {
-      return {
-        result: processCandidateLyrics(bestC, durationSec, isTempoModified),
-        matchedStep: 'c',
-        hasUpstreamError: false,
-        lrclibRecordId: bestC.id,
-      };
-    }
+    const found = bestC && take(bestC, 'c');
+    if (found) return found;
   } else if (resC.status === 'error') {
     encounteredError = resC.error;
   }
+
+  // The words are there and a search for their timing has run. When it failed, `hasUpstreamError` says
+  // that a later lookup may still find the timing.
+  const untimedAnswer = (): LookupOutcome | null =>
+    untimed && { ...untimed, hasUpstreamError: !searchCleanHitOrMiss, upstreamError: searchCleanHitOrMiss ? undefined : encounteredError };
+  const untimedAfterSearch = untimedAnswer();
+  if (untimedAfterSearch) return untimedAfterSearch;
 
   // Step d: /api/search with q = cleaned title + primary artist
   const resD = await fetchSearch({
@@ -565,17 +561,14 @@ export async function lookupLyrics(query: LookupQuery): Promise<LookupOutcome> {
       artist: primaryArtist,
       durationSec,
     });
-    if (bestD) {
-      return {
-        result: processCandidateLyrics(bestD, durationSec, isTempoModified),
-        matchedStep: 'd',
-        hasUpstreamError: false,
-        lrclibRecordId: bestD.id,
-      };
-    }
+    const found = bestD && take(bestD, 'd');
+    if (found) return found;
   } else if (resD.status === 'error') {
     encounteredError = resD.error;
   }
+
+  const untimedInTheEnd = untimedAnswer();
+  if (untimedInTheEnd) return untimedInTheEnd;
 
   // If a search step cleanly succeeded (200 OK array with no matches),
   // then the song is truly not found, regardless of any earlier transient /api/get 5xx.

@@ -414,6 +414,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const lyricsTrackDisplay = useMemo(() => ({
     name: currentTrack?.name,
     artists: currentTrack?.artists ? currentTrack.artists.map((a: any) => a.name).join(', ') : '',
+    durationMs: currentTrack?.duration_ms,
     art: currentTrack?.album?.images?.[0]?.url || (typeof currentTrack?.album?.images?.[0] === 'string' ? currentTrack.album.images[0] : null) || null,
   }), [currentTrack?.id]);
 
@@ -535,12 +536,12 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   // Prefetch lyrics for current and next track
   useEffect(() => {
     if (currentTrack?.id) {
-      prefetchLyrics(currentTrack.id, currentTrack.name, currentTrack.artists?.[0]?.name || currentTrack.artist);
+      prefetchLyrics(currentTrack.id, currentTrack.name, currentTrack.artists?.[0]?.name || currentTrack.artist, false, currentTrack.duration_ms);
     }
     if (effectiveQueue && effectiveQueue.length > 0 && queueIndex < effectiveQueue.length - 1) {
       const nextTrackItem = effectiveQueue[queueIndex + 1]?.track;
       if (nextTrackItem?.id) {
-        prefetchLyrics(nextTrackItem.id, nextTrackItem.name, nextTrackItem.artists?.[0]?.name || nextTrackItem.artist);
+        prefetchLyrics(nextTrackItem.id, nextTrackItem.name, nextTrackItem.artists?.[0]?.name || nextTrackItem.artist, false, nextTrackItem.duration_ms);
       }
     }
   }, [currentTrack?.id, currentTrack?.name, currentTrack?.artists, currentTrack?.artist, effectiveQueue, queueIndex]);

@@ -76,13 +76,15 @@ export function applyLyricsOffset(
 /**
  * Prefetches lyrics for a track into the module-level cache without touching React state.
  * Accepts optional trackName and artistName so the server route /api/lyrics does not need
- * to call the Spotify proxy to resolve track metadata.
+ * to call the Spotify proxy to resolve track metadata. With `durationMs` the route can tell saved
+ * lyrics that were timed for another version of the song.
  */
 export async function prefetchLyrics(
   trackId: string,
   trackName?: string,
   artistName?: string,
-  forceRefresh: boolean = false
+  forceRefresh: boolean = false,
+  durationMs?: number
 ): Promise<LyricsData | null> {
   if (!trackId) return null;
 
@@ -104,6 +106,7 @@ export async function prefetchLyrics(
       if (trackName) params.set('title', trackName);
       if (artistName) params.set('artist', artistName);
       if (forceRefresh) params.set('refresh', 'true');
+      if (durationMs) params.set('duration', String(Math.round(durationMs / 1000)));
 
       const res = await fetch(`/api/lyrics?${params.toString()}`);
       if (res.ok) {
@@ -177,7 +180,8 @@ export function getCachedLyrics(trackId: string): LyricsData | null | undefined 
 export function useLyrics(
   trackId: string | null | undefined,
   trackName?: string,
-  artistName?: string
+  artistName?: string,
+  durationMs?: number
 ) {
   const cached = trackId ? getValidCachedLyrics(trackId) : undefined;
 
@@ -207,11 +211,11 @@ export function useLyrics(
     if (!trackId) return;
     clearCachedLyrics(trackId);
     setIsLyricsLoading(true);
-    const data = await prefetchLyrics(trackId, trackName, artistName, true);
+    const data = await prefetchLyrics(trackId, trackName, artistName, true, durationMs);
     setBaseLyricsData(data);
     setOffsetMsState(data?.offsetMs ?? 0);
     setIsLyricsLoading(false);
-  }, [trackId, trackName, artistName]);
+  }, [trackId, trackName, artistName, durationMs]);
 
   useEffect(() => {
     if (!trackId) return;
@@ -222,7 +226,7 @@ export function useLyrics(
 
     let isCancelled = false;
 
-    prefetchLyrics(trackId, trackName, artistName).then((data) => {
+    prefetchLyrics(trackId, trackName, artistName, false, durationMs).then((data) => {
       if (isCancelled) return;
       setBaseLyricsData(data);
       setOffsetMsState(data?.offsetMs ?? 0);
@@ -232,7 +236,7 @@ export function useLyrics(
     return () => {
       isCancelled = true;
     };
-  }, [trackId, trackName, artistName]);
+  }, [trackId, trackName, artistName, durationMs]);
 
   // Derived shifted lyrics computed when lyrics load or offset changes (never per frame)
   const lyricsData = useMemo<LyricsData | null>(() => {

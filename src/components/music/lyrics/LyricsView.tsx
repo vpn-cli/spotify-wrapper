@@ -19,6 +19,7 @@ const MAX_SLEEP_MS = 1000;
 export interface LyricsTrackDisplay {
   name?: string;
   artists?: string;
+  durationMs?: number;
   art?: string | null;
 }
 
@@ -45,7 +46,12 @@ export const LyricsView = React.memo(
     { trackId, trackDisplay, isPaused, getPositionMs, onSeek, onClose },
     ref
   ) {
-    const { lyricsData, isLyricsLoading, retryLyrics } = useLyrics(trackId, trackDisplay?.name, trackDisplay?.artists);
+    const { lyricsData, isLyricsLoading, retryLyrics } = useLyrics(
+      trackId,
+      trackDisplay?.name,
+      trackDisplay?.artists,
+      trackDisplay?.durationMs
+    );
     const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
     const activeLyricIndexRef = useRef<number>(-1);
     const isSynced = Boolean(lyricsData?.synced && lyricsData.synced.length > 0);

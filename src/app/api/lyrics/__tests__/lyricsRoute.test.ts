@@ -310,6 +310,55 @@ describe('Lyrics API Route (/api/lyrics)', () => {
     });
   });
 
+  describe('GET /api/lyrics: saved timing that runs past the end of the song', () => {
+    const saved = vi.fn((_row: Record<string, unknown>) => ({
+      onConflictDoUpdate: () => ({ returning: () => [{ offsetMs: 0 }] }),
+    }));
+    const url = 'http://localhost:3000/api/lyrics?trackId=song1&title=Song&artist=Artist&duration=128';
+    const lookUp = async (outcome: Record<string, unknown>) => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      vi.mocked(lookupLyrics).mockResolvedValue(outcome as unknown as Awaited<ReturnType<typeof lookupLyrics>>);
+      return vi.mocked(lookupLyrics);
+    };
+
+    beforeEach(() => {
+      const row = {
+        spotifyId: 'song1', source: 'lrclib', synced: '[00:21.89] first\n[02:19.78] last', plain: 'first\nlast',
+        instrumental: false, fetchedAt: new Date(), offsetMs: 0,
+      };
+      mockSelect.mockReturnValue({ from: () => ({ where: () => ({ limit: () => [row] }) }) });
+      mockInsert.mockReturnValue({ values: saved });
+    });
+
+    it('looks the song up again and saves the better record', async () => {
+      await lookUp({
+        result: { syncedLyrics: '[00:01.36] first', plainLyrics: 'first', instrumental: false },
+        matchedStep: 'c', hasUpstreamError: false,
+      });
+      const json = await (await GET(new NextRequest(url, LOGGED_IN))).json();
+      expect(json.synced[0].timeMs).toBe(1360);
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ synced: '[00:01.36] first' }));
+    });
+
+    it('shows the words without timing to someone who may not start a lookup, or when LRCLIB is down', async () => {
+      const lookupLyrics = await lookUp({ result: null, matchedStep: 'none', hasUpstreamError: true, upstreamError: 'timeout' });
+      for (const init of [undefined, LOGGED_IN, LOGGED_IN]) {
+        const res = await GET(new NextRequest(url, init));
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ status: 'found', synced: null, plain: 'first\nlast' });
+      }
+      expect(lookupLyrics).toHaveBeenCalledTimes(1); // the third one is in the cooldown
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('keeps the saved timing when it fits', async () => {
+      const lookupLyrics = await lookUp({});
+      const json = await (await GET(new NextRequest(url.replace('128', '141'), LOGGED_IN))).json();
+      expect(json.synced).toHaveLength(2);
+      expect(lookupLyrics).not.toHaveBeenCalled();
+    });
+  });
+
   describe('GET /api/lyrics: what may be saved', () => {
     const saved = vi.fn((_row: Record<string, unknown>) => ({
       onConflictDoUpdate: () => ({ returning: () => [{ offsetMs: 0 }] }),

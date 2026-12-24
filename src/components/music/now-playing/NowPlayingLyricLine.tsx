@@ -11,6 +11,7 @@ export interface NowPlayingLyricLineProps {
   trackId: string | null | undefined;
   trackName?: string;
   artistName?: string;
+  durationMs?: number;
   getPositionMs: () => number;
   isPaused: boolean;
   /** False while Now Playing is closed or covered: the line does not update then (Phase 3 pause rule). */
@@ -37,13 +38,14 @@ export const NowPlayingLyricLine = memo(function NowPlayingLyricLine({
   trackId,
   trackName,
   artistName,
+  durationMs,
   getPositionMs,
   isPaused,
   isActive,
   reducedMotion,
   onOpenLyrics,
 }: NowPlayingLyricLineProps) {
-  const { lyricsData } = useLyrics(trackId, trackName, artistName);
+  const { lyricsData } = useLyrics(trackId, trackName, artistName, durationMs);
   const synced = lyricsData?.synced && lyricsData.synced.length > 0 ? lyricsData.synced : null;
   const [activeIndex, setActiveIndex] = useState(-1);
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseLrc, detectLyrics, stripTimestamps } from '@/lib/lyrics';
+import { parseLrc, detectLyrics, stripTimestamps, timingFitsSong } from '@/lib/lyrics';
 import { lookupLyrics } from '@/lib/lyricsLookup';
 import { db, lyricsCache } from '@/db';
 import { eq, sql } from 'drizzle-orm';
@@ -132,6 +132,19 @@ export async function GET(request: NextRequest) {
       []
     );
 
+    // Saved words whose timing cannot be right for this song: shown without timing when no better record turns up.
+    let mistimed: (typeof cachedRows)[number] | null = null;
+    const answerUntimed = (row: (typeof cachedRows)[number]) =>
+      NextResponse.json({
+        status: 'found',
+        synced: null,
+        plain: row.plain || (row.synced ? stripTimestamps(row.synced) : null),
+        instrumental: false,
+        source: row.source,
+        notFound: false,
+        offsetMs: 0,
+      });
+
     if (cachedRows.length > 0) {
       const row = cachedRows[0];
 
@@ -181,6 +194,9 @@ export async function GET(request: NextRequest) {
           });
         }
         console.log(`[Lyrics Cache] ${isRefresh ? 'FORCED REFRESH' : 'EXPIRED negative cache'} for track "${trackId}" -> retrying lookup`);
+      } else if (row.source === 'lrclib' && !timingFitsSong(row.synced, Number(searchParams.get('duration')) || 0)) {
+        console.log(`[Lyrics Cache] Track "${trackId}": the saved timing runs past the end of the song -> looking for another record`);
+        mistimed = row;
       } else if (row.source === 'lrclib') {
         console.log(`[Lyrics Cache] HIT for track "${trackId}" (source: lrclib)`);
         return NextResponse.json({
@@ -199,6 +215,7 @@ export async function GET(request: NextRequest) {
 
     // Only a logged-in listener can start a new lookup.
     if (!request.cookies.has('spotify_access_token') && !request.cookies.has('spotify_refresh_token')) {
+      if (mistimed) return answerUntimed(mistimed);
       return NextResponse.json({ error: 'Log in to Spotify to look up lyrics' }, { status: 401 });
     }
 
@@ -207,6 +224,7 @@ export async function GET(request: NextRequest) {
     if (!isRefresh && cooldownEntry) {
       if (Date.now() - cooldownEntry.timestamp < SERVER_UPSTREAM_COOLDOWN_MS) {
         console.warn(`[Lyrics Upstream Cooldown] Track "${trackId}" is in server cooldown (${Math.round((SERVER_UPSTREAM_COOLDOWN_MS - (Date.now() - cooldownEntry.timestamp)) / 1000)}s remaining). Skipping LRCLIB.`);
+        if (mistimed) return answerUntimed(mistimed);
         return NextResponse.json({
           status: 'upstream_error',
           synced: null,
@@ -241,7 +259,8 @@ export async function GET(request: NextRequest) {
     if (result) {
       upstreamErrorCooldown.delete(trackId);
       console.log(`[Lyrics Lookup] Track "${trackName}" (${trackId}) by "${artistName}": matched step ${matchedStep} (LRCLIB record id: ${lrclibRecordId ?? 'none'})`);
-      const offsetMs = canSave
+      // Words without timing are not saved when the search for the timing failed: the next listener tries again.
+      const offsetMs = canSave && !hasUpstreamError
         ? await saveLookup(trackId, {
             source: 'lrclib',
             synced: result.syncedLyrics,
@@ -269,6 +288,7 @@ export async function GET(request: NextRequest) {
         timestamp: Date.now(),
         error: upstreamError || 'upstream_error',
       });
+      if (mistimed) return answerUntimed(mistimed);
       const statusCode = upstreamError === 'rate_limited' ? 429 : 503;
       return NextResponse.json({
         status: 'upstream_error',

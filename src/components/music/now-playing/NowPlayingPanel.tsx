@@ -822,6 +822,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     trackId={currentTrack.id}
                     trackName={currentTrack.name}
                     artistName={currentTrack.artists?.[0]?.name}
+                    durationMs={currentTrack.duration_ms}
                     getPositionMs={getPositionMs}
                     isPaused={isPaused}
                     isActive={!isPanelInactive && !isPanelAriaHidden}
