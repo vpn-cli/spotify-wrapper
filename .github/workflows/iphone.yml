@@ -41,16 +41,36 @@ jobs:
           echo "PHONE=$phone" >> "$GITHUB_ENV"
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
+          cat > "$RUNNER_TEMP/phone.sh" <<'SH'
+          # A busy Mac can take too long to open an address: then try again.
+          open_page() { for try in 1 2 3 4; do xcrun simctl openurl "$PHONE" "$1" && return; sleep 10; done; return 1; }
+          show() { open_page "$2"; sleep "$3"; xcrun simctl io "$PHONE" screenshot "$OUT/$1.png"; }
+          ready() { for address in "$@"; do curl -s -o /dev/null --retry 60 --retry-delay 2 --retry-connrefused -m 120 "http://127.0.0.1:$address"; done; }
+          SH
+      - name: The login screen
+        run: |
+          source "$RUNNER_TEMP/phone.sh"
+          # Without the sample account, and before it, so that nobody is logged in.
+          SPOTIFY_LIVE=1 nohup npx next dev -H 127.0.0.1 -p 3000 > "$OUT/login.log" 2>&1 &
+          ready "3000/" "3000/api/spotify/session"
+          show 7-login "http://127.0.0.1:3000/" 40
+          show 7-login "http://127.0.0.1:3000/" 12
+          cat tools/widget-lab/try.css >> src/app/globals.css
+          sleep 3
+          show 8-login-try "http://127.0.0.1:3000/" 15
+          git checkout src/app/globals.css
+          pkill -f "next dev" || true
+          pkill -f start-server || true
+          sleep 3
       - name: Start punkrose and the widget lab
         run: |
           nohup npx next dev -H 127.0.0.1 -p 3000 > "$OUT/app.log" 2>&1 &
           REPORT="$OUT/report.json" nohup node tools/widget-lab/server.mjs > "$OUT/lab.log" 2>&1 &
-          for path in "3000/" "3000/?view=widget" "3000/api/widget/feed" "3210/"; do curl -s -o /dev/null --retry 60 --retry-delay 2 --retry-connrefused -m 120 "http://127.0.0.1:$path"; done
+          source "$RUNNER_TEMP/phone.sh"
+          ready "3000/" "3000/?view=widget" "3000/api/widget/feed" "3210/"
       - name: Punkrose and the widget in the iPhone's Safari
         run: |
-          # A busy Mac can take too long to open an address: then try again.
-          open_page() { for try in 1 2 3 4; do xcrun simctl openurl "$PHONE" "$1" && return; sleep 10; done; return 1; }
-          show() { open_page "$2"; sleep "$3"; xcrun simctl io "$PHONE" screenshot "$OUT/$1.png"; }
+          source "$RUNNER_TEMP/phone.sh"
           show 0-first-start "http://127.0.0.1:3000/" 40
           show 1-home "http://127.0.0.1:3000/" 15
           show 2-small-player "http://127.0.0.1:3000/?view=widget" 15

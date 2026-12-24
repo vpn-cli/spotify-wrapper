@@ -1,0 +1,7 @@
+
+/* A try, on the iPhone simulator only: Safari takes the colour of its strips from the page and from an
+   element that is fixed at the edge. */
+html:has(.mw-start) { background-color: var(--color-light); }
+@media (max-width: 1023.98px) and (orientation: portrait) {
+  .mw-start-deck::after { content: ''; position: fixed; inset: auto 0 0; height: 6px; background-color: var(--color-paper); }
+}
