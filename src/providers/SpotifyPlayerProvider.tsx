@@ -19,7 +19,7 @@ import { MediaSessionHost } from "@/components/music/pip/MediaSessionHost";
 import { SongAnnouncer } from "@/components/music/SongAnnouncer";
 import { updateSharedPlaybackState } from "@/components/music/playback/playbackClock";
 import { PLAYBACK_DEBUG, shouldIgnoreIncomingTrack } from "@/components/music/playback/playbackHelpers";
-import { loadSpotifySDK } from "./spotifySdkLoader";
+import { loadSpotifySDK, ownsNoLockScreen } from "./spotifySdkLoader";
 import { useAccountTier } from "@/hooks/useAccountTier";
 
 declare global {
@@ -197,10 +197,12 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       }
     };
 
+    // A return to the page gives "visible" and "focus" together: one check, and one connect, is enough.
+    let lastReturnAt = -Infinity;
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        checkStateHealth();
-      }
+      if (document.visibilityState !== "visible" || performance.now() - lastReturnAt < 1000) return;
+      lastReturnAt = performance.now();
+      checkStateHealth();
     };
 
     const handleOnline = () => {
@@ -259,6 +261,9 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           }
         },
         volume: getPersistedVolume(),
+        // On an iPhone only Spotify's frame can name the song and take Next and Previous on the lock screen.
+        // Everywhere else this page does it, with the queue of the app (useMediaSession).
+        enableMediaSession: ownsNoLockScreen(navigator.userAgent),
       });
 
       sharedPlayer = spotifyPlayer;

@@ -28,8 +28,9 @@ function artworkOf(images: CoverImage[] | undefined): MediaImage[] {
 /**
  * The song and the buttons on the lock screen, the headset and the keyboard's media keys.
  *
- * Spotify's own `enableMediaSession` stays off: then its Next would follow Spotify's list, not the queue
- * that the app shows. Without it, the browser takes the controls of this page, the parent of Spotify's frame.
+ * Spotify's own `enableMediaSession` stays off here: its Next follows Spotify's list, not the queue that the
+ * app shows. Without it, Chrome takes the controls of this page, the parent of Spotify's frame. Safari and
+ * every browser on an iPhone never look at the parent, so there it is on (see `ownsNoLockScreen`).
  */
 export function useMediaSession({ togglePlay, prevTrack, nextTrack, seek }: MediaSessionProps) {
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);

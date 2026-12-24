@@ -115,6 +115,35 @@ describe('SpotifyPlayerProvider', () => {
     expect(mockPlayerInstance.connect).not.toHaveBeenCalled();
   });
 
+  it('a return to the page connects once, and a network that comes back right after connects again', () => {
+    render(
+      <SpotifyPlayerProvider>
+        <div>Child</div>
+      </SpotifyPlayerProvider>
+    );
+    mockPlayerInstance.connect.mockClear();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(mockPlayerInstance.connect).toHaveBeenCalledTimes(1);
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect(mockPlayerInstance.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['Version/19.1 Mobile/15E148 Safari/604.1', true],
+    ['Chrome/143.0.0.0 Mobile Safari/537.36', false],
+  ])("gives the lock screen to Spotify's frame only where this page cannot have it: %s", (browser, expected) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Mozilla/5.0 AppleWebKit/605.1.15 (KHTML, like Gecko) ${browser}`);
+    render(
+      <SpotifyPlayerProvider>
+        <div>Child</div>
+      </SpotifyPlayerProvider>
+    );
+    expect(playerConstructorSpy.mock.calls[0][0].enableMediaSession).toBe(expected);
+  });
+
   // iPhone and Android can refuse to start the sound without a tap. Silence without a word looks broken.
   it('says what to do when the phone blocks the sound', () => {
     useToastStore.setState({ toast: null });
