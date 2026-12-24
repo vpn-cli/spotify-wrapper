@@ -666,6 +666,11 @@
   pointer-events: none;
 }
 
+/* The cover that flies between the record and the mini player. Its shadow has the album's color, as the record. */
+.mw-np-flying-cover {
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-vibrant) 34%, transparent), 0 0 0 1px var(--color-muted);
+}
+
 /* The bottom row on phones: Lyrics and the next song are two paper tiles of the same height, with the ring and
    the lip of the controls strip (.mw-deck). The next song has the tape. */
 .mw-np-tile {

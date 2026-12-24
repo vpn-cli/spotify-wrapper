@@ -1000,7 +1000,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             ref={clonePortalRef}
             data-testid="cover-morph-clone"
             aria-hidden="true"
-            className="fixed top-0 left-0 pointer-events-none z-[calc(var(--z-player-sheet)+1)] overflow-hidden shadow-[0_8px_24px_rgba(255,105,180,0.4)] border-2 border-white"
+            className="fixed top-0 left-0 pointer-events-none z-[calc(var(--z-player-sheet)+1)] overflow-hidden mw-np-flying-cover border-2 border-white"
             style={{
               visibility: 'hidden',
               borderRadius: '27%',
