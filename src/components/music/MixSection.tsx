@@ -106,7 +106,7 @@ export function MixSection({
       <section className={isMobile ? "flex flex-col" : "mw-panel flex flex-col"}>
         <SectionHeader
           title="Daily Birthday Mix"
-          sticker="r4c4"
+          sticker="birthdayMix"
           className={arriveItem(isArriving, 0).className}
           // PR-keep: the weight this header has rendered since 8a (600).
           titleWeightClass="font-semibold"

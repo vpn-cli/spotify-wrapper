@@ -378,7 +378,7 @@ export function VibesSection({
           title="Your top vibes"
           tape
           className={arriveItem(isArriving, 0).className}
-          sticker="r2c3"
+          sticker="vibes"
           subtitle="Based on your top artists' genres in the selected time range."
           actions={
             <SegmentedControl

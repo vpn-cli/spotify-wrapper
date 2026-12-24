@@ -55,7 +55,7 @@ export function SleepTimerSheet() {
       bodyClassName="p-4 flex flex-col gap-3"
     >
       <div className="flex items-center gap-3">
-        <StickerIcon name="restingWave" size={64} />
+        <StickerIcon name="sleepTimer" size={64} />
         <p className="font-pixel text-[length:var(--text-mobile-base)] font-medium text-[var(--color-dark)]">
           {timer && (timer.kind === "song" || now > 0) ? `Music stops ${stopsWhen(timer, now)}.` : "Stop the music in:"}
         </p>

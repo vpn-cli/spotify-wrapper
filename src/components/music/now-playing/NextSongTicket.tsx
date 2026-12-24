@@ -1,5 +1,6 @@
 "use client";
 
+import { moments, stickerSrc } from '../stickerConfig';
 import React, { memo } from 'react';
 import { haptic } from '@/lib/haptics';
 import { FALLBACK_COVER_URL, pickImage } from '@/lib/spotify/images';
@@ -36,7 +37,7 @@ export const NextSongTicket = memo(function NextSongTicket({ onPlayNext, isActiv
         {isAsking ? (
           <span className="mw-np-ticket-cover mw-np-ticket-record bg-[var(--color-muted)]" />
         ) : (
-          <img src="/stickers/snoopy/snoopy-sleeping.webp" alt="" className="mw-np-ticket-cover object-contain" />
+          <img src={stickerSrc(moments.nothingNext)} alt="" className="mw-np-ticket-cover object-contain" />
         )}
         <span className={WORDS}>
           <span className="block text-caption">Next</span>
