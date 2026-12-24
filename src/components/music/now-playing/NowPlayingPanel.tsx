@@ -751,7 +751,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                       haptic('tap');
                       onMobileClose();
                     }}
-                    className="lg:hidden mw-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shadow-2xs shrink-0"
+                    className="lg:hidden mw-btn mw-paper-btn mw-frame-press w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[var(--color-dark)] shrink-0"
                     aria-label="Minimize Now Playing"
                     title="Minimize Now Playing"
                   >
@@ -766,10 +766,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                 {currentTrack && !isMobile && (
                   <button
                     onClick={onToggleLyrics}
-                    className={`font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
-                      showLyrics
-                        ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-[var(--color-vibrant)]'
-                        : 'text-[var(--color-dark)] hover:text-[var(--on-vibrant)] bg-white hover:bg-[var(--color-vibrant)] border-[var(--color-muted)]'
+                    className={`mw-btn mw-paper-btn mw-paper-hot mw-frame-press font-pixel text-caption sm:text-meta min-h-[38px] sm:min-h-[32px] min-w-[38px] sm:min-w-[32px] px-2.5 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1 font-bold ${
+                      showLyrics ? 'mw-paper-on' : 'text-[var(--color-dark)]'
                     }`}
                     title="Toggle Lyrics"
                     aria-label="Toggle Lyrics"
@@ -779,7 +777,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                 )}
                 <button
                   onClick={() => onExpandQueue('queue')}
-                  className="font-pixel text-caption sm:text-meta min-h-[44px] lg:min-h-[32px] min-w-[44px] lg:min-w-[32px] px-3 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]"
+                  className="font-pixel text-caption sm:text-meta min-h-[44px] lg:min-h-[32px] min-w-[44px] lg:min-w-[32px] px-3 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 font-bold text-[var(--color-dark)] mw-btn mw-paper-btn mw-paper-hot mw-frame-press"
                   title="Open Queue"
                   aria-label="Open Queue"
                 >

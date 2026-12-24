@@ -6,6 +6,7 @@ import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { ResponsiveSheet, type ResponsiveSheetHeaderProps } from '@/components/ui/ResponsiveSheet';
+import { CLOSE_BUTTON_DESK, CLOSE_BUTTON_TOUCH } from '@/components/ui/closeButton';
 import { AddToPlaylistModal } from './PlaylistModals';
 import { formatTime } from './playback/playbackHelpers';
 import { playQueueItemGlobal } from './playback/globalPlaybackActions';
@@ -57,7 +58,7 @@ function QueuePlayingIcon() {
 }
 
 /** The Up Next and Recently Played tabs: pills on a soft track, the count in a round chip (round 3, Vipin 23 Dec 2026). */
-const QUEUE_TAB_TRACK_CLASS = 'bg-[var(--color-light)] p-1 rounded-full border border-[var(--color-muted)]/70';
+const QUEUE_TAB_TRACK_CLASS = 'mw-paper-edge bg-[var(--color-light)] p-1 rounded-full';
 function queueTabClass(isSelected: boolean) {
   // The transition sits in each branch, next to the press shrink it eases (pressShrinks.test reads one string).
   return `relative rounded-full flex items-center justify-center gap-1.5 font-pixel font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-dark)] duration-150 ${
@@ -76,7 +77,7 @@ function queueCountChipClass(isSelected: boolean) {
   }`;
 }
 /** The songs of a list sit in one paper panel, with a thin line between rows (.mw-panel-rows). */
-const QUEUE_ROW_PANEL_CLASS = 'mw-panel-rows rounded-[var(--radius-card)] border border-[var(--color-muted)] bg-[var(--color-surface)]';
+const QUEUE_ROW_PANEL_CLASS = 'mw-panel-rows mw-paper-note rounded-[var(--radius-card)]';
 
 /** The fields of a queue song or a history item that the phone layout reads. */
 type QueueTrackLike = {
@@ -186,8 +187,8 @@ export function QueueModal({
           if (isSearchOpen) setSearchFilter('');
           setIsSearchOpen(!isSearchOpen);
         }}
-        className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center border border-[var(--color-muted)] shrink-0 transition-transform active:scale-95 ${
-          isSearchOpen ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)]' : 'bg-[var(--color-light)] text-[var(--color-dark)]'
+        className={`mw-btn mw-paper-btn mw-frame-press w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center shrink-0 ${
+          isSearchOpen ? 'mw-paper-on' : 'text-[var(--color-dark)]'
         }`}
       >
         <SearchIcon size={17} />
@@ -195,7 +196,7 @@ export function QueueModal({
       <Close
         aria-label="Close queue modal"
         title="Close"
-        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--color-light)] text-[var(--color-dark)] flex items-center justify-center border border-[var(--color-muted)] shrink-0 transition-transform active:scale-95"
+        className={CLOSE_BUTTON_TOUCH}
       >
         <CloseIcon size={16} />
       </Close>
@@ -217,7 +218,7 @@ export function QueueModal({
       <Close
         aria-label="Close queue modal"
         title="Close"
-        className="w-10 h-10 sm:w-9 sm:h-9 min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] rounded-full bg-[var(--color-light)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)] text-[var(--color-dark)] transition-all flex items-center justify-center font-bold active:scale-95 shadow-xs border border-[var(--color-muted)] shrink-0"
+        className={CLOSE_BUTTON_DESK}
       >
         <CloseIcon size={16} />
       </Close>
@@ -505,7 +506,7 @@ function QueueModalContent({
                 onChange={(e) => setSearchFilter(e.target.value)}
                 placeholder="Search songs or artists"
                 aria-label="Search songs or artists"
-                className="w-full min-h-[44px] bg-white border border-[var(--color-muted)] focus:border-[var(--color-vibrant)] rounded-full pl-9 pr-4 text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] outline-none font-pixel"
+                className="mw-paper-field w-full min-h-[44px] rounded-full pl-9 pr-4 text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] outline-none font-pixel"
               />
               <SearchIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
             </div>
@@ -726,7 +727,7 @@ function QueueModalContent({
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Search tracks or artists..."
               aria-label="Search tracks or artists"
-              className="bg-white border border-[var(--color-muted)] focus:border-[var(--color-vibrant)] rounded-full px-3 py-1.5 pl-7 text-base sm:text-meta pointer-coarse:text-base text-[var(--color-dark)] placeholder-[var(--color-dark)] opacity-80 outline-none font-pixel w-full sm:w-60 transition-all shadow-2xs"
+              className="mw-paper-field rounded-full px-3 py-1.5 pl-7 min-h-[32px] text-base sm:text-meta pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-text-muted)] outline-none font-pixel w-full sm:w-60"
             />
             <SearchIcon size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
             {searchFilter && (
@@ -746,7 +747,7 @@ function QueueModalContent({
               <button
                 type="button"
                 onClick={handleShuffleQueue}
-                className="bg-white hover:bg-[var(--color-light)] border border-[var(--color-light)] text-[var(--color-dark)] hover:text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full transition-[transform,scale,background-color,color,box-shadow] duration-150 ease-in-out flex items-center gap-1.5 font-bold shadow-2xs active:scale-95 motion-reduce:active:scale-100"
+                className="mw-btn mw-paper-btn mw-paper-hot mw-frame-press text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 font-bold"
                 title="Randomize upcoming tracks in queue"
               >
                 <ShuffleIcon size={12} /> Shuffle Queue
@@ -754,7 +755,7 @@ function QueueModalContent({
               <button
                 type="button"
                 onClick={() => clearUpcoming()}
-                className="bg-white hover:bg-[var(--color-light)] border border-[var(--color-light)] text-[var(--color-dark)] hover:text-[var(--color-vibrant)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full transition-[transform,scale,background-color,color,box-shadow] duration-150 ease-in-out font-bold shadow-2xs active:scale-95 motion-reduce:active:scale-100"
+                className="mw-btn mw-paper-btn mw-paper-hot mw-frame-press text-[var(--color-dark)] font-pixel text-meta min-h-[32px] px-3.5 py-1.5 rounded-full font-bold"
                 title="Remove all tracks from queue"
               >
                 Clear All
@@ -1063,7 +1064,7 @@ function QueueModalContent({
                         {!isFree && (
                           <QueueAddButton
                             onAdd={() => handleAddToQueue(track, item.context?.uri)}
-                            className="mw-btn min-h-[30px] px-3 py-1 rounded-full bg-white hover:bg-[var(--color-light)] border border-[var(--color-muted)] text-[var(--color-dark)] font-pixel text-meta font-bold shadow-2xs flex items-center gap-1"
+                            className="mw-btn mw-paper-btn mw-paper-hot min-h-[30px] px-3 py-1 rounded-full text-[var(--color-dark)] font-pixel text-meta font-bold flex items-center gap-1"
                             title="Add to Up Next Queue"
                           />
                         )}

@@ -133,7 +133,7 @@ export const QueuePanel = memo(function QueuePanel({
   return (
     <div className="mw-queue-panel-container flex flex-col flex-1 overflow-hidden px-4 pb-4">
       {/* Tab Switcher & Bow */}
-      <div className="flex items-center justify-between bg-[var(--color-light)] rounded-full p-1 mb-2.5 shrink-0 border border-[var(--color-muted)]">
+      <div className="flex items-center justify-between mw-paper-edge bg-[var(--color-light)] rounded-full p-1 mb-3 shrink-0">
         <div className="relative flex flex-1 gap-1" data-pill-track>
           <button
             onClick={() => setRightPanelTab('queue')}
@@ -175,7 +175,7 @@ export const QueuePanel = memo(function QueuePanel({
           )}
           <button
             onClick={() => onExpand(rightPanelTab)}
-            className="kitty-interactive-btn font-pixel text-meta min-h-[28px] text-[var(--color-dark)] hover:text-[var(--on-vibrant)] bg-white hover:bg-[var(--color-vibrant)] border border-[var(--color-muted)] px-2.5 py-1 rounded-full flex items-center gap-1 shadow-xs font-bold"
+            className="mw-paper-btn mw-paper-hot kitty-interactive-btn font-pixel text-meta min-h-[28px] text-[var(--color-dark)] px-2.5 py-1 rounded-full flex items-center gap-1 font-bold"
             title="Open large pop-up screen to tune queue & history"
           >
             <ExpandIcon size={12} /> Expand
@@ -200,7 +200,7 @@ export const QueuePanel = memo(function QueuePanel({
               </p>
               <button
                 onClick={() => onExpand('recent')}
-                className="kitty-pill-bounce mt-2 font-pixel text-meta min-h-[28px] text-[var(--color-dark)] bg-white border border-[var(--color-muted)] px-3 py-1 rounded-full hover:bg-[var(--color-light)] font-bold shadow-xs inline-flex items-center gap-1"
+                className="mw-paper-btn kitty-pill-bounce mt-2 font-pixel text-meta min-h-[28px] text-[var(--color-dark)] px-3 py-1 rounded-full font-bold inline-flex items-center gap-1"
               >
                 Browse History <ChevronRightIcon size={12} />
               </button>
@@ -320,7 +320,7 @@ export const QueuePanel = memo(function QueuePanel({
                 {!isFree && (
                   <QueueAddButton
                     onAdd={() => void handleAddToQueue(track, item.context?.uri)}
-                    className="mw-btn mw-row-action text-[var(--color-dark)] bg-white border border-[var(--color-muted)] hover:bg-[var(--color-vibrant)] hover:text-[var(--on-vibrant)] min-h-[28px] px-2.5 py-1 rounded-full font-pixel text-meta font-bold shadow-xs shrink-0 flex items-center gap-1"
+                    className="mw-btn mw-paper-btn mw-paper-hot mw-row-action text-[var(--color-dark)] min-h-[28px] px-2.5 py-1 rounded-full font-pixel text-meta font-bold shrink-0 flex items-center gap-1"
                     title="Add to queue"
                   />
                 )}

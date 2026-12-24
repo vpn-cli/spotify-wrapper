@@ -32,7 +32,7 @@ export function QueueNowCard({ title, line2, coverUrl, playingIcon, wide = false
   return (
     <div
       data-testid="queue-now-card"
-      className={`relative flex items-center gap-3 rounded-[var(--radius-card)] border border-[var(--color-muted)] bg-[var(--color-surface)] shadow-xs ${
+      className={`relative flex items-center gap-3 mw-paper-note rounded-[var(--radius-card)] ${
         wide ? "p-3 pr-5 mb-3" : "p-2 pr-3 mb-2"
       }`}
     >

@@ -274,7 +274,7 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
             }
             transition={prefersReducedMotion ? reducedFade : popoverIn}
             style={{ transformOrigin: opensUp ? 'bottom right' : 'top right' }}
-            className={`absolute right-0 ${opensUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-(--z-popover) min-w-[180px] w-max max-w-[240px] bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1`}
+            className={`absolute right-0 ${opensUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-(--z-popover) min-w-[180px] w-max max-w-[240px] mw-paper-float bg-[var(--color-light)] rounded-2xl p-1.5 flex flex-col gap-1`}
           >
             {items.map((item, index) => (
               <button

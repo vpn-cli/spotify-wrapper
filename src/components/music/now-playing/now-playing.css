@@ -113,9 +113,8 @@
   width: 220px;
   max-width: calc(100vw - 32px);
   border-radius: 9999px;
-  border: 1px solid var(--color-muted);
-  background-color: var(--color-surface);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  background-color: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted), 0 12px 26px -8px var(--shade-14);
   z-index: var(--z-popover);
   box-sizing: border-box;
   padding: 4px 10px;

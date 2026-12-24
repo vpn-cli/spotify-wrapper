@@ -11,6 +11,7 @@ import { LyricsLoadingView, LyricsInstrumentalView, LyricsPlainView, LyricsNotFo
 import { useOverlayLayer } from '@/context/OverlayStackContext';
 import { trapTabWithinContainer } from '@/lib/focusTrap';
 import { CloseIcon, ChevronDownIcon, QuoteIcon } from '../icons';
+import { CLOSE_BUTTON_FIT } from '@/components/ui/closeButton';
 
 // The longest sleep between two looks at the clock. A seek wakes the lines at once (clock jump), so this
 // only bounds the error when the song or a timer does not run at its normal speed.
@@ -342,7 +343,7 @@ export const LyricsView = React.memo(
             <button
               data-cursor="music"
               onClick={onClose}
-              className="kitty-interactive-btn w-10 h-10 sm:w-8 sm:h-8 min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center rounded-full bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)] border border-[var(--color-muted)] transition-colors shadow-xs"
+              className={CLOSE_BUTTON_FIT}
               aria-label="Close Lyrics"
             >
               <CloseIcon size={14} />

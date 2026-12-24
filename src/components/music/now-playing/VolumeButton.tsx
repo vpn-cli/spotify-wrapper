@@ -86,10 +86,8 @@ const VolumeButtonInner = memo(function VolumeButtonInner({
         aria-label="Volume"
         aria-expanded={isOpen}
         title="Volume"
-        className={`w-11 h-11 min-w-[44px] min-h-[44px] lg:w-9 lg:h-9 lg:min-w-[36px] lg:min-h-[36px] rounded-full flex items-center justify-center transition-all duration-150 ease-in-out shadow-xs font-bold active:scale-95 border ${
-          isOpen
-            ? 'bg-[var(--color-vibrant)] text-[var(--on-vibrant)] border-[var(--color-vibrant)]'
-            : 'border border-[var(--color-muted)] bg-white hover:bg-[var(--color-vibrant)] text-[var(--color-dark)] hover:text-[var(--on-vibrant)]'
+        className={`w-11 h-11 min-w-[44px] min-h-[44px] lg:w-9 lg:h-9 lg:min-w-[36px] lg:min-h-[36px] rounded-full flex items-center justify-center font-bold mw-btn mw-paper-btn mw-paper-hot mw-frame-press ${
+          isOpen ? 'mw-paper-on' : 'text-[var(--color-dark)]'
         }`}
       >
         <span ref={iconRef} className="inline-flex">

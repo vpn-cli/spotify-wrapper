@@ -252,7 +252,7 @@ export const SnoopyMenu = memo(function SnoopyMenu({ onChoose, reducedMotion, di
               isOpen ? '' : 'pointer-events-none'
             }`}
           >
-            <span className="mw-snoopy-item-disc w-12 h-12 rounded-full bg-white border border-[var(--color-muted)] shadow-[0_4px_12px_var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
+            <span className="mw-snoopy-item-disc mw-paper-note w-12 h-12 rounded-full flex items-center justify-center text-[var(--color-dark)]">
               {item.choice === 'queue' ? <QueueIcon size={20} /> : <ClockIcon size={20} />}
             </span>
             <span className="mw-snoopy-item-label font-pixel text-caption font-bold leading-4 text-[var(--color-dark)] bg-[var(--color-light)] rounded-full px-1.5">
@@ -290,7 +290,7 @@ export const SnoopyMenu = memo(function SnoopyMenu({ onChoose, reducedMotion, di
           else open();
         }}
         // touch-none: the finger slides over the menu, it does not scroll the sheet.
-        className="mw-btn relative touch-none select-none [-webkit-touch-callout:none] z-(--z-popover) w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-white border border-[var(--color-muted)] shadow-xs flex items-center justify-center transition-transform duration-150 ease-out active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2"
+        className="mw-btn relative touch-none select-none [-webkit-touch-callout:none] z-(--z-popover) w-14 h-14 min-w-[56px] min-h-[56px] rounded-full mw-paper-btn flex items-center justify-center transition-transform duration-150 ease-out active:scale-95"
       >
         <StickerIcon name="queueTab" size={40} className="object-contain select-none pointer-events-none" />
         <m.span
