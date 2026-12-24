@@ -90,6 +90,8 @@
   --z-chrome: 30;
   --z-banner: 35;
   --z-player-sheet: 40;
+  /* Snow on the holidays: over the pages and the player sheet, under dialogs. */
+  --z-snow: 45;
   --z-overlay: 50;
   --z-modal: 60;
   --z-popover: 70;
@@ -1598,6 +1600,17 @@ html[data-launch='out'] .mw-launch-name { animation: mw-launch-name-out 120ms va
 }
 @media (min-width: 1024px) and (max-width: 1279.98px) and (hover: none) {
   .mw-song-rows .mw-row:has(> .mw-row-action) .mw-row-time { display: none; }
+}
+
+/* Phones: the bottom bar is a strip of white paper, so it stands out from the pink page. The open page is the
+   same die-cut sticker as in the desktop sidebar: album tint, white paper edge, lower lip. */
+.mw-tabbar {
+  background: var(--color-paper);
+  box-shadow: 0 -1px 0 0 var(--color-muted), 0 -10px 22px -12px var(--shade-14);
+}
+.mw-tabbar .mw-nav-pill {
+  background: color-mix(in srgb, var(--color-vibrant) 20%, var(--color-paper));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-vibrant) 38%, var(--color-paper)), 0 3px 0 0 color-mix(in srgb, var(--color-vibrant) 46%, var(--color-paper));
 }
 
 /* Desktop sidebar: the open page is a die-cut sticker (album tint, white paper edge, lower lip). The edge

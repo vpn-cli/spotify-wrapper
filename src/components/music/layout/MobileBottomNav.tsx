@@ -212,13 +212,13 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
         aria-label="Mobile Navigation"
         inert={resolvedInert ? true : undefined}
         aria-hidden={resolvedHidden ? true : undefined}
-        className="lg:hidden shrink-0 border-t-2 border-[var(--color-muted)] bg-[var(--color-bg)]/95 backdrop-blur-md px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-(--z-chrome)"
+        className="mw-tabbar lg:hidden shrink-0 px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-(--z-chrome)"
       >
         <div className="relative grid grid-cols-5 gap-1">
           <span
             aria-hidden="true"
             data-testid="mobile-nav-pill"
-            className="mw-nav-pill absolute top-0 bottom-0 left-0 rounded-xl bg-[var(--color-light)] pointer-events-none"
+            className="mw-nav-pill absolute top-0 bottom-0 left-0 rounded-2xl pointer-events-none"
             style={{
               width: "calc((100% - 1rem) / 5)",
               transform: `translateX(calc(${pillIndex} * (100% + 0.25rem)))`,
@@ -239,24 +239,24 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   onNavigate(item.id);
                 }}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[54px] py-1 px-0.5 rounded-2xl font-pixel font-semibold transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
                   isActive
-                    ? "text-[var(--color-dark)] font-semibold"
+                    ? "text-[var(--color-dark)] font-bold"
                     : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60 active:bg-[var(--color-light)]/60"
                 }`}
               >
                 <img
                   src={`/icons/nav/${item.id}.png`}
-                  width={26}
-                  height={26}
+                  width={30}
+                  height={30}
                   alt=""
-                  className={`mw-tab-icon relative z-10 w-[26px] h-[26px] object-contain transition-transform ${
+                  className={`mw-tab-icon relative z-10 w-[30px] h-[30px] object-contain transition-transform ${
                     isActive && hasMoved ? "mw-tab-hop " : ""
                   }${
-                    isActive ? "scale-110" : "opacity-85"
+                    isActive ? "scale-110" : ""
                   }`}
                 />
-                <span className="relative z-10 text-[11px] leading-tight truncate max-w-full">
+                <span className="relative z-10 text-[length:clamp(11px,3.4vw,13px)] leading-tight truncate max-w-full">
                   {item.label}
                 </span>
               </button>
@@ -276,9 +276,9 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             }}
             aria-expanded={isMoreOpen}
             aria-haspopup="dialog"
-            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 px-1 rounded-xl font-pixel transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[54px] py-1 px-0.5 rounded-2xl font-pixel font-semibold transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
               highlightedKey === "more"
-                ? "text-[var(--color-dark)] font-semibold"
+                ? "text-[var(--color-dark)] font-bold"
                 : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60 active:bg-[var(--color-light)]/60"
             }`}
           >
@@ -287,16 +287,16 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             <span
               data-testid="more-icon"
               data-state={isMoreOpen ? "close" : "dots"}
-              className="mw-more-icon relative z-10 w-[26px] h-[26px] flex items-center justify-center gap-0.5"
+              className="mw-more-icon relative z-10 w-[30px] h-[30px] flex items-center justify-center gap-[3px]"
               aria-hidden="true"
             >
-              <span className="mw-more-dot mw-more-dot-a w-1.5 h-1.5 rounded-full bg-current" />
-              <span className="mw-more-dot mw-more-dot-b w-1.5 h-1.5 rounded-full bg-current" />
-              <span className="mw-more-dot mw-more-dot-c w-1.5 h-1.5 rounded-full bg-current" />
+              <span className="mw-more-dot mw-more-dot-a w-[7px] h-[7px] rounded-full bg-current" />
+              <span className="mw-more-dot mw-more-dot-b w-[7px] h-[7px] rounded-full bg-current" />
+              <span className="mw-more-dot mw-more-dot-c w-[7px] h-[7px] rounded-full bg-current" />
               <span className="mw-more-stroke mw-more-stroke-a" />
               <span className="mw-more-stroke mw-more-stroke-b" />
             </span>
-            <span className="relative z-10 text-[11px] leading-tight">{isMoreOpen ? "Close" : "More"}</span>
+            <span className="relative z-10 text-[length:clamp(11px,3.4vw,13px)] leading-tight">{isMoreOpen ? "Close" : "More"}</span>
           </button>
         </div>
       </nav>
