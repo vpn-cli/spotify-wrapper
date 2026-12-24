@@ -610,6 +610,13 @@
   box-shadow: 0 0 0 2px var(--color-light), 0 0 0 4px var(--color-vibrant);
 }
 
+/* The item that the holding finger points at: the disc and the label take the album color. */
+.mw-snoopy-item[data-aimed] .mw-snoopy-item-disc,
+.mw-snoopy-item[data-aimed] .mw-snoopy-item-label {
+  background: var(--color-vibrant);
+  color: var(--on-vibrant);
+}
+
 /* The disc presses in under the finger. */
 .mw-snoopy-item-disc { transition: scale var(--spring-pop); }
 .mw-snoopy-item:active .mw-snoopy-item-disc {
