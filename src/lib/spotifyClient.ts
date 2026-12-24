@@ -183,6 +183,11 @@ export interface ProxyFetchOptions extends RequestInit {
   isPolling?: boolean;
 }
 
+/** Play, pause, skip, seek and the like: a person has just pressed something and waits for it. */
+function isPlayerCommand(endpoint: string, method: string | undefined): boolean {
+  return (method ?? 'GET').toUpperCase() === 'PUT' && /^\/?me\/player(\/|\?|$)/.test(endpoint);
+}
+
 async function doFetch(
   endpoint: string,
   options: ProxyFetchOptions = {},
@@ -340,8 +345,9 @@ async function doFetch(
         };
       }
 
-      // Upstream 429 retry logic: retry once
-      if (retryAttempts.rateLimit < 1) {
+      // Upstream 429 retry logic: retry once. A press on the player is not sent again: the song would start
+      // long after the press, over whatever plays by then.
+      if (retryAttempts.rateLimit < 1 && !isPlayerCommand(endpoint, method)) {
         retryAttempts.rateLimit++;
         console.warn(`[${new Date().toISOString()}] [Spotify API 429 Rate Limit] Waiting ${retryAfterSeconds}s for Retry-After, then retrying once...`);
         await new Promise((resolve) => setTimeout(resolve, retryAfterMs));
@@ -401,5 +407,7 @@ export async function proxyFetch(endpoint: string, options: ProxyFetchOptions = 
     const remaining = useSpotifyLockStore.getState().getRemainingSeconds();
     throw { status: 429, message: 'Spotify is resting', retryAfter: remaining };
   }
+  // A press does not stand in line behind covers and lists, nor behind a pause of that line.
+  if (isPlayerCommand(endpoint, options.method)) return doFetch(endpoint, options);
   return spotifyQueue.add(() => doFetch(endpoint, options));
 }

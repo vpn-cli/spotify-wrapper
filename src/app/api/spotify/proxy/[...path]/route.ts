@@ -656,6 +656,11 @@ async function handleReq(
   const tokenHash = hashToken(accessToken);
 
   try {
+    // A person has pressed play, pause, skip or seek and waits for the sound: both checks run at the same time.
+    // The press counts in the app's own budget, but only Spotify's lock can refuse it.
+    const isPlayerCommand = request.method === 'PUT' && /^me\/player(\/|$)/.test(pathString);
+    const counted = isPlayerCommand ? reserveSpotifyRateLimit(tokenHash, pathString) : null;
+
     // 1. Check Circuit Breaker Lock
     const lock = await getSpotifyApiLock();
     if (lock) {
@@ -736,8 +741,8 @@ async function handleReq(
       return toNextResponse(result);
     } else {
       // Non-GET requests (PUT, POST, DELETE, etc.) - writes
-      const limitRes = await reserveSpotifyRateLimit(tokenHash, pathString);
-      if (!limitRes.allowed) {
+      const limitRes = await (counted ?? reserveSpotifyRateLimit(tokenHash, pathString));
+      if (!limitRes.allowed && !isPlayerCommand) {
         return NextResponse.json(
           {
             error: 'Too Many Requests (Rate Limit Exceeded)',

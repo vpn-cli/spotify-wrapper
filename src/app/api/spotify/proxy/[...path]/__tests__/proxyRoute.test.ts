@@ -156,6 +156,22 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it('a press on the player goes to Spotify also when the own budget is used up', async () => {
+    vi.mocked(cookies).mockResolvedValue({ get: vi.fn().mockReturnValue({ value: 'valid-token' }) } as any);
+    vi.mocked(global.fetch).mockResolvedValue(new Response(null, { status: 204 }));
+    const overBudget = { allowed: false, retryAfter: 18, appCount: 30, userCount: 30, limitType: 'user' as const };
+
+    vi.mocked(reserveSpotifyRateLimit).mockResolvedValueOnce(overBudget);
+    const play = new Request('http://localhost:3000/api/spotify/proxy/me/player/play', { method: 'PUT', body: '{}' });
+    expect((await PUT(play, { params: Promise.resolve({ path: ['me', 'player', 'play'] }) })).status).toBe(204);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+
+    vi.mocked(reserveSpotifyRateLimit).mockResolvedValueOnce(overBudget);
+    const save = new Request('http://localhost:3000/api/spotify/proxy/me/library', { method: 'PUT', body: '{}' });
+    expect((await PUT(save, { params: Promise.resolve({ path: ['me', 'library'] }) })).status).toBe(429);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('cache hit does NOT consume budget', async () => {
     const accessToken = 'secret-token-xyz-123';
     vi.mocked(cookies).mockResolvedValue({
