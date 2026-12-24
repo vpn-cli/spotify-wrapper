@@ -151,6 +151,9 @@ test.describe('Song tools', () => {
     if (!desktop) await page.getByRole('button', { name: 'More' }).last().click();
     await page.getByRole('button', { name: /new playlist|create playlist/i }).first().click();
     const dialog = page.getByRole('dialog', { name: 'CREATE PLAYLIST' });
+    await expect(dialog).toBeVisible();
+    // The app ignores a tap in the first 500 ms after a dialog opens (its guard against a double tap).
+    await page.waitForTimeout(600);
     await dialog.getByLabel('Name').fill('Evening');
     await dialog.getByRole('switch', { name: /^Add the \d+ songs in the queue$/ }).check();
     await dialog.getByRole('button', { name: 'Save' }).click();
