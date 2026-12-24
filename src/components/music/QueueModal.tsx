@@ -10,8 +10,7 @@ import { ResponsiveSheet, type ResponsiveSheetHeaderProps } from '@/components/u
 import { AddToPlaylistModal } from './PlaylistModals';
 import { formatTime } from './playback/playbackHelpers';
 import { playQueueItemGlobal } from './playback/globalPlaybackActions';
-import { QUEUE_ROWS_SHOWN } from './playback/queueOrder';
-import { MoreInQueue } from './MoreInQueue';
+import { useRowsFromTop } from './useNearRows';
 import {
   CloseIcon,
   SearchIcon,
@@ -421,7 +420,8 @@ function QueueModalContent({
 
   const listRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
-  const shownQueue = filteredQueue.slice(0, QUEUE_ROWS_SHOWN);
+  const { shown, rowsBelow } = useRowsFromTop(filteredQueue.length);
+  const shownQueue = filteredQueue.slice(0, shown);
   const queueKeys = rowKeys(shownQueue.map(({ item }) => item));
   useListMotion(rowsRef, queueKeys, queueIndex, searchFilter);
   // A search shows a part of the queue, so a new place in it would say nothing about the whole.
@@ -609,7 +609,7 @@ function QueueModalContent({
                           className="mw-list-row-cv"
                         />
                       ))}
-                      <MoreInQueue total={filteredQueue.length} />
+                      {rowsBelow}
                     </div>
                   )}
                 </>
@@ -1028,7 +1028,7 @@ function QueueModalContent({
                       </div>
                     );
                   })}
-                  <MoreInQueue total={filteredQueue.length} />
+                  {rowsBelow}
                 </div>
               </div>
             )}

@@ -9,9 +9,6 @@ import type { QueueItem, RepeatMode } from '@/store/spotifyStore';
 /** Spotify takes a list of songs in one request. Longer lists go in parts, from the song that starts. */
 export const MAX_URIS_PER_REQUEST = 100;
 
-/** The queue screens draw this many rows. A list of hundreds of rows makes a phone slow, and nobody reads it. */
-export const QUEUE_ROWS_SHOWN = 200;
-
 type TrackLike = { uri?: string; name?: string; artists?: { name?: string }[]; linked_from?: { uri?: string } | null };
 
 export function shuffled<T>(items: T[], random: () => number = Math.random): T[] {

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { TrackRow } from './TrackRow';
 import { GripIcon } from './icons';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
+import { useNearRows } from './useNearRows';
 
 interface TrackListProps {
   tracks: any[];
@@ -24,6 +25,7 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const shouldStagger = useFirstMountStagger(staggerEntrance ? tracks.length : 0);
+  const drawRows = useNearRows(tracks.length);
   const rowClassName = tracks.length > 20 ? 'mw-list-row-cv' : '';
 
   if (isLoading) {
@@ -36,7 +38,9 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
 
   return (
     <div className={`mw-song-rows mw-song-lines flex flex-col ${framed ? 'mw-song-panel' : ''}`}>
-      {tracks.map((t, i) => (
+      {drawRows((i) => {
+        const t = tracks[i];
+        return (
         <StaggerItem key={`${t.id || t.uri || 'track'}-${i}`} index={i} enabled={staggerEntrance && shouldStagger}>
         <div
           draggable={!!onReorder}
@@ -83,7 +87,8 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
           </div>
         </div>
         </StaggerItem>
-      ))}
+        );
+      })}
     </div>
   );
 });

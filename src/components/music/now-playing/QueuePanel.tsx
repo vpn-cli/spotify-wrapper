@@ -5,8 +5,7 @@ import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
 import { useIsTouchDevice } from '@/hooks/useIsTouchDevice';
 import { formatTime } from '../playback/playbackHelpers';
-import { QUEUE_ROWS_SHOWN } from '../playback/queueOrder';
-import { MoreInQueue } from '../MoreInQueue';
+import { useRowsFromTop } from '../useNearRows';
 import { ChevronRightIcon, MusicNoteIcon, CloseIcon, ClockIcon, ExpandIcon, FlowerIcon } from '../icons';
 import { StickerIcon } from '../StickerIcon';
 import { MomentSticker } from '../MomentSticker';
@@ -119,7 +118,8 @@ export const QueuePanel = memo(function QueuePanel({
   const listRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
-  const shownQueue = upcomingQueue.slice(0, QUEUE_ROWS_SHOWN);
+  const { shown, rowsBelow } = useRowsFromTop(upcomingQueue.length);
+  const shownQueue = upcomingQueue.slice(0, shown);
   const queueKeys = rowKeys(shownQueue.map(({ item }) => item));
   useListMotion(rowsRef, queueKeys, queueIndex);
   // With a finger. A mouse uses the drag of the browser, on the rows below.
@@ -317,8 +317,8 @@ export const QueuePanel = memo(function QueuePanel({
                 </div>
               );
             })}
+            {rowsBelow}
             </div>
-            <MoreInQueue total={upcomingQueue.length} />
             </>
           )
         ) : recentTracks.length === 0 ? (
