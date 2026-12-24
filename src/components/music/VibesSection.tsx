@@ -206,7 +206,7 @@ export function VibesSection({
     if (error?.status === 429) {
       return (
         <div className="flex items-center justify-center h-16 text-[var(--color-dark)] font-pixel text-caption font-medium text-center px-4 mb-4 border border-[var(--color-dark)]/30 rounded-xl bg-[var(--color-dark)]/5">
-          {label} RATE LIMITED.<br/>WAIT {rateLimitTimer || (error?.retryAfter ?? 60)} SECONDS.
+          {label} RATE LIMITED.<br/>WAIT {rateLimitTimer ?? (error?.retryAfter ?? 60)} SECONDS.
         </div>
       );
     }

@@ -47,10 +47,10 @@ export const RecentTab = React.memo(function RecentTab({
         <span className={`mw-tape ${title.className ?? ""} font-pixel text-body font-bold uppercase tracking-wider text-[var(--color-dark)]`}>RECENTLY PLAYED</span>
       </div>
       {(() => {
-        if (isRecentError && (recentError as any)?.status === 429) {
+        if (isRecentError && tracks.length === 0 && (recentError as any)?.status === 429) {
           return (
             <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">
-              RATE LIMITED BY SPOTIFY.<br />WAIT {rateLimitTimer || ((recentError as any)?.retryAfter ?? 60)} SECONDS.
+              RATE LIMITED BY SPOTIFY.<br />WAIT {rateLimitTimer ?? ((recentError as any)?.retryAfter ?? 60)} SECONDS.
             </div>
           );
         }

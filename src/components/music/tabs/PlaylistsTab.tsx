@@ -94,7 +94,7 @@ export const PlaylistsTab = React.memo(function PlaylistsTab({
         </button>
       </div>
       {(() => {
-        if (isPlaylistsError && (playlistsError as any)?.status === 429) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">RATE LIMITED BY SPOTIFY.<br />WAIT {rateLimitTimer || ((playlistsError as any)?.retryAfter ?? 60)} SECONDS.</div>;
+        if (isPlaylistsError && playlists.length === 0 && (playlistsError as any)?.status === 429) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">RATE LIMITED BY SPOTIFY.<br />WAIT {rateLimitTimer ?? ((playlistsError as any)?.retryAfter ?? 60)} SECONDS.</div>;
         if (isPlaylistsLoading) return <RowsLoading label="Loading your playlists" framed={false} rows={8} />;
         if (isPlaylistsError && playlists.length === 0) return <LoadError what="your playlists" onRetry={() => void refetchPlaylists()} />;
         if (playlists.length === 0) return <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-medium">NO PLAYLISTS FOUND</div>;

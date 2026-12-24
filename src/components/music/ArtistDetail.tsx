@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useArtist, useArtistAlbums, useArtistFeaturedTracks } from '@/hooks/useArtist';
 import { ArtistHeader } from './ArtistHeader';
 import { AlbumCard } from './AlbumCard';
@@ -7,6 +7,7 @@ import { TrackList } from './TrackList';
 import { SectionHeader } from './SectionHeader';
 import { previewOf } from './detailPreview';
 import { Arrive, RowsLoading, useCameBack } from './pageMotion';
+import { useRateLimitTimer } from './hooks/useRateLimitTimer';
 
 /** The shared section heading on a strip of tape (title case, Home's size on phones), at every width. */
 function ArtistSectionHeading({ title }: { title: string }) {
@@ -38,34 +39,13 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
   const cameBack = useCameBack(artistId);
   const { data: featuredTracksData, isLoading: isLoadingFeaturedTracks, isError: isFeaturedTracksError, error: featuredTracksError } = useArtistFeaturedTracks(artist?.name);
   
-  const [rateLimitTimer, setRateLimitTimer] = useState<number | null>(null);
-  
-  useEffect(() => {
-    const aError = artistError as Record<string, unknown>;
-    const alError = albumsError as Record<string, unknown>;
-    const ftError = featuredTracksError as Record<string, unknown>;
-    if (aError?.status === 429 && aError?.retryAfter && rateLimitTimer === null) {
-      setRateLimitTimer(aError.retryAfter as number);
-    } else if (alError?.status === 429 && alError?.retryAfter && rateLimitTimer === null) {
-      setRateLimitTimer(alError.retryAfter as number);
-    } else if (ftError?.status === 429 && ftError?.retryAfter && rateLimitTimer === null) {
-      setRateLimitTimer(ftError.retryAfter as number);
-    }
-  }, [artistError, albumsError, featuredTracksError, rateLimitTimer]);
+  const rateLimitTimer = useRateLimitTimer([artistError, albumsError, featuredTracksError]);
 
-  useEffect(() => {
-    if (rateLimitTimer === null || rateLimitTimer <= 0) return;
-    const interval = setInterval(() => {
-      setRateLimitTimer(prev => (prev && prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [rateLimitTimer]);
-
-  if (isArtistError && (artistError as Record<string, unknown>)?.status === 429) {
+  if (!artist && isArtistError && (artistError as Record<string, unknown>)?.status === 429) {
     return (
       <div className="flex flex-col h-full items-center justify-center">
         <div className="text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4">
-          RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((artistError as any)?.retryAfter ?? 60)} SECONDS.
+          RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer ?? ((artistError as any)?.retryAfter ?? 60)} SECONDS.
         </div>
         <button onClick={onBack} className="mt-4 font-pixel text-[var(--color-muted)] text-meta">GO BACK</button>
       </div>
@@ -128,9 +108,9 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
       />
       
       <div className="pb-4 lg:p-4 flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6">
-        {isAlbumsError && (albumsError as Record<string, unknown>)?.status === 429 ? (
+        {isAlbumsError && !albumsData && (albumsError as Record<string, unknown>)?.status === 429 ? (
           <div className="flex items-center justify-center text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4 h-20">
-            RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((albumsError as Record<string, unknown>)?.retryAfter as number ?? 60)} SECONDS.
+            RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer ?? ((albumsError as Record<string, unknown>)?.retryAfter as number ?? 60)} SECONDS.
           </div>
         ) : isAlbumsError ? (
           <div className="flex flex-col items-center justify-center font-pixel text-caption text-center px-4 gap-2 h-20">
@@ -141,9 +121,9 @@ export function ArtistDetail({ artistId, onBack, onClickAlbum, onPlayTrack, onAd
         ) : (
           <Arrive ready ownId={artistId} className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6">
             {/* Featured Tracks Section */}
-            {isFeaturedTracksError && (featuredTracksError as Record<string, unknown>)?.status === 429 ? (
+            {isFeaturedTracksError && !featuredTracksData && (featuredTracksError as Record<string, unknown>)?.status === 429 ? (
               <div className="flex items-center justify-center text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4 h-20">
-                RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((featuredTracksError as Record<string, unknown>)?.retryAfter as number ?? 60)} SECONDS.
+                RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer ?? ((featuredTracksError as Record<string, unknown>)?.retryAfter as number ?? 60)} SECONDS.
               </div>
             ) : isFeaturedTracksError ? (
               <div className="flex flex-col items-center justify-center font-pixel text-caption text-center px-4 gap-2 h-20">

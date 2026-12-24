@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useAlbum, useAlbumTracks, useAlbumSavedStatus, useAlbumMutations } from '@/hooks/useAlbum';
 import { AlbumHeader } from './AlbumHeader';
 import { AlbumActions } from './AlbumActions';
@@ -8,6 +8,7 @@ import { AlbumTrackList } from './AlbumTrackList';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { previewOf } from './detailPreview';
 import { Arrive, RowsLoading } from './pageMotion';
+import { useRateLimitTimer } from './hooks/useRateLimitTimer';
 
 interface AlbumDetailProps {
   albumId: string;
@@ -30,31 +31,13 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
   const { toggleSaveAlbum } = useAlbumMutations();
   const isMobile = useIsBelowBreakpoint('lg');
 
-  const [rateLimitTimer, setRateLimitTimer] = useState<number | null>(null);
-  
-  useEffect(() => {
-    const aError = albumError as any;
-    const iError = itemsError as any;
-    if (aError?.status === 429 && aError?.retryAfter && rateLimitTimer === null) {
-      setRateLimitTimer(aError.retryAfter);
-    } else if (iError?.status === 429 && iError?.retryAfter && rateLimitTimer === null) {
-      setRateLimitTimer(iError.retryAfter);
-    }
-  }, [albumError, itemsError, rateLimitTimer]);
+  const rateLimitTimer = useRateLimitTimer([albumError, itemsError]);
 
-  useEffect(() => {
-    if (rateLimitTimer === null || rateLimitTimer <= 0) return;
-    const interval = setInterval(() => {
-      setRateLimitTimer(prev => (prev && prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [rateLimitTimer]);
-
-  if (isAlbumError && (albumError as any)?.status === 429) {
+  if (!album && isAlbumError && (albumError as any)?.status === 429) {
     return (
       <div className="flex flex-col h-full items-center justify-center">
         <div className="text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4">
-          RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((albumError as any)?.retryAfter ?? 60)} SECONDS.
+          RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer ?? ((albumError as any)?.retryAfter ?? 60)} SECONDS.
         </div>
         <button onClick={onBack} className="mt-4 font-pixel text-[var(--color-muted)] text-meta">GO BACK</button>
       </div>
@@ -125,9 +108,9 @@ export function AlbumDetail({ albumId, onBack, onPlayAlbum, onPlayTrack, onAddTo
           disabled={isLoadingItems || !albumTracksWithAlbum.length} 
         />
       )}
-      {isItemsError && (itemsError as any)?.status === 429 ? (
+      {isItemsError && !itemsData && (itemsError as any)?.status === 429 ? (
         <div className="flex-1 flex items-center justify-center text-[var(--color-dark)] opacity-80 font-pixel text-caption text-center px-4">
-          RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer || ((itemsError as any)?.retryAfter ?? 60)} SECONDS.
+          RATE LIMITED BY SPOTIFY.<br/>WAIT {rateLimitTimer ?? ((itemsError as any)?.retryAfter ?? 60)} SECONDS.
         </div>
       ) : isItemsError ? (
         <div className="flex-1 flex flex-col items-center justify-center font-pixel text-caption text-center px-4 gap-2">

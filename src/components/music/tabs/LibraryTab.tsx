@@ -93,10 +93,10 @@ export const LibraryTab = React.memo(function LibraryTab({
       />
 
       {(() => {
-        if (isLikedError && (likedError as any)?.status === 429) {
+        if (isLikedError && !likedData && (likedError as any)?.status === 429) {
           return (
             <div className="flex items-center justify-center h-20 text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">
-              RATE LIMITED BY SPOTIFY.<br />WAIT {rateLimitTimer || ((likedError as any)?.retryAfter ?? 60)} SECONDS.
+              RATE LIMITED BY SPOTIFY.<br />WAIT {rateLimitTimer ?? ((likedError as any)?.retryAfter ?? 60)} SECONDS.
             </div>
           );
         }
