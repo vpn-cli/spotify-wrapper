@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback } from "react";
+import React, { useEffect, useCallback } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useSpotifySession, useSpotifyMutations } from "@/hooks/useSpotify";
 import { getSharedPositionMs } from "../playback/playbackClock";
@@ -11,16 +11,25 @@ import {
   prevTrackGlobal,
   seekGlobal,
 } from "../playback/globalPlaybackActions";
-import { formatTime } from "../playback/playbackHelpers";
 import { useMusicView, isStandaloneMode } from "../hooks/useMusicView";
 import { PaletteBackground } from "../palette/PaletteBackground";
 import { SongLikeButton } from "../SongLikeButton";
+import { CushionClipDefs, CushionCover } from "../CushionShape";
+import { ProgressBar } from "../now-playing/ProgressBar";
 import { PlayPauseIcon } from "../motion/IconSwap";
 import { SongSwap } from "../motion/SongSwap";
 import { nudge } from "../motion/play";
 import { noteSkip } from "../motion/songDirection";
 import { haptic } from "@/lib/haptics";
+import "./widget.css";
 
+const noop = () => {};
+
+/**
+ * The small player: a paper sticker with the cover, the song and the buttons. The CSS picks the shape: a low
+ * card in the small window of a PC (440 x 210), a tall one on a phone. The record behind the cover is out
+ * while the song plays and goes back into its sleeve on a pause.
+ */
 export function WidgetPlayer() {
   const { expandToFull } = useMusicView();
   const { data: sessionData } = useSpotifySession();
@@ -28,134 +37,22 @@ export function WidgetPlayer() {
 
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
-  const duration = useSpotifyPlayerStore((s) => s.duration);
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
 
-  const isLoading = accountTier === 'unknown';
-  const isFree = accountTier === 'free';
+  const isLoading = accountTier === "unknown";
+  const isFree = accountTier === "free";
 
   const { toggleSave } = useSpotifyMutations();
 
-  const fillRef = useRef<HTMLDivElement>(null);
-  const timeLabelRef = useRef<HTMLSpanElement>(null);
-  const barTrackRef = useRef<HTMLDivElement>(null);
-  const durationRef = useRef(duration > 0 ? duration : 0);
-  const isPausedRef = useRef(isPaused);
-  const hasResizedRef = useRef(false);
-  const [isWidgetSized, setIsWidgetSized] = React.useState(false);
-
-  // Measure window size and update isWidgetSized (within tolerance of documented 440x210)
+  // The installed app on a PC: its window takes the size of the card.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const checkSize = () => {
-      const isAboutWidget = window.innerWidth <= 520 && window.innerHeight <= 260;
-      setIsWidgetSized(isAboutWidget);
-    };
-
-    checkSize();
-    window.addEventListener("resize", checkSize);
-
-    // Standalone window: call resizeTo(440, 210) on initial mount of widget view
-    if (!hasResizedRef.current && isStandaloneMode()) {
-      hasResizedRef.current = true;
-      try {
-        window.resizeTo(440, 210);
-      } catch {
-        // Silently skip if resizing is not permitted
-      }
-      setTimeout(checkSize, 100);
-    }
-
-    return () => {
-      window.removeEventListener("resize", checkSize);
-    };
-  }, []);
-
-  useEffect(() => {
-    durationRef.current = duration > 0 ? duration : 0;
-  }, [duration]);
-
-  useEffect(() => {
-    isPausedRef.current = isPaused;
-  }, [isPaused]);
-
-  // Position never goes in React state. Direct DOM transform & textContent update.
-  const renderProgress = useCallback(() => {
-    const pos = getSharedPositionMs();
-    const dur = durationRef.current;
-    const progress = dur > 0 ? Math.min(1, Math.max(0, pos / dur)) : 0;
-
-    if (fillRef.current) {
-      fillRef.current.style.transform = `scaleX(${progress})`;
-    }
-    if (timeLabelRef.current) {
-      timeLabelRef.current.textContent = formatTime(pos);
+    if (!isStandaloneMode()) return;
+    try {
+      window.resizeTo(440, 210);
+    } catch {
+      // Not allowed: the card stands in the middle of the window
     }
   }, []);
-
-  // Dual loop: RAF + setInterval fallback (250ms) ensures progress updates keep running
-  // even when window is small, partly covered, or backgrounded.
-  useEffect(() => {
-    if (isFree || isLoading) return;
-
-    let animId: number | null = null;
-    let intervalId: ReturnType<typeof setInterval> | null = null;
-
-    const tick = () => {
-      if (!isPausedRef.current) {
-        renderProgress();
-      }
-    };
-
-    const loop = () => {
-      tick();
-      animId = requestAnimationFrame(loop);
-    };
-
-    animId = requestAnimationFrame(loop);
-    intervalId = setInterval(tick, 250);
-
-    return () => {
-      if (animId !== null) cancelAnimationFrame(animId);
-      if (intervalId !== null) clearInterval(intervalId);
-    };
-  }, [renderProgress, isFree, isLoading]);
-
-  // Handle click or drag seek on progress bar
-  const seekToClientX = useCallback(
-    (clientX: number) => {
-      const bar = barTrackRef.current;
-      if (!bar) return;
-      const rect = bar.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const targetMs = Math.round(ratio * durationRef.current);
-      seekGlobal(targetMs);
-      renderProgress();
-    },
-    [renderProgress]
-  );
-
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      seekToClientX(e.clientX);
-
-      const onMouseMove = (moveEvent: MouseEvent) => {
-        seekToClientX(moveEvent.clientX);
-      };
-
-      const onMouseUp = () => {
-        window.removeEventListener("mousemove", onMouseMove);
-        window.removeEventListener("mouseup", onMouseUp);
-      };
-
-      window.addEventListener("mousemove", onMouseMove);
-      window.addEventListener("mouseup", onMouseUp);
-    },
-    [seekToClientX]
-  );
 
   const handleToggleLike = useCallback(async (save: boolean) => {
     if (!token || !currentTrack?.id) return;
@@ -166,6 +63,8 @@ export function WidgetPlayer() {
       haptic("warning");
     }
   }, [token, currentTrack?.id, toggleSave]);
+
+  const seek = useCallback((positionMs: number) => void seekGlobal(Math.round(positionMs)), []);
 
   const skip = (button: HTMLElement, direction: 1 | -1) => {
     haptic("tap");
@@ -180,207 +79,140 @@ export function WidgetPlayer() {
     (typeof currentTrack?.album?.images?.[0] === "string" ? currentTrack.album.images[0] : null) ||
     "/icons/app/icon-512.png";
 
-  const artistName = currentTrack?.artists
+  const title = !token ? "NOT SIGNED IN" : currentTrack?.name || "No track loaded";
+  const artistName = !token
+    ? "Open the full app to sign in"
+    : currentTrack?.artists
     ? currentTrack.artists.map((a: { name: string }) => a.name).join(", ")
     : "Select music in full app";
+  const playLabel = isLoading ? "Loading player" : isFree ? "Open in Spotify" : isPaused ? "Play" : "Pause";
 
   return (
-    <div
-      className={
-        isWidgetSized
-          ? "w-screen h-screen overflow-hidden bg-[var(--color-bg)] flex box-border"
-          : "min-h-screen w-full bg-[var(--color-light)] flex items-center justify-center p-4 selection:bg-[var(--color-muted)]/40 box-border"
-      }
-    >
+    <div className="mw-widget-page selection:bg-[var(--color-muted)]/40">
       <PaletteBackground currentTrack={currentTrack} />
+      <CushionClipDefs />
+      <div aria-hidden="true" className="mw-widget-dots absolute inset-0" />
 
-      {/* Main Widget Card */}
-      <div
-        className={`app-region-drag relative bg-[var(--color-bg)] border-2 border-[var(--color-muted)] rounded-[24px] p-3.5 flex gap-3.5 overflow-hidden box-border select-none shadow-md ${
-          isWidgetSized ? "w-full h-full" : "w-full max-w-[440px] h-[210px]"
-        }`}
-        style={{
-          paddingTop: isWidgetSized
-            ? "max(0.875rem, env(titlebar-area-height, 0px))"
-            : "0.875rem",
-        }}
-      >
-        {/* Left: Album Artwork (rounded square, full card height minus padding) */}
-        <div className="h-full aspect-square max-w-[42%] shrink-0 rounded-2xl border-2 border-[var(--color-muted)] overflow-hidden bg-[var(--color-light)] flex items-center justify-center relative shadow-xs">
-          <SongSwap songKey={currentTrack?.id} travel="cover" className="w-full h-full">
-            <img
-              src={artUrl}
-              alt={currentTrack?.album?.name || "Album Artwork"}
-              className="w-full h-full object-cover"
-            />
+      <div className="mw-widget app-region-drag select-none">
+        <span aria-hidden="true" className="mw-deck-tape mw-widget-tape absolute rounded-[2px]" />
+
+        <div className="mw-widget-art" data-playing={!isPaused && !!token}>
+          <span aria-hidden="true" className="mw-queue-record mw-widget-record" />
+          <CushionCover sticker>
+            <SongSwap songKey={currentTrack?.id} travel="cover" className="w-full h-full">
+              <img src={artUrl} alt={currentTrack?.album?.name || "Album Artwork"} className="w-full h-full object-cover" />
+            </SongSwap>
+          </CushionCover>
+        </div>
+
+        <button
+          onClick={expandToFull}
+          className="mw-widget-expand mw-btn mw-paper-btn app-region-no-drag rounded-full flex items-center justify-center text-[var(--color-dark)] cursor-pointer"
+          title="Expand to full player"
+          aria-label="Expand to full player"
+        >
+          <svg className="w-4 h-4 stroke-current fill-none" viewBox="0 0 24 24" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 3h6v6" />
+            <path d="M9 21H3v-6" />
+            <path d="M21 3l-7 7" />
+            <path d="M3 21l7-7" />
+          </svg>
+        </button>
+
+        <div className="mw-widget-words">
+          <SongSwap songKey={currentTrack?.id} className="min-w-0 overflow-hidden">
+            <div className="mw-widget-title font-pixel font-bold text-[var(--color-dark)] truncate" title={title}>
+              {title}
+            </div>
+            <div className="font-pixel text-body text-[var(--color-text-muted)] truncate leading-tight" title={artistName}>
+              {artistName}
+            </div>
           </SongSwap>
         </div>
 
-        {/* Right Column */}
-        <div className="flex-1 min-w-0 flex flex-col justify-between overflow-hidden">
-          {/* Top: Title & Artist + Expand Button */}
-          <div className="flex items-start justify-between gap-1.5">
-            <SongSwap songKey={currentTrack?.id} className="flex-1 min-w-0 overflow-hidden">
-              <div
-                className="font-pixel text-title font-bold text-[var(--color-dark)] truncate leading-tight"
-                title={currentTrack?.name || (!token ? "NOT SIGNED IN" : "No track loaded")}
-              >
-                {!token ? "NOT SIGNED IN" : currentTrack?.name || "No track loaded"}
-              </div>
-              <div
-                className="font-pixel text-body text-[var(--color-text-muted)] truncate leading-tight mt-0.5"
-                title={!token ? "Open the full app to sign in" : artistName}
-              >
-                {!token ? "Open the full app to sign in" : artistName}
-              </div>
-            </SongSwap>
-
+        {!token ? (
+          <div className="mw-widget-deck flex items-center">
             <button
               onClick={expandToFull}
-              className="mw-btn app-region-no-drag w-7 h-7 min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full hover:bg-[var(--color-muted)]/40 text-[var(--color-dark)] hover:text-[var(--color-vibrant)] transition-all shrink-0 cursor-pointer"
-              title="Expand to full player"
-              aria-label="Expand to full player"
+              className="mw-btn-primary app-region-no-drag inline-flex items-center gap-2 cursor-pointer"
             >
-              <svg
-                className="w-3.5 h-3.5 stroke-current fill-none"
-                viewBox="0 0 24 24"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M15 3h6v6" />
-                <path d="M9 21H3v-6" />
-                <path d="M21 3l-7 7" />
-                <path d="M3 21l7-7" />
-              </svg>
+              <ArrowUpRightIcon size={14} />
+              <span>Open Full App</span>
             </button>
           </div>
-
-          {!token ? (
-            /* Signed-out state: show message and button that expands to full view */
-            <div className="flex items-center pt-2">
-              <button
-                onClick={expandToFull}
-                className="mw-btn app-region-no-drag inline-flex items-center gap-2 rounded-full bg-[var(--color-vibrant)] px-4 py-1.5 font-pixel text-body font-bold text-[var(--on-vibrant)] shadow-sm hover:scale-105 active:scale-95 transition-all cursor-pointer"
-              >
-                <ArrowUpRightIcon size={14} />
-                <span>Open Full App</span>
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* Middle: Controls (at least 36px targets) + Like Button */}
-              <div className="flex items-center gap-2 py-0.5">
-                <button
-                  onClick={(e) => skip(e.currentTarget, -1)}
-                  className="mw-btn app-region-no-drag w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[var(--color-dark)] hover:text-[var(--color-vibrant)] hover:scale-110 active:scale-95 transition-all cursor-pointer"
-                  aria-label="Previous track"
-                  title="Previous"
-                >
-                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                    <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-                  </svg>
-                </button>
-
-                <button
-                  onClick={() => {
-                    haptic("tap");
-                    void togglePlayGlobal();
-                  }}
-                  disabled={isLoading}
-                  className={`mw-btn app-region-no-drag w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center text-[var(--on-vibrant)] ${
-                    isFree ? "bg-[#1DB954]" : "bg-[var(--color-vibrant)]"
-                  } hover:scale-105 active:scale-95 transition-all shadow-md ${
-                    isLoading ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
-                  }`}
-                  aria-label={
-                    isLoading
-                      ? "Loading player"
-                      : isFree
-                      ? "Open in Spotify"
-                      : isPaused
-                      ? "Play"
-                      : "Pause"
-                  }
-                  title={
-                    isLoading
-                      ? "Loading player"
-                      : isFree
-                      ? "Open in Spotify"
-                      : isPaused
-                      ? "Play"
-                      : "Pause"
-                  }
-                >
-                  {isLoading ? (
-                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  ) : isFree ? (
-                    <svg className="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  ) : (
-                    <PlayPauseIcon
-                      isPaused={isPaused}
-                      play={
-                        <svg className="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24">
-                          <path d="M8 5v14l11-7z" />
-                        </svg>
-                      }
-                      pause={
-                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
-                        </svg>
-                      }
-                    />
-                  )}
-                </button>
-
-                <button
-                  onClick={(e) => skip(e.currentTarget, 1)}
-                  className="mw-btn app-region-no-drag w-9 h-9 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center text-[var(--color-dark)] hover:text-[var(--color-vibrant)] hover:scale-110 active:scale-95 transition-all cursor-pointer"
-                  aria-label="Next track"
-                  title="Next"
-                >
-                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                    <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-                  </svg>
-                </button>
-
-                <SongLikeButton
-                  trackId={currentTrack?.id}
-                  onToggle={handleToggleLike}
-                  className="mw-btn app-region-no-drag w-9 h-9 min-w-[36px] min-h-[36px] rounded-full ml-auto"
-                />
+        ) : (
+          <>
+            {!isFree && (
+              <div className="mw-widget-seek app-region-no-drag">
+                <ProgressBar getPositionMs={getSharedPositionMs} onSeek={seek} onDragSeek={noop} />
               </div>
+            )}
 
-              {/* Bottom: Slim Progress Bar with Elapsed and Total Time */}
-              {!isFree && (
-                <div
-                  ref={barTrackRef}
-                  onMouseDown={handleMouseDown}
-                  className="app-region-no-drag w-full flex flex-col gap-1 cursor-pointer select-none group py-1"
-                  role="slider"
-                  aria-label="Playback progress"
-                  aria-valuemin={0}
-                  aria-valuemax={durationRef.current}
-                  tabIndex={0}
-                >
-                  <div className="w-full h-1.5 bg-[var(--color-muted)] rounded-full overflow-hidden relative">
-                    <div
-                      ref={fillRef}
-                      className="h-full bg-[var(--color-vibrant)] origin-left rounded-full will-change-transform"
-                      style={{ transform: "scaleX(0)" }}
-                    />
-                  </div>
-                  <div className="flex justify-between w-full font-pixel text-caption text-[var(--color-dark)] px-0.5 leading-none">
-                    <span ref={timeLabelRef}>0:00</span>
-                    <span>{formatTime(duration)}</span>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+            <div className="mw-widget-deck mw-deck app-region-no-drag rounded-full flex items-center justify-between">
+              <button
+                onClick={(e) => skip(e.currentTarget, -1)}
+                className="mw-widget-key kitty-music-control rounded-full flex items-center justify-center text-[var(--color-dark)] active:scale-95 transition-transform cursor-pointer"
+                aria-label="Previous track"
+                title="Previous"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polygon points="19 20 9 12 19 4 19 20" />
+                  <line x1="5" y1="4" x2="5" y2="20" strokeWidth="2.5" />
+                </svg>
+              </button>
+
+              <button
+                onClick={() => {
+                  haptic("tap");
+                  void togglePlayGlobal();
+                }}
+                disabled={isLoading}
+                className={`mw-widget-play mw-deck-play kitty-music-control rounded-full flex items-center justify-center text-[var(--on-vibrant)] active:scale-95 transition-transform ${
+                  isFree ? "bg-[#1DB954] mw-deck-play-free" : "bg-[var(--color-vibrant)]"
+                } ${isLoading ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                aria-label={playLabel}
+                title={playLabel}
+              >
+                {isLoading ? (
+                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : isFree ? (
+                  <svg className="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                ) : (
+                  <PlayPauseIcon
+                    isPaused={isPaused}
+                    play={
+                      <svg className="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polygon points="6 4 20 12 6 20 6 4" />
+                      </svg>
+                    }
+                    pause={
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="6" y="4" width="4" height="16" rx="1.5" />
+                        <rect x="14" y="4" width="4" height="16" rx="1.5" />
+                      </svg>
+                    }
+                  />
+                )}
+              </button>
+
+              <button
+                onClick={(e) => skip(e.currentTarget, 1)}
+                className="mw-widget-key kitty-music-control rounded-full flex items-center justify-center text-[var(--color-dark)] active:scale-95 transition-transform cursor-pointer"
+                aria-label="Next track"
+                title="Next"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polygon points="5 4 15 12 5 20 5 4" />
+                  <line x1="19" y1="4" x2="19" y2="20" strokeWidth="2.5" />
+                </svg>
+              </button>
+
+            </div>
+            <SongLikeButton trackId={currentTrack?.id} onToggle={handleToggleLike} className="mw-widget-like mw-btn mw-paper-btn app-region-no-drag rounded-full" />
+          </>
+        )}
       </div>
     </div>
   );

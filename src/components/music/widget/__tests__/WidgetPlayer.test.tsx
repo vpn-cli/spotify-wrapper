@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import { WidgetPlayer } from "../WidgetPlayer";
 import * as globalActions from "../../playback/globalPlaybackActions";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
@@ -73,7 +73,8 @@ describe("WidgetPlayer", () => {
     expect(prevSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("triggers seekGlobal when clicking on the progress bar", () => {
+  it("triggers seekGlobal when pressing the progress bar", () => {
+    useSpotifyPlayerStore.setState({ player: {} as never });
     const seekSpy = vi.spyOn(globalActions, "seekGlobal").mockResolvedValue(undefined);
     render(<WidgetPlayer />);
 
@@ -90,8 +91,17 @@ describe("WidgetPlayer", () => {
       toJSON: () => {},
     });
 
-    fireEvent.mouseDown(slider, { clientX: 200 }); // 50%
+    fireEvent.pointerDown(slider, { clientX: 200 }); // 50%
+    fireEvent.pointerUp(slider, { clientX: 200 });
     expect(seekSpy).toHaveBeenCalledWith(90000); // 50% of 180000ms
+  });
+
+  it("shows the record beside the cover only while the song plays", () => {
+    const { container } = render(<WidgetPlayer />);
+    const art = container.querySelector(".mw-widget-art")!;
+    expect(art.getAttribute("data-playing")).toBe("false");
+    act(() => useSpotifyPlayerStore.setState({ isPaused: false }));
+    expect(art.getAttribute("data-playing")).toBe("true");
   });
 
   it("calls expandToFull when expand button is clicked", () => {
