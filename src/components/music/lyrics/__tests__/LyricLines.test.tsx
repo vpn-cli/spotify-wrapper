@@ -29,47 +29,56 @@ function renderLines(props: { activeLyricIndex: number; isManualBrowsing?: boole
   return Array.from(container.firstElementChild!.children) as HTMLElement[];
 }
 
-const MUTED = 'text-[var(--color-text-muted)]';
-
-// PR-4 (MOTION_PLAN.md 8d task 4): no 25% opacity and no blur; every inactive line keeps 3:1 by
-// color, at any distance from the active line, also while browsing and before the first line.
+// PR-4 with depth (Vipin, 24 Dec 2026): centred lines, and a blur and a fade that grow with the distance
+// from the current line. LyricLines.depth.test.tsx has the steps; here: every line, in every state.
 describe.each([
   { state: 'line 2 active', activeLyricIndex: 2, isManualBrowsing: false },
   { state: 'browsing by hand', activeLyricIndex: 2, isManualBrowsing: true },
   { state: 'before the first line', activeLyricIndex: -1, isManualBrowsing: false },
 ])('LyricLines PR-4, $state', ({ activeLyricIndex, isManualBrowsing }) => {
-  it('dims no line with opacity or blur, and transitions only transform (rule 5)', () => {
+  it('moves nothing that shifts the layout, and only the lines near the current one', () => {
     const rows = renderLines({ activeLyricIndex, isManualBrowsing });
     expect(rows).toHaveLength(LINES.length);
-    for (const row of rows) {
-      expect(row.style.opacity).toBe('');
-      expect(row.style.filter).toBe('');
-      expect(['transform', 'none']).toContain(row.style.transitionProperty);
-    }
+    rows.forEach((row, i) => {
+      const isNearby = Math.abs(i - Math.max(activeLyricIndex, 0)) <= 12;
+      expect(row.style.transitionProperty).toBe(isNearby ? 'translate, scale, opacity, filter' : 'none');
+    });
   });
 
-  it('draws inactive lines in the muted text color, left-aligned, tight and bold', () => {
+  it('keeps the current line sharp, and every line sharp while browsing', () => {
+    const rows = renderLines({ activeLyricIndex, isManualBrowsing });
+    rows.forEach((row, i) => {
+      const isSharp = isManualBrowsing || i === Math.max(activeLyricIndex, 0);
+      expect(row.style.getPropertyValue('--line-filter') === 'none').toBe(isSharp);
+      const opacity = Number(row.style.getPropertyValue('--line-opacity'));
+      if (isSharp) expect(opacity).toBe(1);
+      else expect(opacity).toBeGreaterThan(0.3);
+    });
+  });
+
+  it('draws sung lines and lines to come in their own color, centred, tight and bold', () => {
     const rows = renderLines({ activeLyricIndex, isManualBrowsing });
     rows.forEach((row, i) => {
       const isActive = i === activeLyricIndex;
       expect(row.classList.contains('lyric-line-active')).toBe(isActive);
-      expect(row.classList.contains(MUTED)).toBe(!isActive);
-      for (const cls of ['text-left', 'leading-tight', 'font-bold', 'origin-left']) {
+      expect(row.classList.contains('lyric-line-upcoming')).toBe(!isActive && (isManualBrowsing || i > activeLyricIndex));
+      expect(row.classList.contains('lyric-line-sung')).toBe(!isActive && !isManualBrowsing && i < activeLyricIndex);
+      for (const cls of ['text-center', 'leading-tight', 'font-bold', 'origin-center']) {
         expect(row.classList.contains(cls)).toBe(true);
       }
-      expect(row.classList.contains('text-center')).toBe(false);
+      expect(row.classList.contains('text-left')).toBe(false);
     });
   });
 });
 
 describe('LyricLines PR-4, reduced motion', () => {
-  it('moves every line at once and does not scale the active line', () => {
+  it('moves every line at once and draws every line at one size', () => {
     const rows = renderLines({ activeLyricIndex: 2, isReducedMotion: true });
     for (const row of rows) {
       for (const duration of row.style.transitionDuration.split(',')) {
         expect(duration.trim()).toBe('0ms');
       }
+      expect(row.style.scale).toBe('1');
     }
-    expect(rows[2].style.transform).not.toContain('scale(');
   });
 });

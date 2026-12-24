@@ -397,6 +397,15 @@ interface LyricRow {
   wordSpacing: number;
   /** The left edge of each row of text (its first word). */
   rowStarts: number[];
+  /** The right edge of each row of text (its last word). */
+  rowEnds: number[];
+  /** Layout px, without the scale of the depth. */
+  layoutTop: number;
+  layoutBottom: number;
+  /** The depth of the line: how big it is drawn, how strong, and how soft (blur in px). */
+  scale: number;
+  opacity: number;
+  blur: number;
   /**
    * The distance from each row of text to the next, in layout px (`offsetTop` of the first words,
    * whole pixels), so the scale of the active line and the lift of the word-wipe don't count.
@@ -435,13 +444,18 @@ function readLyricRows(page: Page): Promise<LyricsRead> {
       const words = wordEls.map((w) => w.getBoundingClientRect());
       const isLine = words.length > 0;
       const rowStarts: number[] = [];
+      const rowEnds: number[] = [];
       const rowTops: number[] = [];
       words.forEach((w, i) => {
         if (i === 0 || Math.abs(w.top - words[i - 1].top) > fontSize / 2) {
           rowStarts.push(w.left);
+          rowEnds.push(w.right);
           rowTops.push(wordEls[i].offsetTop);
+        } else {
+          rowEnds[rowEnds.length - 1] = w.right;
         }
       });
+      const box = el as HTMLElement;
       return {
         index: isLine ? lineIndex++ : -1,
         isLine,
@@ -455,6 +469,12 @@ function readLyricRows(page: Page): Promise<LyricsRead> {
         letterSpacing: parseFloat(s.letterSpacing),
         wordSpacing: parseFloat(s.wordSpacing),
         rowStarts,
+        rowEnds,
+        layoutTop: box.offsetTop,
+        layoutBottom: box.offsetTop + box.offsetHeight,
+        scale: r.width / box.offsetWidth,
+        opacity: parseFloat(s.opacity),
+        blur: parseFloat(s.filter.match(/blur\((.+?)px\)/)?.[1] ?? '0'),
         rowPitches: rowTops.slice(1).map((top, i) => top - rowTops[i]),
         wordsLeft: isLine ? Math.min(...words.map((w) => w.left)) : NaN,
         wordsRight: isLine ? Math.max(...words.map((w) => w.right)) : NaN,
@@ -567,25 +587,35 @@ async function stopBrowsingLyrics(page: Page) {
 }
 
 /**
- * PR-4: every inactive line on the screen has at least 3:1 against the real background, on the pink,
- * yellow, blue-gray and dark palettes. Its color at its real alpha (color alpha x every opacity up to
+ * PR-4, the look with depth. Vipin, 24 Dec 2026: "there is a depth and there is actually a blur on both
+ * extremities". So the lines far from the current one are faint on purpose. What must stay readable
+ * (at least 3:1 against the real background, on the pink, yellow, blue-gray and dark palettes):
+ * - `next`: at rest, the line that comes next. The current line has its own check.
+ * - `all`: while browsing by hand, every line, with no blur. The words under the soft edges at the top
+ *   and the bottom of the list count by color, not as drawn: the edges fade them out.
+ * The color at its real alpha (color alpha x every opacity up to
  * <html>) is mixed over each pixel drawn behind it. A blur or a mask would change the drawn text, so
  * none may apply. Lines that show in part count, with the box cut to the Lyrics edges.
  * And as drawn: every inactive word fully on the screen has a pixel at 3:1 or more against the same
  * pixel with the text gone, so anything drawn over the text (an overlay, a fade) counts too.
  */
-async function expectInactiveLinesReadable(page: Page, state: string) {
+async function expectInactiveLinesReadable(page: Page, state: string, which: 'next' | 'all') {
   for (const [n, palette] of CHECK_PALETTES.entries()) {
     await applyCheckPalette(page, palette.base);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const shown = await page.evaluate(() => {
+    const shown = await page.evaluate((only) => {
       const container = document.querySelector('.lyrics-container')!;
       const c = container.getBoundingClientRect();
+      // The soft edges lie over the list. Between them nothing may cover a word.
+      const view = container.closest('[aria-label="Lyrics"]')!;
+      const clearTop = view.querySelector('.lyrics-edge-top')!.getBoundingClientRect().bottom;
+      const clearBottom = view.querySelector('.lyrics-edge-bottom')!.getBoundingClientRect().top;
       const lines = Array.from(container.firstElementChild!.children).filter((el) => !!el.querySelector(':scope > .lyric-word'));
       const parts: Array<ContrastPart & { effects: string[] }> = [];
       const words: Array<{ label: string; box: { x: number; y: number; width: number; height: number } }> = [];
+      const activeIndex = lines.findIndex((line) => line.classList.contains('lyric-line-active'));
       lines.forEach((line, index) => {
-        if (line.classList.contains('lyric-line-active')) return;
+        if (index === activeIndex || (only === 'next' && index !== activeIndex + 1)) return;
         const r = line.getBoundingClientRect();
         const top = Math.max(r.top, c.top);
         const bottom = Math.min(r.bottom, c.bottom);
@@ -612,13 +642,13 @@ async function expectInactiveLinesReadable(page: Page, state: string) {
         });
         line.querySelectorAll(':scope > .lyric-word').forEach((el) => {
           const w = el.getBoundingClientRect();
-          if (w.width < 1 || w.top < c.top - 0.5 || w.bottom > c.bottom + 0.5) return;
+          if (w.width < 1 || w.top < clearTop - 0.5 || w.bottom > clearBottom + 0.5) return;
           words.push({ label: `line ${index} "${el.textContent}"`, box: { x: w.left, y: w.top, width: w.width, height: w.height } });
         });
         line.setAttribute('data-pr4-measured', '');
       });
       return { clip: { x: c.left, y: c.top, width: c.width, height: c.height }, parts, words };
-    });
+    }, which);
     const drawn = await contrastShot(page, shown.clip);
     // The measured text goes transparent by one style rule, so the app's own styles stay as they are.
     await page.evaluate(() => {
@@ -629,8 +659,12 @@ async function expectInactiveLinesReadable(page: Page, state: string) {
       document.head.append(style);
     });
     const background = await contrastShot(page, shown.clip);
-    expect(shown.parts.length, `${state}, ${palette.name}: at least 4 inactive lines on the screen`).toBeGreaterThanOrEqual(4);
-    if (n === 0) {
+    if (which === 'next') {
+      expect(shown.parts.length, `${state}, ${palette.name}: the next line is on the screen`).toBe(1);
+    } else {
+      expect(shown.parts.length, `${state}, ${palette.name}: at least 4 inactive lines on the screen`).toBeGreaterThanOrEqual(4);
+    }
+    if (n === 0 && which === 'all') {
       expect
         .soft(
           shown.parts.filter((p) => p.effects.length > 0).map((p) => `${p.label}: ${p.effects.join(', ')}`),
@@ -652,14 +686,15 @@ async function expectInactiveLinesReadable(page: Page, state: string) {
             const part = shown.parts.find((p) => p.label === w.label)!;
             return `${w.label}: ${round2(w.worst)} (${part.color}, opacity ${round2(part.opacity)})`;
           }),
-        `${state}, ${palette.name}: every inactive line has at least 3:1`
+        `${state}, ${palette.name}: ${which === 'next' ? 'the next line' : 'every inactive line'} has at least 3:1`
       )
       .toEqual([]);
-    expect(shown.words.length, `${state}, ${palette.name}: at least 8 inactive words fully on the screen`).toBeGreaterThanOrEqual(8);
+    const wordsNeeded = which === 'next' ? 1 : 8;
+    expect(shown.words.length, `${state}, ${palette.name}: at least ${wordsNeeded} of the words clear of the soft edges`).toBeGreaterThanOrEqual(wordsNeeded);
     expect
       .soft(
         best.filter((b) => !(b.best >= 3)).map((b) => `${b.label}: ${round2(b.best)}`),
-        `${state}, ${palette.name}: every inactive word is drawn at 3:1 or more (whatever is drawn over it counts)`
+        `${state}, ${palette.name}: every word clear of the soft edges is drawn at 3:1 or more (whatever is drawn over it counts)`
       )
       .toEqual([]);
   }
@@ -667,39 +702,42 @@ async function expectInactiveLinesReadable(page: Page, state: string) {
 }
 
 /**
- * PR-4 on one read of the rows: left-aligned with 24px side padding, line height, weight and size,
- * and the gap between rows. `phone`: the text starts 24px from the screen edge and is about 24px.
+ * PR-4 on one read of the rows: centred with at least 24px on both sides, line height, weight and size,
+ * and the gap between rows. `phone`: the text is about 24px.
  */
-function expectLyricsLayout({ container, rows }: LyricsRead, label: string, phone: boolean) {
+function expectLyricsLayout({ container, list, rows }: LyricsRead, label: string, phone: boolean) {
   const lines = rows.filter((r) => r.isLine);
 
-  // Left-aligned: every row of text, wrapped rows too, starts at one x (8d task 4: 24px side padding).
+  // Centred: every row of text, wrapped rows too, has its middle on the middle of the list.
+  expect
+    .soft(lines.filter((r) => r.textAlign !== 'center').map((r) => `${rowName(r)}: ${r.textAlign}`), `${label}: every line has text-align center`)
+    .toEqual([]);
+  const middle = (list.left + list.right) / 2;
   expect
     .soft(
-      lines.filter((r) => r.textAlign !== 'left' && r.textAlign !== 'start').map((r) => `${rowName(r)}: ${r.textAlign}`),
-      `${label}: every line has text-align left`
+      lines.flatMap((r) =>
+        r.rowStarts
+          .map((x, i) => round2((x + r.rowEnds[i]) / 2 - middle))
+          .filter((off) => Math.abs(off) > 1)
+          .map((off) => `${rowName(r)}: ${off}px off`)
+      ),
+      `${label}: every row of text is centred`
     )
     .toEqual([]);
-  const starts = lines.flatMap((r) => r.rowStarts.map((x) => round2(x - container.left)));
   expect
     .soft(
-      round2(Math.max(...starts) - Math.min(...starts)),
-      `${label}: every row of text starts at the same x (from the Lyrics edge: ${[...new Set(starts)].join(', ')})`
+      round2(Math.min(...lines.map((r) => r.wordsLeft)) - container.left),
+      `${label}: the text starts at least 24px from the left edge`
     )
-    .toBeLessThanOrEqual(1);
-  if (phone) {
-    expect.soft(Math.min(...starts), `${label}: the text starts 24px from the screen edge`).toBeCloseTo(24, 0);
-  } else {
-    expect.soft(Math.min(...starts), `${label}: the text starts at least 24px from the Lyrics edge`).toBeGreaterThanOrEqual(23.5);
-  }
+    .toBeGreaterThanOrEqual(23.5);
   expect
     .soft(
       round2(container.right - Math.max(...lines.map((r) => r.wordsRight))),
       `${label}: the text ends at least 24px before the right edge`
     )
     .toBeGreaterThanOrEqual(23.5);
-  // The scaled active line grows to the right (origin left). Its box must not make the Lyrics box
-  // scrollable sideways: a click there would scroll it and move the text off its 24px edge.
+  // A blur paints past the box of its line. It must not make the Lyrics box scrollable sideways:
+  // a click there would scroll it and move the text off its middle.
   expect
     .soft(container.sideways, `${label}: the Lyrics box can't scroll sideways (scrollLeft after a push to its full width)`)
     .toBeLessThanOrEqual(1);
@@ -730,7 +768,9 @@ function expectLyricsLayout({ container, rows }: LyricsRead, label: string, phon
   expect.soft(sizes, `${label}: one font size on every line`).toHaveLength(1);
   if (phone) expect.soft(Math.abs(sizes[0] - 24), `${label}: the size is about 24px (${sizes[0]}px)`).toBeLessThanOrEqual(2);
 
-  // 12-16px between lyric rows, as drawn, next to the scaled active line and the dots row too.
+  // 16px between lyric rows on phones and 20px on computers, as laid out, next to the dots row too. The
+  // depth draws the other lines smaller, so as drawn the gap is never less than that.
+  const wanted = phone ? 16 : 20;
   const gaps = rowGaps(rows);
   expect(gaps.filter((g) => g.upper.isLine && g.lower.isLine).length, `${label}: at least 10 pairs of lines`).toBeGreaterThanOrEqual(10);
   const activeAt = rows.findIndex((r) => r.active);
@@ -739,10 +779,33 @@ function expectLyricsLayout({ container, rows }: LyricsRead, label: string, phon
   expect(dotsAt > 0 && dotsAt < rows.length - 1, `${label}: the dots row has a row above and below`).toBe(true);
   expect
     .soft(
-      gaps.filter((g) => g.gap < 11.5 || g.gap > 16.5).map((g) => `${rowName(g.upper)} / ${rowName(g.lower)}: ${round2(g.gap)}`),
-      `${label}: 12-16px between lyric lines`
+      gaps
+        .filter((g) => Math.abs(g.lower.layoutTop - g.upper.layoutBottom - wanted) > 1 || g.gap < wanted - 1)
+        .map((g) => `${rowName(g.upper)} / ${rowName(g.lower)}: ${g.lower.layoutTop - g.upper.layoutBottom}, drawn ${round2(g.gap)}`),
+      `${label}: ${wanted}px between lyric lines`
     )
     .toEqual([]);
+}
+
+/**
+ * The depth of the lyrics (Vipin, 24 Dec 2026): the current line is drawn sharp, in full strength and
+ * biggest. Each of the 5 steps away from it, up and down, is softer and smaller, and never stronger.
+ */
+function expectLyricsDepth({ rows }: LyricsRead, label: string) {
+  const lines = rows.filter((r) => r.isLine);
+  const active = lines.findIndex((r) => r.active);
+  const depthOf = (r: LyricRow) => ({ scale: round2(r.scale), opacity: r.opacity, blur: r.blur });
+  expect.soft(depthOf(lines[active]), `${label}: the current line is sharp, strong and biggest`).toEqual({ scale: 1, opacity: 1, blur: 0 });
+  for (const side of [-1, 1]) {
+    for (let step = 1; step <= 5; step++) {
+      const near = lines[active + side * (step - 1)];
+      const far = lines[active + side * step];
+      const name = `${label}: ${rowName(far)} against ${rowName(near)}`;
+      expect.soft(far.blur, `${name}, softer`).toBeGreaterThan(near.blur);
+      expect.soft(far.scale, `${name}, smaller`).toBeLessThan(near.scale);
+      expect.soft(far.opacity, `${name}, not stronger`).toBeLessThanOrEqual(near.opacity);
+    }
+  }
 }
 
 /** WCAG 1.4.12: with line height 1.5, letter spacing 0.12em and word spacing 0.16em forced, nothing overlaps or is cut. */
@@ -4224,7 +4287,7 @@ test.describe('Phase 8d Phone Review Checks', () => {
    * PR-4: Lyrics at 390x844 with the 25-line PR-4 lyrics. Line 8 stays active for 180 s, so the list
    * stands still while the check measures.
    */
-  test('PR-4 Lyrics: left-aligned lines, tight spacing, readable inactive lines @phone-review', async ({ page }) => {
+  test('PR-4 Lyrics: centred lines with depth, tight spacing, readable lines @phone-review', async ({ page }) => {
     test.setTimeout(240_000);
     await loadMobile(page, undefined, routePr4Lyrics);
     await openNowPlaying(page);
@@ -4241,9 +4304,10 @@ test.describe('Phase 8d Phone Review Checks', () => {
     expect(anchor.active, 'the anchor line is active').toBe(true);
     expect(anchor.rowStarts.length, 'the anchor line has at most 4 rows').toBeLessThanOrEqual(4);
     expectLyricsLayout(rest, '390x844', true);
+    expectLyricsDepth(rest, '390x844');
     await expectActiveLineDrawnInFull(page, '390x844');
 
-    await expectInactiveLinesReadable(page, 'at rest');
+    await expectInactiveLinesReadable(page, 'at rest', 'next');
 
     // At the end of the lyrics, "Back to now" overlaps no line. The lines there are up to 16 away from
     // the active line, and the browsing styles apply: every inactive line keeps 3:1 there too.
@@ -4280,7 +4344,7 @@ test.describe('Phase 8d Phone Review Checks', () => {
         'at the end of the lyrics, "Back to now" overlaps no line'
       )
       .toEqual([]);
-    await expectInactiveLinesReadable(page, 'browsing at the end');
+    await expectInactiveLinesReadable(page, 'browsing at the end', 'all');
     await stopBrowsingLyrics(page);
 
     await expectForcedSpacingFits(page, '390x844');
@@ -4290,11 +4354,12 @@ test.describe('Phase 8d Phone Review Checks', () => {
     await expect
       .poll(
         () =>
-          page.locator('.lyric-line-active').evaluate((el) => {
+          // The current line is always drawn at scale 1, so the line after it tells.
+          page.locator('.lyric-line-active ~ .lyric-line').first().evaluate((el) => {
             const drawn = el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth;
             return Math.round(drawn * 1000) / 1000;
           }),
-        { message: 'the app sees reduced motion (the active line is drawn at scale 1)', timeout: 10_000 }
+        { message: 'the app sees reduced motion (the next line is drawn at scale 1)', timeout: 10_000 }
       )
       .toBeCloseTo(1, 2);
     // A transition part counts when its property is not `none` and its duration is not 0.
@@ -4401,7 +4466,7 @@ test.describe('Phase 8d Phone Review Checks', () => {
  * phone check covers them.
  */
 test.describe('Phase 8d Desktop Checks', () => {
-  test('PR-4 Lyrics on desktop: left-aligned lines, tight spacing @phone-review', async ({ page }, testInfo) => {
+  test('PR-4 Lyrics on desktop: centred lines with depth, tight spacing @phone-review', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'The docked Lyrics view: the desktop project');
     test.setTimeout(240_000);
     await loadMobile(page, { width: 1440, height: 900 }, routePr4Lyrics);
@@ -4415,7 +4480,9 @@ test.describe('Phase 8d Desktop Checks', () => {
       const label = `${size.width}x${size.height}`;
       await page.setViewportSize(size);
       await anchorLyrics(page, PR4_ANCHOR_LINE);
-      expectLyricsLayout(await readLyricRows(page), label, false);
+      const read = await readLyricRows(page);
+      expectLyricsLayout(read, label, false);
+      expectLyricsDepth(read, label);
       await expectActiveLineDrawnInFull(page, label);
       await expectForcedSpacingFits(page, label);
     }
