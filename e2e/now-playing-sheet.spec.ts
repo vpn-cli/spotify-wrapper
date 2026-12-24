@@ -297,14 +297,14 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
     const record = panel.getByRole('button', { name: /record/i }).first();
-    const name = await record.getAttribute('aria-label');
     const box = (await record.boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     const { width, height } = page.viewportSize()!;
 
-    // To the side: the player stays where it is.
+    // To the side: the player stays where it is. (With a mouse this is a click for the browser, with a finger not.)
     await performTouchDrag(page, x, y, x + width * 0.3, y + 12, 8, 15);
     expect(Math.abs((await panel.boundingBox())!.y)).toBeLessThan(2);
+    const name = await record.getAttribute('aria-label');
     // A short pull: the player springs back, and the record did not take it for a tap.
     await performTouchDrag(page, x, y, x, y + height * 0.14, 12, 25);
     await expect.poll(async () => Math.abs((await panel.boundingBox())!.y)).toBeLessThan(2);
