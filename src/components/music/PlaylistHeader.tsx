@@ -107,7 +107,7 @@ export function PlaylistHeader({
           </div>
 
           {/* Desktop mw-panel */}
-          <div className="mw-panel shadow-sm flex flex-col sm:flex-row lg:max-xl:flex-col items-center sm:items-start gap-6 lg:max-xl:gap-4">
+          <div className="mw-panel flex flex-col sm:flex-row lg:max-xl:flex-col items-center sm:items-start gap-6 lg:max-xl:gap-4">
             <div className="h-40 w-40 shrink-0 mx-8">
               <PlaylistCoverFan playlistId={playlist.id} name={playlist.name} covers={covers} />
             </div>

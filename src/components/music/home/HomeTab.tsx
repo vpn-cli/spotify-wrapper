@@ -269,7 +269,7 @@ export const HomeTab = React.memo(function HomeTab({
         ) : (
           /* Desktop (round 4): the songs sit in one paper panel with thin lines, as in the Queue. Each row has a
              small tilted sticker cover, the title and artist, when it played and its length. The whole row plays. */
-          <div ref={recentListRef} className="mw-panel-rows rounded-[var(--radius-card)] border border-[var(--color-muted)] bg-[var(--color-surface)] overflow-hidden">
+          <div ref={recentListRef} className="mw-panel-rows mw-paper-note rounded-[var(--radius-card)] overflow-hidden">
             {homeRecentOrLiked.map((track: any, idx: number) => {
               const artistNames = track.artists?.map((a: any) => a.name).join(', ') || 'Unknown artist';
               const coverUrl = pickImage(track.album?.images, 96);

@@ -387,7 +387,7 @@ export const HeroSlideshow = React.memo(function HeroSlideshow(props: HeroSlides
     <section
       ref={sectionRef}
       data-testid="home-hero-card"
-      className="relative min-h-[196px] sm:h-[260px] overflow-hidden rounded-[var(--radius-card)] lg:rounded-[24px] border border-[var(--color-muted)] lg:border-2 bg-[var(--color-light)] shadow-sm"
+      className="relative min-h-[196px] sm:h-[260px] overflow-hidden rounded-[var(--radius-card)] lg:rounded-[24px] mw-paper-edge bg-[var(--color-light)]"
     >
       {/* Background Slideshow Layer: softened with opacity and blur */}
       <div

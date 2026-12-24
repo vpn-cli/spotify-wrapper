@@ -30,7 +30,7 @@ export const CurrentlyPlayingHero = React.memo(function CurrentlyPlayingHero({
   const songRun = useReplay(currentTrack?.uri);
   const playRun = useReplay(isPaused);
   return (
-    <section className="relative min-h-[196px] sm:h-[260px] overflow-hidden rounded-[24px] border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-sm">
+    <section className="relative min-h-[196px] sm:h-[260px] overflow-hidden rounded-[24px] mw-paper-edge bg-[var(--color-light)]">
       <img
         src={heroArt}
         alt=""

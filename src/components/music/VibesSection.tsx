@@ -261,7 +261,7 @@ export function VibesSection({
               </button>
             </div>
             
-            <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row lg:max-xl:flex-col items-center sm:items-start gap-6 lg:max-xl:gap-4 shadow-sm">
+            <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row lg:max-xl:flex-col items-center sm:items-start gap-6 lg:max-xl:gap-4">
               <MorphArtwork
                 kind="vibe"
                 entityId={selectedVibe.id}
