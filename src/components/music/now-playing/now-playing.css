@@ -648,6 +648,17 @@
   height: 100%;
 }
 
+/* The road above the progress bar. The top of the bar is 17px above the bottom of the touch box, and a thin light
+   gap keeps the bar apart from the hills. The road stands behind the words, so a second title line covers the sky and nothing moves. */
+.mw-np-road {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  height: 38px;
+  pointer-events: none;
+}
+
 /* The bottom row on phones: Lyrics and the next song are two paper tiles of the same height, with the ring and
    the lip of the controls strip (.mw-deck). The next song has the tape. */
 .mw-np-tile {
@@ -744,6 +755,10 @@
     min-height: 80px;
     margin-bottom: 4px;
   }
+  .mw-np-words {
+    position: relative;
+    z-index: 1;
+  }
 }
 /* Short phones (a browser with its bars): the title stays on one line, and the record gets that room. */
 @media (max-width: 1023.98px) and (max-height: 799.98px) {
@@ -755,6 +770,21 @@
   }
   .mw-np-song h3 {
     -webkit-line-clamp: 1;
+  }
+}
+/* The sky of the road needs the room of a second title line. A one-line title leaves it free on tall phones; a
+   lower phone gets a few px of its own, and on the lowest screens only the hills show. */
+@media (max-width: 1023.98px) and (min-height: 720px) and (max-height: 799.98px) {
+  .mw-np-column {
+    --np-rest: 412px;
+  }
+  .mw-np-song {
+    margin-bottom: 18px;
+  }
+}
+@media (max-width: 1023.98px) and (max-height: 719.98px) {
+  .mw-np-road-sky {
+    display: none;
   }
 }
 /* Tablets: the column has 20px of padding on every side. */

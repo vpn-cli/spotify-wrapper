@@ -49,11 +49,13 @@ export interface ProgressBarProps {
   onSeek: (positionMs: number) => void;
   onDragSeek: (newPosMs: number) => void;
   isActive?: boolean;
+  /** A picture behind the bar, placed from the touch box of the bar. */
+  scenery?: React.ReactNode;
 }
 
 export const ProgressBar = memo(
   forwardRef<ProgressBarHandle, ProgressBarProps>(function ProgressBar(
-    { getPositionMs, onSeek, onDragSeek, isActive = true },
+    { getPositionMs, onSeek, onDragSeek, isActive = true, scenery },
     ref
   ) {
     const duration = useSpotifyPlayerStore((s) => s.duration);
@@ -319,6 +321,7 @@ export const ProgressBar = memo(
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         >
+          {scenery}
           <div className="progress-track absolute left-0 right-0 h-4 overflow-hidden rounded-full pointer-events-none scale-y-[0.6] group-hover/slider:scale-y-[0.85] transition-transform duration-300 ease-out origin-bottom bg-[var(--color-muted)]">
             <div
               ref={progressBarFillRef}

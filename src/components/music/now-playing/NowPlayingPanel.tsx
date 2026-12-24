@@ -38,6 +38,7 @@ import { QueuePanel } from './QueuePanel';
 import { NowPlayingLyricLine } from './NowPlayingLyricLine';
 import { NextSongTicket } from './NextSongTicket';
 import { SnoopyMenu } from './SnoopyMenu';
+import { SnoopyRoad } from './SnoopyRoad';
 import { ChevronDownIcon, MusicNoteIcon, QuoteIcon } from '../icons';
 import { TrackActionsMenu } from '../TrackActionsMenu';
 import { LikeButton } from '../LikeButton';
@@ -83,6 +84,9 @@ export interface NowPlayingPanelProps {
 }
 
 const openSleepTimer = () => useSleepTimerStore.getState().openSheet();
+
+/** One element for all renders, so the memo of the progress bar holds. */
+const ROAD = <SnoopyRoad />;
 
 /** Dragged down, the sheet moves this much of the finger's distance. */
 const SHEET_DRAG_ELASTIC = 0.8;
@@ -897,6 +901,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     onSeek={onSeek}
                     onDragSeek={onDragSeek}
                     isActive={!isPanelInactive && !isCovered}
+                    scenery={ROAD}
                   />
                 </m.div>
               )}
