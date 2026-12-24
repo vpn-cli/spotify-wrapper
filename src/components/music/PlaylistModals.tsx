@@ -424,7 +424,7 @@ export function CreatePlaylistForm({
         <button
           type="button"
           onClick={onCancel}
-          className="mw-btn mw-btn-secondary flex-1 min-h-[44px] rounded-full font-pixel text-meta font-bold"
+          className="mw-btn mw-btn-secondary mw-paper-btn flex-1 min-h-[44px] rounded-full font-pixel text-meta font-bold"
           disabled={isPending}
         >
           Cancel
@@ -545,7 +545,7 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
           ref={cancelRef}
           type="button"
           onClick={onClose}
-          className="flex-1 bg-white border border-[var(--color-muted)] text-[var(--color-dark)] hover:text-[var(--color-dark)] rounded-xl py-2.5 font-pixel text-meta font-bold hover:bg-[var(--color-light)] active:scale-95 transition-[background-color,scale]"
+          className="mw-btn mw-btn-secondary mw-paper-btn flex-1 min-h-[44px] rounded-full font-pixel text-meta font-bold"
           disabled={isPending}
         >
           Cancel
@@ -554,7 +554,7 @@ export function RemovePlaylistModal({ playlist, onClose, onComplete }: RemovePla
           type="button"
           data-haptic="warning"
           onClick={handleRemove}
-          className="flex-1 bg-[var(--color-dark)] hover:bg-red-800 text-white rounded-xl py-2.5 font-pixel text-meta font-bold active:scale-95 transition-[background-color,opacity,scale] disabled:opacity-50 shadow-xs"
+          className="mw-deck-play kitty-pill-bounce flex-1 min-h-[44px] rounded-full bg-[var(--color-dark)] hover:bg-red-800 text-white font-pixel text-meta font-bold disabled:opacity-50"
           disabled={isPending}
         >
           {isPending ? 'Removing…' : 'Remove'}

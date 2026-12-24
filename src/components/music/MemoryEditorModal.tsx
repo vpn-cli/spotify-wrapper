@@ -62,9 +62,8 @@ export function MemoryEditorModal({
       title={displayTitle}
       initialFocusNonTouch={noteRef}
       virtualKeyboard
-      backdropClassName="bg-[var(--color-light)]/80 backdrop-blur-sm"
-      popupClassName="bg-white border-4 border-[var(--color-muted)] sm:rounded-3xl sm:max-w-sm shadow-[0_10px_40px_rgba(255,105,180,0.4)]"
-      headerClassName="px-5 sm:px-6 pt-3 pb-2 border-b-2 border-[var(--color-light)]"
+      popupClassName="bg-[var(--color-light)] border-2 border-[var(--color-muted)] sm:max-w-sm shadow-xl"
+      headerClassName="p-4 border-b border-[var(--color-muted)]/30 bg-white/50"
       titleClassName="font-pixel text-body font-bold text-[var(--color-dark)]"
       bodyClassName="p-5 sm:p-6 pt-4 flex flex-col gap-4"
     >
@@ -151,7 +150,7 @@ function MemoryEditorBody({
         </div>
       )}
 
-      <div className="flex items-center gap-3 bg-[var(--color-light)] border border-[var(--color-muted)] p-2.5 rounded-xl">
+      <div className="flex items-center gap-3 mw-paper-edge bg-[var(--color-light)] p-2.5 rounded-xl">
         {imageSrc ? (
           <img src={imageSrc} className="w-10 h-10 rounded-lg object-cover border border-[var(--color-muted)]" alt="" />
         ) : (
@@ -177,7 +176,7 @@ function MemoryEditorBody({
           ref={noteRef}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className="w-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl p-2.5 font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/80 focus:border-[var(--color-vibrant)] focus:ring-2 focus:ring-[var(--color-vibrant)]/20 outline-none min-h-[80px] resize-none"
+          className="mw-paper-field w-full rounded-2xl px-3.5 py-2.5 font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/80 outline-none min-h-[80px] resize-none"
           placeholder="Why is this special to you?"
           maxLength={500}
         />
@@ -195,7 +194,7 @@ function MemoryEditorBody({
           type="text"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="w-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl px-3 py-2 font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/80 focus:border-[var(--color-vibrant)] focus:ring-2 focus:ring-[var(--color-vibrant)]/20 outline-none"
+          className="mw-paper-field w-full rounded-2xl px-3.5 py-2 min-h-[44px] font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/80 outline-none"
           placeholder="e.g. Favorite, Discovery"
           maxLength={30}
         />
@@ -213,7 +212,7 @@ function MemoryEditorBody({
           type="text"
           value={dateLabel}
           onChange={(e) => setDateLabel(e.target.value)}
-          className="w-full bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl px-3 py-2 font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/80 focus:border-[var(--color-vibrant)] focus:ring-2 focus:ring-[var(--color-vibrant)]/20 outline-none"
+          className="mw-paper-field w-full rounded-2xl px-3.5 py-2 min-h-[44px] font-pixel text-meta max-sm:text-base pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/80 outline-none"
           placeholder="e.g. Summer 2021"
           maxLength={30}
         />
@@ -223,7 +222,7 @@ function MemoryEditorBody({
         <button
           type="button"
           onClick={onClose}
-          className="flex-1 bg-white text-[var(--color-dark)] border-2 border-[var(--color-muted)] py-2.5 rounded-xl font-pixel text-caption font-bold hover:bg-[var(--color-light)] active:scale-95 transition-[background-color,scale]"
+          className="mw-btn mw-btn-secondary mw-paper-btn flex-1 min-h-[44px] rounded-full font-pixel text-caption font-bold"
         >
           CANCEL
         </button>
@@ -231,7 +230,7 @@ function MemoryEditorBody({
           type="button"
           onClick={handleSave}
           disabled={!note.trim()}
-          className="flex-1 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] py-2.5 rounded-xl font-pixel text-caption font-bold hover:scale-105 active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed transition-[transform,scale,opacity,background-color,color,box-shadow] duration-150 ease-in-out shadow-xs"
+          className="mw-deck-play kitty-pill-bounce flex-1 min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-caption font-bold disabled:opacity-50 disabled:cursor-not-allowed"
         >
           SAVE
         </button>

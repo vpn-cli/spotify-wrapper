@@ -8,7 +8,7 @@ import { StickerIcon } from "./StickerIcon";
 
 const MINUTES = [15, 30, 45, 60];
 const CHOICE =
-  "min-h-[48px] rounded-2xl border border-[var(--color-muted)] bg-[var(--color-surface)] px-4 font-pixel text-[length:var(--text-mobile-base)] font-semibold text-[var(--color-dark)] transition-[background-color,scale] hover:bg-[var(--color-light)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]";
+  "mw-btn mw-paper-btn mw-frame-press min-h-[48px] rounded-2xl px-4 font-pixel text-[length:var(--text-mobile-base)] font-semibold text-[var(--color-dark)]";
 
 /** "in 24 minutes" or "after this song". */
 function stopsWhen(timer: SleepTimer, now: number): string {

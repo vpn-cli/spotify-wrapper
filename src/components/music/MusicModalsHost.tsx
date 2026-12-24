@@ -226,9 +226,8 @@ function MemoryEditorSlot() {
             open={isOpen}
             onClose={closeMemoryEditor}
             title={memoryEditorMemoryId ? "EDIT MEMORY" : "ADD MEMORY"}
-            backdropClassName="bg-[var(--color-light)]/80 backdrop-blur-sm"
-            popupClassName="bg-white border-4 border-[var(--color-muted)] sm:rounded-3xl sm:max-w-sm shadow-[0_10px_40px_rgba(255,105,180,0.4)]"
-            headerClassName="px-5 sm:px-6 pt-3 pb-2 border-b-2 border-[var(--color-light)]"
+            popupClassName="bg-[var(--color-light)] border-2 border-[var(--color-muted)] sm:max-w-sm shadow-xl"
+            headerClassName="p-4 border-b border-[var(--color-muted)]/30 bg-white/50"
           />
         }
       >
