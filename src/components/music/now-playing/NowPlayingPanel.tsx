@@ -724,7 +724,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         aria-label={isMobile && !isClosedMobile ? 'Now Playing' : undefined}
         tabIndex={isMobile && !isClosedMobile ? -1 : undefined}
         onKeyDown={handlePanelKeyDown}
-        drag={isMobile && isMobileOpen && displayPhase !== 'closing' ? 'y' : false}
+        // On while closed too: when it goes on, Motion measures the sheet, and that held up the open.
+        drag={isMobile && displayPhase !== 'closing' ? 'y' : false}
         dragControls={dragControls}
         dragListener={false}
         dragConstraints={{ top: 0, bottom: 0 }}
