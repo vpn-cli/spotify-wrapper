@@ -112,7 +112,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           aria-label="Search songs, artists, playlists"
           aria-keyshortcuts="Control+K Meta+K"
           title={isMobile ? undefined : "Search (Ctrl+K)"}
-          className="mw-paper-field relative w-full min-h-[42px] rounded-full pl-9 pr-10 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75"
+          className="mw-paper-field relative w-full min-h-[44px] rounded-full pl-9 pr-10 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75"
         />
         <span aria-hidden="true" className="mw-search-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none">
           <SearchIcon size={15} />
