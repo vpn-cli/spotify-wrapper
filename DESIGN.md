@@ -154,6 +154,7 @@ Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs
   - the vinyl and avatars are circles.
 - **Borders:** 1 px in Album Muted; 2 px for emphasis.
 - **Stickers:** die-cut PNG art (`StickerIcon`, `public/icons/app/`), placed on top of the shapes, never cropped into them.
+- **Snoopy:** three folders: `snoopy-v1` (first sheet), `snoopy-v2` (second sheet) and `snoopy-winter` (winter and holidays). `stickerConfig.ts` says who stands where, and `stickerSrc()` gives the file. Each place keeps its own Snoopy. At a song change another one stands on the sleeve each time (16, and 5 winter ones from December to February). Good news in a message can have one too (`sticker` in `showToast`).
 
 ## Components
 
