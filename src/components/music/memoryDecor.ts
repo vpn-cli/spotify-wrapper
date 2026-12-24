@@ -1,6 +1,7 @@
-import { StickerSlot } from './stickerConfig';
+import { MEMORY_STICKERS } from './stickerConfig';
 
 export type StickerCell =
+  | (typeof MEMORY_STICKERS)[number]
   | 'r1c1' | 'r1c2' | 'r1c3' | 'r1c4'
   | 'r2c1' | 'r2c2' | 'r2c3' | 'r2c4'
   | 'r3c1' | 'r3c2' | 'r3c3'
@@ -36,7 +37,7 @@ export interface MemoryDecor {
 }
 
 /**
- * 15 allowed cells produced by the extraction script.
+ * 15 cells of the first sheet, and the flowers, hearts and letters of the second one.
  * Excludes:
  * - r3c4 (the header's)
  * - r5c3 (the sleeping one)
@@ -48,6 +49,7 @@ export const ALLOWED_STICKERS: readonly StickerCell[] = [
   'r2c1', 'r2c2', 'r2c3', 'r2c4',
   'r3c1', 'r3c2', 'r3c3',
   'r4c1', 'r4c2', 'r4c3', 'r4c4',
+  ...MEMORY_STICKERS,
 ] as const;
 
 export const STICKER_CORNERS: readonly StickerCorner[] = [
@@ -116,7 +118,7 @@ export function getMemoryDecor(
 ): MemoryDecor {
   const safeId = memoryId || 'memory-default';
 
-  // 1. Sticker: 15 allowed cells, never r3c4, r5c1, r5c2, r5c3. Never same as previous.
+  // 1. Sticker: one of ALLOWED_STICKERS, never r3c4, r5c1, r5c2, r5c3. Never same as previous.
   const stickerCandidates = previousDecor?.sticker
     ? ALLOWED_STICKERS.filter((s) => s !== previousDecor.sticker)
     : ALLOWED_STICKERS;

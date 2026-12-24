@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { useMemoriesStore } from '@/store/useMemoriesStore';
-import { seasonAt, seasonNow } from '@/lib/season';
-import { SEASON_TRACK_CHANGE, trackChange, SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
+import { seasonNow } from '@/lib/season';
+import { songChangeStickers, stickerSrc, SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
 import { rampSpinRate, setSpinRate } from './vinylSpin';
 import './now-playing.css';
 
@@ -112,12 +112,12 @@ export const VinylRecord = memo(function VinylRecord({
     isMidAnimationRef.current = true;
     setIsFlipped(false);
 
-    const season = seasonAt(seasonNow());
-    const pool = season
-      ? SEASON_TRACK_CHANGE[season].map((file) => `/stickers/snoopy-winter/${file}.webp`)
-      : trackChange.map((file) => `/stickers/snoopy-v1/${file}.png`);
-    const sticker = SNOOPY_STICKERS_ENABLED && pool.length > 0 ? pool[trackChangeIndexRef.current++ % pool.length] : null;
-    setCurrentTrackChangeSticker(sticker);
+    if (SNOOPY_STICKERS_ENABLED) {
+      const pool = songChangeStickers(seasonNow());
+      setCurrentTrackChangeSticker(stickerSrc(pool[trackChangeIndexRef.current++ % pool.length]));
+      // The next one loads now: it is on the screen for one second only.
+      new Image().src = stickerSrc(pool[trackChangeIndexRef.current % pool.length]);
+    }
 
     setSleevePhase('slide-in');
 

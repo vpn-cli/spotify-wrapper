@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { VinylRecord, LIKE_REACTION_DURATION_MS } from '../VinylRecord';
 import { useMemoriesStore } from '@/store/useMemoriesStore';
+import { songChangeStickers, stickerSrc } from '../../stickerConfig';
 
 vi.mock('@/lib/memoriesClient', () => ({
   memoriesFetch: vi.fn().mockResolvedValue({ ok: true, json: async () => [] }),
@@ -32,6 +33,8 @@ describe('VinylRecord interactions', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    // A day in June: in the winter months the winter Snoopys come first.
+    vi.setSystemTime(new Date(2026, 5, 15));
     useMemoriesStore.setState({
       memories: [
         {
@@ -182,20 +185,6 @@ describe('VinylRecord interactions', () => {
   });
 
   describe('2. Sleeve on track change', () => {
-    const mockTrack4 = {
-      id: 'track4',
-      uri: 'spotify:track:track4',
-      name: 'Song Four',
-      album: { images: [{ url: 'https://example.com/cover4.jpg' }] },
-    };
-
-    const mockTrack5 = {
-      id: 'track5',
-      uri: 'spotify:track:track5',
-      name: 'Song Five',
-      album: { images: [{ url: 'https://example.com/cover5.jpg' }] },
-    };
-
     it('slides old record into sleeve and new one out over about 1150ms', () => {
       const { rerender } = render(<VinylRecord currentTrack={mockTrack1} isPaused={false} />);
 
@@ -393,53 +382,21 @@ describe('VinylRecord interactions', () => {
       expect(document.querySelector('.vinyl-slide-to-center')).toBeNull();
     });
 
-    it('(c) the sticker cycles through the list in order', () => {
+    it('(c) the sticker cycles through the list in order, and starts again after the last one', () => {
       const { rerender } = render(<VinylRecord currentTrack={mockTrack1} isPaused={false} />);
+      const pool = songChangeStickers(new Date());
+      expect(pool.slice(0, 4)).toEqual(['r2c3', 'guitar', 'r2c4', 'pink-dino']);
 
-      // Change 1: track1 -> track2 (index 0: r2c3)
-      act(() => {
-        rerender(<VinylRecord currentTrack={mockTrack2} isPaused={false} />);
-      });
-      expect(document.querySelector('img[src="/stickers/snoopy-v1/r2c3.png"]')).not.toBeNull();
-      act(() => {
-        vi.advanceTimersByTime(1160);
-      });
-
-      // Change 2: track2 -> track3 (index 1: r2c4)
-      act(() => {
-        rerender(<VinylRecord currentTrack={mockTrack3} isPaused={false} />);
-      });
-      expect(document.querySelector('img[src="/stickers/snoopy-v1/r2c4.png"]')).not.toBeNull();
-      act(() => {
-        vi.advanceTimersByTime(1160);
-      });
-
-      // Change 3: track3 -> mockTrack4 (index 2: r3c1)
-      act(() => {
-        rerender(<VinylRecord currentTrack={mockTrack4} isPaused={false} />);
-      });
-      expect(document.querySelector('img[src="/stickers/snoopy-v1/r3c1.png"]')).not.toBeNull();
-      act(() => {
-        vi.advanceTimersByTime(1160);
-      });
-
-      // Change 4: mockTrack4 -> mockTrack5 (index 3: r5c2)
-      act(() => {
-        rerender(<VinylRecord currentTrack={mockTrack5} isPaused={false} />);
-      });
-      expect(document.querySelector('img[src="/stickers/snoopy-v1/r5c2.png"]')).not.toBeNull();
-      act(() => {
-        vi.advanceTimersByTime(1160);
-      });
-
-      // Change 5: mockTrack5 -> mockTrack1 (wraps to index 0: r2c3)
-      act(() => {
-        rerender(<VinylRecord currentTrack={mockTrack1} isPaused={false} />);
-      });
-      expect(document.querySelector('img[src="/stickers/snoopy-v1/r2c3.png"]')).not.toBeNull();
-      act(() => {
-        vi.advanceTimersByTime(1160);
-      });
+      for (let change = 0; change <= pool.length; change++) {
+        act(() => {
+          rerender(<VinylRecord currentTrack={change % 2 ? mockTrack1 : mockTrack2} isPaused={false} />);
+        });
+        const expected = stickerSrc(pool[change % pool.length]);
+        expect(document.querySelector(`img[src="${expected}"]`), `song change ${change + 1}`).not.toBeNull();
+        act(() => {
+          vi.advanceTimersByTime(1160);
+        });
+      }
     });
   });
 

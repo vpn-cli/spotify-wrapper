@@ -6,33 +6,33 @@ import { MomentSticker } from '../MomentSticker';
 
 describe('Part C: Moments stickers', () => {
   const allMoments: { slot: MomentSlot; file: string }[] = [
-    { slot: 'queueEmpty', file: 'r5c3' },
-    { slot: 'searchEmpty', file: 'r5c1' },
+    { slot: 'queueEmpty', file: 'headphones-black-record' },
+    { slot: 'searchEmpty', file: 'glasses-thumb' },
     { slot: 'lyricsMissing', file: 'r4c1' },
-    { slot: 'loading', file: 'r2c3' },
-    { slot: 'error', file: 'r5c1' },
+    { slot: 'loading', file: 'skateboard' },
+    { slot: 'error', file: 'grumpy' },
     { slot: 'addedToQueue', file: 'r5c2' },
-    { slot: 'addedToPlaylist', file: 'r3c1' },
+    { slot: 'addedToPlaylist', file: 'happy-dance' },
     { slot: 'memorySaved', file: 'r3c4' },
   ];
 
   describe('One test per moment that the mapped sticker renders', () => {
-    it('renders mapped sticker r5c3 for queueEmpty', () => {
+    it('renders mapped sticker headphones-black-record for queueEmpty', () => {
       const { container } = render(<MomentSticker moment="queueEmpty" size={64} />);
       const img = container.querySelector('img') as HTMLImageElement;
       expect(img).not.toBeNull();
-      expect(img.src).toContain('/stickers/snoopy-v1/r5c3.png');
+      expect(img.src).toContain('/stickers/snoopy-v2/headphones-black-record.webp');
       expect(img.getAttribute('width')).toBe('64');
       expect(img.getAttribute('height')).toBe('64');
       expect(img.getAttribute('alt')).toBe('');
       expect(img.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('renders mapped sticker r5c1 for searchEmpty', () => {
+    it('renders mapped sticker glasses-thumb for searchEmpty', () => {
       const { container } = render(<MomentSticker moment="searchEmpty" size={64} />);
       const img = container.querySelector('img') as HTMLImageElement;
       expect(img).not.toBeNull();
-      expect(img.src).toContain('/stickers/snoopy-v1/r5c1.png');
+      expect(img.src).toContain('/stickers/snoopy-v2/glasses-thumb.webp');
       expect(img.getAttribute('width')).toBe('64');
       expect(img.getAttribute('height')).toBe('64');
       expect(img.getAttribute('alt')).toBe('');
@@ -50,11 +50,11 @@ describe('Part C: Moments stickers', () => {
       expect(img.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('renders mapped sticker r2c3 for loading with gentle bob animation', () => {
+    it('renders mapped sticker skateboard for loading with gentle bob animation', () => {
       const { container } = render(<MomentSticker moment="loading" size={64} />);
       const img = container.querySelector('img') as HTMLImageElement;
       expect(img).not.toBeNull();
-      expect(img.src).toContain('/stickers/snoopy-v1/r2c3.png');
+      expect(img.src).toContain('/stickers/snoopy-v2/skateboard.webp');
       expect(img.getAttribute('width')).toBe('64');
       expect(img.getAttribute('height')).toBe('64');
       expect(img.getAttribute('alt')).toBe('');
@@ -65,11 +65,11 @@ describe('Part C: Moments stickers', () => {
       expect(wrapper).not.toBeNull();
     });
 
-    it('renders mapped sticker r5c1 for error and does not bob', () => {
+    it('renders mapped sticker grumpy for error and does not bob', () => {
       const { container } = render(<MomentSticker moment="error" size={64} />);
       const img = container.querySelector('img') as HTMLImageElement;
       expect(img).not.toBeNull();
-      expect(img.src).toContain('/stickers/snoopy-v1/r5c1.png');
+      expect(img.src).toContain('/stickers/snoopy-v2/grumpy.webp');
       expect(img.getAttribute('width')).toBe('64');
       expect(img.getAttribute('height')).toBe('64');
       expect(img.getAttribute('alt')).toBe('');
@@ -91,11 +91,11 @@ describe('Part C: Moments stickers', () => {
       expect(img.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('renders mapped sticker r3c1 for addedToPlaylist', () => {
+    it('renders mapped sticker happy-dance for addedToPlaylist', () => {
       const { container } = render(<MomentSticker moment="addedToPlaylist" size={48} />);
       const img = container.querySelector('img') as HTMLImageElement;
       expect(img).not.toBeNull();
-      expect(img.src).toContain('/stickers/snoopy-v1/r3c1.png');
+      expect(img.src).toContain('/stickers/snoopy-winter/happy-dance.webp');
       expect(img.getAttribute('width')).toBe('48');
       expect(img.getAttribute('height')).toBe('48');
       expect(img.getAttribute('alt')).toBe('');

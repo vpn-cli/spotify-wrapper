@@ -1,5 +1,5 @@
 import React from 'react';
-import { SNOOPY_STICKERS_ENABLED, moments, MomentSlot } from './stickerConfig';
+import { SNOOPY_STICKERS_ENABLED, moments, MomentSlot, stickerSrc } from './stickerConfig';
 
 export interface MomentStickerProps {
   moment: MomentSlot;
@@ -29,7 +29,7 @@ export const MomentSticker = React.memo(function MomentSticker({
       } ${className}`}
     >
       <img
-        src={`/stickers/snoopy-v1/${stickerFile}.png`}
+        src={stickerSrc(stickerFile)}
         alt=""
         aria-hidden="true"
         width={size}

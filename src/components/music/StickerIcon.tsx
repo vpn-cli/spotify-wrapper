@@ -6,6 +6,7 @@ import {
   SNOOPY_STICKERS_ENABLED,
   SNOOPY_STICKER_MAP,
   StickerSlot,
+  stickerSrc,
 } from './stickerConfig';
 import { ClockIcon, FlowerIcon, HeartIcon } from './icons';
 
@@ -150,11 +151,11 @@ export const StickerIcon = React.memo(function StickerIcon({
     );
   }
 
-  const seasonFile = season && SEASON_STICKERS[season][name];
+  const file = (season && SEASON_STICKERS[season][name]) || (SNOOPY_STICKER_MAP as Record<string, string>)[name] || name;
 
   return (
     <img
-      src={seasonFile ? `/stickers/snoopy-winter/${seasonFile}.webp` : `/stickers/snoopy-v1/${SNOOPY_STICKER_MAP[name]}.png`}
+      src={stickerSrc(file)}
       alt=""
       aria-hidden="true"
       width={size}
