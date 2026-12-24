@@ -212,13 +212,13 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
         aria-label="Mobile Navigation"
         inert={resolvedInert ? true : undefined}
         aria-hidden={resolvedHidden ? true : undefined}
-        className="mw-tabbar lg:hidden shrink-0 px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-(--z-chrome)"
+        className="mw-tabbar lg:hidden shrink-0 px-1.5 pt-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-(--z-chrome)"
       >
         <div className="relative grid grid-cols-5 gap-1">
           <span
             aria-hidden="true"
             data-testid="mobile-nav-pill"
-            className="mw-nav-pill absolute top-0 bottom-0 left-0 rounded-2xl pointer-events-none"
+            className="mw-nav-pill absolute -top-0.5 -bottom-px left-0 rounded-2xl pointer-events-none"
             style={{
               width: "calc((100% - 1rem) / 5)",
               transform: `translateX(calc(${pillIndex} * (100% + 0.25rem)))`,
@@ -239,9 +239,9 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                   onNavigate(item.id);
                 }}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[54px] py-1 px-0.5 rounded-2xl font-pixel font-semibold transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-0.5 px-0.5 rounded-2xl font-pixel font-semibold transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
                   isActive
-                    ? "text-[var(--color-dark)] font-bold"
+                    ? "text-[var(--color-dark)]"
                     : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60 active:bg-[var(--color-light)]/60"
                 }`}
               >
@@ -256,7 +256,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
                     isActive ? "scale-110" : ""
                   }`}
                 />
-                <span className="relative z-10 text-[length:clamp(11px,3.4vw,13px)] leading-tight truncate max-w-full">
+                <span className="relative z-10 text-[length:clamp(11px,3.4vw,13px)] leading-[13.75px] whitespace-nowrap">
                   {item.label}
                 </span>
               </button>
@@ -276,9 +276,9 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
             }}
             aria-expanded={isMoreOpen}
             aria-haspopup="dialog"
-            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[54px] py-1 px-0.5 rounded-2xl font-pixel font-semibold transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-0.5 px-0.5 rounded-2xl font-pixel font-semibold transition-[color,background-color,scale] scale-100 active:scale-[0.96] ${
               highlightedKey === "more"
-                ? "text-[var(--color-dark)] font-bold"
+                ? "text-[var(--color-dark)]"
                 : "text-[var(--color-dark)] hover:bg-[var(--color-light)]/60 active:bg-[var(--color-light)]/60"
             }`}
           >
@@ -296,7 +296,7 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
               <span className="mw-more-stroke mw-more-stroke-a" />
               <span className="mw-more-stroke mw-more-stroke-b" />
             </span>
-            <span className="relative z-10 text-[length:clamp(11px,3.4vw,13px)] leading-tight">{isMoreOpen ? "Close" : "More"}</span>
+            <span className="relative z-10 text-[length:clamp(11px,3.4vw,13px)] leading-[13.75px]">{isMoreOpen ? "Close" : "More"}</span>
           </button>
         </div>
       </nav>

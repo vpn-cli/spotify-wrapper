@@ -31,7 +31,7 @@ html[data-launch='1'] :is(.mw-snow-fall, .mw-snow-sway) { animation-play-state: 
 .mw-season-words { position: absolute; left: 18px; top: 16px; display: grid; gap: 2px; }
 [data-season='christmas'] .mw-season-words { top: 32px; }
 [data-season='newyear'] .mw-season-btn { top: 52px; }
-.mw-season-title { font-size: clamp(19px, 5.4vw, 22px); line-height: 1.15; font-weight: 700; }
+.mw-season-title { font-size: clamp(19px, 5.4vw, 22px); line-height: 1.15; font-weight: 600; }
 .mw-season-line { font-size: 14px; font-weight: 600; opacity: 0.85; }
 .mw-season-friend { width: auto; max-width: none; user-select: none; }
 .mw-season-snowman { position: absolute; left: 7%; bottom: 10px; }
@@ -50,11 +50,11 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-season-left { position: absolute; left: 7%; bottom: 14px; }
 .mw-season-middle { position: absolute; left: 36%; bottom: 14px; }
 .mw-season-right { position: absolute; right: 8%; bottom: 12px; }
-.mw-season-btn { position: absolute; right: 12px; top: 28px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--color-dark); white-space: nowrap; }
+.mw-season-btn { position: absolute; right: 12px; top: 28px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--color-dark); white-space: nowrap; }
 .mw-season-stars { position: absolute; inset: 0 0 40%; background-image: radial-gradient(circle, #ffd98a 1.6px, transparent 2.2px), radial-gradient(circle, var(--color-paper) 1.1px, transparent 1.700px), radial-gradient(circle, var(--color-muted) 1.4px, transparent 2px); background-size: 97px 53px, 61px 37px, 131px 71px; background-position: 12px 8px, 34px 22px, 70px 4px; opacity: 0.85; }
 .mw-season-clock { display: flex; gap: 8px; margin-top: 6px; }
 .mw-season-tile { position: relative; display: grid; justify-items: center; width: 58px; padding: 5px 0 4px; border-radius: 14px; background: var(--color-paper); color: var(--color-dark); box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted); overflow: hidden; }
-.mw-season-digits { font-size: 26px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; animation: mw-season-digit 260ms var(--ease-out); }
+.mw-season-digits { font-size: 26px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; animation: mw-season-digit 260ms var(--ease-out); }
 .mw-season-tile small { font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--color-text-muted); }
 @keyframes mw-season-digit { from { transform: translateY(-9px); opacity: 0; } }
 
@@ -68,10 +68,10 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-midnight[data-leaving] { opacity: 0; }
 @keyframes mw-midnight-in { from { opacity: 0; } }
 .mw-midnight-words { position: relative; display: grid; justify-items: center; gap: 4px; pointer-events: none; }
-.mw-midnight-count { font-size: min(52vw, 300px); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; animation: mw-midnight-count 900ms var(--ease-out) both; }
+.mw-midnight-count { font-size: min(52vw, 300px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; animation: mw-midnight-count 900ms var(--ease-out) both; }
 @keyframes mw-midnight-count { from { transform: scale(1.7); opacity: 0; } 35% { transform: scale(1); opacity: 1; } to { transform: scale(0.94); opacity: 0.9; } }
-.mw-midnight-hello { font-size: clamp(34px, 9.600vw, 64px); line-height: 1.1; font-weight: 700; animation: mw-midnight-pop 700ms var(--ease-out) both; }
-.mw-midnight-year { font-size: clamp(88px, 27vw, 190px); line-height: 0.95; font-weight: 700; color: #ffd98a; animation: mw-midnight-pop 700ms var(--ease-out) 140ms both; }
+.mw-midnight-hello { font-size: clamp(34px, 9.600vw, 64px); line-height: 1.1; font-weight: 600; animation: mw-midnight-pop 700ms var(--ease-out) both; }
+.mw-midnight-year { font-size: clamp(88px, 27vw, 190px); line-height: 0.95; font-weight: 600; color: #ffd98a; animation: mw-midnight-pop 700ms var(--ease-out) 140ms both; }
 .mw-midnight-friends { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; animation: mw-midnight-pop 700ms var(--ease-out) 320ms both; }
 @keyframes mw-midnight-pop { from { transform: translateY(26px) scale(0.86); opacity: 0; } }
 

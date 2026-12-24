@@ -1606,7 +1606,8 @@ html[data-launch='out'] .mw-launch-name { animation: mw-launch-name-out 120ms va
    same die-cut sticker as in the desktop sidebar: album tint, white paper edge, lower lip. */
 .mw-tabbar {
   background: var(--color-paper);
-  box-shadow: 0 -1px 0 0 var(--color-muted), 0 -10px 22px -12px var(--shade-14);
+  /* A border, not a shadow: a shadow falls on the mini player above the bar. */
+  border-top: 2px solid var(--color-muted);
 }
 .mw-tabbar .mw-nav-pill {
   background: color-mix(in srgb, var(--color-vibrant) 20%, var(--color-paper));
