@@ -20,3 +20,6 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: vi.fn(),
   })),
 });
+
+// The holiday looks follow the date. The tests must see the same page every day.
+process.env.NEXT_PUBLIC_SEASON = 'off';
