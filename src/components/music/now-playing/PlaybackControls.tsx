@@ -18,6 +18,8 @@ export interface PlaybackControlsProps {
   toggleShuffle: () => Promise<void>;
   toggleRepeat: () => Promise<void>;
   isPanelInactive?: boolean;
+  /** No song yet: the buttons are there, but they rest. */
+  isEmpty?: boolean;
 }
 
 export const PlaybackControls = memo(function PlaybackControls({
@@ -28,6 +30,7 @@ export const PlaybackControls = memo(function PlaybackControls({
   toggleShuffle,
   toggleRepeat,
   isPanelInactive = false,
+  isEmpty = false,
 }: PlaybackControlsProps) {
   const isShuffle = useSpotifyPlayerStore((s) => s.isShuffle);
   const isReady = useSpotifyPlayerStore((s) => s.isReady);
@@ -68,7 +71,7 @@ export const PlaybackControls = memo(function PlaybackControls({
             ? 'text-[var(--on-vibrant)]'
             : 'bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5'
         }`}
-        disabled={!isReady && !token}
+        disabled={isEmpty || (!isReady && !token)}
         aria-label="Shuffle"
         title="Shuffle"
       >
@@ -87,7 +90,7 @@ export const PlaybackControls = memo(function PlaybackControls({
         onClick={(e) => skip(e.currentTarget, -1)}
         data-cursor="music"
         className="kitty-music-control w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] rounded-full flex items-center justify-center bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5 transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100"
-        disabled={!isReady && !token}
+        disabled={isEmpty || (!isReady && !token)}
         aria-label="Previous track"
         title="Previous"
       >
@@ -109,7 +112,7 @@ export const PlaybackControls = memo(function PlaybackControls({
             ? 'bg-[#1DB954] mw-deck-play-free'
             : 'bg-[var(--color-vibrant)]'
         }`}
-        disabled={isLoading || (!isReady && !token && accountTier === 'premium')}
+        disabled={isEmpty || isLoading || (!isReady && !token && accountTier === 'premium')}
         aria-label={
           isLoading
             ? 'Loading player'
@@ -158,7 +161,7 @@ export const PlaybackControls = memo(function PlaybackControls({
         onClick={(e) => skip(e.currentTarget, 1)}
         data-cursor="music"
         className="kitty-music-control w-11 h-11 min-w-[44px] min-h-[44px] lg:w-10 lg:h-10 lg:min-w-[40px] lg:min-h-[40px] rounded-full flex items-center justify-center bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5 transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)] focus-visible:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100"
-        disabled={!isReady && !token}
+        disabled={isEmpty || (!isReady && !token)}
         aria-label="Next track"
         title="Next"
       >
@@ -177,7 +180,7 @@ export const PlaybackControls = memo(function PlaybackControls({
             ? 'text-[var(--on-vibrant)]'
             : 'bg-transparent text-[var(--color-dark)] hover:bg-[var(--color-dark)]/5'
         }`}
-        disabled={!isReady && !token}
+        disabled={isEmpty || (!isReady && !token)}
         aria-label="Repeat mode"
         title={
           repeatMode === 'off'

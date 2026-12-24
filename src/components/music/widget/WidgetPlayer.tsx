@@ -79,7 +79,7 @@ export function WidgetPlayer() {
     (typeof currentTrack?.album?.images?.[0] === "string" ? currentTrack.album.images[0] : null) ||
     "/icons/app/icon-512.png";
 
-  const title = !token ? "NOT SIGNED IN" : currentTrack?.name || "No track loaded";
+  const title = !token ? "NOT SIGNED IN" : currentTrack?.name || "Nothing playing yet";
   const artistName = !token
     ? "Open the full app to sign in"
     : currentTrack?.artists

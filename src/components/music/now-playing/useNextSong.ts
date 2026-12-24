@@ -52,7 +52,8 @@ export function useNextSong(isActive: boolean): NextUp {
   usePlayerQueue({ enabled: isActive && queue.length === 0 && Boolean(currentId) && isWaiting });
 
   if (queue.length === 0) {
-    if (isWaiting) return { kind: 'asking' };
+    // Without a song nobody asks Spotify, so there is no answer to wait for.
+    if (isWaiting) return { kind: currentId ? 'asking' : 'none' };
     if (!spotifyQueue) return { kind: 'unknown' };
     const song = nextInSpotifyQueue(spotifyQueue, currentId);
     return song ? { kind: 'song', song } : { kind: 'none' };

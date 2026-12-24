@@ -187,7 +187,7 @@ export const QueuePanel = memo(function QueuePanel({
       <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain custom-scrollbar pr-1 flex flex-col gap-1 pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent_100%)]">
         {rightPanelTab === 'queue' ? (
           upcomingQueue.length === 0 ? (
-            <div className="mw-item-in flex flex-col items-center justify-center text-center px-2 py-4">
+            <div className="mw-item-in mw-queue-empty flex flex-col items-center justify-center text-center px-2 py-4">
               <MomentSticker
                 moment="queueEmpty"
                 size={64}
