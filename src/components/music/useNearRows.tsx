@@ -4,6 +4,9 @@ import React, { startTransition, useLayoutEffect, useRef, useState } from 'react
 const BLOCK = 20;
 /** A block is drawn when it is this near to the screen. */
 const NEAR_PX = 800;
+/** Up to this many songs the whole list comes, a moment after it opens: then the browser's own search finds each song. */
+const WHOLE_LIST = 100;
+const REST_AFTER_MS = 400;
 
 function scrollParent(element: HTMLElement): HTMLElement | null {
   for (let el = element.parentElement; el; el = el.parentElement) {
@@ -15,7 +18,7 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
 /**
  * Long song lists: only the blocks of rows near the screen are drawn, also after a jump far down the list. A drawn
  * row stays. A block that is not there yet keeps its height, so the scroll bar is right and a saved scroll place
- * can be reached at once. Use: `const drawRows = useNearRows(songs.length)`, then `{drawRows((i) => <Row key=... />)}`.
+ * can be reached at once. A list of up to 100 songs is whole a moment after it opens. Use: `const drawRows = useNearRows(songs.length)`, then `{drawRows((i) => <Row key=... />)}`.
  */
 export function useNearRows(total: number): (row: (index: number) => React.ReactNode) => React.ReactNode[] {
   const [drawn, setDrawn] = useState<ReadonlySet<number>>(() => new Set([0, 1]));
@@ -44,7 +47,11 @@ export function useNearRows(total: number): (row: (index: number) => React.React
       { root: scrollParent(firstGap), rootMargin: `${NEAR_PX}px 0px` }
     );
     for (const [, gap] of gaps) observer.observe(gap);
-    return () => observer.disconnect();
+    const rest = total <= WHOLE_LIST ? setTimeout(() => startTransition(() => draw(gaps.map(([block]) => block))), REST_AFTER_MS) : undefined;
+    return () => {
+      clearTimeout(rest);
+      observer.disconnect();
+    };
   }, [drawn, total]);
 
   return (row) => {
