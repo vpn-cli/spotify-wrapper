@@ -65,6 +65,23 @@ it('songs keep their lean when the songs above them come in', () => {
   expect(leaning(container).every((i) => i % 2 === 1)).toBe(true);
 });
 
+it('a list of up to 100 songs opens with the first ones, and is whole a moment later', () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<List total={47} />);
+    expect(rows(container)).toHaveLength(40);
+    act(() => vi.advanceTimersByTime(500));
+    expect(rows(container)).toHaveLength(47);
+    expect(gaps(container)).toHaveLength(0);
+
+    const long = render(<List total={490} />);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(rows(long.container)).toHaveLength(40);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('a short list is drawn whole', () => {
   const { container } = render(<List total={14} />);
   expect(rows(container)).toHaveLength(14);
