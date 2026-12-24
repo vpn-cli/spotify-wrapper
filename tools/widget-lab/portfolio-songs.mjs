@@ -49,4 +49,10 @@ const same = 'tracksFixture.slice(0, 3)', code = readFileSync(route, 'utf8');
 if (code.split(same).length !== 3) throw new Error('The sample answer for playlists changed');
 const own = '({ 1: [1, 0, 2], 2: [0, 3, 4], 3: [2, 6, 7] } as Record<string, number[]>)[/playlist_mock_([123])/.exec(pathString)?.[1] ?? 1].map((n) => tracksFixture[n])';
 writeFileSync(route, code.replaceAll(same, own));
+// Invented words for the Lyrics screen.
+const lines = ['Morning finds the window', 'and the kettle starts to sing', 'I was halfway out the door again', 'when the radio came in',
+  'You said the light looks better', 'when we let it find its way', 'So we left the curtains open', 'and we let it stay', 'Stay a little longer',
+  'till the street lamps start to glow', 'I have nowhere better', 'and nowhere else to go', 'Every quiet corner', 'has a colour of its own'];
+const lyrics = { status: 'found', plain: null, instrumental: false, source: 'lrclib', notFound: false, offsetMs: 0, synced: lines.map((text, i) => ({ timeMs: 1000 + 5500 * i, text })) };
+writeFileSync(new URL('../../src/app/api/lyrics/route.ts', import.meta.url), `export const GET = () => Response.json(${JSON.stringify(lyrics)});\n`);
 console.log('The sample data has invented songs now');

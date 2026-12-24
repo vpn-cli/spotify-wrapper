@@ -18,7 +18,7 @@ jobs:
   simulator:
     name: iPhone simulator
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       SPOTIFY_LIVE: '0'
       NEXT_DIST_DIR: .next-e2e # without the developer button of Next
@@ -72,9 +72,6 @@ jobs:
           show 0-first-start "http://127.0.0.1:3000/" 40
           show 1-home "http://127.0.0.1:3000/" 15
           show 2-small-player "http://127.0.0.1:3000/?view=widget" 15
-          for screen in library playlists mix memories; do show "3-$screen" "http://127.0.0.1:3000/?screen=$screen" 12; done
-          show 3-playlist "http://127.0.0.1:3000/?playlist=playlist_mock_1" 12
-          show 1-home "http://127.0.0.1:3000/" 12 # again: Safari's own tip covers the first one
           show 7-login-live "https://punkrose.vercel.app/" 15
           open_page "http://127.0.0.1:3210/?report&only&family=large"
           for second in $(seq 90); do [ -f "$OUT/report.json" ] && break; sleep 1; done
@@ -88,6 +85,29 @@ jobs:
           report = json.load(open(os.environ["OUT"] + "/report.json"))
           print(report["browser"]); print("\n".join(report["faults"]) or "Every size, state, look and iPhone fits")
           sys.exit(1 if report["faults"] else 0)'
+      - name: Punkrose as an installed app, full screen
+        run: |
+          app="$RUNNER_TEMP/punkrose.app"; mkdir -p "$app" "$OUT/app"
+          cp tools/iphone-app/Info.plist tools/iphone-app/page.js "$app/"
+          xcrun -sdk iphonesimulator swiftc -parse-as-library -target "$(uname -m)-apple-ios17.0-simulator" tools/iphone-app/app.swift -o "$app/punkrose"
+          xcrun simctl install "$PHONE" "$app"
+          xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4 || true
+          # shot <picture> <seconds> <address> [button to press]...
+          shot() { name=$1; wait=$2; shift 2; xcrun simctl launch --terminate-running-process "$PHONE" fm.punkrose.pictures "$@" > /dev/null; sleep "$wait"; xcrun simctl io "$PHONE" screenshot "$OUT/app/$name.png"; }
+          site=http://127.0.0.1:3000 mini='[data-testid="mobile-mini-player"] button'
+          shot home 25 "$site/"
+          shot home 12 "$site/"
+          shot login 15 "https://punkrose.vercel.app/"
+          shot small-player 12 "$site/?view=widget"
+          for screen in library playlists mix memories; do shot "$screen" 12 "$site/?screen=$screen"; done
+          shot playlist 12 "$site/?playlist=playlist_mock_1"
+          shot now-playing 18 "$site/" "$mini"
+          shot queue 22 "$site/" "$mini" '[aria-label="Open Queue"]'
+          shot lyrics 22 "$site/" "$mini" '[aria-label="Toggle Lyrics"]'
+          shot more 18 "$site/" 'nav[aria-label="Mobile Navigation"] button:last-of-type'
+          shot widget-large 8 "http://127.0.0.1:3210/?only&family=large"
+          shot widget-medium-dark 8 "http://127.0.0.1:3210/?only&family=medium&state=last&mode=dark"
+          shot widget-small 8 "http://127.0.0.1:3210/?only&family=small"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
