@@ -36,6 +36,7 @@ import { PlaybackControls } from './PlaybackControls';
 import { VolumeButton } from './VolumeButton';
 import { QueuePanel } from './QueuePanel';
 import { NowPlayingLyricLine } from './NowPlayingLyricLine';
+import { NextSongTicket } from './NextSongTicket';
 import { SnoopyMenu } from './SnoopyMenu';
 import { ChevronDownIcon, MusicNoteIcon, QuoteIcon } from '../icons';
 import { TrackActionsMenu } from '../TrackActionsMenu';
@@ -917,24 +918,25 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                 />
               </m.div>
 
-              {/* Bottom row, phones only (Section 4): Lyrics on the left, Snoopy's menu on the right (PR-11) */}
+              {/* Bottom row, phones only (Section 4): Lyrics on the left, the next song, Snoopy's menu on the right (PR-11) */}
               {isMobile && (
                 <m.div
                   initial={false}
                   animate={sectionMotion(4).animate}
                   transition={sectionMotion(4).transition}
                   data-testid="np-bottom-row"
-                  className="mw-np-bottom-row flex items-center justify-between mt-2.5"
+                  className="mw-np-bottom-row flex items-center justify-between gap-2.5 mt-2.5"
                 >
                   <button
                     type="button"
                     onClick={onToggleLyrics}
                     aria-label="Toggle Lyrics"
                     title="Lyrics"
-                    className="mw-btn font-pixel text-meta font-bold min-h-[48px] min-w-[48px] px-4 rounded-full flex items-center justify-center gap-1.5 border border-[var(--color-muted)] bg-white text-[var(--color-dark)] shadow-xs transition-transform duration-150 ease-out active:scale-95"
+                    className="mw-np-tile mw-np-lyrics-tile mw-deck mw-btn shrink-0 flex-col justify-center font-pixel text-caption font-bold text-[var(--color-dark)]"
                   >
-                    <QuoteIcon size={14} /> Lyrics
+                    <QuoteIcon size={16} className="text-[var(--color-vibrant)]" /> Lyrics
                   </button>
+                  <NextSongTicket onPlayNext={nextTrack} />
                   <SnoopyMenu
                     onChoose={onExpandQueue}
                     reducedMotion={prefersReducedMotion}

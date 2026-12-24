@@ -1,0 +1,78 @@
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextSongTicket } from '../NextSongTicket';
+import { nextInSpotifyQueue } from '../useNextSong';
+import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+
+const song = (id: string, name: string) => ({
+  track: { id, uri: `spotify:track:${id}`, name, artists: [{ name: 'Paper Boats' }], album: { images: [{ url: `/${id}.webp`, width: 64 }] } },
+});
+const LIST = [song('a', 'Two Cats, One Moon'), song('b', 'Lake Day'), song('c', 'Swing Set')];
+
+function setup(spotifyQueue?: unknown[]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (spotifyQueue) client.setQueryData(['spotify', 'playerQueue'], { queue: spotifyQueue });
+  const onPlayNext = vi.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <NextSongTicket onPlayNext={onPlayNext} />
+    </QueryClientProvider>
+  );
+  return { onPlayNext, ticket: () => screen.getByTestId('np-next-ticket') };
+}
+
+describe('NextSongTicket', () => {
+  beforeEach(() => {
+    useSpotifyPlayerStore.setState({ queue: LIST, queueIndex: 0, repeatMode: 'off', currentTrack: LIST[0].track } as never);
+  });
+
+  it('shows the song after the current one, and a tap plays it', () => {
+    const { onPlayNext, ticket } = setup();
+    expect(ticket().getAttribute('aria-label')).toBe('Next: Lake Day by Paper Boats. Play it now');
+    expect(ticket().querySelector('img')?.getAttribute('src')).toBe('/b.webp');
+    fireEvent.click(ticket());
+    expect(onPlayNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the queue when the song changes', () => {
+    const { ticket } = setup();
+    act(() => useSpotifyPlayerStore.setState({ queueIndex: 1 }));
+    expect(ticket().textContent).toContain('Swing Set');
+  });
+
+  it('is not a button after the last song', () => {
+    useSpotifyPlayerStore.setState({ queueIndex: 2 });
+    const { onPlayNext, ticket } = setup();
+    expect(ticket().textContent).toBe('NextNothing yet');
+    expect(screen.queryByRole('button')).toBeNull();
+    fireEvent.click(ticket());
+    expect(onPlayNext).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the first song when the list repeats, and says Again when one song repeats', () => {
+    useSpotifyPlayerStore.setState({ queueIndex: 2, repeatMode: 'context' });
+    const { ticket } = setup();
+    expect(ticket().textContent).toBe('NextTwo Cats, One Moon');
+    act(() => useSpotifyPlayerStore.setState({ queueIndex: 0, repeatMode: 'track' }));
+    expect(ticket().textContent).toBe('AgainTwo Cats, One Moon');
+  });
+
+  it("shows the first song of Spotify's own queue when the app has no list", () => {
+    useSpotifyPlayerStore.setState({ queue: [], queueIndex: -1 });
+    const { ticket } = setup([LIST[2].track]);
+    expect(ticket().textContent).toContain('Swing Set');
+  });
+
+  it('survives a late answer with the list of an older song', () => {
+    const [a, b, c] = LIST.map((item) => item.track);
+    const late = { currently_playing: a, queue: [b, c] };
+    expect(nextInSpotifyQueue(late, 'a')).toBe(b);
+    expect(nextInSpotifyQueue(late, 'b')).toBe(c);
+    expect(nextInSpotifyQueue(late, 'c')).toBeNull();
+    // A song that comes again later in the list is not a late answer.
+    expect(nextInSpotifyQueue({ currently_playing: a, queue: [b, a, c] }, 'a')).toBe(b);
+    expect(nextInSpotifyQueue(null, 'a')).toBeNull();
+  });
+});

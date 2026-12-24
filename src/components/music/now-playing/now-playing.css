@@ -648,10 +648,72 @@
   height: 100%;
 }
 
+/* The bottom row on phones: Lyrics and the next song are two paper tiles of the same height, with the ring and
+   the lip of the controls strip (.mw-deck). The next song has the tape. */
+.mw-np-tile {
+  --np-tile: 56px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--np-tile);
+  border-radius: 18px;
+}
+.mw-np-lyrics-tile {
+  width: 64px;
+  gap: 3px;
+}
+.mw-np-ticket {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  padding: 0 12px 0 7px;
+  text-align: left;
+}
+.mw-np-ticket-tape {
+  top: -7px;
+  right: 18px;
+  width: 34px;
+  height: 12px;
+  rotate: 7deg;
+}
+.mw-np-ticket-cover {
+  position: relative;
+  flex: none;
+  width: calc(var(--np-tile) - 14px);
+  height: calc(var(--np-tile) - 14px);
+}
+/* The cover is a small record: a white paper edge, the album ring, and a hole in the middle. */
+.mw-np-ticket-record {
+  border: 3px solid var(--color-paper);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 2px 0 0 var(--color-muted);
+}
+.mw-np-ticket-record::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 5px);
+  border-radius: 50%;
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted);
+}
+.mw-np-ticket-words {
+  flex: 1;
+  min-width: 0;
+}
+@media (min-height: 800px) {
+  .mw-np-tile {
+    --np-tile: 68px;
+    border-radius: 22px;
+  }
+  .mw-np-lyrics-tile {
+    width: 72px;
+  }
+}
+
 /* Phones: the sheet fits the screen without scrolling. The record box is always as wide as the
    controls bar. It is square when the screen is tall enough; on a shorter screen it gets lower, not
    narrower, and the record fills it. --np-rest is the height of all the other parts at their closest
-   (top bar 68, words 118, progress 62, controls 86, bottom row 66, bottom edge 24), measured on
+   (top bar 68, words 118, progress 62, controls 86, bottom row 78, bottom edge 26), measured on
    24 Dec 2026. Room that is left over goes in equal parts between the rows. */
 @media (max-width: 1023.98px) {
   .mw-np-column {
@@ -665,7 +727,7 @@
     container-type: size;
     max-height: max(
       140px,
-      calc(100svh - var(--np-rest, 426px) - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 20px))
+      calc(100svh - var(--np-rest, 438px) - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 20px))
     );
   }
   .mw-np-turntable {
