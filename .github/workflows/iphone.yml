@@ -48,12 +48,18 @@ jobs:
           for path in "3000/" "3000/?view=widget" "3000/api/widget/feed" "3210/"; do curl -s -o /dev/null --retry 60 --retry-delay 2 --retry-connrefused -m 120 "http://127.0.0.1:$path"; done
       - name: Punkrose and the widget in the iPhone's Safari
         run: |
-          show() { xcrun simctl openurl "$PHONE" "$2"; sleep "$3"; xcrun simctl io "$PHONE" screenshot "$OUT/$1.png"; }
+          # A busy Mac can take too long to open an address: then try again.
+          open_page() { for try in 1 2 3 4; do xcrun simctl openurl "$PHONE" "$1" && return; sleep 10; done; return 1; }
+          show() { open_page "$2"; sleep "$3"; xcrun simctl io "$PHONE" screenshot "$OUT/$1.png"; }
           show 0-first-start "http://127.0.0.1:3000/" 40
           show 1-home "http://127.0.0.1:3000/" 15
           show 2-small-player "http://127.0.0.1:3000/?view=widget" 15
           show 3-library "http://127.0.0.1:3000/?screen=library" 15
-          show 4-widget-lab "http://127.0.0.1:3210/?report&family=large" 45
+          open_page "http://127.0.0.1:3210/?report&only&family=large"
+          for second in $(seq 90); do [ -f "$OUT/report.json" ] && break; sleep 1; done
+          xcrun simctl io "$PHONE" screenshot "$OUT/4-widget-large.png"
+          show 5-widget-last-played "http://127.0.0.1:3210/?only&family=medium&state=last&mode=dark" 8
+          show 6-widget-small "http://127.0.0.1:3210/?only&family=small" 8
       - name: Does the widget fit, with Apple's letters?
         run: |
           python3 -c '

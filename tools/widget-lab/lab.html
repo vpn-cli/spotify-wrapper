@@ -32,6 +32,8 @@ h1 { font-size: 26px; line-height: 1.15; } h1 + p { margin: 8px 0 20px; }
 .widget.accessoryRectangular { width: 160px; height: 72px; border-radius: 0; }
 .widget.accessoryInline { width: auto; height: 26px; border-radius: 0; flex-direction: row !important; align-items: center !important; gap: 5px; }
 .accessoryInline .txt { font-size: 16px; font-weight: 600; } .accessoryInline .sym { width: 16px !important; height: 16px !important; }
+/* ?only: just the phone, for a picture on a real iPhone screen */
+.only { padding: 0; } .only .panel { display: none; } .only .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; } .only .icons, .only .phone > .time { display: none; }
 .widget [data-url], .widget [role=button], .widget { cursor: pointer; } .widget [role=button]:active { transform: scale(.96); }
 </style>
 </head>
@@ -111,6 +113,7 @@ window.checkAll = async () => {
   }
   place.remove(); return found;
 };
+document.body.classList.toggle('only', new URLSearchParams(location.search).has('only'));
 const firstStart = () => window.renderWidget(window.optionsFor({ state: 'playing', family: 'small', mode: 'light', phone: Object.keys(SCREENS)[0] }));
 document.fonts.load('600 16px Fredoka').then(firstStart).then(() => show()).then(async () => {
   window.READY = true;
