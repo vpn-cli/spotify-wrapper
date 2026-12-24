@@ -97,7 +97,9 @@ jobs:
           site=http://127.0.0.1:3000 mini='[data-testid="mobile-mini-player"] button'
           shot home 25 "$site/"
           shot home 12 "$site/"
-          shot login 15 "https://punkrose.vercel.app/"
+          # Twice: the first start loads the live site over the network, and 15 seconds gave an empty page.
+          shot login 30 "https://punkrose.vercel.app/"
+          shot login 20 "https://punkrose.vercel.app/"
           shot small-player 12 "$site/?view=widget"
           for screen in library playlists mix memories; do shot "$screen" 12 "$site/?screen=$screen"; done
           shot playlist 12 "$site/?playlist=playlist_mock_1"
