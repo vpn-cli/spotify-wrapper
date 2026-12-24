@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 25
     env:
       SPOTIFY_LIVE: '0'
+      NEXT_DIST_DIR: .next-e2e # without the developer button of Next
       OUT: ${{ github.workspace }}/iphone-pictures
     steps:
       - uses: actions/checkout@v7
@@ -55,35 +56,32 @@ jobs:
           ready "3000/" "3000/api/spotify/session"
           show 7-login "http://127.0.0.1:3000/" 40
           show 7-login "http://127.0.0.1:3000/" 12
-          cat tools/widget-lab/try.css >> src/app/globals.css
-          bash tools/widget-lab/wait-for-try.sh
-          show 8-login-try "http://127.0.0.1:3000/" 15
-          git checkout src/app/globals.css
           pkill -f "next dev" || true
           pkill -f start-server || true
           sleep 3
       - name: Start punkrose and the widget lab
-        if: hashFiles('tools/widget-lab/try.css') == ''
         run: |
+          node tools/widget-lab/portfolio-songs.mjs # invented songs, so the pictures can go into a portfolio
           nohup npx next dev -H 127.0.0.1 -p 3000 > "$OUT/app.log" 2>&1 &
           REPORT="$OUT/report.json" nohup node tools/widget-lab/server.mjs > "$OUT/lab.log" 2>&1 &
           source "$RUNNER_TEMP/phone.sh"
           ready "3000/" "3000/?view=widget" "3000/api/widget/feed" "3210/"
       - name: Punkrose and the widget in the iPhone's Safari
-        if: hashFiles('tools/widget-lab/try.css') == ''
         run: |
           source "$RUNNER_TEMP/phone.sh"
           show 0-first-start "http://127.0.0.1:3000/" 40
           show 1-home "http://127.0.0.1:3000/" 15
           show 2-small-player "http://127.0.0.1:3000/?view=widget" 15
-          show 3-library "http://127.0.0.1:3000/?screen=library" 15
+          for screen in library playlists mix memories; do show "3-$screen" "http://127.0.0.1:3000/?screen=$screen" 12; done
+          show 3-playlist "http://127.0.0.1:3000/?playlist=playlist_mock_1" 12
+          show 1-home "http://127.0.0.1:3000/" 12 # again: Safari's own tip covers the first one
+          show 7-login-live "https://punkrose.vercel.app/" 15
           open_page "http://127.0.0.1:3210/?report&only&family=large"
           for second in $(seq 90); do [ -f "$OUT/report.json" ] && break; sleep 1; done
           xcrun simctl io "$PHONE" screenshot "$OUT/4-widget-large.png"
           show 5-widget-last-played "http://127.0.0.1:3210/?only&family=medium&state=last&mode=dark" 8
           show 6-widget-small "http://127.0.0.1:3210/?only&family=small" 8
       - name: Does the widget fit, with Apple's letters?
-        if: hashFiles('tools/widget-lab/try.css') == ''
         run: |
           python3 -c '
           import json, os, sys
