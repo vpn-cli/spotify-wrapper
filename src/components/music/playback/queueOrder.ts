@@ -108,7 +108,22 @@ const spotifySide = {
   /** The last song of the part that Spotify got, when the queue goes on after it. */
   partEndsWith: null as string | null,
   requests: 0,
+  lastRequestEnd: 0,
+  /** Ends when the last request in the line has its answer. */
+  line: Promise.resolve() as Promise<unknown>,
 };
+
+let newestTicket = 0;
+
+/** Each press that starts a song takes a ticket. When a newer press comes, the older one must change nothing any more. */
+export function takePlayTicket(): number {
+  newestTicket += 1;
+  return newestTicket;
+}
+
+export function isNewestPlay(ticket: number): boolean {
+  return ticket === newestTicket;
+}
 
 export function noteSpotifyShuffle(on: boolean | undefined): void {
   if (typeof on === 'boolean') spotifySide.shuffle = on;
@@ -129,12 +144,36 @@ export function isPlayRequestRunning(): boolean {
   return spotifySide.requests > 0;
 }
 
-export async function runPlayRequest<T>(send: () => Promise<T>): Promise<T> {
+/** When the last play request got its answer. The player's report about it comes a moment later. */
+export function lastPlayRequestEnd(): number {
+  return spotifySide.lastRequestEnd;
+}
+
+/** A request that hangs holds the next one back for this long at most. */
+const MAX_WAIT_IN_LINE_MS = 1500;
+
+/**
+ * Sends one play request at a time, so that Spotify gets them in the order of the presses. Of the ones that
+ * wait, only the newest press goes out: an older one gives `undefined` without a request.
+ */
+export async function runPlayRequest<T>(send: () => Promise<T>, ticket?: number): Promise<T | undefined> {
+  const before = spotifySide.requests > 0 ? spotifySide.line : null;
   spotifySide.requests += 1;
+  const mine = (async () => {
+    if (before) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([before, new Promise((done) => { timer = setTimeout(done, MAX_WAIT_IN_LINE_MS); })]);
+      clearTimeout(timer);
+      if (ticket !== undefined && !isNewestPlay(ticket)) return undefined;
+    }
+    return send();
+  })();
+  spotifySide.line = mine.catch(() => {});
   try {
-    return await send();
+    return await mine;
   } finally {
     spotifySide.requests -= 1;
+    spotifySide.lastRequestEnd = Date.now();
   }
 }
 
@@ -142,6 +181,8 @@ export function resetSpotifySide(): void {
   spotifySide.shuffle = undefined;
   spotifySide.partEndsWith = null;
   spotifySide.requests = 0;
+  spotifySide.lastRequestEnd = 0;
+  spotifySide.line = Promise.resolve();
 }
 
 export interface OrderState {

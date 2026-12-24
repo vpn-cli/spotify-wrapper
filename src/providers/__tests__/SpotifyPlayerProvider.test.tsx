@@ -240,6 +240,53 @@ describe('SpotifyPlayerProvider', () => {
     });
   });
 
+  it('a report that brings nothing new writes nothing, and one with news writes once', () => {
+    mockSessionToken = 'test_token_123';
+    let listenerFn: Function | null = null;
+    mockPlayerInstance.addListener.mockImplementation((event: string, cb: Function) => {
+      if (event === 'player_state_changed') listenerFn = cb;
+    });
+    render(<SpotifyPlayerProvider><div>Player</div></SpotifyPlayerProvider>);
+    const song = (id: string) => ({
+      id, uri: `spotify:track:${id}`, name: id, artists: [{ name: 'A' }], album: { images: [{ url: 'cover' }] },
+    });
+    const report = (id: string, position: number) => act(() => {
+      listenerFn!({ track_window: { current_track: song(id) }, position, duration: 1000, paused: false, shuffle: false, repeat_mode: 0 });
+    });
+    report('one', 0);
+    const shown = useSpotifyPlayerStore.getState().currentTrack;
+    const writes = vi.fn();
+    const stop = useSpotifyPlayerStore.subscribe(writes);
+    report('one', 500);
+    expect(writes).not.toHaveBeenCalled();
+    expect(useSpotifyPlayerStore.getState().currentTrack).toBe(shown);
+    report('two', 0);
+    expect(writes).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('a report of the player ends the "reconnect first" mark, so the next press does not wait', async () => {
+    const { markNeedsRecovery, getNeedsRecovery } = await import('@/lib/spotifyRecovery');
+    mockSessionToken = 'test_token_123';
+    let listenerFn: Function | null = null;
+    mockPlayerInstance.addListener.mockImplementation((event: string, cb: Function) => {
+      if (event === 'player_state_changed') listenerFn = cb;
+    });
+    let marks: React.RefObject<boolean> | null = null;
+    const Reader = () => {
+      marks = useSpotifyPlayer().needsRecoveryRef;
+      return null;
+    };
+    render(<SpotifyPlayerProvider><Reader /></SpotifyPlayerProvider>);
+    markNeedsRecovery();
+    marks!.current = true;
+    act(() => {
+      listenerFn!({ track_window: { current_track: { id: 't' } }, position: 0, duration: 1000, paused: false });
+    });
+    expect(getNeedsRecovery()).toBe(false);
+    expect(marks!.current).toBe(false);
+  });
+
   it('optimistic B, then SDK state A within 3s -> currentTrack stays B', () => {
     mockSessionToken = 'test_token_123';
 

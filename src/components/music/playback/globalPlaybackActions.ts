@@ -12,20 +12,21 @@ import {
 import {
   computeNextQueueIndex,
   computePrevQueueIndex,
-  clearPendingTrackId,
   isValidContextUri,
   openInSpotify,
   pausedByPerson,
-  recordPendingTrackId,
   sfx,
+  showTappedSong,
   PLAYBACK_DEBUG,
 } from "./playbackHelpers";
 import {
   buildUriRequest,
   getSpotifyShuffle,
+  isNewestPlay,
   noteSentPart,
   noteSpotifyShuffle,
   runPlayRequest,
+  takePlayTicket,
 } from "./queueOrder";
 import { seekSharedClock } from "./playbackClock";
 
@@ -70,9 +71,11 @@ export async function playTrackGlobal(
   trackObj?: any
 ): Promise<void> {
   sfx.select();
+  const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(uri);
-  if (targetDevice === null) return;
+  if (targetDevice === null || !isNewestPlay(ticket)) return;
 
+  const goBack = trackObj ? showTappedSong(trackObj) : null;
   try {
     let url = "/me/player/play";
     if (targetDevice) url += `?device_id=${targetDevice}`;
@@ -96,12 +99,12 @@ export async function playTrackGlobal(
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-      })
+      }),
+      ticket
     );
-    if (trackObj) {
-      useSpotifyPlayerStore.getState().setCurrentTrack(trackObj);
-    }
   } catch (e: any) {
+    if (!isNewestPlay(ticket)) return;
+    goBack?.();
     console.error("[playTrackGlobal] Error playing track:", e);
     haptic('warning');
     useToastStore.getState().showToast({ message: "Couldn't play that song" });
@@ -137,16 +140,13 @@ export async function playQueueItemGlobal(index: number): Promise<void> {
   if (!item) return;
 
   sfx.select();
+  const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(item.track?.uri);
-  if (targetDevice === null) return;
+  if (targetDevice === null || !isNewestPlay(ticket)) return;
 
-  const before = { queueIndex: store.queueIndex, currentTrack: store.currentTrack, orderChanged: store.orderChanged };
+  const before = { queueIndex: store.queueIndex, orderChanged: store.orderChanged };
   store.setQueueIndex(index);
-  if (item.track) {
-    // The old song can still report for a moment, so wait for this one before the screen follows the player.
-    recordPendingTrackId(item.track.id, item.track.uri);
-    store.setCurrentTrack(item.track);
-  }
+  const goBack = item.track ? showTappedSong(item.track) : null;
 
   // A playlist or album that plays in its own order goes to Spotify by name: it then has no length limit.
   // Every other list goes as songs, in the order that the app shows.
@@ -169,18 +169,17 @@ export async function playQueueItemGlobal(index: number): Promise<void> {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-      })
+      }),
+      ticket
     );
-    noteSentPart(useContext ? [] : queue, index);
+    if (isNewestPlay(ticket)) noteSentPart(useContext ? [] : queue, index);
   } catch (e: any) {
     console.error("[playQueueItemGlobal] Error playing track:", e);
+    if (!isNewestPlay(ticket)) return;
     // The old song goes on, so show that one again.
-    clearPendingTrackId();
+    goBack?.();
     const now = useSpotifyPlayerStore.getState();
-    if (now.queue === queue && now.queueIndex === index) {
-      now.setQueueIndex(before.queueIndex);
-      if (before.currentTrack) now.setCurrentTrack(before.currentTrack);
-    }
+    if (now.queue === queue && now.queueIndex === index) now.setQueueIndex(before.queueIndex);
     if (before.orderChanged) now.setOrderChanged(true);
     haptic('warning');
     useToastStore.getState().showToast({ message: "Couldn't play that song" });

@@ -1,6 +1,14 @@
 import React from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
-import { noteSentPart, runPlayRequest } from './queueOrder';
+import {
+  isNewestPlay,
+  isPlayRequestRunning,
+  lastPlayRequestEnd,
+  noteSentPart,
+  runPlayRequest,
+  takePlayTicket,
+} from './queueOrder';
+import { getSharedPositionMs, updateSharedPlaybackState } from './playbackClock';
 
 export interface UsePlaybackActionsOptions {
   selectedDevice?: string;
@@ -114,6 +122,11 @@ interface PendingPlay {
   timestamp: number;
 }
 
+/** How long the screen waits for the tapped song: from the tap, and again from Spotify's answer to it. */
+const PENDING_MS = 3000;
+/** The longest wait, for a request that gets no answer. */
+const PENDING_MAX_MS = 12_000;
+
 let pendingPlay: PendingPlay | null = null;
 let lastIgnoredTrack: any = null;
 let lastIgnoredNextTracks: any[] = [];
@@ -141,6 +154,15 @@ export function clearPendingTrackId(): void {
   lastIgnoredNextTracks = [];
 }
 
+/** How much longer the player's reports about another song do not count. 0 when the wait is over. */
+function pendingLeftMs(): number {
+  if (!pendingPlay) return 0;
+  const age = Date.now() - pendingPlay.timestamp;
+  if (isPlayRequestRunning()) return Math.max(0, Math.min(PENDING_MS, PENDING_MAX_MS - age));
+  const since = Date.now() - Math.max(pendingPlay.timestamp, lastPlayRequestEnd());
+  return Math.max(0, Math.min(PENDING_MS - since, PENDING_MAX_MS + PENDING_MS - age));
+}
+
 export function recordPendingTrackId(trackId?: string | null, uri?: string | null): void {
   if (pendingExpiryTimer) {
     clearTimeout(pendingExpiryTimer);
@@ -161,9 +183,14 @@ export function recordPendingTrackId(trackId?: string | null, uri?: string | nul
       timestamp: Date.now(),
     };
 
-    pendingExpiryTimer = setTimeout(() => {
+    const endWait = () => {
       pendingExpiryTimer = null;
       if (!pendingPlay) return;
+      const left = pendingLeftMs();
+      if (left > 0) {
+        pendingExpiryTimer = setTimeout(endWait, left);
+        return;
+      }
 
       const deferred = lastIgnoredTrack;
       const nextTracks = lastIgnoredNextTracks;
@@ -196,15 +223,41 @@ export function recordPendingTrackId(trackId?: string | null, uri?: string | nul
           }
         }
       }
-    }, 3000);
+    };
+    pendingExpiryTimer = setTimeout(endWait, PENDING_MS);
   } else {
     pendingPlay = null;
   }
 }
 
+/**
+ * Shows the tapped song at once: name, cover and length, with the time at 0:00 until it plays. The player
+ * still reports the old song for a moment, and those reports do not count then. Gives the way back, for a
+ * request that fails: the old song played on, so its time did too.
+ */
+export function showTappedSong(track: any): () => void {
+  const store = useSpotifyPlayerStore.getState();
+  const { currentTrack, duration, isPaused } = store;
+  const positionMs = getSharedPositionMs();
+  const tappedAt = Date.now();
+
+  recordPendingTrackId(track.id, track.uri);
+  store.setCurrentTrack(track);
+  updateSharedPlaybackState(0, true, track.duration_ms);
+
+  return () => {
+    clearPendingTrackId();
+    if (!currentTrack) return;
+    const now = useSpotifyPlayerStore.getState();
+    now.setCurrentTrack(currentTrack);
+    if (duration > 0) now.setDuration(duration);
+    updateSharedPlaybackState(positionMs + (isPaused ? 0 : Date.now() - tappedAt), isPaused, duration);
+  };
+}
+
 export function getPendingTrackId(): string | null {
   if (!pendingPlay) return null;
-  if (Date.now() - pendingPlay.timestamp >= 3000) {
+  if (pendingLeftMs() <= 0) {
     clearPendingTrackId();
     return null;
   }
@@ -221,7 +274,7 @@ export function shouldIgnoreIncomingTrack(
   nextTracks?: any[]
 ): boolean {
   if (!pendingPlay) return false;
-  if (Date.now() - pendingPlay.timestamp >= 3000) {
+  if (pendingLeftMs() <= 0) {
     clearPendingTrackId();
     return false;
   }
@@ -297,30 +350,25 @@ export function extractTrack(item: any): any {
   return item;
 }
 
+/**
+ * Plays one song that comes without a list, and goes on with songs like it. The song starts first: looking
+ * for the others takes one or two searches, and nobody should wait for those.
+ */
 export async function executeContinuousPlayTrack(
   uri: string,
   track: any,
   targetDevice: string,
   playMutation: any,
   setStoreQueue: (queue: any[]) => void,
-  setStoreQueueIndex: (index: number) => void
+  setStoreQueueIndex: (index: number) => void,
+  ticket: number = takePlayTicket()
 ): Promise<void> {
-  const resolvedTrack = track;
-  const resolvedUri = resolvedTrack?.uri || uri;
-  const resolvedId =
-    resolvedTrack?.id ||
-    (resolvedUri?.startsWith('spotify:track:') ? resolvedUri.split(':')[2] : null);
-  if (resolvedId || resolvedUri) {
-    recordPendingTrackId(resolvedId, resolvedUri);
-  }
-  if (resolvedTrack) {
-    useSpotifyPlayerStore.getState().setCurrentTrack?.(resolvedTrack);
-  }
+  let goBack = clearPendingTrackId;
+  if (track) goBack = showTappedSong({ ...track, uri: track.uri || uri });
+  else recordPendingTrackId(null, uri);
 
-  const relevant = await fetchRelevantTracks(track);
-  const relevantUris = relevant.map((t: any) => t.uri).filter(Boolean);
   const requestBody = {
-    uris: [uri, ...relevantUris],
+    uris: [uri],
     offset: { position: 0 },
     device_id: targetDevice || undefined,
   };
@@ -330,14 +378,24 @@ export async function executeContinuousPlayTrack(
       requestBody,
     });
   }
-  await runPlayRequest(() => playMutation.mutateAsync(requestBody));
+  try {
+    await runPlayRequest(() => playMutation.mutateAsync(requestBody), ticket);
+  } catch (e) {
+    if (!isNewestPlay(ticket)) return;
+    goBack();
+    throw e;
+  }
+  if (!isNewestPlay(ticket)) return;
   noteSentPart([], 0);
-  const initialItems = resolvedTrack ? [{ track: resolvedTrack, contextUri: undefined }] : [];
-  setStoreQueue([
-    ...initialItems,
-    ...relevant.map((t: any) => ({ track: t, contextUri: undefined })),
-  ]);
+  const list = [{ track: track ?? { uri }, contextUri: undefined }];
+  setStoreQueue(list);
   setStoreQueueIndex(0);
+
+  const relevant = await fetchRelevantTracks(track);
+  const store = useSpotifyPlayerStore.getState();
+  // Something else plays by now, or the listener has changed the list: leave it alone.
+  if (relevant.length === 0 || !isNewestPlay(ticket) || store.queue !== list) return;
+  store.addTracksToQueue(relevant.map((t: any) => ({ track: t, contextUri: undefined })));
 }
 
 export function resolveQueueTrack(

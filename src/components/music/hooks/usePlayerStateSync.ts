@@ -24,12 +24,14 @@ import { nextTrackGlobal, playQueueItemGlobal, setSpotifyShuffle } from "../play
 import { computeNextQueueIndex } from "../playback/playbackHelpers";
 import {
   getSpotifyShuffle,
+  isNewestPlay,
   isPlayRequestRunning,
   isSameSong,
   locateInQueue,
   noteSpotifyShuffle,
   runPlayRequest,
   spotifyWouldStray,
+  takePlayTicket,
 } from "../playback/queueOrder";
 import { setLiveQueueReader } from "../playback/liveQueue";
 import { getPlayerQueue } from "@/lib/spotify/player";
@@ -176,10 +178,12 @@ export function usePlayerStateSync({
     async (track: any) => {
       if (!track || isAutoplayingRef.current) return;
       isAutoplayingRef.current = true;
+      const ticket = takePlayTicket();
       try {
         const { getRelevantTracks } = await import("@/lib/spotify/player");
         const relevant = await getRelevantTracks(track, 10);
-        if (relevant.length === 0) return;
+        // The listener can press a song during the search.
+        if (relevant.length === 0 || !isNewestPlay(ticket)) return;
         const targetDevice = selectedDevice || deviceIdRef?.current || deviceId;
         const autoPayload = {
           uris: relevant.map((t: any) => t.uri),
@@ -191,7 +195,8 @@ export function usePlayerStateSync({
             requestBody: autoPayload,
           });
         }
-        await runPlayRequest(() => play.mutateAsync(autoPayload));
+        await runPlayRequest(() => play.mutateAsync(autoPayload), ticket);
+        if (!isNewestPlay(ticket)) return;
         setQueue(relevant.map((t: any) => ({ track: t })));
         setQueueIndex(0);
       } catch (e) {
@@ -259,6 +264,9 @@ export function usePlayerStateSync({
       });
 
       refreshLiveQueueSoon();
+      // Its time was not followed while the screen waited for the tapped song.
+      const reported = playerRef.current?.getCurrentState?.();
+      reported?.then?.((state: any) => state && applyPlayerStateRef.current(state));
     });
   }, [queryClient, refreshLiveQueueSoon]);
 
@@ -346,6 +354,9 @@ export function usePlayerStateSync({
           setRepeatMode(nextRepeat);
         }
       }
+
+      // A late report of the old song: its time, length and end say nothing about the tapped song on screen.
+      if (isIgnored) return;
 
       // Only reset the accumulator when the track ACTUALLY changes to avoid stale event freezing
       const incomingTrackId = state.track_window?.current_track?.id;

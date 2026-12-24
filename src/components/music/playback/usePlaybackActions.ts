@@ -20,9 +20,8 @@ import {
   toQueueItem,
   extractTrack,
   executeContinuousPlayTrack,
-  recordPendingTrackId,
-  clearPendingTrackId,
   pausedByPerson,
+  showTappedSong,
   getNextRepeatMode,
 } from './playbackHelpers';
 import {
@@ -35,10 +34,12 @@ import {
 import {
   buildUriRequest,
   getSpotifyShuffle,
+  isNewestPlay,
   noteSentPart,
   noteSpotifyShuffle,
   planQueue,
   runPlayRequest,
+  takePlayTicket,
 } from './queueOrder';
 
 export function usePlaybackActions({
@@ -150,8 +151,9 @@ export function usePlaybackActions({
     startIndex: number | null;
     targetDevice: string;
     contextUri?: string;
+    ticket: number;
   }) => {
-    const { tracks, startIndex, targetDevice, contextUri } = list;
+    const { tracks, startIndex, targetDevice, contextUri, ticket } = list;
     const { isShuffle } = useSpotifyPlayerStore.getState();
     const plan = planQueue(tracks.map((t) => toQueueItem(t, contextUri)), startIndex, isShuffle);
     const inOwnOrder = isValidContextUri(contextUri) && !isShuffle;
@@ -168,18 +170,16 @@ export function usePlaybackActions({
       console.debug('[PLAYBACK_DEBUG] startList request:', requestBody);
     }
     const first = extractTrack(plan.queue[plan.index]);
-    // A tapped song shows at once, not after Spotify's answer. The old song can still report until then.
-    if (startIndex !== null && first?.name) {
-      recordPendingTrackId(first.id, first.uri);
-      useSpotifyPlayerStore.getState().setCurrentTrack(first);
-    }
+    // The song shows at once, not after Spotify's answer.
+    const goBack = first?.name ? showTappedSong(first) : null;
     try {
-      await runPlayRequest(() => mutationsRef.current.play.mutateAsync(requestBody));
+      await runPlayRequest(() => mutationsRef.current.play.mutateAsync(requestBody), ticket);
     } catch (e) {
-      // The player's next report then says what really plays.
-      clearPendingTrackId();
+      if (!isNewestPlay(ticket)) return;
+      goBack?.();
       throw e;
     }
+    if (!isNewestPlay(ticket)) return;
     noteSentPart(inOwnOrder ? [] : plan.queue, plan.index);
 
     const store = useSpotifyPlayerStore.getState();
@@ -192,18 +192,19 @@ export function usePlaybackActions({
     // The app has put the list in order itself. Spotify's shuffle can still be on from an earlier visit.
     if (store.isShuffle !== isShuffle) store.setIsShuffle(isShuffle);
     if (getSpotifyShuffle()) void setSpotifyShuffle(false);
-    if (first?.name) store.setCurrentTrack(first);
   }, []);
 
   /** Starts a playlist or album whose songs the app does not know. Spotify then decides the order. */
-  const startContext = useCallback(async (contextUri: string, targetDevice: string, trackUri?: string) => {
+  const startContext = useCallback(async (contextUri: string, targetDevice: string, ticket: number, trackUri?: string) => {
     await runPlayRequest(() =>
       mutationsRef.current.play.mutateAsync({
         context_uri: contextUri,
         offset: trackUri ? { uri: trackUri } : undefined,
         device_id: targetDevice || undefined,
-      })
+      }),
+      ticket
     );
+    if (!isNewestPlay(ticket)) return;
     const { clearQueue, isShuffle } = useSpotifyPlayerStore.getState();
     clearQueue();
     if (isShuffle !== Boolean(getSpotifyShuffle())) await setSpotifyShuffle(isShuffle);
@@ -217,15 +218,16 @@ export function usePlaybackActions({
     if (!tokenRef.current) return;
     sfx.select();
 
+    const ticket = takePlayTicket();
     const targetDevice = await ensurePlaybackDevice(trackUri);
-    if (targetDevice === null) return;
+    if (targetDevice === null || !isNewestPlay(ticket)) return;
 
     try {
       const clickedIdx = (tracksList ?? []).findIndex((t: any) => (extractTrack(t)?.uri || t?.uri) === trackUri);
       if (tracksList && clickedIdx >= 0) {
-        await startList({ tracks: tracksList, startIndex: clickedIdx, targetDevice, contextUri });
+        await startList({ tracks: tracksList, startIndex: clickedIdx, targetDevice, contextUri, ticket });
       } else {
-        await startContext(contextUri, targetDevice, trackUri);
+        await startContext(contextUri, targetDevice, ticket, trackUri);
       }
     } catch (e: any) {
       console.error(`[${new Date().toISOString()}] [Play Context Track Error]`, e);
@@ -241,8 +243,9 @@ export function usePlaybackActions({
       console.debug('[PLAYBACK_DEBUG] playTrack clicked:', { uri, contextUri, trackObj });
     }
 
+    const ticket = takePlayTicket();
     const targetDevice = await ensurePlaybackDevice(uri);
-    if (targetDevice === null) return;
+    if (targetDevice === null || !isNewestPlay(ticket)) return;
 
     try {
       if (isValidContextUri(contextUri)) {
@@ -252,7 +255,7 @@ export function usePlaybackActions({
 
       const listIndex = (list ?? []).findIndex((t: any) => extractTrack(t)?.uri === uri);
       if (list && list.length > 1 && listIndex >= 0) {
-        await startList({ tracks: list, startIndex: listIndex, targetDevice });
+        await startList({ tracks: list, startIndex: listIndex, targetDevice, ticket });
         return;
       }
 
@@ -269,7 +272,8 @@ export function usePlaybackActions({
         targetDevice,
         mutationsRef.current.play,
         store.setQueue,
-        store.setQueueIndex
+        store.setQueueIndex,
+        ticket
       );
     } catch (e: any) {
       console.error(`[${new Date().toISOString()}] [Play Track Error]`, e);
@@ -291,8 +295,9 @@ export function usePlaybackActions({
         ? offsetPosition
         : 0;
 
+    const ticket = takePlayTicket();
     const targetDevice = await ensurePlaybackDevice(uris[startIndex]);
-    if (targetDevice === null) return;
+    if (targetDevice === null || !isNewestPlay(ticket)) return;
 
     try {
       await startList({
@@ -300,6 +305,7 @@ export function usePlaybackActions({
         startIndex: typeof offsetPosition === 'number' ? startIndex : null,
         targetDevice,
         contextUri: listName,
+        ticket,
       });
     } catch (e: any) {
       console.error(`[${new Date().toISOString()}] [Play Tracks Error]`, e);
@@ -311,14 +317,15 @@ export function usePlaybackActions({
     if (!tokenRef.current) return;
     sfx.select();
 
+    const ticket = takePlayTicket();
     const targetDevice = await ensurePlaybackDevice(uri);
-    if (targetDevice === null) return;
+    if (targetDevice === null || !isNewestPlay(ticket)) return;
 
     try {
       if (playlistTracks && playlistTracks.length > 0) {
-        await startList({ tracks: playlistTracks, startIndex: null, targetDevice, contextUri: uri });
+        await startList({ tracks: playlistTracks, startIndex: null, targetDevice, contextUri: uri, ticket });
       } else {
-        await startContext(uri, targetDevice);
+        await startContext(uri, targetDevice, ticket);
       }
     } catch (e: any) {
       console.error(`[${new Date().toISOString()}] [Play Playlist Error]`, e);

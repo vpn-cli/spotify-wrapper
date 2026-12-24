@@ -47,6 +47,11 @@ let onPlayerStateChanged: ((state: any) => void) | null = null;
 const subscribers = new Set<(state: any) => void>();
 const playerListeners = new Set<() => void>();
 
+/** True when the screen shows this song already, with all that it needs. The player sends a new object with each report. */
+function isAlreadyShown(track: any, shown: any): boolean {
+  return Boolean(track?.uri && track.uri === shown?.uri && shown.name && shown.artists?.length && shown.album?.images?.length);
+}
+
 function notifyPlayerChanged() {
   playerListeners.forEach((l) => {
     try {
@@ -317,31 +322,36 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           });
         }
 
-        updateSharedPlaybackState(state.position, state.paused, state.duration);
+        // The player reports from here, so this browser is Spotify's device: a press needs no reconnect.
+        needsRecoveryRef.current = false;
+        clearNeedsRecovery();
 
         const newTrack = state.track_window?.current_track;
         const store = useSpotifyPlayerStore.getState();
+        // One write for the whole report, and only of what changed: every write saves the queue again.
+        const changes: Partial<typeof store> = { isPaused: state.paused };
+        // While the screen waits for a tapped song, a late report is about the old one: its time does not count.
         if (!shouldIgnoreIncomingTrack(newTrack)) {
-          store.setCurrentTrack(newTrack);
+          updateSharedPlaybackState(state.position, state.paused, state.duration);
+          if (!isAlreadyShown(newTrack, store.currentTrack)) changes.currentTrack = newTrack ?? null;
+          changes.duration = state.duration;
         }
-        store.setIsPaused(state.paused);
         const incomingShuffle =
           typeof state.shuffle === "boolean"
             ? state.shuffle
             : typeof state.shuffle_state === "boolean"
               ? state.shuffle_state
               : undefined;
-        if (typeof incomingShuffle === "boolean") {
-          store.setIsShuffle(incomingShuffle);
-        }
+        if (typeof incomingShuffle === "boolean") changes.isShuffle = incomingShuffle;
         if (state.repeat_mode !== undefined) {
           const rMap: Record<string, "off" | "context" | "track"> = {
             "0": "off", "1": "context", "2": "track", off: "off", context: "context", track: "track",
           };
           const nextRepeat = rMap[String(state.repeat_mode)];
-          if (nextRepeat) store.setRepeatMode(nextRepeat);
+          if (nextRepeat) changes.repeatMode = nextRepeat;
         }
-        store.setDuration(state.duration);
+        const isNews = (Object.keys(changes) as (keyof typeof changes)[]).some((key) => changes[key] !== store[key]);
+        if (isNews) useSpotifyPlayerStore.setState(changes);
 
         // Notify subscribers
         subscribers.forEach((cb) => {
