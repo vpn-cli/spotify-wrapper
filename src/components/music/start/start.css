@@ -20,6 +20,11 @@
   --start-ink-soft: color-mix(in srgb, var(--color-dark) 18%, transparent);
 }
 
+/* Safari on an iPhone paints the strips above and below the page with this colour (see html in globals.css). */
+html:has(.mw-start) {
+  background-color: var(--color-light);
+}
+
 .mw-start-page {
   position: relative;
   display: grid;
