@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
-import { usePlaylists, useBirthdayMix, useRecentlyPlayed } from "@/hooks/useSpotify";
+import { usePlaylists, useBirthdayMix, useRecentlyPlayed, useSpotifySession } from "@/hooks/useSpotify";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
 import { PlayIcon, ChevronRightIcon, MusicNoteIcon } from "../icons";
 import { HeroSlideshow } from "./HeroSlideshow";
@@ -115,7 +115,9 @@ export const HomeTab = React.memo(function HomeTab({
   const isMobile = useIsBelowBreakpoint("lg");
 
   // Liked songs stand in only when nothing was played, so the two answers must be in.
-  const isWaitingForSongs = homeRecentOrLiked.length === 0 && Boolean(isLoadingRecent || isLoadingLiked);
+  // Before the login is known nothing has been asked for yet: that is waiting too, not an empty list.
+  const { isPending: isLoginPending } = useSpotifySession();
+  const isWaitingForSongs = homeRecentOrLiked.length === 0 && Boolean(isLoginPending || isLoadingRecent || isLoadingLiked);
   const cameBack = useCameBack();
   const isArrivingTitles = useArrival(true);
   const isArrivingCards = useArrival(homePlaylists.length > 0);
@@ -155,7 +157,7 @@ export const HomeTab = React.memo(function HomeTab({
             hover shadow of the first and the last sticker (sides). The negative margins keep the cards in place (PR-42). */}
         {/* The row is there from the start: the tap recovery above listens on it. */}
         <Shelf scrollRef={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar -mt-1 pt-1 pb-2 lg:pb-4 -mx-3.5 px-3.5">
-          {homePlaylists.length === 0 && isLoadingPlaylists && (
+          {homePlaylists.length === 0 && (isLoginPending || isLoadingPlaylists) && (
             <CardsLoading label="Loading your playlists" className="flex gap-4" cardClassName="w-[156px] lg:w-[180px] shrink-0" />
           )}
           {homePlaylists.map((playlist: any, idx: number) => {
