@@ -54,9 +54,9 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │   │       ├── search → SearchResults (Tracks, Artists, Albums, Playlists on tape, .mw-song-rows)
 │   │       ├── album → AlbumDetail (AlbumHeader + AlbumActions + AlbumTrackList)
 │   │       └── artist → ArtistDetail (ArtistHeader + top tracks + albums)
-│   ├── NowPlayingPanel
+│   ├── NowPlayingHost (reads the open state from its own small store, so opening does not draw the page behind it again) → NowPlayingPanel
 │   │   ├── Desktop (lg:flex): docked right column (400px / 420px xl / 440px 2xl)
-│   │   └── Mobile (< lg): fixed inset-0 z-40 full-screen sheet when isMobileOpen=true (with 40x40 Minimize ChevronDown)
+│   │   └── Mobile (< lg): fixed inset-0 z-40 full-screen sheet when isMobileOpen=true. Closes with the Minimize ChevronDown, a drag of the top bar, or a swipe down from any place (`useSwipeDown.ts`; not from the time line or the Snoopy menu). `html[data-sheet-moving]` is set while it moves: the snow, the holiday lights and the waves rest then (`rest.css`)
 │   │       ├── Header: Minimize (mobile), "Now Playing", VolumeButton, Lyrics toggle, Queue button
 │   │       ├── Artwork stage: SoundWaves (14 EQ bars) + VinylRecord (3D flip + sleeve slide + Snoopy orbit); without a song RestingRecord (`recordParts.tsx`) stands there and all other parts stay
 │   │       ├── Track meta: title, artists, LikeButton, TrackActionsMenu
