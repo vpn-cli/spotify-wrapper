@@ -131,7 +131,7 @@ export const QueuePanel = memo(function QueuePanel({
   useOnChange(upcomingQueue.length, () => pop(countRef.current));
 
   return (
-    <div className="mw-queue-panel-container flex flex-col flex-1 overflow-hidden px-4 pb-4">
+    <div className="mw-queue-panel-container flex flex-col flex-1 overflow-hidden px-4 pb-4 pt-px -mt-px">
       {/* Tab Switcher & Bow */}
       <div className="flex items-center justify-between mw-paper-edge bg-[var(--color-light)] rounded-full p-1 mb-3 shrink-0">
         <div className="relative flex flex-1 gap-1" data-pill-track>
