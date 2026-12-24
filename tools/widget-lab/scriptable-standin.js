@@ -1,0 +1,135 @@
+/*
+ * A small stand-in for the app Scriptable, so that the real punkrose-widget.js can draw in a browser.
+ * It is not Scriptable: iOS does the real layout. But it is strict: a name that is not in Scriptable's
+ * documentation (scriptable-names.js) stops the script, so a wrong call can't hide.
+ */
+(() => {
+  const strict = (object, name) => new Proxy(object, {
+    get(t, k) { check(name, k); const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+    set(t, k, v) { check(name, k); t[k] = v; return true; },
+  });
+  const used = (window.USED = new Set());
+  function check(name, k) {
+    if (typeof k === 'symbol' || k.startsWith('_') || k === 'then' || k === 'toJSON' || k === 'constructor') return;
+    const d = window.DOCS[name];
+    if (!d.props.includes(k) && !d.methods.includes(k)) throw new Error(`Not in Scriptable's documentation: ${name}.${k}`);
+    used.add(`${name}.${k}`);
+  }
+  const need = (args, n, what) => { if (args.length < n || [...args].slice(0, n).some((a) => a === undefined || (typeof a === 'number' && Number.isNaN(a)))) throw new Error('Missing or bad argument: ' + what); };
+
+  class Color { constructor(hex, alpha = 1) { if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error('Bad colour ' + hex); this._hex = hex; this._a = alpha; }
+    _css(mode) { if (this._pair) return this._pair[mode === 'dark' ? 1 : 0]._css(mode); const n = parseInt(this._hex.slice(1), 16); return `rgb(${n >> 16} ${(n >> 8) & 255} ${n & 255} / ${this._a})`; } }
+  const ColorDoc = new Proxy(Color, { construct: (t, a) => new t(...a), get: (t, k) => ({ white: () => new Color('#ffffff'), black: () => new Color('#000000'), clear: () => new Color('#000000', 0), dynamic: (l, d) => { const c = new Color('#000000'); c._pair = [l, d]; return c; } })[k] ?? (check('Color', k), t[k]) });
+  class Point { constructor(x, y) { need(arguments, 2, 'Point'); this.x = x; this.y = y; } }
+  class Size { constructor(width, height) { need(arguments, 2, 'Size'); this.width = width; this.height = height; } }
+  class Rect { constructor(x, y, width, height) { need(arguments, 4, 'Rect'); Object.assign(this, { x, y, width, height }); } }
+  class LinearGradient { constructor() { return strict(this, 'LinearGradient'); } }
+  const gradientCss = (g, m) => `linear-gradient(180deg, ${g.colors.map((c, i) => c._css(m) + ' ' + g.locations[i] * 100 + '%').join(', ')})`;
+  const Font = new Proxy({}, { get: (_, k) => { check('Font', k); return (size) => ({ _size: size, _weight: /^bold/.test(k) ? 700 : /^semibold/.test(k) ? 600 : 500 }); } });
+
+  class Img { constructor(source, w, h) { this._src = source; this.size = new Size(w, h); } }
+  class Path { constructor() { this._ops = []; const o = this._ops, add = (n) => (...a) => { need(a, 1, 'Path.' + n); o.push([n, a]); };
+    for (const n of ['move', 'addLine', 'addLines', 'addRect', 'addRoundedRect', 'addEllipse', 'addCurve', 'addQuadCurve']) this[n] = add(n); this.closeSubpath = () => o.push(['closeSubpath', []]); return strict(this, 'Path'); } }
+  function trace(x, path) { x.beginPath(); for (const [n, a] of path._ops) {
+    if (n === 'move') x.moveTo(a[0].x, a[0].y); if (n === 'addLine') x.lineTo(a[0].x, a[0].y);
+    if (n === 'addLines') a[0].forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)));
+    if (n === 'addRoundedRect') { need(a, 3, 'addRoundedRect'); x.roundRect(a[0].x, a[0].y, a[0].width, a[0].height, a[1]); }
+    if (n === 'addQuadCurve') { need(a, 2, 'addQuadCurve'); x.quadraticCurveTo(a[1].x, a[1].y, a[0].x, a[0].y); }
+    if (n === 'closeSubpath') x.closePath(); } }
+  class DrawContext {
+    constructor() { this.opaque = true; this.respectScreenScale = false; this._mode = 'light';
+      const X = () => { if (!this._x) { const k = this.respectScreenScale ? window.SCREEN_SCALE || 3 : 1; const c = document.createElement('canvas'); c.width = Math.round(this.size.width * k); c.height = Math.round(this.size.height * k); this._x = c.getContext('2d'); this._x.scale(k, k); this._x.imageSmoothingQuality = 'high'; if (this.opaque) { this._x.fillStyle = '#fff'; this._x.fillRect(0, 0, 9e3, 9e3); } } return this._x; };
+      const E = (r) => { const x = X(); x.beginPath(); x.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, 7); return x; };
+      Object.assign(this, {
+        setFillColor: (c) => (X().fillStyle = c._css('light')), setStrokeColor: (c) => (X().strokeStyle = c._css('light')), setLineWidth: (w) => (X().lineWidth = w),
+        fillEllipse: (r) => E(r).fill(), strokeEllipse: (r) => E(r).stroke(), fillRect: (r) => X().fillRect(r.x, r.y, r.width, r.height),
+        addPath: (p) => (this._p = p), fillPath: () => { trace(X(), this._p); X().fill(); }, strokePath: () => { trace(X(), this._p); X().stroke(); },
+        drawImageInRect: (i, r, turn = 0) => { if (!(i instanceof Img)) throw new Error('drawImageInRect needs an Image'); const x = X(); x.save(); x.translate(r.x + r.width / 2, r.y + r.height / 2); x.rotate((turn * Math.PI) / 180); x.drawImage(i._src, -r.width / 2, -r.height / 2, r.width, r.height); x.restore(); },
+        getImage: () => new Img(X().canvas, this.size.width, this.size.height) });
+      return strict(this, 'DrawContext'); }
+  }
+
+  const SYMBOLS = { 'arrow.clockwise': '<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400L19.500 9M19.600 3.800V9.200H14.200"/>', 'music.note': '<path d="M9 18V5.500l9-2V16"/><ellipse cx="6.500" cy="18" rx="2.700" ry="2.200" fill="currentColor"/><ellipse cx="15.500" cy="16" rx="2.700" ry="2.200" fill="currentColor"/>', 'moon.zzz': '<path d="M18 15.500A8 8 0 1 1 9.500 5a6.500 6.500 0 0 0 8.500 10.500Z" fill="currentColor"/><path d="M15 4h4.500L15 9.500h4.500" />' };
+  const SFSymbol = { named: (n) => { if (!SYMBOLS[n]) throw new Error('No picture for symbol ' + n); return strict({ applyFont() {}, image: Object.assign(new Img(null, 20, 20), { _symbol: SYMBOLS[n] }) }, 'SFSymbol'); } };
+
+  // Widgets: a tree first, then HTML
+  class Element { constructor(kind, doc) { this._kind = kind; this._doc = doc; this._kids = [];
+      const add = (kid) => { this._kids.push(kid); return strict(kid, kid._doc); };
+      this.addText = (t) => { if (typeof t !== 'string') throw new Error('addText needs text, got ' + t); return add(Object.assign(new Element('text', 'WidgetText'), { text: t })); };
+      this.addImage = (i) => { if (!(i instanceof Img)) throw new Error('addImage needs an Image'); return add(Object.assign(new Element('image', 'WidgetImage'), { image: i })); };
+      this.addSpacer = (n = null) => add(Object.assign(new Element('spacer', 'WidgetSpacer'), { _length: n }));
+      this.addStack = () => add(new Element('stack', 'WidgetStack'));
+      this.setPadding = (...a) => { need(a, 4, 'setPadding'); this._pad = a; };
+      this.layoutVertically = () => (this._vertical = true); this.layoutHorizontally = () => (this._vertical = false);
+      this.topAlignContent = () => (this._align = 'flex-start'); this.centerAlignContent = () => (this._align = 'center'); this.bottomAlignContent = () => (this._align = 'flex-end');
+      this.setAction = (title, o) => { if (!o || !o.id) throw new Error('setAction needs an id'); this._action = title; };
+      for (const n of ['centerAlignImage', 'leftAlignImage', 'rightAlignImage', 'centerAlignText', 'leftAlignText', 'rightAlignText']) this[n] = () => (this._center = n.startsWith('center')); } }
+  class ListWidget extends Element { constructor() { super('widget', 'ListWidget'); this._vertical = true; this._raw = this; for (const n of ['Small', 'Medium', 'Large', 'AccessoryCircular', 'AccessoryRectangular']) this['present' + n] = async () => void (ListWidget.shown = n); return strict(this, 'ListWidget'); } }
+  const grows = (e, axis) => e._kind === 'spacer' ? false : e._kids.some((k) => (k._kind === 'spacer' ? k._length === null && (e._vertical ? 'y' : 'x') === axis : grows(k, axis)));
+
+  function html(e, mode, parent) {
+    const n = document.createElement(e._kind === 'image' && !e.image._symbol ? 'canvas' : 'div'), s = n.style; s.flex = 'none';
+    if (e._kind === 'spacer') { if (e._length === null) s.flex = '1 1 0'; else s[parent._vertical ? 'height' : 'width'] = e._length + 'px'; return n; }
+    if (e._kind === 'text') { n.className = 'txt'; n.textContent = e.text; s.flex = '0 1 auto'; s.minWidth = 0; s.maxWidth = '100%'; if (e.font) { s.fontSize = e.font._size + 'px'; s.fontWeight = e.font._weight; } if (e.textColor) s.color = e.textColor._css(mode); n.dataset.lines = e.lineLimit || 1; n.dataset.min = e.minimumScaleFactor || 1; return n; }
+    if (e._kind === 'image') { const z = e.imageSize || e.image.size; s.width = z.width + 'px'; s.height = z.height + 'px'; if (e._center) s.alignSelf = 'center';
+      if (e.image._symbol) { n.className = 'sym'; n.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${e.image._symbol}</svg>`; s.color = e.tintColor ? e.tintColor._css(mode) : 'currentColor'; }
+      else { n.className = 'pic'; const k = window.SCREEN_SCALE || 3; n.width = Math.round(z.width * k); n.height = Math.round(z.height * k); const x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(e.image._src, 0, 0, n.width, n.height); } return n; }
+    // stack or widget
+    s.display = 'flex'; s.flexDirection = e._vertical ? 'column' : 'row'; s.alignItems = e._vertical ? 'flex-start' : e._align || 'flex-start'; s.position = 'relative'; s.minWidth = 0; s.maxWidth = '100%';
+    if (e._kind === 'widget') s.justifyContent = 'center';
+    if (e._pad) s.padding = `${e._pad[0]}px ${e._pad[3]}px ${e._pad[2]}px ${e._pad[1]}px`;
+    if (e.spacing) s.gap = e.spacing + 'px';
+    if (e.size) { if (e.size.width > 0) s.width = e.size.width + 'px'; if (e.size.height > 0) s.height = e.size.height + 'px'; if (e._vertical) s.justifyContent = 'center'; else if (!grows(e, 'x')) s.justifyContent = 'center'; }
+    if (e.cornerRadius) { s.borderRadius = e.cornerRadius + 'px'; s.overflow = 'hidden'; }
+    if (e.backgroundColor) s.backgroundColor = e.backgroundColor._css(mode);
+    if (e.backgroundGradient) s.backgroundImage = gradientCss(e.backgroundGradient, mode);
+    if (e.borderWidth) s.boxShadow = `inset 0 0 0 ${e.borderWidth}px ${e.borderColor._css(mode)}`;
+    if (parent) { const x = grows(e, 'x'); if (parent._vertical && x) s.alignSelf = 'stretch'; if (!parent._vertical) s.flex = e.size ? 'none' : x ? '1 1 0' : '0 1 auto'; }
+    if (e.backgroundImage) { const b = document.createElement('canvas'), k = window.SCREEN_SCALE || 3, z = e.size; b.className = 'pic back'; b.width = z.width * k; b.height = z.height * k; const i = e.backgroundImage; const x = b.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i._src, 0, 0, b.width, b.height); b.style.cssText = `position:absolute;left:0;top:0;width:${z.width}px;height:${z.height}px`; n.append(b); }
+    if (e.backgroundColor && e._kids.length === 1 && e._kids[0].size) n.classList.add('cush');
+    if (e._action) { n.setAttribute('role', 'button'); n.setAttribute('aria-label', e._action); }
+    if (e.url) n.dataset.url = e.url;
+    for (const k of e._kids) { const c = html(k, mode, e); if (!c.style.position) c.style.position = 'relative'; n.append(c); }
+    return n;
+  }
+  /** Makes long text smaller, down to its smallest scale; after that it ends with three dots. */
+  window.fitText = (root) => { const report = []; for (const t of root.querySelectorAll('.txt')) { const lines = +t.dataset.lines, min = +t.dataset.min, size = parseFloat(t.style.fontSize || 16); const one = lines === 1; t.style.lineHeight = '1.2'; t.style.whiteSpace = one ? 'nowrap' : 'normal';
+      const over = () => (one ? t.scrollWidth > t.clientWidth + 0.5 : t.scrollHeight > parseFloat(t.style.fontSize) * 1.2 * lines + 1); let k = 1; while (over() && k > min + 0.001) { k -= 0.02; t.style.fontSize = size * k + 'px'; }
+      if (over()) { report.push(t.textContent); t.style.overflow = 'hidden'; if (one) t.style.textOverflow = 'ellipsis'; else Object.assign(t.style, { display: '-webkit-box', webkitBoxOrient: 'vertical', webkitLineClamp: lines }); } } return report; };
+
+  window.today = (time) => { const d = new Date(), [h, m] = time.split(':'); d.setHours(+h, +m, 0, 0); return d; };
+  const store = new Map();
+  const files = { joinPath: (a, b) => a + '/' + b, cacheDirectory: () => '/cache', fileExists: (p) => store.has(p), createDirectory: (p, all) => { need([p, all], 2, 'createDirectory'); store.set(p, 1); }, readImage: (p) => store.get(p), writeImage: (p, i) => store.set(p, i), readString: (p) => store.get(p), writeString: (p, t) => store.set(p, t), modificationDate: () => window.today('8:59'), remove: (p) => store.delete(p) };
+  const FileManager = { local: () => strict(files, 'FileManager') };
+  const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(new Img(i, i.naturalWidth, i.naturalHeight)); i.onerror = () => no(new Error('no picture ' + src)); i.src = src; });
+
+  class DateFormatter { constructor() { this.useNoDateStyle = () => {}; this.useShortTimeStyle = () => (this._t = 1); this.string = (d) => { if (!(d instanceof Date) || isNaN(d)) throw new Error('Bad date'); return this._t ? d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' }).replace(/^0(?=\d:)/, '') : this.dateFormat === 'EEEE' ? d.toLocaleDateString('en-GB', { weekday: 'long' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }; return strict(this, 'DateFormatter'); } }
+
+  /**
+   * Runs the real script once. Options: family, mode (light, dark), demo (the Parameter field), feed (the server's answer), status, offline, noCard.
+   * Gives back the widget as HTML, and what the script set.
+   */
+  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null }) => {
+    if (!keepFiles) store.clear();
+    let widget = null, done = false; const asked = [];
+    class Request { constructor(url) { this.url = url; this.response = {}; const go = async (what) => { asked.push(url + (this.headers ? ' ' + this.headers.Authorization : '')); if (offline) throw new Error('offline'); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
+          if (what === 'image') { this.response.statusCode = 200; return load(url); }
+          if (!this.headers || !this.headers.Authorization.startsWith('Bearer ')) throw new Error('No key was sent');
+          if (key === null) return JSON.stringify(feed);
+          // The real server: server.mjs passes this call on to the app.
+          const answer = await fetch('/app' + new URL(url).pathname, { headers: this.headers }); this.response.statusCode = answer.status; return answer.text(); };
+        this.loadImage = () => go('image'); this.loadString = () => go('text'); return strict(this, 'Request'); } }
+    const config = strict({ widgetFamily: family, runsInApp: pick !== null, runsInWidget: pick === null }, 'config');
+    const args = strict({ widgetParameter: demo, widgetAction: null }, 'args');
+    const Script = strict({ setWidget: (w) => (widget = w._raw), complete: () => (done = true) }, 'Script');
+    const NOW = window.today(now).getTime(); class Clock extends Date { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } }
+    class Menu { constructor() { const actions = []; this.addAction = (t) => actions.push(t); this.addCancelAction = () => {}; this.presentSheet = async () => pick; window.MENU = actions; return strict(this, 'Alert'); } }
+    ListWidget.shown = null;
+    const Device = strict({ screenSize: () => new Size(...screen) }, 'Device');
+    await window.runScript({ key: key ?? (feed || status !== 200 || offline ? 'test-key' : ''), noCard }, { ListWidget, DrawContext, Path, Rect, Point, Size, Color: ColorDoc, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date: Clock, Alert: Menu });
+    if (pick !== null) return { shown: ListWidget.shown, done, set: !!widget };
+    if (!done || !widget) throw new Error('The script did not finish');
+    const n = html(widget, mode); n.classList.add('widget', family); if (screen[1] < 700) n.classList.add('se'); if (screen[0] >= 428) n.classList.add('max'); if (widget.addAccessoryWidgetBackground) n.classList.add('round'); if (widget.backgroundStyle === 'transparent') { n.style.background = 'none'; }
+    return { node: n, asked, minutesToRefresh: Math.round((widget.refreshAfterDate - NOW) / 6e4), url: widget.url };
+  };
+})();

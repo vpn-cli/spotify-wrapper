@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>punkrose: iPhone widget lab</title>
+<style>
+@font-face { font-family: Fredoka; src: url(/font.woff2) format('woff2'); font-weight: 300 700; }
+* { box-sizing: border-box; margin: 0; }
+body { font: 16px/1.45 Fredoka, system-ui, sans-serif; background: #f6eef3; color: #3f1f2e; display: flex; flex-wrap: wrap; gap: 44px; justify-content: center; padding: 32px 20px; -webkit-font-smoothing: antialiased; }
+h1 { font-size: 26px; line-height: 1.15; } h1 + p { margin: 8px 0 20px; }
+.panel { width: 340px; } fieldset { border: 0; padding: 0; margin-bottom: 16px; } legend { font-weight: 600; margin-bottom: 6px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choices label { position: relative; } .choices input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.choices span { display: block; padding: 7px 13px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px #edcfdc, 0 2px 0 #edcfdc; } .choices :checked + span { background: #f585b1; font-weight: 600; } .choices :focus-visible + span { outline: 2px solid #3f1f2e; outline-offset: 2px; }
+#key { width: 100%; font: inherit; padding: 9px 12px; border-radius: 12px; border: 1px solid #dfb6c7; background: #fff; }
+#said { min-height: 46px; font-size: 15px; white-space: pre-wrap; } .fault { color: #a01040; }
+.note { font-size: 14px; color: #6d4a5a; margin-top: 14px; }
+
+.phone { width: 393px; height: 852px; border-radius: 54px; position: relative; overflow: hidden; flex: none; box-shadow: 0 0 0 9px #1b171f, 0 30px 50px -16px rgb(50 20 40 / .45); color: #fff; background: linear-gradient(#8aa4d8, #c4b5e2 42%, #f3c6d2 72%, #f8dcc6); }
+.phone.dark { background: linear-gradient(#16163a, #37295f 45%, #6b4467 80%, #8a5470); } .phone.se { width: 375px; height: 667px; border-radius: 34px; } .phone.max { width: 430px; height: 932px; }
+.time { position: absolute; top: 17px; left: 46px; font-weight: 600; } .slot { position: absolute; left: 27px; top: 78px; } .name { text-align: center; font-size: 12px; margin-top: 6px; }
+.icons { position: absolute; left: 27px; right: 27px; bottom: 34px; display: flex; justify-content: space-between; } .icons i { width: 60px; height: 60px; border-radius: 15px; background: rgb(255 255 255 / .42); }
+.big { position: absolute; top: 92px; width: 100%; text-align: center; font-size: 92px; line-height: 1; font-weight: 600; } .locked .slot { top: 206px; } .locked .icons, .locked .name { display: none; } .locked.line .slot { top: 62px; left: 0; width: 100%; display: flex; justify-content: center; } .phone:not(.locked) .big { display: none; }
+
+/* The widget box: iOS cuts everything at this edge */
+.widget { overflow: hidden; flex: none; border-radius: 24px; width: 158px; height: 158px; box-shadow: 0 6px 18px -6px rgb(30 16 40 / .28); }
+.widget.medium { width: 338px; } .widget.large { width: 338px; height: 354px; } .widget .txt { overflow-wrap: anywhere; font-family: ui-rounded, Fredoka, sans-serif; } /* Safari on an iPhone has Apple's round letters */
+.widget.se { width: 148px; height: 148px; } .widget.se.medium { width: 321px; } .widget.se.large { width: 321px; height: 324px; } .widget.max { width: 170px; height: 170px; } .widget.max.medium { width: 364px; } .widget.max.large { width: 364px; height: 382px; }
+.widget.accessoryCircular, .widget.accessoryRectangular, .widget.accessoryInline { box-shadow: none; background: none !important; color: #fff; }
+.widget.accessoryCircular { width: 72px; height: 72px; border-radius: 50%; } .widget.round { background: rgb(255 255 255 / .2) !important; }
+.widget.accessoryRectangular { width: 160px; height: 72px; border-radius: 0; }
+.widget.accessoryInline { width: auto; height: 26px; border-radius: 0; flex-direction: row !important; align-items: center !important; gap: 5px; }
+.accessoryInline .txt { font-size: 16px; font-weight: 600; } .accessoryInline .sym { width: 16px !important; height: 16px !important; }
+.widget [data-url], .widget [role=button], .widget { cursor: pointer; } .widget [role=button]:active { transform: scale(.96); }
+</style>
+</head>
+<body>
+<section class="panel">
+  <h1>iPhone widget lab</h1>
+  <p>This page runs the real widget script. Tap the widget as on a phone.</p>
+  <form id="form"></form>
+  <p id="said" role="status"></p>
+  <p class="note">A stand-in for the app Scriptable draws this. A real iPhone uses Apple's round letters and does its own layout, so a friend's phone is still the last test.</p>
+</section>
+<section class="phone" id="phone" aria-label="Phone"><span class="time"></span><span class="big"></span><div class="slot"><div id="place"></div><div class="name">Scriptable</div></div><div class="icons"><i></i><i></i><i></i><i></i></div></section>
+<script src="/scriptable-names.js"></script>
+<script src="/scriptable-standin.js"></script>
+<script src="/script.js"></script>
+<script>
+const at = (h, m) => window.today(`${h}:${m}`).toISOString();
+const memory = { note: 'Golden hour walk around the lake.', dateLabel: 'Nov 2025', cover: null };
+const song = { title: 'Street Lamp Radio', artist: 'The Quiet Corner', cover: null, url: 'https://open.spotify.com/track/x', startedAt: at(9, 38), endsAt: at(9, 42), heardAt: at(9, 38) };
+window.FEED = {
+  playing: { v: 1, state: 'playing', colour: '#f585b1', song, memory },
+  last: { v: 1, state: 'last', colour: '#1f7f88', song: { ...song, heardAt: at(7, 5) }, memory },
+  long: { v: 1, state: 'playing', colour: '#7d5fb8', song: { ...song, title: 'A Very Long Song Name That Never Seems to End (Live at the Lake)', artist: 'A Band With a Rather Long Name Too' }, memory: { ...memory, note: 'We missed the last bus, so we walked home and played this one again and again until the sun came up over the bridge.' } },
+  nothing: { v: 1, state: 'nothing', memory: null },
+};
+const CHOICES = {
+  state: ['State', { playing: 'Playing', last: 'Last played', long: 'Long names', nothing: 'Nothing yet', login: 'Key taken back', offline: 'No internet', demo: 'Demo, no key', live: 'The real feed' }],
+  family: ['Size', { small: 'Small', medium: 'Medium', large: 'Large', accessoryCircular: 'Lock, round', accessoryRectangular: 'Lock, wide', accessoryInline: 'Lock, line' }],
+  mode: ['Look', { light: 'Light', dark: 'Dark' }],
+  phone: ['iPhone', { normal: 'Normal', se: 'Small (SE)', max: 'Big (Pro Max)' }],
+};
+const SCREENS = { normal: [393, 852], se: [375, 667], max: [430, 932] };
+const start = { state: 'playing', family: 'medium', mode: 'light', phone: 'normal', ...Object.fromEntries(new URLSearchParams(location.search)) };
+const form = document.getElementById('form'), said = document.getElementById('said'), phone = document.getElementById('phone');
+form.innerHTML = Object.entries(CHOICES).map(([name, [title, all]]) => `<fieldset><legend>${title}</legend><div class="choices">${Object.entries(all).map(([value, label]) => `<label><input type="radio" name="${name}" value="${value}" ${start[name] === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`).join('')
+  + '<label id="keybox" hidden><b>Your widget key</b><input id="key" autocomplete="off" spellcheck="false" placeholder="Paste the key, or the whole script"></label>';
+
+/** What the script gets for each state. */
+window.optionsFor = ({ state, family, mode, phone }) => ({
+  family, mode, screen: SCREENS[phone], ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 5), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
+  ...({ login: { status: 401 }, offline: { offline: true }, demo: {}, live: {} }[state] ?? { feed: FEED[state] }),
+});
+let turn = 0;
+async function show(tapped) {
+  const mine = ++turn, now = Object.fromEntries(new FormData(form));
+  document.getElementById('keybox').hidden = now.state !== 'live';
+  said.className = ''; said.textContent = tapped ?? '';
+  try {
+    const result = await window.renderWidget(window.optionsFor(now));
+    if (mine !== turn) return;
+    document.getElementById('place').replaceChildren(result.node); window.fitText(result.node);
+    phone.className = `phone ${now.mode} ${now.phone} ${now.family.startsWith('accessory') ? 'locked' : ''} ${now.family === 'accessoryInline' ? 'line' : ''}`;
+    const time = now.state === 'live' ? new Date().toTimeString().slice(0, 5) : '9:41';
+    for (const place of phone.querySelectorAll('.time, .big')) place.textContent = time;
+    result.node.onclick = (event) => {
+      const button = event.target.closest('[role=button]'), linked = event.target.closest('[data-url]');
+      if (button) return void show(`${button.getAttribute('aria-label')}: the script ran again at ${new Date().toLocaleTimeString()}.`);
+      said.textContent = `This tap opens ${linked?.dataset.url ?? result.url}`;
+    };
+    said.textContent = `${tapped ? tapped + '\n' : ''}iOS may look again after ${result.minutesToRefresh} minutes.`;
+  } catch (error) { said.className = 'fault'; said.textContent = `The script stopped: ${error.message}`; }
+}
+form.addEventListener('input', () => show()); form.addEventListener('submit', (event) => event.preventDefault());
+
+/** Every size, state, look and iPhone: it draws, and nothing leaves the box where iOS would cut it. Gives back the faults. */
+window.checkAll = async () => {
+  const found = [], place = document.createElement('div'); place.style.cssText = 'position:absolute;left:0;top:0'; document.body.append(place);
+  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const phone of Object.keys(SCREENS)) for (const mode of ['light', 'dark']) {
+    if (state === 'live') continue;
+    const where = `${family} ${state} ${phone} ${mode}`;
+    try {
+      const { node } = await window.renderWidget(window.optionsFor({ state, family, mode, phone })); place.replaceChildren(node);
+      const cut = window.fitText(node); if (cut.length && state !== 'long') found.push(`${where}: words cut: ${cut}`);
+      const box = node.getBoundingClientRect();
+      for (const part of node.querySelectorAll('.txt, .pic, .sym')) { const p = part.getBoundingClientRect(); if (p.left < box.left - 1 || p.top < box.top - 1 || p.right > box.right + 1 || p.bottom > box.bottom + 1) found.push(`${where}: over the edge: ${part.textContent || part.className}`); }
+    } catch (error) { found.push(`${where}: ${error.message}`); }
+  }
+  place.remove(); return found;
+};
+document.fonts.load('600 16px Fredoka').then(() => show()).then(async () => {
+  window.READY = true;
+  // On an iPhone simulator nobody can press or read here, so the page sends its result to server.mjs.
+  if (new URLSearchParams(location.search).has('report')) {
+    const faults = await window.checkAll();
+    await fetch('/report', { method: 'POST', body: JSON.stringify({ browser: navigator.userAgent, faults }) });
+  }
+});
+</script>
+</body>
+</html>

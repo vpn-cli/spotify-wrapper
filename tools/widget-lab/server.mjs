@@ -1,0 +1,52 @@
+/*
+ * The test page for the iPhone widget: node tools/widget-lab/server.mjs, then open http://127.0.0.1:3210
+ * It runs the real public/widget/punkrose-widget.js in a stand-in for the app Scriptable.
+ * APP_URL (default http://127.0.0.1:3000) is the running app, for "The real feed".
+ * REPORT: a file for the result of http://127.0.0.1:3210/?report (the iPhone simulator on GitHub).
+ */
+import { createServer } from 'node:http';
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const app = process.env.APP_URL || 'http://127.0.0.1:3000';
+const port = Number(process.env.PORT || 3210);
+const FILES = {
+  '/': ['text/html', join(here, 'lab.html')],
+  '/scriptable-names.js': ['text/javascript', join(here, 'scriptable-names.js')],
+  '/scriptable-standin.js': ['text/javascript', join(here, 'scriptable-standin.js')],
+  '/font.woff2': ['font/woff2', join(root, 'public', 'fonts', 'fredoka-v17-latin.woff2')],
+};
+const GIVEN = 'ListWidget, DrawContext, Path, Rect, Point, Size, Color, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date, Alert';
+
+/** The real script as a function, so that the page can run it many times. Only its two settings change. */
+async function script() {
+  const text = await readFile(join(root, 'public', 'widget', 'punkrose-widget.js'), 'utf8');
+  const ready = text.replace('const KEY = "";', 'const KEY = __settings.key;').replace('const NO_CARD = false;', 'const NO_CARD = __settings.noCard;');
+  if (!ready.includes('__settings.key') || !ready.includes('__settings.noCard')) throw new Error('The settings lines of the script changed');
+  return `window.runScript = async (__settings, { ${GIVEN} }) => {\n${ready}\n};\n`;
+}
+
+createServer(async (request, response) => {
+  const send = (status, type, body) => response.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }).end(body);
+  try {
+    const { pathname } = new URL(request.url, 'http://lab');
+    if (pathname === '/script.js') return send(200, 'text/javascript', await script());
+    if (pathname === '/app/api/widget/feed') {
+      const answer = await fetch(`${app}/api/widget/feed`, { headers: { Authorization: request.headers.authorization ?? '' } });
+      return send(answer.status, 'application/json', await answer.text());
+    }
+    if (pathname === '/report' && request.method === 'POST' && process.env.REPORT) {
+      let body = '';
+      for await (const part of request) body += part;
+      await writeFile(process.env.REPORT, body);
+      return send(200, 'text/plain', 'Thanks');
+    }
+    const file = FILES[pathname];
+    return file ? send(200, file[0], await readFile(file[1])) : send(404, 'text/plain', 'Not here');
+  } catch (error) {
+    return send(502, 'text/plain', String(error));
+  }
+}).listen(port, '127.0.0.1', () => console.log(`Widget lab: http://127.0.0.1:${port} (app: ${app})`));
