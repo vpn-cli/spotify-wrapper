@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { sfx } from "@/lib/audio";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -77,6 +77,12 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
     setNotes(generatedNotes);
   }, []);
 
+  // The same function each time, so a change here does not draw the whole app again.
+  const handleGoHome = useCallback(() => {
+    sfx.select();
+    onGoHome?.();
+  }, [onGoHome]);
+
   if (isWidgetView) {
     return <WidgetPlayer />;
   }
@@ -152,14 +158,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
       >
         <SpotifyPlayerUI
           onAmbientPausedChange={setIsAmbientPaused}
-          onGoHome={
-            onGoHome
-              ? () => {
-                  sfx.select();
-                  onGoHome();
-                }
-              : undefined
-          }
+          onGoHome={onGoHome ? handleGoHome : undefined}
         />
       </main>
       {season && <SeasonLayer season={season} />}

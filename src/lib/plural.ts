@@ -1,3 +1,6 @@
+// One for all: to make a new one takes longer than to use it, and some pages write a hundred counts.
+const grouped = new Intl.NumberFormat('en-US');
+
 /**
  * Formats a count with its singular or plural noun, using locale grouping for thousands.
  * Examples:
@@ -7,7 +10,7 @@
  */
 export function formatCount(count: number, singular: string, plural = `${singular}s`): string {
   const safeCount = Number.isFinite(count) ? count : 0;
-  const formatted = new Intl.NumberFormat('en-US').format(safeCount);
+  const formatted = grouped.format(safeCount);
   const label = safeCount === 1 ? singular : plural;
   return `${formatted} ${label}`;
 }

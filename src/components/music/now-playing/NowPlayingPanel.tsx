@@ -92,12 +92,19 @@ const ROAD = <SnoopyRoad />;
 /** Dragged down, the sheet moves this much of the finger's distance. */
 const SHEET_DRAG_ELASTIC = 0.8;
 
-/** Let go lower than this, the sheet closes. */
-function getCloseDistance(): number {
-  return (window.innerHeight > 0 ? window.innerHeight : 844) * 0.25;
+/** Let go lower than this part of the screen, the sheet closes. */
+const CLOSE_PART = 0.25;
+
+function getScreenHeight(): number {
+  return window.innerHeight > 0 ? window.innerHeight : 844;
 }
 
 type SheetPhase = 'closed' | 'opening' | 'open' | 'closing';
+
+/** While the player moves, everything else on the screen rests (rest.css), so the phone has its hands free. */
+function markSheetMoving(isMoving: boolean) {
+  document.documentElement.toggleAttribute('data-sheet-moving', isMoving);
+}
 
 function getTrackArtUrl(track: any): string {
   return (
@@ -197,21 +204,20 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   const sheetY = useMotionValue(0);
   const isFingerDownRef = useRef(false);
   const isPastCloseRef = useRef(false);
+  // Read once, when the finger starts: to ask for it in each step makes the browser do its layout in that step.
+  const screenHeightRef = useRef(844);
   useMotionValueEvent(sheetY, 'change', (latest) => {
     if (latest < 0) {
       sheetY.set(0);
     }
     if (!isFingerDownRef.current) return;
     // The finger feels the point from where the sheet closes when it lets go.
-    const willClose = latest > getCloseDistance();
+    const willClose = latest > screenHeightRef.current * CLOSE_PART;
     if (willClose && !isPastCloseRef.current) haptic('grip');
     isPastCloseRef.current = willClose;
   });
   const openProgress = useMotionValue(isMobileOpen ? 1 : 0);
-  const dragFade = useTransform(sheetY, (latestY) => {
-    const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 844;
-    return Math.max(0.15, 1 - Math.max(0, latestY) / (vh * 0.65));
-  });
+  const dragFade = useTransform(sheetY, (latestY) => Math.max(0.15, 1 - Math.max(0, latestY) / (screenHeightRef.current * 0.65)));
   const sheetOpacity = useTransform([openProgress, dragFade], (vals: number[]) => vals[0] * vals[1]);
 
   const stopActiveAnims = useCallback(() => {
@@ -623,19 +629,19 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     [isMobile, isMobileOpen, dragControls]
   );
 
+  // Under the top bar, the player follows a clear swipe down from any place.
+  const swipeAreaRef = useRef<HTMLDivElement>(null);
+  useSwipeDown(swipeAreaRef, isMobile && isMobileOpen, (e) => dragControls.start(e));
+
   const handleDragEnd = useCallback(
     (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
       if (!isMobile || !isMobileOpen) return;
       isFingerDownRef.current = false;
       // Motion starts the spring back to the top as soon as the finger lifts, and calls this one frame
       // later. sheetY can then be nearer the top than where the finger left the sheet, so the finger's
-  // Under the top bar, the player follows a clear swipe down from any place.
-  const swipeAreaRef = useRef<HTMLDivElement>(null);
-  useSwipeDown(swipeAreaRef, isMobile && isMobileOpen, (e) => dragControls.start(e));
-
       // own distance counts too (PR-37).
       const releasedY = Math.max(sheetY.get(), info.offset.y * SHEET_DRAG_ELASTIC);
-      const shouldDismiss = releasedY > getCloseDistance() || info.velocity.y > 500;
+      const shouldDismiss = releasedY > screenHeightRef.current * CLOSE_PART || info.velocity.y > 500;
 
       if (shouldDismiss) {
         // A quick flick closes the sheet before it passes the point.
@@ -645,7 +651,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         onMobileClose?.();
       } else {
         requestAnimationFrame(() => {
-          animate(sheetY, 0, prefersReducedMotion ? reducedFade : spring.sheet);
+          animate(sheetY, 0, {
+            ...(prefersReducedMotion ? reducedFade : spring.sheet),
+            onComplete: () => markSheetMoving(false),
+          });
         });
       }
     },
@@ -656,6 +665,11 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
     isMobileOpen && sheetPhase === 'closed' ? 'opening' : sheetPhase;
   const isClosedMobile = isMobile && displayPhase === 'closed';
   const isPanelInactive = isMobile && displayPhase !== 'open';
+  const isSheetMoving = isMobile && (displayPhase === 'opening' || displayPhase === 'closing');
+  useLayoutEffect(() => {
+    markSheetMoving(isSheetMoving);
+    return () => markSheetMoving(false);
+  }, [isSheetMoving]);
   // Lyrics has come in over the whole panel. This ends when Lyrics starts to go.
   const isCovered = isMobile && isNowPlayingInert;
   const isInteractiveSheet = !isMobile || (isMobileOpen && displayPhase !== 'closing');
@@ -724,6 +738,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
         onDragStart={() => {
           isFingerDownRef.current = true;
           isPastCloseRef.current = false;
+          screenHeightRef.current = getScreenHeight();
+          markSheetMoving(true);
         }}
         onDragEnd={handleDragEnd}
         style={isMobile ? { y: sheetY, opacity: sheetOpacity } : undefined}
@@ -805,7 +821,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                   isPaused={isPaused || !currentTrack}
                   likeTrigger={likeTrigger}
                   isPanelInactive={isPanelInactive}
-                  isCovered={isCovered}
+                  // The picture of the resting water waits until the player is gone: at the tap it held up the close.
+                  isCovered={isCovered || displayPhase === 'closing'}
                 />
                 {/* Record: always square, also when the box is lower than it is wide (short phones) */}
                 <div className="mw-np-turntable">

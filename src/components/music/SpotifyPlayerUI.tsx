@@ -20,7 +20,8 @@ import type { LyricsViewHandle } from "./lyrics/LyricsView";
 import { doesLyricsOverlayCoverContent } from "./lyrics/lyricsOverlayLayout";
 import { prefetchLyrics } from "./lyrics/useLyrics";
 import { usePlaybackActions } from "./playback/usePlaybackActions";
-import { NowPlayingPanel, MobileMiniPlayer, ProgressBarHandle } from "./now-playing";
+import { MobileMiniPlayer, ProgressBarHandle } from "./now-playing";
+import { NowPlayingHost, createPlayerSheetStore } from "./now-playing/NowPlayingHost";
 import { PlayerHeader } from "./layout/PlayerHeader";
 import { PlayerSidebar } from "./layout/PlayerSidebar";
 import { MobileBottomNav } from "./layout/MobileBottomNav";
@@ -52,7 +53,6 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useSleepTimer } from "./hooks/useSleepTimer";
 import { useSongInTabTitle } from "./hooks/useSongInTabTitle";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { useKeepScreenOn } from "@/hooks/useKeepScreenOn";
 import {
   OverlayStackProvider,
   useIsAppShellHidden,
@@ -262,7 +262,7 @@ function LockedContentColumn({
   );
 }
 
-export default function SpotifyPlayerUI(props: SpotifyPlayerUIProps) {
+const SpotifyPlayerUI = React.memo(function SpotifyPlayerUI(props: SpotifyPlayerUIProps) {
   return (
     <OverlayStackProvider>
       <AppShellFrame>
@@ -270,7 +270,8 @@ export default function SpotifyPlayerUI(props: SpotifyPlayerUIProps) {
       </AppShellFrame>
     </OverlayStackProvider>
   );
-}
+});
+export default SpotifyPlayerUI;
 
 function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
   const { registerCloseWatcher } = useOverlayActions();
@@ -302,17 +303,10 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
   const [showLyrics, setShowLyrics] = useState(false);
   const showLyricsRef = useRef(showLyrics);
   showLyricsRef.current = showLyrics;
-  const [isMobilePlayerOpen, setIsMobilePlayerOpen] = useState(false);
+  // Only NowPlayingHost reads this store, so the page does not draw again when the player opens or closes.
+  const [playerSheet] = useState(createPlayerSheetStore);
   const [isNowPlayingMounted, setIsNowPlayingMounted] = useState(false);
-  const isMobilePlayerOpenRef = useRef(isMobilePlayerOpen);
-  isMobilePlayerOpenRef.current = isMobilePlayerOpen;
-  const [isSheetSettledOpen, setIsSheetSettledOpen] = useState(false);
   const isMobile = useIsMobile();
-  const shouldPauseAmbient = isMobile && (isSheetSettledOpen || showLyrics);
-
-  useEffect(() => {
-    onAmbientPausedChange?.(shouldPauseAmbient);
-  }, [shouldPauseAmbient, onAmbientPausedChange]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -339,28 +333,16 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     };
   }, []);
 
-  useEffect(() => {
-    return () => {
-      onAmbientPausedChange?.(false);
-    };
-  }, [onAmbientPausedChange]);
   const handlePressStartMobilePlayer = useCallback(() => {
     setIsNowPlayingMounted(true);
   }, []);
   const handleOpenMobilePlayer = useCallback(() => {
-    if (isMobilePlayerOpenRef.current) return;
-    isMobilePlayerOpenRef.current = true;
+    if (playerSheet.getState().isOpen) return;
     prepareMobileOpenRef.current?.();
-    registerCloseWatcher('now-playing', () => {
-      isMobilePlayerOpenRef.current = false;
-      setIsMobilePlayerOpen(false);
-    });
-    setIsMobilePlayerOpen(true);
-  }, [registerCloseWatcher]);
-  const handleCloseMobilePlayer = useCallback(() => {
-    isMobilePlayerOpenRef.current = false;
-    setIsMobilePlayerOpen(false);
-  }, []);
+    registerCloseWatcher('now-playing', () => playerSheet.setState({ isOpen: false }));
+    playerSheet.setState({ isOpen: true });
+  }, [registerCloseWatcher, playerSheet]);
+  const handleCloseMobilePlayer = useCallback(() => playerSheet.setState({ isOpen: false }), [playerSheet]);
   const handleCloseLyrics = useCallback(() => setShowLyrics(false), []);
   const handleToggleLyrics = useCallback(() => {
     if (!showLyricsRef.current) {
@@ -371,9 +353,8 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   const handleNavigation = useCallback(() => {
     if (doesLyricsOverlayCoverContent()) setShowLyrics(false);
-    isMobilePlayerOpenRef.current = false;
-    setIsMobilePlayerOpen(false);
-  }, []);
+    playerSheet.setState({ isOpen: false });
+  }, [playerSheet]);
 
   const {
     activeTab, highlightedTab, selectedPlaylistId, selectedAlbumId, selectedArtistId, selectedVibeId, skipTransition, tabDirection, pendingScrollTop, navVersion, globalSearch,
@@ -387,21 +368,19 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
   const handleOpenArtistFromPlayer = useCallback(
     (id: string) => {
-      const fromOverlay = isMobile && (isMobilePlayerOpenRef.current || showLyricsRef.current);
-      isMobilePlayerOpenRef.current = false;
-      setIsMobilePlayerOpen(false);
+      const fromOverlay = isMobile && (playerSheet.getState().isOpen || showLyricsRef.current);
+      playerSheet.setState({ isOpen: false });
       openArtist(id, null, { skipTransition: fromOverlay });
     },
-    [isMobile, openArtist]
+    [isMobile, openArtist, playerSheet]
   );
   const handleOpenAlbumFromPlayer = useCallback(
     (id: string) => {
-      const fromOverlay = isMobile && (isMobilePlayerOpenRef.current || showLyricsRef.current);
-      isMobilePlayerOpenRef.current = false;
-      setIsMobilePlayerOpen(false);
+      const fromOverlay = isMobile && (playerSheet.getState().isOpen || showLyricsRef.current);
+      playerSheet.setState({ isOpen: false });
       openAlbum(id, null, { skipTransition: fromOverlay });
     },
-    [isMobile, openAlbum]
+    [isMobile, openAlbum, playerSheet]
   );
 
   const [supportsViewTransition, setSupportsViewTransition] = useState(true);
@@ -515,7 +494,6 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
     progressBarRef, lyricsViewRef, userPausedRef, selectedDevice,
   });
 
-  useKeepScreenOn(!isPaused && (showLyrics || (isMobile && isMobilePlayerOpen)));
   useSleepTimer(getPositionMs);
   useSongInTabTitle();
   useKeyboardShortcuts({
@@ -702,25 +680,22 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           <DetailStickySlot />
 
           {/* Right Sidebar (Desktop) & Full-Screen Sheet (Mobile) */}
-          {(!isMobile || isNowPlayingMounted || isMobilePlayerOpen) && (
-            <NowPlayingPanel
-              progressBarRef={progressBarRef} showLyrics={showLyrics} onToggleLyrics={handleToggleLyrics}
-              toggleSaveTrack={toggleSaveTrack} getPositionMs={getPositionMs}
-              onSeek={handleSeek} onDragSeek={handleDragSeek} token={token} togglePlay={togglePlay}
-              prevTrack={prevTrack} nextTrack={nextTrack} toggleShuffle={toggleShuffle}
-              toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
-              playTrack={playTrack} playContextTrack={playContextTrack} handleAddToQueue={handleAddToQueue}
-              onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
-              onOpenArtist={handleOpenArtistFromPlayer}
-              onOpenAlbum={handleOpenAlbumFromPlayer}
-              isMobileOpen={isMobilePlayerOpen}
-              onMobileClose={handleCloseMobilePlayer}
-              miniCoverRef={miniCoverRef}
-              miniTriggerRef={miniTriggerRef}
-              prepareOpenRef={prepareMobileOpenRef}
-              onSheetSettledOpenChange={setIsSheetSettledOpen}
-            />
-          )}
+          <NowPlayingHost
+            sheet={playerSheet} isMounted={isNowPlayingMounted} onAmbientPausedChange={onAmbientPausedChange}
+            progressBarRef={progressBarRef} showLyrics={showLyrics} onToggleLyrics={handleToggleLyrics}
+            toggleSaveTrack={toggleSaveTrack} getPositionMs={getPositionMs}
+            onSeek={handleSeek} onDragSeek={handleDragSeek} token={token} togglePlay={togglePlay}
+            prevTrack={prevTrack} nextTrack={nextTrack} toggleShuffle={toggleShuffle}
+            toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
+            playTrack={playTrack} playContextTrack={playContextTrack} handleAddToQueue={handleAddToQueue}
+            onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
+            onOpenArtist={handleOpenArtistFromPlayer}
+            onOpenAlbum={handleOpenAlbumFromPlayer}
+            onMobileClose={handleCloseMobilePlayer}
+            miniCoverRef={miniCoverRef}
+            miniTriggerRef={miniTriggerRef}
+            prepareOpenRef={prepareMobileOpenRef}
+          />
 
           {/* Lyrics View Overlay */}
           <CloseLyricsContext.Provider value={handleCloseLyrics}>

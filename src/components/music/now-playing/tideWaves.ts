@@ -366,7 +366,8 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
         stop();
         amp = input.level;
         speed = 0;
-        draw(performance.now());
+        // Covered, or on its way out: the last picture stays. The still one is drawn when the way is free.
+        if (!input.covered) draw(performance.now());
         return;
       }
       if (input.covered) stop();

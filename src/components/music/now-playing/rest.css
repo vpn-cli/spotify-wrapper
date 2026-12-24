@@ -6,3 +6,17 @@
 
 /* The three bars of the playing row, under Now Playing or Lyrics. */
 .mw-content-column[inert] .mw-row-eq .mw-row-eq-bar { animation-play-state: paused; }
+
+/* The lights and the skaters of the holiday card on Home. */
+.mw-content-column[inert] :is(.mw-season-lights i, .mw-season-skaters),
+html[data-sheet-moving] :is(.mw-season-lights i, .mw-season-skaters) { animation-play-state: paused; }
+
+/* While the player opens, closes or follows the finger, the snow is gone: its many small moves made the phone
+   drop pictures. It comes back softly. `content-visibility` keeps the place of each flake and stops its work. */
+.mw-snow { animation: mw-snow-in 400ms var(--ease-out); }
+html[data-sheet-moving] .mw-snow { content-visibility: hidden; animation: none; }
+@keyframes mw-snow-in { from { opacity: 0; } }
+@supports (-webkit-touch-callout: none) or (not (content-visibility: hidden)) {
+  html[data-sheet-moving] .mw-snow { visibility: hidden; }
+  html[data-sheet-moving] :is(.mw-snow-fall, .mw-snow-sway) { animation-play-state: paused; }
+}
