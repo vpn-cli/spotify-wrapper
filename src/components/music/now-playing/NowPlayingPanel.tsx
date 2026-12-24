@@ -788,7 +788,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           {currentTrack ? (
             <div className="mw-np-track flex flex-col">
               {/* Art, Vinyl & Frequencies (morph target stays stationary) */}
-              <div className="mw-np-stage relative w-full aspect-square flex items-center justify-center overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-[var(--color-light)] shadow-[0_8px_24px_var(--color-muted)]">
+              <div className="mw-np-stage relative w-full aspect-square rounded-3xl">
+                {/* The box is a paper sticker taped to the page, like the strip of controls. Decoration only. */}
+                <span aria-hidden="true" className="mw-deck-tape mw-np-stage-tape absolute rounded-[2px]" />
+                <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-[19px]">
                 {/* Sound Waves behind record */}
                 <SoundWaves
                   currentTrack={currentTrack}
@@ -808,6 +811,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     isCovered={isCovered}
                     morphTargetRef={recordTargetRef}
                   />
+                </div>
                 </div>
               </div>
 
