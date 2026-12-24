@@ -58,7 +58,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │   │   ├── Desktop (lg:flex): docked right column (400px / 420px xl / 440px 2xl)
 │   │   └── Mobile (< lg): fixed inset-0 z-40 full-screen sheet when isMobileOpen=true (with 40x40 Minimize ChevronDown)
 │   │       ├── Header: Minimize (mobile), "Now Playing", VolumeButton, Lyrics toggle, Queue button
-│   │       ├── Artwork stage: SoundWaves (14 EQ bars) + VinylRecord (3D flip + sleeve slide + Snoopy orbit)
+│   │       ├── Artwork stage: SoundWaves (14 EQ bars) + VinylRecord (3D flip + sleeve slide + Snoopy orbit); without a song RestingRecord (`recordParts.tsx`) stands there and all other parts stay
 │   │       ├── Track meta: title, artists, LikeButton, TrackActionsMenu
 │   │       ├── ProgressBar (GPU scaleX fill + Snoopy scooter thumb)
 │   │       ├── PlaybackControls (Shuffle, Prev, Play/Pause, Next, Repeat) on a taped paper strip (.mw-deck); Play is a cushion sticker (.mw-deck-play)
