@@ -17,6 +17,8 @@ export interface MobileDetailHeaderProps {
   morphEntityId: string;
   coverUrl?: string | null;
   coverSlot?: React.ReactNode;
+  /** The whole cover, with its own frame and its own morph target. It replaces the cushion. */
+  framedCover?: React.ReactNode;
   isRoundCover?: boolean;
   title: string;
   subtitle?: string;
@@ -48,6 +50,7 @@ export function MobileDetailHeader({
   morphEntityId,
   coverUrl,
   coverSlot,
+  framedCover,
   isRoundCover = false,
   title,
   subtitle,
@@ -116,10 +119,10 @@ export function MobileDetailHeader({
           className={
             isRoundCover
               ? `w-[var(--mobile-detail-cover)] aspect-square ${coverShapeClass} overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]`
-              : 'w-[var(--mobile-detail-cover)] aspect-square min-h-0 shrink-0 mw-cushion-shadow'
+              : `w-[var(--mobile-detail-cover)] aspect-square min-h-0 shrink-0 ${framedCover ? '' : 'mw-cushion-shadow'}`
           }
         >
-          <MorphArtwork
+          {framedCover ?? <MorphArtwork
             kind={morphKind}
             entityId={morphEntityId}
             isTarget
@@ -130,7 +133,7 @@ export function MobileDetailHeader({
             ) : (
               <CushionCover>{coverContent}</CushionCover>
             )}
-          </MorphArtwork>
+          </MorphArtwork>}
         </div>
 
         {/* Title (22px bold, up to 2 lines) */}

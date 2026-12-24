@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeftIcon, MusicNoteIcon, PlayIcon, ShuffleIcon, EditIcon, TrashIcon, QueueIcon } from './icons';
-import { MorphArtwork } from './motion/MorphArtwork';
+import { ChevronLeftIcon, PlayIcon, ShuffleIcon, EditIcon, TrashIcon, QueueIcon } from './icons';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
 import { ResponsiveSheet, preloadResponsiveSheet } from '@/components/ui/ResponsiveSheet';
@@ -9,6 +8,7 @@ import { formatDuration } from '@/lib/duration';
 import { plainText } from '@/lib/plainText';
 import { MobileDetailHeader } from './MobileDetailHeader';
 import { PlaylistCover } from './PlaylistCover';
+import { PlaylistCoverFan, fanCovers } from './PlaylistCoverFan';
 import { queueTracksBatchWithUndo } from '@/lib/spotify/queueWithUndo';
 import { arriveLines, useArrival } from './pageMotion';
 
@@ -62,6 +62,7 @@ export function PlaylistHeader({
       : playlist.items?.items?.length ?? tracks.length);
 
   const coverUrl = playlist.images?.[0]?.url || (typeof playlist.images?.[0] === 'string' ? playlist.images[0] : null);
+  const covers = fanCovers(coverUrl, tracks, 320);
   const description = plainText(playlist.description);
   // The page already says it is a playlist, so no type word.
   const mobileMetaParts = [
@@ -77,7 +78,7 @@ export function PlaylistHeader({
           onBack={onBack}
           morphKind="playlist"
           morphEntityId={playlist.id}
-          coverSlot={<PlaylistCover images={coverUrl ? [coverUrl] : []} tracks={tracks} size={200} className="w-full h-full" />}
+          framedCover={<PlaylistCoverFan playlistId={playlist.id} name={playlist.name} covers={covers} />}
           title={playlist.name}
           subtitle={ownerName}
           metaLine={mobileMetaParts.join(', ')}
@@ -107,24 +108,9 @@ export function PlaylistHeader({
 
           {/* Desktop mw-panel */}
           <div className="mw-panel shadow-sm flex flex-col sm:flex-row lg:max-xl:flex-col items-center sm:items-start gap-6 lg:max-xl:gap-4">
-            <MorphArtwork
-              kind="playlist"
-              entityId={playlist.id}
-              isTarget
-              className="mw-photo-print w-40 h-40 rounded-xl overflow-hidden shrink-0"
-            >
-              {coverUrl ? (
-                <img
-                  src={coverUrl}
-                  alt={playlist.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full bg-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)]">
-                  <MusicNoteIcon size={48} />
-                </div>
-              )}
-            </MorphArtwork>
+            <div className="h-40 w-40 shrink-0 mx-8">
+              <PlaylistCoverFan playlistId={playlist.id} name={playlist.name} covers={covers} />
+            </div>
 
             <div {...arriveLines(isArriving)} className="pg-lines flex-1 min-w-0 flex flex-col justify-center text-left w-full">
               <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
