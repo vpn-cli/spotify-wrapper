@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCursor } from "@/context/CursorContext";
 import {
-  resolveCursorState,
+  resolveCursor,
   KITTY_CURSOR_HOTSPOT,
   KITTY_PUZZLE_SOLVED_EVENT,
   KITTY_PUZZLE_SKIPPED_EVENT,
@@ -14,14 +14,20 @@ import {
   CURSOR_RENDER_MODE,
   toNativeKittyExpression,
 } from "./cursorUtils";
-import { sfx } from "@/lib/audio";
 import { ParticleType, spawnCursorParticle } from "./CursorParticles";
+import { preloadKittyFaces, showKittyFace } from "./kittyFace";
 
 const PARTICLE_COLORS = ["#FF7597", "#FF8FB3", "#FFEAA7", "#B9D7C0", "#C8B8F1"];
 const DEFAULT_PARTICLE_TYPES: ParticleType[] = ["heart", "star", "sakura", "bow"];
 const MUSIC_PARTICLE_TYPES: ParticleType[] = ["note_single", "note_double", "note_beam"];
 /** Kitty falls asleep when the mouse has not moved for this long. */
 const IDLE_SLEEP_MS = 8000;
+const PRECISION_AREA =
+  "[data-precision='true'], .volume-slider, [role='slider'], .mw-volume-control button, .mw-volume-control input";
+/** The faces load when the page has had time to start. */
+const PRELOAD_AFTER_MS = 1200;
+/** The native pointer is drawn by the computer. Only these modes, and sleep, show something next to it. */
+const isBadgeMode = (mode: CursorMode) => mode === "loading" || mode === "zoom-out";
 
 interface UseKittyCursorPhysicsOptions {
   activeMode: CursorMode;
@@ -85,6 +91,13 @@ export function useKittyCursorPhysics({
   isWarpingRef.current = isWarping;
   const isPressedRef = useRef(isPressed);
   isPressedRef.current = isPressed;
+  const isClickPoppingRef = useRef(isClickPopping);
+  isClickPoppingRef.current = isClickPopping;
+  const isPuzzleSolvedRef = useRef(isPuzzleSolved);
+  isPuzzleSolvedRef.current = isPuzzleSolved;
+  // A mode that code asks for wins over the mode of what lies under the pointer.
+  const forcedModeRef = useRef<CursorMode | null>(null);
+  forcedModeRef.current = activeMode !== contextMode ? activeMode : null;
 
   // RAF Spring state refs for velocity lean & squash/stretch
   const currentLean = useRef(0);
@@ -99,6 +112,7 @@ export function useKittyCursorPhysics({
 
   // Throttled particle spawn & element check refs
   const lastHoverMode = useRef<CursorMode>("default");
+  const hovered = useRef<{ area: Element | null; target: Element | null }>({ area: null, target: null });
   const lastParticleSpawn = useRef<number>(0);
   const lastParticlePos = useRef({ x: -100, y: -100 });
   const pointerMovedRef = useRef<boolean>(false);
@@ -120,29 +134,27 @@ export function useKittyCursorPhysics({
   activeExpressionRef.current = activeExpression;
 
 
-  // 1b. Sync native cursor expression via data attribute on <html> (zero-latency CSS cursor)
+  // 1b. The face of the native pointer. The event handlers call this themselves, so the face is there before
+  // React has drawn anything.
+  const paintFace = useCallback(() => {
+    if (CURSOR_RENDER_MODE !== "native") return;
+    const mode = forcedModeRef.current ?? lastHoverMode.current;
+    const expression = resolveKittyExpression({
+      mode,
+      isPressed: isPressedRef.current,
+      isClickPopping: isClickPoppingRef.current,
+      isIdleSleep: isIdleSleepRef.current,
+      isMusicPlaying: isMusicPlayingRef.current,
+      isPuzzleSolved: isPuzzleSolvedRef.current,
+      isWarping: isWarpingRef.current,
+    });
+    showKittyFace(toNativeKittyExpression(expression, mode), hovered.current.area, hovered.current.target);
+  }, []);
+
+  // What did not come from the pointer: the music starts, a puzzle is solved.
   useEffect(() => {
-    if (typeof document === "undefined") return;
-
-    if (CURSOR_RENDER_MODE === "native") {
-      if (!isFinePointer || activeMode === "hidden") {
-        document.documentElement.removeAttribute("data-kitty");
-        return;
-      }
-      const nativeExpr = toNativeKittyExpression(activeExpression, activeMode);
-      if (document.documentElement.getAttribute("data-kitty") !== nativeExpr) {
-        document.documentElement.setAttribute("data-kitty", nativeExpr);
-      }
-    } else {
-      document.documentElement.removeAttribute("data-kitty");
-    }
-
-    return () => {
-      if (CURSOR_RENDER_MODE === "native") {
-        document.documentElement.removeAttribute("data-kitty");
-      }
-    };
-  }, [activeExpression, isFinePointer, activeMode]);
+    if (isFinePointer) paintFace();
+  }, [activeExpression, activeMode, isFinePointer, paintFace]);
 
   // 2. Clean up timers and puzzle-solve event listener
   useEffect(() => {
@@ -228,20 +240,37 @@ export function useKittyCursorPhysics({
 
   // 4. Core Pointer Listeners and RAF Spring Loop
   useEffect(() => {
-    if (!isFinePointer) {
-      document.documentElement.classList.remove("custom-cursor-active");
-      document.documentElement.removeAttribute("data-kitty");
-      return;
-    }
-    if (CURSOR_RENDER_MODE === "dom") {
-      document.documentElement.classList.add("custom-cursor-active");
-    } else {
-      document.documentElement.classList.remove("custom-cursor-active");
-    }
+    if (!isFinePointer) return;
+    const root = document.documentElement;
+    if (CURSOR_RENDER_MODE === "dom") root.classList.add("custom-cursor-active");
+    else root.setAttribute("data-kitty", "");
+
+    let preloadTimer: ReturnType<typeof setTimeout> | undefined;
+    if (CURSOR_RENDER_MODE === "native") preloadTimer = setTimeout(preloadKittyFaces, PRELOAD_AFTER_MS);
 
     // The loop runs only after a move. The "dom" cursor has springs and a sway, so there it runs all the time.
     let animationFrameId = 0;
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let wakeTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const placeKitty = () => {
+      if (!kittyRef.current) return;
+      const { x, y } = coords.current;
+      kittyRef.current.style.transform = `translate3d(${x - KITTY_CURSOR_HOTSPOT.x}px, ${y - KITTY_CURSOR_HOTSPOT.y}px, 0)`;
+    };
+
+    /** The pointer is over this element now. */
+    const look = (target: Element | null) => {
+      const { mode, area } = resolveCursor(target);
+      hovered.current = { area, target };
+      if (CURSOR_RENDER_MODE === "dom") isHoveringPrecisionRef.current = !!target?.closest(PRECISION_AREA);
+      if (mode !== lastHoverMode.current) {
+        lastHoverMode.current = mode;
+        setCursorMode(mode);
+        if (isBadgeMode(mode)) placeKitty();
+      }
+      paintFace();
+    };
 
     const checkIdle = () => {
       const left = IDLE_SLEEP_MS - (performance.now() - lastPointerMoveTime.current);
@@ -250,27 +279,18 @@ export function useKittyCursorPhysics({
         return;
       }
       isIdleSleepRef.current = true;
+      placeKitty();
       setIsIdleSleep(true);
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      // Coalesced hardware events for latest sub-millisecond coordinates
-      const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
-      const latest = events.length > 0 ? events[events.length - 1] : e;
-      const clientX = latest.clientX;
-      const clientY = latest.clientY;
-
+      const { clientX, clientY } = e;
       coords.current.x = clientX;
       coords.current.y = clientY;
       pointerMovedRef.current = true;
       if (!animationFrameId) animationFrameId = requestAnimationFrame(renderLoop);
 
-      // Zero-latency position write directly to DOM (NO RAF, NO spring, NO lerp)
-      if (kittyRef.current) {
-        kittyRef.current.style.transform = `translate3d(${clientX - KITTY_CURSOR_HOTSPOT.x}px, ${
-          clientY - KITTY_CURSOR_HOTSPOT.y
-        }px, 0)`;
-      }
+      if (CURSOR_RENDER_MODE === "dom" || isBadgeMode(activeModeRef.current)) placeKitty();
 
       if (!isVisibleRef.current) {
         isVisibleRef.current = true;
@@ -285,7 +305,8 @@ export function useKittyCursorPhysics({
         checkIdle();
         if (!prefersReducedMotion) {
           setIsWaking(true);
-          setTimeout(() => setIsWaking(false), 140);
+          clearTimeout(wakeTimer);
+          wakeTimer = setTimeout(() => setIsWaking(false), 140);
         }
       }
 
@@ -293,58 +314,36 @@ export function useKittyCursorPhysics({
       const now = performance.now();
       const isDrag = activeModeRef.current === "drag";
       const spawnInterval = isScrapbookWorldRef.current ? 70 : 45;
-
-      const sel = typeof window !== "undefined" && window.getSelection ? window.getSelection() : null;
-      const hasRealSelection = !!(sel && !sel.isCollapsed && sel.toString().trim().length > 0);
-
       if (
-        !prefersReducedMotion &&
-        !hasRealSelection &&
-        !isDrag &&
-        !isWarpingRef.current &&
-        now - lastParticleSpawn.current >= spawnInterval
+        prefersReducedMotion ||
+        isDrag ||
+        isWarpingRef.current ||
+        now - lastParticleSpawn.current < spawnInterval ||
+        Math.hypot(clientX - lastParticlePos.current.x, clientY - lastParticlePos.current.y) < 15
       ) {
-        const dist = Math.hypot(clientX - lastParticlePos.current.x, clientY - lastParticlePos.current.y);
-        if (dist >= 15) {
-          lastParticleSpawn.current = now;
-          lastParticlePos.current = { x: clientX, y: clientY };
-          const typePool = isMusicWorldRef.current ? MUSIC_PARTICLE_TYPES : DEFAULT_PARTICLE_TYPES;
-          const chosenType = typePool[Math.floor(Math.random() * typePool.length)];
-
-          spawnCursorParticle({
-            x: clientX,
-            y: clientY,
-            type: chosenType,
-            color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
-            rotation: (Math.random() - 0.5) * 40,
-          });
-        }
+        return;
       }
+      lastParticleSpawn.current = now;
+      lastParticlePos.current = { x: clientX, y: clientY };
+
+      // No notes while text is selected. Reading a long selection is slow, so only when a note is due.
+      const selection = window.getSelection?.();
+      if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) return;
+
+      const typePool = isMusicWorldRef.current ? MUSIC_PARTICLE_TYPES : DEFAULT_PARTICLE_TYPES;
+      spawnCursorParticle({
+        x: clientX,
+        y: clientY,
+        type: typePool[Math.floor(Math.random() * typePool.length)],
+        color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
+        rotation: (Math.random() - 0.5) * 40,
+      });
     };
 
+    // Leaving one element names the next one. A disabled button gives no "over" of its own in every browser.
+    const handlePointerOut = (e: PointerEvent) => look(e.relatedTarget as Element | null);
     const handlePointerOver = (e: PointerEvent) => {
-      const target = e.target as Element | null;
-      if (!target) return;
-      isHoveringPrecisionRef.current = !!target.closest(
-        "[data-precision='true'], .volume-slider, [role='slider'], .mw-volume-control button, .mw-volume-control input"
-      );
-      const resolved = resolveCursorState(target);
-      if (resolved !== lastHoverMode.current) {
-        setCursorMode(resolved);
-        lastHoverMode.current = resolved;
-      }
-    };
-
-    const handlePointerOut = (e: PointerEvent) => {
-      const related = e.relatedTarget as Element | null;
-      isHoveringPrecisionRef.current = !!related?.closest(
-        "[data-precision='true'], .volume-slider, [role='slider'], .mw-volume-control button, .mw-volume-control input"
-      );
-      const nextMode = resolveCursorState(related);
-      if (nextMode !== lastHoverMode.current) {
-        setCursorMode(nextMode);
-        lastHoverMode.current = nextMode;
-      }
+      if (e.target !== hovered.current.target) look(e.target as Element | null);
     };
 
     const handlePointerDown = (e: PointerEvent) => {
@@ -352,6 +351,9 @@ export function useKittyCursorPhysics({
         pressStartTime.current = performance.now();
         if (minHoldTimer.current) clearTimeout(minHoldTimer.current);
         if (popTimer.current) clearTimeout(popTimer.current);
+        isPressedRef.current = true;
+        isClickPoppingRef.current = false;
+        paintFace();
         setIsPressed(true);
         setIsClickPopping(false);
 
@@ -374,23 +376,24 @@ export function useKittyCursorPhysics({
       }
     };
 
-    const handlePointerUp = (e: PointerEvent) => {
-      if (e.button === 0) {
-        const elapsed = performance.now() - pressStartTime.current;
-        const remaining = Math.max(0, 100 - elapsed);
+    const popAfterPress = () => {
+      isPressedRef.current = false;
+      isClickPoppingRef.current = true;
+      paintFace();
+      setIsPressed(false);
+      setIsClickPopping(true);
+      popTimer.current = setTimeout(() => {
+        isClickPoppingRef.current = false;
+        paintFace();
+        setIsClickPopping(false);
+      }, 160);
+    };
 
-        if (remaining > 0) {
-          minHoldTimer.current = setTimeout(() => {
-            setIsPressed(false);
-            setIsClickPopping(true);
-            popTimer.current = setTimeout(() => setIsClickPopping(false), 160);
-          }, remaining);
-        } else {
-          setIsPressed(false);
-          setIsClickPopping(true);
-          popTimer.current = setTimeout(() => setIsClickPopping(false), 160);
-        }
-      }
+    const handlePointerUp = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const remaining = 100 - (performance.now() - pressStartTime.current);
+      if (remaining > 0) minHoldTimer.current = setTimeout(popAfterPress, remaining);
+      else popAfterPress();
     };
 
     const renderLoop = (time: number) => {
@@ -403,19 +406,8 @@ export function useKittyCursorPhysics({
       if (pointerMovedRef.current && now - lastElementCheckTime.current >= 100) {
         pointerMovedRef.current = false;
         lastElementCheckTime.current = now;
-        if (typeof document !== "undefined") {
-          const el = document.elementFromPoint(coords.current.x, coords.current.y);
-          if (el) {
-            isHoveringPrecisionRef.current = !!el.closest(
-              "[data-precision='true'], .volume-slider, [role='slider'], .mw-volume-control button, .mw-volume-control input"
-            );
-            const resolved = resolveCursorState(el);
-            if (resolved !== lastHoverMode.current) {
-              setCursorMode(resolved);
-              lastHoverMode.current = resolved;
-            }
-          }
-        }
+        const el = document.elementFromPoint(coords.current.x, coords.current.y);
+        if (el) look(el);
       }
 
       // 2. Velocity calculations, Glow Ring & Physics Springs (DOM mode only)
@@ -509,37 +501,38 @@ export function useKittyCursorPhysics({
       animationFrameId = goesOn ? requestAnimationFrame(renderLoop) : 0;
     };
 
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    document.addEventListener("pointerover", handlePointerOver, { passive: true });
-    document.addEventListener("pointerout", handlePointerOut, { passive: true });
-    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
-    window.addEventListener("pointerup", handlePointerUp, { passive: true });
-    document.addEventListener("mouseleave", () => setIsVisible(false));
-    document.addEventListener("mouseenter", () => setIsVisible(true));
-    window.addEventListener("blur", () => setIsVisible(false));
-    window.addEventListener("focus", () => setIsVisible(true));
+    const listening = new AbortController();
+    const options = { passive: true, signal: listening.signal };
+    const show = () => setIsVisible(true);
+    const hide = () => setIsVisible(false);
+    window.addEventListener("pointermove", handlePointerMove, options);
+    document.addEventListener("pointerover", handlePointerOver, options);
+    document.addEventListener("pointerout", handlePointerOut, options);
+    window.addEventListener("pointerdown", handlePointerDown, options);
+    window.addEventListener("pointerup", handlePointerUp, options);
+    document.addEventListener("mouseleave", hide, options);
+    document.addEventListener("mouseenter", show, options);
+    window.addEventListener("blur", hide, options);
+    window.addEventListener("focus", show, options);
 
     animationFrameId = requestAnimationFrame(renderLoop);
     if (!isIdleSleepRef.current) checkIdle();
 
     return () => {
-      if (CURSOR_RENDER_MODE === "dom") {
-        document.documentElement.classList.remove("custom-cursor-active");
-      } else {
-        document.documentElement.removeAttribute("data-kitty");
-      }
-      window.removeEventListener("pointermove", handlePointerMove);
-      document.removeEventListener("pointerover", handlePointerOver);
-      document.removeEventListener("pointerout", handlePointerOut);
-      window.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("pointerup", handlePointerUp);
+      listening.abort();
+      root.classList.remove("custom-cursor-active");
+      root.removeAttribute("data-kitty");
+      showKittyFace("default", null, null);
       cancelAnimationFrame(animationFrameId);
       clearTimeout(idleTimer);
+      clearTimeout(wakeTimer);
+      clearTimeout(preloadTimer);
     };
   }, [
     isFinePointer,
     prefersReducedMotion,
     setCursorMode,
+    paintFace,
   ]);
 
   return {

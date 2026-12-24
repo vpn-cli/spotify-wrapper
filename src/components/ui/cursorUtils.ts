@@ -62,7 +62,8 @@ export function dispatchPuzzleSkipped() {
 }
 
 /**
- * Resolves the active cursor mode based on target element following strict priority:
+ * Resolves the active cursor mode, and the element that gives it (the button, the row): Kitty's face goes on
+ * that whole element. Strict priority:
  * 1. Disabled / Locked (Always wins, regardless of data-cursor)
  * 2. Text input
  * 3. Dragging
@@ -70,15 +71,15 @@ export function dispatchPuzzleSkipped() {
  * 5. Generic hover / pointer (buttons, links, clickables)
  * 6. Default
  */
-export function resolveCursorState(target: Element | null): CursorMode {
-  if (!target) return "default";
+export function resolveCursor(target: Element | null): { mode: CursorMode; area: Element | null } {
+  if (!target) return { mode: "default", area: null };
 
   // 1. PRIORITY 1: Disabled or locked elements (ALWAYS wins, even with data-cursor)
   const disabled = target.closest<HTMLElement>(
     "button[disabled], input[disabled], select[disabled], textarea[disabled], [disabled], :disabled, [aria-disabled='true'], .cursor-not-allowed, [data-disabled='true'], [data-cursor='locked'], [data-cursor='disabled']"
   );
   if (disabled) {
-    return "disabled";
+    return { mode: "disabled", area: disabled };
   }
 
   // 2. PRIORITY 2: Text inputs and editable areas
@@ -86,7 +87,7 @@ export function resolveCursorState(target: Element | null): CursorMode {
     "input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='file']):not([type='range']):not([type='color']), textarea, [contenteditable='true'], [role='textbox'], [data-cursor='text']"
   );
   if (textInput) {
-    return "text";
+    return { mode: "text", area: textInput };
   }
 
   // 3. PRIORITY 3: Draggable elements
@@ -94,33 +95,13 @@ export function resolveCursorState(target: Element | null): CursorMode {
     "[data-cursor='grab'], [data-cursor='drag'], .cursor-grab, .cursor-grabbing, [draggable='true']"
   );
   if (draggable) {
-    return "drag";
+    return { mode: "drag", area: draggable };
   }
 
   // 4. PRIORITY 4: Page-specific flavors / custom data-cursor tags
   const explicit = target.closest<HTMLElement>("[data-cursor]");
   if (explicit) {
-    const rawVal = explicit.getAttribute("data-cursor")?.toLowerCase().trim();
-    if (!rawVal) return "hover";
-
-    if (rawVal === "pointer" || rawVal === "hover" || rawVal === "button" || rawVal === "link") {
-      return "hover";
-    }
-    if (rawVal === "puzzle") return "puzzle";
-    if (rawVal === "music") return "music";
-    if (rawVal === "polaroid") return "polaroid";
-    if (rawVal === "peel") return "peel";
-    if (rawVal === "zoom-out") return "zoom-out";
-    if (rawVal === "loading" || rawVal === "busy") return "loading";
-    if (rawVal === "hidden" || rawVal === "none") return "hidden";
-
-    // Unknown data-cursor value: fallback to hover and log a warning in development
-    if (process.env.NODE_ENV !== "production") {
-      console.warn(
-        `[HelloKittyCursor] Unknown data-cursor value: "${rawVal}", falling back to "hover".`
-      );
-    }
-    return "hover";
+    return { mode: explicitMode(explicit), area: explicit };
   }
 
   // 5. PRIORITY 5: Generic hover / pointer for interactive clickables
@@ -128,11 +109,36 @@ export function resolveCursorState(target: Element | null): CursorMode {
     "button, a[href], [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='checkbox'], [role='switch'], input[type='checkbox'], input[type='radio'], input[type='button'], input[type='submit'], summary, .cursor-pointer, .gb-menu-item"
   );
   if (clickable) {
-    return "hover";
+    return { mode: "hover", area: clickable };
   }
 
   // 6. PRIORITY 6: Default
-  return "default";
+  return { mode: "default", area: null };
+}
+
+/** The mode that a `data-cursor` value names. */
+function explicitMode(element: HTMLElement): CursorMode {
+  const rawVal = element.getAttribute("data-cursor")?.toLowerCase().trim();
+  if (!rawVal) return "hover";
+
+  if (rawVal === "pointer" || rawVal === "hover" || rawVal === "button" || rawVal === "link") {
+    return "hover";
+  }
+  if (rawVal === "puzzle") return "puzzle";
+  if (rawVal === "music") return "music";
+  if (rawVal === "polaroid") return "polaroid";
+  if (rawVal === "peel") return "peel";
+  if (rawVal === "zoom-out") return "zoom-out";
+  if (rawVal === "loading" || rawVal === "busy") return "loading";
+  if (rawVal === "hidden" || rawVal === "none") return "hidden";
+
+  // Unknown data-cursor value: fallback to hover and log a warning in development
+  if (process.env.NODE_ENV !== "production") {
+    console.warn(
+      `[HelloKittyCursor] Unknown data-cursor value: "${rawVal}", falling back to "hover".`
+    );
+  }
+  return "hover";
 }
 
 /**

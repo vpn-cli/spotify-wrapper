@@ -214,72 +214,73 @@ html.custom-cursor-active * {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  html[data-kitty="default"],
-  html[data-kitty="default"] * {
+  /*
+   * Kitty's normal face is on every element and never changes. Another face goes only on what lies under the
+   * pointer (kittyFace.ts), so a new face does not restyle the whole page: "area" is a button or a row with
+   * everything in it, "face" is one element alone.
+   */
+  html[data-kitty],
+  html[data-kitty] * {
     cursor: url('/hampter/cursor/kitty_default_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_default_32.png') 1x,
       url('/hampter/cursor/kitty_default_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="blink"],
-  html[data-kitty="blink"] * {
-    cursor: url('/hampter/cursor/kitty_blink_32.png') 5 1, auto !important;
-    cursor: image-set(
-      url('/hampter/cursor/kitty_blink_32.png') 1x,
-      url('/hampter/cursor/kitty_blink_64.png') 2x
-    ) 5 1, auto !important;
-  }
-  html[data-kitty="squeeze"],
-  html[data-kitty="squeeze"] * {
+  html[data-kitty-face="squeeze"],
+  html[data-kitty] [data-kitty-face="squeeze"],
+  html[data-kitty] [data-kitty-area="squeeze"],
+  html[data-kitty] [data-kitty-area="squeeze"] * {
     cursor: url('/hampter/cursor/kitty_squeeze_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_squeeze_32.png') 1x,
       url('/hampter/cursor/kitty_squeeze_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="happy"],
-  html[data-kitty="happy"] * {
+  html[data-kitty-face="happy"],
+  html[data-kitty] [data-kitty-face="happy"],
+  html[data-kitty] [data-kitty-area="happy"],
+  html[data-kitty] [data-kitty-area="happy"] * {
     cursor: url('/hampter/cursor/kitty_happy_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_happy_32.png') 1x,
       url('/hampter/cursor/kitty_happy_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="sleepy"],
-  html[data-kitty="sleepy"] * {
-    cursor: url('/hampter/cursor/kitty_sleepy_32.png') 5 1, auto !important;
-    cursor: image-set(
-      url('/hampter/cursor/kitty_sleepy_32.png') 1x,
-      url('/hampter/cursor/kitty_sleepy_64.png') 2x
-    ) 5 1, auto !important;
-  }
-  html[data-kitty="dizzy"],
-  html[data-kitty="dizzy"] * {
-    cursor: url('/hampter/cursor/kitty_dizzy_32.png') 5 1, auto !important;
-    cursor: image-set(
-      url('/hampter/cursor/kitty_dizzy_32.png') 1x,
-      url('/hampter/cursor/kitty_dizzy_64.png') 2x
-    ) 5 1, auto !important;
-  }
-  html[data-kitty="locked"],
-  html[data-kitty="locked"] * {
+  html[data-kitty-face="locked"],
+  html[data-kitty] [data-kitty-face="locked"],
+  html[data-kitty] [data-kitty-area="locked"],
+  html[data-kitty] [data-kitty-area="locked"] * {
     cursor: url('/hampter/cursor/kitty_locked_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_locked_32.png') 1x,
       url('/hampter/cursor/kitty_locked_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="hover"],
-  html[data-kitty="hover"] * {
+  html[data-kitty-face="dizzy"],
+  html[data-kitty] [data-kitty-face="dizzy"],
+  html[data-kitty] [data-kitty-area="dizzy"],
+  html[data-kitty] [data-kitty-area="dizzy"] * {
+    cursor: url('/hampter/cursor/kitty_dizzy_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_dizzy_32.png') 1x,
+      url('/hampter/cursor/kitty_dizzy_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty-face="hover"],
+  html[data-kitty] [data-kitty-face="hover"],
+  html[data-kitty] [data-kitty-area="hover"],
+  html[data-kitty] [data-kitty-area="hover"] * {
     cursor: url('/hampter/cursor/kitty_hover_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_hover_32.png') 1x,
       url('/hampter/cursor/kitty_hover_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="music"],
-  html[data-kitty="music"] * {
+  html[data-kitty-face="music"],
+  html[data-kitty] [data-kitty-face="music"],
+  html[data-kitty] [data-kitty-area="music"],
+  html[data-kitty] [data-kitty-area="music"] * {
     cursor: url('/hampter/cursor/kitty_music_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_music_32.png') 1x,
