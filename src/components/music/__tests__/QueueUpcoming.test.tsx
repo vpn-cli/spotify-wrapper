@@ -19,7 +19,7 @@ vi.mock('../StickerIcon', () => ({
 
 /**
  * The phone Queue (below 1024px) uses the shared rows since the live-test fixes of 20 Dec 2026.
- * The tests below that check the numbered, draggable rows run at the desktop width, where those rows stay.
+ * The tests below that check the numbered rows run at the desktop width, where those rows stay.
  */
 function setViewport(kind: 'desktop' | 'phone') {
   (window.matchMedia as unknown as ReturnType<typeof vi.fn>).mockImplementation((query: string) => ({
@@ -32,6 +32,21 @@ function setViewport(kind: 'desktop' | 'phone') {
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   }));
+}
+
+/** Rows are 60px high here. A mouse takes a row by its name and moves it one place down. */
+function dragOnePlaceDown(name: string) {
+  const ROW = 60;
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW);
+  const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return Array.from(this.parentElement?.children ?? []).indexOf(this) * ROW;
+  });
+  const mouse = { pointerType: 'mouse', button: 0, clientX: 100 };
+  fireEvent.pointerDown(screen.getByText(name), { ...mouse, clientY: 300 });
+  fireEvent.pointerMove(window, { ...mouse, clientY: 300 + ROW });
+  fireEvent.pointerUp(window, { ...mouse, clientY: 300 + ROW });
+  height.mockRestore();
+  top.mockRestore();
 }
 
 const sampleTracks = [
@@ -132,8 +147,8 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
     it('a drag within the upcoming rows maps to the right store indexes (e.g. 3 to 4)', () => {
       const origMatchMedia = window.matchMedia;
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        // Desktop width: the draggable rows are the desktop layout (the phone Queue uses the shared rows).
-        matches: query.includes('min-width'),
+        // Desktop width, and reduced motion: a row is down as soon as the mouse lets go.
+        matches: /min-width|reduce/.test(query),
         media: query,
         onchange: null,
         addListener: vi.fn(),
@@ -154,13 +169,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
           />
         );
 
-        const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-        const song4Row = screen.getByText('Song 4').closest('.mw-row')!;
-        expect(song3Row.getAttribute('draggable')).toBe('true');
-
-        fireEvent.dragStart(song3Row, { dataTransfer: { effectAllowed: 'move' } });
-        fireEvent.dragOver(song4Row);
-        fireEvent.drop(song4Row);
+        dragOnePlaceDown('Song 3');
 
         expect(reorderSpy).toHaveBeenCalledWith(3, 4);
       } finally {
@@ -448,12 +457,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         />
       );
 
-      const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-      const song4Row = screen.getByText('Song 4').closest('.mw-row')!;
-
-      fireEvent.dragStart(song3Row, { dataTransfer: { effectAllowed: 'move' } });
-      fireEvent.dragOver(song4Row);
-      fireEvent.drop(song4Row);
+      dragOnePlaceDown('Song 3');
 
       expect(reorderSpy).toHaveBeenCalledWith(3, 4);
     });
@@ -479,7 +483,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(screen.getByText('Queue (0)')).toBeTruthy();
     });
 
-    it('disables HTML5 draggable on touch devices', () => {
+    it('has no HTML5 drag on touch devices', () => {
       const origMatchMedia = window.matchMedia;
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
         matches: query.includes('hover: none') || query.includes('pointer: coarse'),
@@ -505,7 +509,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         );
 
         const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-        expect(song3Row.getAttribute('draggable')).toBe('false');
+        expect(song3Row.getAttribute('draggable')).not.toBe('true');
       } finally {
         window.matchMedia = origMatchMedia;
       }

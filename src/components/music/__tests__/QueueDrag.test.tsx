@@ -98,11 +98,21 @@ describe("Hold a song in Up next and move it", () => {
     expect(order()).toEqual(["t0", "t1", "t2", "t4", "t3"]);
   });
 
-  it("the docked queue keeps the drag of the browser for a mouse", () => {
+  it.each([
+    ["the docked queue", () => panel],
+    ["the Queue window", () => modal()],
+  ])("%s on a computer: a mouse drags at once, without a hold", (_name, ui) => {
     setMedia((query) => /min-width|reduce/.test(query));
-    render(panel);
-    hold("Song 3");
+    render(ui());
+    const title = screen.getByText("Song 2");
+    const mouse = { pointerType: "mouse", button: 0, clientX: 100 };
+    fireEvent.pointerDown(title, { ...mouse, clientY: 300 });
+    fireEvent.pointerMove(window, { ...mouse, clientY: 303 });
     expect(document.querySelector("[data-lifted]")).toBeNull();
-    expect(screen.getByText("Song 3").closest(".mw-row")?.getAttribute("draggable")).toBe("true");
+    fireEvent.pointerMove(window, { ...mouse, clientY: 300 + 2 * ROW });
+    expect(document.querySelector("[data-lifted]")?.textContent).toContain("Song 2");
+    fireEvent.pointerUp(window, { ...mouse, clientY: 300 + 2 * ROW });
+    expect(order()).toEqual(["t0", "t1", "t3", "t4", "t2"]);
+    expect(document.querySelector("[draggable='true']")).toBeNull();
   });
 });

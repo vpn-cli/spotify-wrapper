@@ -5,7 +5,6 @@ import { haptic } from '@/lib/haptics';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useRecentlyPlayed, usePlayerQueue } from '@/hooks/useSpotify';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
-import { useIsTouchDevice } from '@/hooks/useIsTouchDevice';
 import { ResponsiveSheet, type ResponsiveSheetHeaderProps } from '@/components/ui/ResponsiveSheet';
 import { AddToPlaylistModal } from './PlaylistModals';
 import { formatTime } from './playback/playbackHelpers';
@@ -307,16 +306,9 @@ function QueueModalContent({
   canAddToPlaylist,
   playQueueItem,
 }: QueueModalContentProps) {
-  const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [nestedAddTrackUri, setNestedAddTrackUri] = useState<string | null>(null);
-  const isDraggingRef = useRef(false);
   const addReturnFocusRef = useRef<HTMLElement | null>(null);
-
-  const isBelowSm = useIsBelowBreakpoint('sm');
-  const isTouchDevice = useIsTouchDevice();
-  const canDragRows = !isBelowSm && !isTouchDevice;
 
   const {
     queue,
@@ -425,7 +417,7 @@ function QueueModalContent({
   const queueKeys = rowKeys(shownQueue.map(({ item }) => item));
   useListMotion(rowsRef, queueKeys, queueIndex, searchFilter);
   // A search shows a part of the queue, so a new place in it would say nothing about the whole.
-  const canHoldRows = isMobile && activeTab === 'queue' && !searchFilter.trim() && shownQueue.length > 1;
+  const canHoldRows = activeTab === 'queue' && !searchFilter.trim() && shownQueue.length > 1;
   useRowDrag(rowsRef, {
     enabled: canHoldRows,
     itemsKey: queueKeys.join(' '),
@@ -847,57 +839,12 @@ function QueueModalContent({
                     return (
                       <div
                         key={queueKeys[idx]}
-                        draggable={canDragRows}
-                        onDragStart={(e) => {
-                          if (!canDragRows) return;
-                          isDraggingRef.current = true;
-                          setDraggedIdx(storeIndex);
-                          e.dataTransfer.effectAllowed = 'move';
-                        }}
-                        onDragOver={(e) => {
-                          if (!canDragRows) return;
-                          e.preventDefault();
-                          setDragOverIdx(storeIndex);
-                        }}
-                        onDragEnd={() => {
-                          setDraggedIdx(null);
-                          setDragOverIdx(null);
-                          setTimeout(() => {
-                            isDraggingRef.current = false;
-                          }, 50);
-                        }}
-                        onDrop={(e) => {
-                          if (!canDragRows) return;
-                          e.preventDefault();
-                          if (
-                            draggedIdx !== null &&
-                            draggedIdx !== storeIndex &&
-                            draggedIdx >= minUpcomingIndex &&
-                            storeIndex >= minUpcomingIndex
-                          ) {
-                            reorderQueue(draggedIdx, storeIndex);
-                          }
-                          setDraggedIdx(null);
-                          setDragOverIdx(null);
-                          setTimeout(() => {
-                            isDraggingRef.current = false;
-                          }, 50);
-                        }}
-                        onClick={() => {
-                          if (isDraggingRef.current) return;
-                          handlePlayQueueItem(storeIndex);
-                        }}
+                        onClick={() => handlePlayQueueItem(storeIndex)}
                         className={`mw-list-row-cv group relative flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3.5 py-2.5 mw-row cursor-pointer ${
                           isCurrentlyActive
                             ? 'rounded-2xl bg-[var(--color-light)] border-[var(--color-vibrant)] shadow-xs'
                             : 'bg-transparent border-transparent hover:bg-[var(--row-hover)]'
-                        } ${
-                          dragOverIdx === storeIndex
-                            ? draggedIdx !== null && draggedIdx < storeIndex
-                              ? 'border-b-2 border-b-[var(--color-vibrant)]'
-                              : 'border-t-2 border-t-[var(--color-vibrant)]'
-                            : ''
-                        } ${draggedIdx === storeIndex ? 'opacity-40' : 'opacity-100'}`}
+                        }`}
                       >
                         {/* Drag Handle & Reorder Controls */}
                         <div

@@ -62,9 +62,6 @@ export const QueuePanel = memo(function QueuePanel({
   token,
 }: QueuePanelProps) {
   const [rightPanelTab, setRightPanelTab] = useState<'queue' | 'recent'>('queue');
-  const [draggedQueueIndex, setDraggedQueueIndex] = useState<number | null>(null);
-  const [dragOverQueueIndex, setDragOverQueueIndex] = useState<number | null>(null);
-  const isDraggingRef = React.useRef(false);
 
   const queue = useSpotifyPlayerStore((s) => s.queue);
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
@@ -122,9 +119,8 @@ export const QueuePanel = memo(function QueuePanel({
   const shownQueue = upcomingQueue.slice(0, shown);
   const queueKeys = rowKeys(shownQueue.map(({ item }) => item));
   useListMotion(rowsRef, queueKeys, queueIndex);
-  // With a finger. A mouse uses the drag of the browser, on the rows below.
   useRowDrag(rowsRef, {
-    enabled: isTouchDevice && rightPanelTab === 'queue' && shownQueue.length > 1,
+    enabled: rightPanelTab === 'queue' && shownQueue.length > 1,
     itemsKey: queueKeys.join(' '),
     onMove: (from, to) => {
       ensureQueueInitialized();
@@ -214,59 +210,15 @@ export const QueuePanel = memo(function QueuePanel({
             <div ref={rowsRef} className="relative flex flex-col gap-1">
             {shownQueue.map(({ item, storeIndex }, idx: number) => {
               const isCurrentlyActive = !isLiveQueue && storeIndex === queueIndex;
-              const minUpcomingIndex = !isLiveQueue && queueIndex >= 0 ? queueIndex + 1 : 0;
               return (
                 <div
                   key={queueKeys[idx]}
-                  draggable={!isTouchDevice && effectiveQueue.length > 0}
                   data-cursor={!isTouchDevice ? 'grab' : undefined}
-                  onDragStart={(e) => {
-                    if (effectiveQueue.length === 0) return;
-                    ensureQueueInitialized();
-                    isDraggingRef.current = true;
-                    setDraggedQueueIndex(storeIndex);
-                    e.dataTransfer.effectAllowed = 'move';
-                  }}
-                  onDragOver={(e) => {
-                    if (effectiveQueue.length === 0) return;
-                    e.preventDefault();
-                    setDragOverQueueIndex(storeIndex);
-                  }}
-                  onDragEnd={() => {
-                    setDraggedQueueIndex(null);
-                    setDragOverQueueIndex(null);
-                    setTimeout(() => {
-                      isDraggingRef.current = false;
-                    }, 50);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    ensureQueueInitialized();
-                    if (
-                      draggedQueueIndex !== null &&
-                      draggedQueueIndex !== storeIndex &&
-                      draggedQueueIndex >= minUpcomingIndex &&
-                      storeIndex >= minUpcomingIndex
-                    ) {
-                      reorderQueue(draggedQueueIndex, storeIndex);
-                    }
-                    setDraggedQueueIndex(null);
-                    setDragOverQueueIndex(null);
-                    setTimeout(() => {
-                      isDraggingRef.current = false;
-                    }, 50);
-                  }}
                   className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl mw-row group cursor-pointer ${isCurrentlyActive
                       ? 'bg-[var(--color-light)] border-[var(--color-vibrant)]'
                       : ''
-                    } ${dragOverQueueIndex === storeIndex
-                      ? draggedQueueIndex !== null && draggedQueueIndex < storeIndex
-                        ? 'border-b-[var(--color-vibrant)] border-b-2'
-                        : 'border-t-[var(--color-vibrant)] border-t-2'
-                      : ''
-                    } ${draggedQueueIndex === storeIndex ? 'opacity-50' : 'opacity-100'}`}
+                    }`}
                   onClick={() => {
-                    if (isDraggingRef.current) return;
                     ensureQueueInitialized();
                     playQueueItem(storeIndex);
                   }}
