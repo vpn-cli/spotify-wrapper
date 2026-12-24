@@ -2213,9 +2213,36 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     await contentCol.getByText('Four Albums Mix').first().click();
     await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
     const detailCover = contentCol.locator('[data-testid="detail-cover"]');
-    await expectCushion('Playlist header', detailCover);
-    await page.waitForTimeout(400);
-    await expect(detailCover).toHaveScreenshot('cushion-detail-cover.png', { animations: 'disabled' });
+    // One whole cover as a photo print in the middle, and two more behind it, no cushion
+    // (Vipin, 24 Dec 2026: "yes, add all five looks and push the branch").
+    const front = detailCover.locator('.mw-fan-front');
+    await expect(front.locator('img')).toBeVisible();
+    await expect(detailCover.locator('.mw-fan-card img')).toHaveCount(2, { timeout: 5000 });
+    expect(await detailCover.locator('[data-cushion]').count(), 'Playlist header: no cushion').toBe(0);
+    await page.waitForTimeout(700);
+    const fan = await detailCover.evaluate((el) => {
+      const cover = el.querySelector<HTMLElement>('.mw-fan-front')!;
+      const r = cover.getBoundingClientRect();
+      const behind = Array.from(el.querySelectorAll('.mw-fan-card')).map((card) => card.getBoundingClientRect());
+      return {
+        clipPath: getComputedStyle(cover).clipPath,
+        offSquare: Math.abs(cover.offsetWidth - cover.offsetHeight),
+        offCentre: Math.abs(r.left + r.width / 2 - window.innerWidth / 2),
+        left: Math.min(...behind.map((b) => b.left)),
+        right: Math.max(...behind.map((b) => b.right)),
+        frontLeft: r.left,
+        frontRight: r.right,
+        window: window.innerWidth,
+      };
+    });
+    expect(fan.clipPath, 'Playlist header: nothing of the cover is cut off').toBe('none');
+    expect(fan.offSquare, 'Playlist header: the cover is square').toBeLessThanOrEqual(1);
+    expect(fan.offCentre, 'Playlist header: the cover is in the middle').toBeLessThanOrEqual(2);
+    expect(fan.left, 'a cover shows at the left of the front one').toBeLessThan(fan.frontLeft - 8);
+    expect(fan.right, 'a cover shows at the right of the front one').toBeGreaterThan(fan.frontRight + 8);
+    expect(fan.left, 'the covers stay on the screen').toBeGreaterThanOrEqual(0);
+    expect(fan.right, 'the covers stay on the screen').toBeLessThanOrEqual(fan.window);
+    await expect(detailCover).toHaveScreenshot('playlist-cover-fan.png', { animations: 'disabled' });
 
     // Row thumbnails stay rounded squares; the small cover in the playlist menu stays as it is.
     expect(await contentCol.locator('[data-testid="mobile-list-row"] [data-cushion]').count(), 'rows must not use the cushion').toBe(0);
@@ -5312,7 +5339,7 @@ test.describe('Phase 8e Phone Review Checks', () => {
 
   /**
    * The overlay's state. Its timing is read from the animations themselves, and "at the start" is
-   * read with the fade-out set back to time 0, so no result depends on how fast the page loaded.
+   * read with every animation set back to time 0, so no result depends on how fast the page loaded.
    */
   const overlayState = (page: Page) =>
     page.evaluate(() => {
@@ -5327,9 +5354,10 @@ test.describe('Phase 8e Phone Review Checks', () => {
         Array.from(new Set(((a.effect as KeyframeEffect | null)?.getKeyframes() ?? []).flatMap((f) => Object.keys(f))))
           .filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k))
           .sort();
-      const own = el.getAnimations();
       const all = el.getAnimations({ subtree: true });
-      const endsAtMs = Math.max(0, ...all.map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0)));
+      // The record turns until the app is ready, so it has no end.
+      const ends = all.map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0)).filter(Number.isFinite);
+      const entersInMs = Math.max(0, ...ends);
       const showsNow = shows();
       // Set every animation back to its start, read, then put the times back.
       const times = all.map((a) => a.currentTime);
@@ -5344,9 +5372,8 @@ test.describe('Phase 8e Phone Review Checks', () => {
         fixed: s.position === 'fixed',
         background: s.backgroundColor,
         takesInput: s.pointerEvents !== 'none',
-        endsAtMs,
-        overlayAnimates: own.flatMap(animated),
-        imageAnimates: image ? image.getAnimations().flatMap(animated) : [],
+        entersInMs,
+        animates: Array.from(new Set(all.flatMap(animated))).sort(),
         imageHasSize: !!image && image.getBoundingClientRect().width > 0,
         // The first content is in the same document, under the overlay, and not inside it.
         contentUnderIt: !!document.querySelector('[data-testid="music-world"] main') && !el.contains(document.querySelector('[data-testid="music-world"]')),
@@ -5354,7 +5381,9 @@ test.describe('Phase 8e Phone Review Checks', () => {
       };
     });
 
-  test('PR-2 launch overlay: only in the installed app, gone in 1.2 s, content under it @phone-review', async ({ page, request }) => {
+  // Since the look of 24 Dec 2026 the overlay stays until the app is ready (Vipin: "yes, add all five looks and
+  // push the branch"). Before, it left after 0.85 s and an empty page showed until the app's code had loaded.
+  test('PR-2 launch overlay: only in the installed app, stays until the app is ready, content under it @phone-review', async ({ page, request }) => {
     const manifest = await (await request.get('/manifest.webmanifest')).json();
     const toRgb = (hex: string) => {
       const n = parseInt(hex.slice(1), 16);
@@ -5373,7 +5402,11 @@ test.describe('Phase 8e Phone Review Checks', () => {
 
     // In the installed app: the overlay shows from the first paint, over the first content.
     // The page's clock is held, so the script's own timer runs only when this check moves the clock.
+    // The app's code never comes here, so this also reads the latest moment at which the overlay leaves.
     await asInstalledApp(page);
+    const noCode = (route: import('@playwright/test').Route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.fallback();
+    await page.route('**/_next/**', noCode);
     await page.evaluate(() => sessionStorage.clear());
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 60_000));
@@ -5386,21 +5419,38 @@ test.describe('Phase 8e Phone Review Checks', () => {
     }, 'installed app').toEqual({ launch: '1', showsAtStart: true, fixed: true, takesInput: false, imageHasSize: true, contentUnderIt: true });
     expect(installed!.background, 'the overlay has the manifest background color').toBe(toRgb(manifest.background_color));
     expect(manifest.background_color.toLowerCase()).toBe(manifest.theme_color.toLowerCase());
-    // Only opacity and transform move. (The fade-out also ends with visibility: hidden, so the overlay is gone.)
-    expect(installed!.overlayAnimates.filter((p) => p !== 'visibility'), 'the overlay fades').toEqual(['opacity']);
-    expect(Array.from(new Set(installed!.imageAnimates)).filter((p) => p !== 'opacity'), 'the image moves with transform').toEqual(['transform']);
-    expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeGreaterThanOrEqual(600);
-    expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeLessThanOrEqual(900);
+    expect(installed!.animates, 'only opacity and transform move').toEqual(['opacity', 'transform']);
+    expect(installed!.entersInMs, 'everything is in its place within 0.8 s').toBeLessThanOrEqual(800);
 
-    // Gone 1.2 s after load, or sooner: also when the first paint came late and the fade is not at its end.
+    // Without the app's code: gone 5 s after load, or sooner.
     await page.waitForLoadState('load');
-    await page.clock.runFor(1200);
+    await page.clock.runFor(4400);
+    expect((await overlayState(page))!.launch, 'it waits for the app').toBe('1');
+    await page.clock.runFor(600);
     const afterLoad = await overlayState(page);
-    expect({ launch: afterLoad!.launch, showsNow: afterLoad!.showsNow, showsAtStart: afterLoad!.showsAtStart }, 'the overlay is gone 1.2 s after load')
+    expect({ launch: afterLoad!.launch, showsNow: afterLoad!.showsNow, showsAtStart: afterLoad!.showsAtStart }, 'the overlay is gone 5 s after load')
       .toEqual({ launch: null, showsNow: false, showsAtStart: false });
     await page.clock.resume();
-    // The app under it works.
+    await page.unroute('**/_next/**', noCode);
+
+    // A slow app: the overlay stays while the code is on its way, and leaves when the app is ready.
+    let sendCode = () => {};
+    const codeComes = new Promise<void>((resolve) => { sendCode = resolve; });
+    const lateCode = async (route: import('@playwright/test').Route) => {
+      if (route.request().resourceType() === 'script') await codeComes;
+      await route.fallback();
+    };
+    await page.route('**/_next/**', lateCode);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.waitForFunction(() => !!document.getElementById('mw-launch'));
+    await page.waitForTimeout(1500);
+    const waiting = await overlayState(page);
+    expect({ launch: waiting!.launch, showsNow: waiting!.showsNow }, 'it stays while the app loads').toEqual({ launch: '1', showsNow: true });
+    sendCode();
     await waitForHydration(page);
+    await expect(page.locator('html'), 'it leaves when the app is ready').not.toHaveAttribute('data-launch', /./, { timeout: 2_000 });
+    // The app under it works.
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
 
     // Once for each start: a reload in the same session shows no overlay.
