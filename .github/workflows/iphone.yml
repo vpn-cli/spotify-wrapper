@@ -1,0 +1,69 @@
+# Apple's iPhone simulator: the real iOS with the real Safari, but no App Store. So it tests punkrose and the
+# widget's drawing (with Apple's own letters), not the app Scriptable. Mock mode only: no secrets, no Spotify.
+name: iphone
+
+on:
+  push:
+    branches: ['feat/iphone-widget']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: iPhone simulator
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      SPOTIFY_LIVE: '0'
+      OUT: ${{ github.workspace }}/iphone-pictures
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm rebuild
+      - name: Start an iPhone
+        run: |
+          mkdir -p "$OUT"
+          phone=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          newest = max((r for r in runtimes if "iOS" in r and any("iPhone" in d["name"] for d in runtimes[r])), key=lambda r: [int(n) for n in r.split("iOS-")[1].split("-")])
+          phone = next(d for d in runtimes[newest] if "iPhone" in d["name"])
+          print(phone["udid"]); print(newest, phone["name"], file=sys.stderr)')
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+      - name: Start punkrose and the widget lab
+        run: |
+          nohup npx next dev -H 127.0.0.1 -p 3000 > "$OUT/app.log" 2>&1 &
+          REPORT="$OUT/report.json" nohup node tools/widget-lab/server.mjs > "$OUT/lab.log" 2>&1 &
+          for path in "3000/" "3000/?view=widget" "3000/api/widget/feed" "3210/"; do curl -s -o /dev/null --retry 60 --retry-delay 2 --retry-connrefused -m 120 "http://127.0.0.1:$path"; done
+      - name: Punkrose and the widget in the iPhone's Safari
+        run: |
+          show() { xcrun simctl openurl "$PHONE" "$2"; sleep "$3"; xcrun simctl io "$PHONE" screenshot "$OUT/$1.png"; }
+          show 0-first-start "http://127.0.0.1:3000/" 40
+          show 1-home "http://127.0.0.1:3000/" 15
+          show 2-small-player "http://127.0.0.1:3000/?view=widget" 15
+          show 3-library "http://127.0.0.1:3000/?screen=library" 15
+          show 4-widget-lab "http://127.0.0.1:3210/?report&family=large" 45
+      - name: Does the widget fit, with Apple's letters?
+        run: |
+          python3 -c '
+          import json, os, sys
+          report = json.load(open(os.environ["OUT"] + "/report.json"))
+          print(report["browser"]); print("\n".join(report["faults"]) or "Every size, state, look and iPhone fits")
+          sys.exit(1 if report["faults"] else 0)'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: iphone-pictures
+          path: iphone-pictures
+          retention-days: 14
