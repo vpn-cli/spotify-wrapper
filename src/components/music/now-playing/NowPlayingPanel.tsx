@@ -788,12 +788,12 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
             </div>
           </m.div>
 
-            <div className="mw-np-track flex flex-col">
-              {/* Art, Vinyl & Frequencies (morph target stays stationary) */}
-              <div className="mw-np-stage relative w-full aspect-square rounded-3xl">
-                {/* The box is a paper sticker taped to the page, like the strip of controls. Decoration only. */}
-                <span aria-hidden="true" className="mw-deck-tape mw-np-stage-tape absolute rounded-[2px]" />
-                <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-[19px]">
+          <div className="mw-np-track flex flex-col">
+            {/* Art, Vinyl & Frequencies (morph target stays stationary) */}
+            <div className="mw-np-stage relative w-full aspect-square rounded-3xl">
+              {/* The box is a paper sticker taped to the page, like the strip of controls. Decoration only. */}
+              <span aria-hidden="true" className="mw-deck-tape mw-np-stage-tape absolute rounded-[2px]" />
+              <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-[19px]">
                 {/* Sound Waves behind record */}
                 <SoundWaves
                   currentTrack={currentTrack}
@@ -818,163 +818,163 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     <RestingRecord />
                   )}
                 </div>
-                </div>
               </div>
+            </div>
 
-              {/* Current lyric line (PR-30) and Track Info (Section 1) */}
-              <div className="mw-np-words">
-                {currentTrack ? (
-                  <>
-                    <m.div
-                      initial={false}
-                      animate={sectionMotion(1).animate}
-                      transition={sectionMotion(1).transition}
-                    >
-                      <NowPlayingLyricLine
-                        trackId={currentTrack.id}
-                        trackName={currentTrack.name}
-                        artistName={currentTrack.artists?.[0]?.name}
-                        durationMs={currentTrack.duration_ms}
-                        getPositionMs={getPositionMs}
-                        isPaused={isPaused}
-                        isActive={!isPanelInactive && !isPanelAriaHidden}
-                        reducedMotion={prefersReducedMotion}
-                        onOpenLyrics={openLyrics}
-                      />
-                    </m.div>
-                    <m.div
-                      initial={false}
-                      animate={sectionMotion(1).animate}
-                      transition={sectionMotion(1).transition}
-                      className="mw-np-song flex items-start justify-between mb-2"
-                    >
-                      <SongSwap songKey={currentTrack.id} className="overflow-hidden flex-1 min-w-0">
-                        <h3
-                          className="font-pixel text-title font-bold text-[var(--color-dark)] line-clamp-2"
-                          title={currentTrack.name}
-                        >
-                          {currentTrack.name}
-                        </h3>
-                        <p
-                          className="font-pixel text-body text-[var(--color-dark)] font-medium truncate"
-                          title={
-                            currentTrack.artists
-                              ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
-                              : 'Unknown Artist'
-                          }
-                        >
-                          {currentTrack.artists
-                            ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
-                            : 'Unknown Artist'}
-                        </p>
-                      </SongSwap>
-                      <div className="flex gap-1.5 sm:gap-2 shrink-0 ml-2 items-center">
-                        <SongLikeButton
-                          trackId={currentTrack.id}
-                          isSaved={isSaved}
-                          onToggle={handleToggleLike}
-                          disableSnoopyPop
-                          className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px]"
-                        />
-
-                        <TrackActionsMenu
-                          track={currentTrack}
-                          onAddToQueue={handleAddToQueue}
-                          onAddToPlaylist={onAddToPlaylist}
-                          onAddMemory={onAddMemory}
-                          onOpenArtist={onOpenArtist}
-                          onOpenAlbum={onOpenAlbum}
-                          onOpenSleepTimer={openSleepTimer}
-                          buttonClassName="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px] flex items-center justify-center text-title text-[var(--color-dark)] hover:text-[var(--color-vibrant)] pb-1 font-bold transition-transform hover:scale-110 active:scale-95"
-                        />
-                      </div>
-                    </m.div>
-                  </>
-                ) : (
-                  <>
-                    {/* No song yet: the same rows with the same heights, so nothing moves when the first song comes. */}
-                    <div aria-hidden="true" className="mw-np-lyric-slot" />
-                    <m.div
-                      initial={false}
-                      animate={sectionMotion(1).animate}
-                      transition={sectionMotion(1).transition}
-                      className="mw-np-song mb-2"
-                    >
-                      <h3 className="font-pixel text-title font-bold text-[var(--color-dark)]">Nothing playing yet</h3>
-                      <p className="font-pixel text-body text-[var(--color-dark)] font-medium">Pick a song and the record wakes up</p>
-                    </m.div>
-                  </>
-                )}
-              </div>
-
-              {/* Progress Bar (Section 2) */}
-              {!isFree && (
-                <m.div
-                  initial={false}
-                  animate={sectionMotion(2).animate}
-                  transition={sectionMotion(2).transition}
-                >
-                  <ProgressBar
-                    ref={progressBarRef}
-                    getPositionMs={getPositionMs}
-                    onSeek={onSeek}
-                    onDragSeek={onDragSeek}
-                    isActive={!isPanelInactive && !isCovered}
-                    scenery={ROAD}
-                  />
-                </m.div>
-              )}
-
-              {/* Controls (Section 3) */}
-              <m.div
-                initial={false}
-                animate={sectionMotion(3).animate}
-                transition={sectionMotion(3).transition}
-              >
-                <PlaybackControls
-                  token={token}
-                  togglePlay={togglePlay}
-                  prevTrack={prevTrack}
-                  nextTrack={nextTrack}
-                  toggleShuffle={toggleShuffle}
-                  toggleRepeat={toggleRepeat}
-                  isPanelInactive={isPanelInactive}
-                  isEmpty={!currentTrack}
-                />
-              </m.div>
-
-              {/* Bottom row, phones only (Section 4): Lyrics on the left, the next song, Snoopy's menu on the right (PR-11) */}
-              {isMobile && (
-                <m.div
-                  initial={false}
-                  animate={sectionMotion(4).animate}
-                  transition={sectionMotion(4).transition}
-                  data-testid="np-bottom-row"
-                  className="mw-np-bottom-row flex items-center justify-between gap-2.5 mt-2.5"
-                >
-                  <button
-                    type="button"
-                    onClick={onToggleLyrics}
-                    aria-label="Toggle Lyrics"
-                    title="Lyrics"
-                    disabled={!currentTrack}
-                    className="mw-np-tile mw-np-lyrics-tile mw-deck mw-btn group shrink-0 flex-col justify-center font-pixel text-caption font-bold text-[var(--color-dark)]"
+            {/* Current lyric line (PR-30) and Track Info (Section 1) */}
+            <div className="mw-np-words">
+              {currentTrack ? (
+                <>
+                  <m.div
+                    initial={false}
+                    animate={sectionMotion(1).animate}
+                    transition={sectionMotion(1).transition}
                   >
-                    <QuoteIcon size={16} className="text-[var(--color-vibrant)] group-disabled:opacity-40" />
-                    <span className="group-disabled:opacity-40">Lyrics</span>
-                  </button>
-                  {/* Without Premium there is no next button either: Spotify plays the song in its own app. */}
-                  {!isFree && (
-                    <NextSongTicket onPlayNext={nextTrack} isActive={!isPanelInactive && !isPanelAriaHidden} />
-                  )}
-                  <SnoopyMenu
-                    onChoose={onExpandQueue}
-                    reducedMotion={prefersReducedMotion}
-                    disabled={isPanelInactive || isPanelAriaHidden}
-                  />
-                </m.div>
+                    <NowPlayingLyricLine
+                      trackId={currentTrack.id}
+                      trackName={currentTrack.name}
+                      artistName={currentTrack.artists?.[0]?.name}
+                      durationMs={currentTrack.duration_ms}
+                      getPositionMs={getPositionMs}
+                      isPaused={isPaused}
+                      isActive={!isPanelInactive && !isPanelAriaHidden}
+                      reducedMotion={prefersReducedMotion}
+                      onOpenLyrics={openLyrics}
+                    />
+                  </m.div>
+                  <m.div
+                    initial={false}
+                    animate={sectionMotion(1).animate}
+                    transition={sectionMotion(1).transition}
+                    className="mw-np-song flex items-start justify-between mb-2"
+                  >
+                    <SongSwap songKey={currentTrack.id} className="overflow-hidden flex-1 min-w-0">
+                      <h3
+                        className="font-pixel text-title font-bold text-[var(--color-dark)] line-clamp-2"
+                        title={currentTrack.name}
+                      >
+                        {currentTrack.name}
+                      </h3>
+                      <p
+                        className="font-pixel text-body text-[var(--color-dark)] font-medium truncate"
+                        title={
+                          currentTrack.artists
+                            ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
+                            : 'Unknown Artist'
+                        }
+                      >
+                        {currentTrack.artists
+                          ? currentTrack.artists.map((a: { name: string }) => a.name).join(', ')
+                          : 'Unknown Artist'}
+                      </p>
+                    </SongSwap>
+                    <div className="flex gap-1.5 sm:gap-2 shrink-0 ml-2 items-center">
+                      <SongLikeButton
+                        trackId={currentTrack.id}
+                        isSaved={isSaved}
+                        onToggle={handleToggleLike}
+                        disableSnoopyPop
+                        className="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px]"
+                      />
+
+                      <TrackActionsMenu
+                        track={currentTrack}
+                        onAddToQueue={handleAddToQueue}
+                        onAddToPlaylist={onAddToPlaylist}
+                        onAddMemory={onAddMemory}
+                        onOpenArtist={onOpenArtist}
+                        onOpenAlbum={onOpenAlbum}
+                        onOpenSleepTimer={openSleepTimer}
+                        buttonClassName="w-11 h-11 min-w-[44px] min-h-[44px] lg:w-8 lg:h-8 lg:min-w-[32px] lg:min-h-[32px] flex items-center justify-center text-title text-[var(--color-dark)] hover:text-[var(--color-vibrant)] pb-1 font-bold transition-transform hover:scale-110 active:scale-95"
+                      />
+                    </div>
+                  </m.div>
+                </>
+              ) : (
+                <>
+                  {/* No song yet: the same rows with the same heights, so nothing moves when the first song comes. */}
+                  <div aria-hidden="true" className="mw-np-lyric-slot" />
+                  <m.div
+                    initial={false}
+                    animate={sectionMotion(1).animate}
+                    transition={sectionMotion(1).transition}
+                    className="mw-np-song mb-2"
+                  >
+                    <h3 className="font-pixel text-title font-bold text-[var(--color-dark)]">Nothing playing yet</h3>
+                    <p className="font-pixel text-body text-[var(--color-dark)] font-medium">Pick a song and the record wakes up</p>
+                  </m.div>
+                </>
               )}
             </div>
+
+            {/* Progress Bar (Section 2) */}
+            {!isFree && (
+              <m.div
+                initial={false}
+                animate={sectionMotion(2).animate}
+                transition={sectionMotion(2).transition}
+              >
+                <ProgressBar
+                  ref={progressBarRef}
+                  getPositionMs={getPositionMs}
+                  onSeek={onSeek}
+                  onDragSeek={onDragSeek}
+                  isActive={!isPanelInactive && !isCovered}
+                  scenery={ROAD}
+                />
+              </m.div>
+            )}
+
+            {/* Controls (Section 3) */}
+            <m.div
+              initial={false}
+              animate={sectionMotion(3).animate}
+              transition={sectionMotion(3).transition}
+            >
+              <PlaybackControls
+                token={token}
+                togglePlay={togglePlay}
+                prevTrack={prevTrack}
+                nextTrack={nextTrack}
+                toggleShuffle={toggleShuffle}
+                toggleRepeat={toggleRepeat}
+                isPanelInactive={isPanelInactive}
+                isEmpty={!currentTrack}
+              />
+            </m.div>
+
+            {/* Bottom row, phones only (Section 4): Lyrics on the left, the next song, Snoopy's menu on the right (PR-11) */}
+            {isMobile && (
+              <m.div
+                initial={false}
+                animate={sectionMotion(4).animate}
+                transition={sectionMotion(4).transition}
+                data-testid="np-bottom-row"
+                className="mw-np-bottom-row flex items-center justify-between gap-2.5 mt-2.5"
+              >
+                <button
+                  type="button"
+                  onClick={onToggleLyrics}
+                  aria-label="Toggle Lyrics"
+                  title="Lyrics"
+                  disabled={!currentTrack}
+                  className="mw-np-tile mw-np-lyrics-tile mw-deck mw-btn group shrink-0 flex-col justify-center font-pixel text-caption font-bold text-[var(--color-dark)]"
+                >
+                  <QuoteIcon size={16} className="text-[var(--color-vibrant)] group-disabled:opacity-40" />
+                  <span className="group-disabled:opacity-40">Lyrics</span>
+                </button>
+                {/* Without Premium there is no next button either: Spotify plays the song in its own app. */}
+                {!isFree && (
+                  <NextSongTicket onPlayNext={nextTrack} isActive={!isPanelInactive && !isPanelAriaHidden} />
+                )}
+                <SnoopyMenu
+                  onChoose={onExpandQueue}
+                  reducedMotion={prefersReducedMotion}
+                  disabled={isPanelInactive || isPanelAriaHidden}
+                />
+              </m.div>
+            )}
+          </div>
         </div>
 
         {/* Queue Panel: the desktop side panel only. On phones the Queue opens from the top bar and from Snoopy's menu (PR-11). */}
