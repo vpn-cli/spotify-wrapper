@@ -318,8 +318,8 @@ test.describe('Phase 3: Now Playing Sheet', () => {
 
   test('mobile: a real finger swipe down closes the player also on a screen where it scrolls', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'pixel', 'Real touch events need the Chromium protocol');
-    // Lower than the player, as Chrome with its address bar on a small phone.
-    await page.setViewportSize({ width: 360, height: 560 });
+    // The record gets smaller down to about 500px. Under that the player is higher than the screen.
+    await page.setViewportSize({ width: 360, height: 440 });
     await loadMobileApp(page);
     const panel = page.locator('.mw-now-playing-panel');
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
@@ -337,13 +337,13 @@ test.describe('Phase 3: Now Playing Sheet', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     // Up: the player scrolls, as before. Down again from there: it scrolls back and stays open.
-    await swipe(400, 300);
+    await swipe(200, 80);
     await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(10);
-    await swipe(200, 420);
+    await swipe(150, 350);
     await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0);
     await expect(panel).toHaveAttribute('data-sheet-state', 'open');
     // From its top, the same move closes it.
-    await swipe(200, 460);
+    await swipe(150, 370);
     await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
   });
 
