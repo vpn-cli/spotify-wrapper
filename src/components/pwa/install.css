@@ -223,6 +223,25 @@
 .mw-guide-copy-button:focus-visible { outline: 2px solid var(--color-dark); outline-offset: 2px; }
 .mw-guide-copy-word { display: inline-block; animation: mw-guide-in 200ms var(--ease-soft); }
 
+/* The iPhone widget: its row in More, and its steps. */
+.mw-widget-go { display: inline-flex; flex-shrink: 0; }
+.mw-widget-go > svg { rotate: -90deg; }
+.mw-guide-lead { font-size: var(--text-body); line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.mw-guide-number { font-size: 1.25rem; font-weight: 700; }
+.mw-guide-link { text-decoration: underline; text-underline-offset: 3px; }
+.mw-guide-off {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.mw-guide-link:focus-visible,
+.mw-guide-off:focus-visible { outline: 2px solid var(--color-dark); outline-offset: 2px; border-radius: var(--radius-pill); }
+
 @media (prefers-reduced-motion: reduce) {
   .mw-install-arrow > svg,
   .mw-setting-row .mw-buzz-phone,

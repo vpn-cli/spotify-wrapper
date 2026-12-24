@@ -12,6 +12,7 @@ import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackConte
 import { useDelegatedTapRecovery } from "@/lib/motion/tapRecovery";
 import { InstallRow } from "@/components/pwa/InstallRow";
 import { HapticsRow } from "@/components/pwa/HapticsRow";
+import { WidgetRow } from "@/components/pwa/WidgetRow";
 import { useHasChanged } from "./useSelectionMotion";
 import "./frame-motion.css";
 
@@ -192,6 +193,12 @@ export const MobileBottomNav = React.memo(function MobileBottomNav({
         >
           <div className="mw-settings">
             <InstallRow
+              onStart={() => {
+                suppressReturnFocusRef.current = true;
+                setIsMoreOpen(false);
+              }}
+            />
+            <WidgetRow
               onStart={() => {
                 suppressReturnFocusRef.current = true;
                 setIsMoreOpen(false);
