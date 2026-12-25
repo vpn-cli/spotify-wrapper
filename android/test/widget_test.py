@@ -67,6 +67,10 @@ def picture(name):
 def home():
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
+    # Android may put the widget on the second page.
+    if not find("^(Play|Pause|Open punkrose)$"):
+        shell("input swipe 950 1200 130 1200 200")
+        time.sleep(1.5)
 
 
 # Chrome without its welcome pages.

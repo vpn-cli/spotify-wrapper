@@ -17,6 +17,6 @@
     </LinearLayout>
     <ImageView android:id="@+id/button" android:layout_width="52dp" android:layout_height="54dp"
         android:background="@drawable/button" android:contentDescription="@string/play"
-        android:paddingStart="15dp" android:paddingTop="15dp" android:paddingEnd="15dp" android:paddingBottom="17dp"
+        android:paddingStart="14dp" android:paddingTop="13dp" android:paddingEnd="14dp" android:paddingBottom="17dp"
         android:scaleType="fitCenter" android:src="@drawable/ic_play" />
 </LinearLayout>
