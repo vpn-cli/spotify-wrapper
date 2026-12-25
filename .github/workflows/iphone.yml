@@ -90,7 +90,6 @@ jobs:
           for second in $(seq 240); do [ -f "$REPORT" ] && break; sleep 1; done
           cp "$REPORT" "$OUT/fit.json"
           source tools/widget-lab/on-iphone.sh
-          mv "$OUT/fit.json" "$REPORT"
           [ "$faults" = 0 ]
       - name: Punkrose and the widget in the iPhone's Safari
         if: matrix.part == 'safari'
@@ -110,7 +109,9 @@ jobs:
         run: |
           python3 -c '
           import json, os, sys
-          report = json.load(open(os.environ["OUT"] + "/report.json"))
+          out = os.environ["OUT"]
+          # The page of the Home Screen writes a newer report.json all the time.
+          report = json.load(open(out + ("/fit.json" if os.path.exists(out + "/fit.json") else "/report.json")))
           print(report["browser"]); print("\n".join(report["faults"]) or "Every size, state, look and iPhone fits, and a bad network does not stop it")
           sys.exit(1 if report["faults"] else 0)'
       - name: Punkrose as an installed app
