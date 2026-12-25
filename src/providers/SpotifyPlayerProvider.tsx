@@ -18,7 +18,13 @@ import { getPersistedVolume } from "./volumeStore";
 import { MediaSessionHost } from "@/components/music/pip/MediaSessionHost";
 import { SongAnnouncer } from "@/components/music/SongAnnouncer";
 import { updateSharedPlaybackState } from "@/components/music/playback/playbackClock";
-import { PLAYBACK_DEBUG, shouldIgnoreIncomingTrack } from "@/components/music/playback/playbackHelpers";
+import {
+  PLAYBACK_DEBUG,
+  isWaitingForTappedSong,
+  shouldIgnoreIncomingTrack,
+} from "@/components/music/playback/playbackHelpers";
+import { isPlayRequestRunning } from "@/components/music/playback/queueOrder";
+import { createStaleReportWatch } from "@/components/music/playback/staleReportWatch";
 import { loadSpotifySDK, ownsNoLockScreen } from "./spotifySdkLoader";
 import { useAccountTier } from "@/hooks/useAccountTier";
 
@@ -314,8 +320,16 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
         useSpotifyPlayerStore.getState().setIsReady(false);
       });
 
-      const handlePlayerState = (state: any) => {
-        if (!state) return;
+      const staleWatch = createStaleReportWatch({
+        seek: (positionMs) => void spotifyPlayer.seek?.(positionMs)?.catch?.(() => {}),
+        onLate: (positionMs) =>
+          sharedLatestState && handlePlayerState({ ...sharedLatestState, position: positionMs }),
+        isWaitingForSong: () => isPlayRequestRunning() || isWaitingForTappedSong(),
+      });
+
+      const handlePlayerState = (reported: any) => {
+        if (!reported) return;
+        const state = staleWatch.onReport(reported);
         latestStateRef.current = state;
         sharedLatestState = state;
 
@@ -370,6 +384,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
 
       onPlayerStateChanged = handlePlayerState;
       spotifyPlayer.addListener("player_state_changed", handlePlayerState);
+      spotifyPlayer.addListener("progress", staleWatch.onProgress);
 
       ["initialization_error", "authentication_error", "playback_error"].forEach((evt) => {
         spotifyPlayer.addListener(evt, ({ message }: { message: string }) => {

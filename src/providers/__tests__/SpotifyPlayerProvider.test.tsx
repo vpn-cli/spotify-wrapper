@@ -10,6 +10,7 @@ import {
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useToastStore } from '@/store/toastStore';
 import { recordPendingTrackId, clearPendingTrackId } from '@/components/music/playback/playbackHelpers';
+import { getSharedPositionMs } from '@/components/music/playback/playbackClock';
 
 let mockSessionToken: string | null = 'test_token_123';
 vi.mock('@/hooks/useSpotify', () => ({
@@ -292,6 +293,37 @@ describe('SpotifyPlayerProvider', () => {
     report('two', 0);
     expect(writes).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  it('a new song that starts while the player signs in again after a lost network comes on screen', () => {
+    vi.useFakeTimers({ now: Date.now() });
+    try {
+      const on: Record<string, Function> = {};
+      mockPlayerInstance.addListener.mockImplementation((event: string, cb: Function) => { on[event] = cb; });
+      const song = (id: string) => ({
+        id, uri: `spotify:track:${id}`, name: id, artists: [{ name: 'A' }], album: { images: [{ url: 'cover' }] },
+      });
+      const report = (id: string, position: number, paused: boolean) =>
+        on.player_state_changed({ track_window: { current_track: song(id) }, position, duration: 200_000, paused });
+      // Spotify's player speaks again after a seek, and its first report then says 0:00.
+      mockPlayerInstance.seek = vi.fn(async () => report('new', 0, false));
+      render(<SpotifyPlayerProvider><div>Player</div></SpotifyPlayerProvider>);
+
+      act(() => report('old', 199_000, true));
+      act(() => {
+        on.ready({ device_id: 'device' });
+        for (let position = 500; position <= 4_000; position += 500) {
+          vi.advanceTimersByTime(500);
+          on.progress({ position });
+        }
+      });
+      expect(mockPlayerInstance.seek).toHaveBeenCalledTimes(1);
+      expect(useSpotifyPlayerStore.getState().currentTrack.name).toBe('new');
+      expect(useSpotifyPlayerStore.getState().isPaused).toBe(false);
+      expect(getSharedPositionMs()).toBe(4_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a report of the player ends the "reconnect first" mark, so the next press does not wait', async () => {
