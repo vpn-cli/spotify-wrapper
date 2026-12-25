@@ -36,6 +36,10 @@ h1 { font-size: 26px; line-height: 1.15; } h1 + p { margin: 8px 0 20px; }
 .wider .widget .txt { letter-spacing: .04em; }
 /* ?only: just the phone, for a picture on a real iPhone screen */
 .only { padding: 0; } .only .panel { display: none; } .only .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; } .only .icons, .only .phone > .time { display: none; }
+/* ?home: the real song on a Home Screen, a second page and the Lock Screen */
+.home > .panel, .home > #phone { display: none; } .home header { flex: 0 0 100%; max-width: 100%; padding-inline: max(0px, calc((100% - 1267px) / 2)); } .home header .choices { margin-top: 14px; } .home header p { max-width: 68ch; }
+.shelf { position: absolute; left: 27px; top: 78px; width: 338px; display: grid; grid-template-columns: 158px 158px; gap: 22px; } .shelf .wide { grid-column: 1 / -1; }
+.lockrow { position: absolute; top: 206px; left: 0; width: 100%; display: flex; gap: 18px; justify-content: center; } .lockline { position: absolute; top: 62px; width: 100%; display: flex; justify-content: center; }
 .widget [data-url], .widget [role=button], .widget { cursor: pointer; } .widget [role=button]:active { transform: scale(.96); }
 </style>
 </head>
@@ -115,10 +119,42 @@ window.checkAll = async () => {
   }
   place.remove(); return found;
 };
+/** ?home: all sizes at once, with the real song. The key stays in this browser, for this address only. */
+async function startHome() {
+  document.body.classList.add('home');
+  const given = new URLSearchParams(location.hash.slice(1)).get('key');
+  if (given) { localStorage.setItem('widget-key', given); history.replaceState(null, '', location.pathname + location.search); }
+  const page = document.createElement('div'); page.style.display = 'contents';
+  page.innerHTML = `<header><h1>Your song on an iPhone</h1><p id="homesaid" role="status"></p><form class="choices" id="homelook"><label><input type="radio" name="mode" value="light" checked><span>Light</span></label><label><input type="radio" name="mode" value="dark"><span>Dark</span></label></form></header>`
+    + [['Home Screen', '<div class="shelf"><div class="wide" data-size="medium"></div><div data-size="small"></div></div>'], ['Second page', '<div class="shelf"><div class="wide" data-size="large"></div></div>'], ['Lock Screen', '<span class="big"></span><div class="lockline" data-size="accessoryInline"></div><div class="lockrow"><div data-size="accessoryRectangular"></div><div data-size="accessoryCircular"></div></div>']]
+      .map(([name, inside]) => `<section class="phone ${name === 'Lock Screen' ? 'locked' : ''}" aria-label="${name}">${name === 'Lock Screen' ? '' : '<span class="time"></span>'}${inside}${name === 'Lock Screen' ? '' : '<div class="icons"><i></i><i></i><i></i><i></i></div>'}</section>`).join('');
+  document.body.append(page);
+  const words = document.getElementById('homesaid'), look = document.getElementById('homelook');
+  let isDrawing = false;
+  const drawAll = async () => {
+    if (isDrawing) return;
+    const key = localStorage.getItem('widget-key');
+    if (!key) { words.textContent = 'Not connected yet: this page needs your widget key.'; return; }
+    isDrawing = true;
+    const now = new Date().toTimeString().slice(0, 5), mode = new FormData(look).get('mode');
+    try {
+      for (const place of page.querySelectorAll('[data-size]')) {
+        const { node } = await window.renderWidget({ family: place.dataset.size, mode, key, now, keepFiles: true });
+        place.replaceChildren(node); window.fitText(node);
+      }
+      for (const phone of page.querySelectorAll('.phone')) phone.classList.toggle('dark', mode === 'dark');
+      for (const place of page.querySelectorAll('.time, .big')) place.textContent = now;
+      words.textContent = `Connected to your punkrose. Looked at ${new Date().toLocaleTimeString()}, and again every 15 seconds. A real iPhone looks only now and then, about every 15 to 60 minutes.`;
+    } catch (error) { words.textContent = `The script stopped: ${error.message}`; }
+    isDrawing = false;
+  };
+  look.addEventListener('input', drawAll);
+  await drawAll(); setInterval(drawAll, 15_000);
+}
 document.body.classList.toggle('only', new URLSearchParams(location.search).has('only'));
 const firstStart = () => window.renderWidget(window.optionsFor({ state: 'playing', family: 'small', mode: 'light', phone: Object.keys(SCREENS)[0] }));
 const widthIn = (font) => { const c = document.createElement('canvas').getContext('2d'); c.font = `600 40px ${font}`; return c.measureText('Street Lamp Radio').width; };
-document.fonts.load('600 16px Fredoka').then(() => { document.body.classList.toggle('wider', widthIn('ui-rounded, Fredoka') === widthIn('Fredoka')); return firstStart(); }).then(() => show()).then(async () => {
+document.fonts.load('600 16px Fredoka').then(() => { document.body.classList.toggle('wider', widthIn('ui-rounded, Fredoka') === widthIn('Fredoka')); return firstStart(); }).then(() => (new URLSearchParams(location.search).has('home') ? startHome() : show())).then(async () => {
   window.READY = true;
   // On an iPhone simulator nobody can press or read here, so the page sends its result to server.mjs.
   if (new URLSearchParams(location.search).has('report')) {

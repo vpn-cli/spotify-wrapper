@@ -2,6 +2,7 @@
  * The test page for the iPhone widget: node tools/widget-lab/server.mjs, then open http://127.0.0.1:3210
  * It runs the real public/widget/punkrose-widget.js in a stand-in for the app Scriptable.
  * APP_URL (default http://127.0.0.1:3000) is the running app, for "The real feed".
+ * http://127.0.0.1:3210/?home shows the Home Screen and the Lock Screen with the real song of one person.
  * REPORT: a file for the result of http://127.0.0.1:3210/?report (the iPhone simulator on GitHub).
  */
 import { createServer } from 'node:http';
@@ -29,14 +30,26 @@ async function script() {
   return `window.runScript = async (__settings, { ${GIVEN} }) => {\n${ready}\n};\n`;
 }
 
+/** The page draws six widgets at once, and the app allows 30 looks in 5 minutes. So one answer serves them all. */
+const FEED_KEPT_MS = 12_000;
+let feed = null;
+async function readFeed(authorization) {
+  if (feed?.authorization !== authorization || Date.now() - feed.at > FEED_KEPT_MS) {
+    const answer = fetch(`${app}/api/widget/feed`, { headers: { Authorization: authorization } }).then(async (a) => ({ status: a.status, body: await a.text() }));
+    feed = { authorization, at: Date.now(), answer };
+    answer.catch(() => (feed = null));
+  }
+  return feed.answer;
+}
+
 createServer(async (request, response) => {
   const send = (status, type, body) => response.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }).end(body);
   try {
     const { pathname } = new URL(request.url, 'http://lab');
     if (pathname === '/script.js') return send(200, 'text/javascript', await script());
     if (pathname === '/app/api/widget/feed') {
-      const answer = await fetch(`${app}/api/widget/feed`, { headers: { Authorization: request.headers.authorization ?? '' } });
-      return send(answer.status, 'application/json', await answer.text());
+      const { status, body } = await readFeed(request.headers.authorization ?? '');
+      return send(status, 'application/json', body);
     }
     if (pathname === '/report' && request.method === 'POST' && process.env.REPORT) {
       let body = '';
