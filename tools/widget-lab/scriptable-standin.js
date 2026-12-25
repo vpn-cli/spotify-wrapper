@@ -98,8 +98,12 @@
       if (over()) { report.push(t.textContent); t.style.overflow = 'hidden'; if (one) t.style.textOverflow = 'ellipsis'; else Object.assign(t.style, { display: '-webkit-box', webkitBoxOrient: 'vertical', webkitLineClamp: lines }); } } return report; };
 
   window.today = (time) => { const d = new Date(), [h, m] = time.split(':'); d.setHours(+h, +m, 0, 0); return d; };
-  const store = new Map();
-  const files = { joinPath: (a, b) => a + '/' + b, cacheDirectory: () => '/cache', fileExists: (p) => store.has(p), createDirectory: (p, all) => { need([p, all], 2, 'createDirectory'); store.set(p, 1); }, readImage: (p) => store.get(p), writeImage: (p, i) => store.set(p, i), readString: (p) => store.get(p), writeString: (p, t) => store.set(p, t), modificationDate: () => window.today('8:59'), remove: (p) => store.delete(p) };
+  const store = new Map(), writtenAt = new Map(); let writes = 0;
+  const put = (p, v) => { store.set(p, v); writtenAt.set(p, ++writes); };
+  /** The phone lost power while it wrote: covers that are no picture, and half an answer. */
+  window.damageFiles = () => { for (const p of store.keys()) if (p.endsWith('.json')) store.set(p, '{"v":1,"state":"pla'); else if (store.get(p) !== 1) store.set(p, null); };
+  window.keptFiles = () => [...store.keys()].filter((p) => store.get(p) !== 1);
+  const files = { joinPath: (a, b) => a + '/' + b, cacheDirectory: () => '/cache', fileExists: (p) => store.has(p), createDirectory: (p, all) => { need([p, all], 2, 'createDirectory'); store.set(p, 1); }, readImage: (p) => { if (!store.has(p)) throw new Error('No file ' + p); return store.get(p); }, writeImage: put, readString: (p) => store.get(p), writeString: put, listContents: (p) => window.keptFiles().map((f) => f.slice(p.length + 1)), modificationDate: (p) => new Date(window.today('8:59').getTime() + (writtenAt.get(p) ?? 0)), remove: (p) => { if (!store.delete(p)) throw new Error('No file ' + p); } };
   const FileManager = { local: () => strict(files, 'FileManager') };
   const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(new Img(i, i.naturalWidth, i.naturalHeight)); i.onerror = () => no(new Error('no picture ' + src)); i.src = src; });
 
@@ -107,14 +111,18 @@
 
   /**
    * Runs the real script once. Options: family, mode (light, dark), demo (the Parameter field), feed (the server's answer), status, offline, noCard.
-   * Gives back the widget as HTML, and what the script set.
+   * A bad network: `feedTakes` and `picturesTake` in seconds. The data comes in small pieces all the time, so the
+   * time limit of Request, which counts only the silence, never ends it. `hurry`: how much faster this clock runs.
+   * Gives back the widget as HTML, what the script set, and how many seconds it took.
    */
-  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null }) => {
+  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, feedTakes = 0, picturesTake = 0, hurry = 40 }) => {
     // Snoopy stays on the phone after the first start, as in the real app.
     if (!keepFiles) for (const file of [...store.keys()]) if (picturesFail || !file.includes('-stickers-')) store.delete(file);
-    let widget = null, done = false; const asked = [];
-    class Request { constructor(url) { this.url = url; this.response = {}; const go = async (what) => { asked.push(url + (this.headers ? ' ' + this.headers.Authorization : '')); if (offline) throw new Error('offline'); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
-          if (what === 'image') { this.response.statusCode = 200; return load(url.includes('/stickers/') ? new URL(url).pathname : url); }
+    let widget = null, done = false; const asked = [], started = performance.now();
+    const seconds = (n) => new Promise((ready) => setTimeout(ready, (n * 1000) / hurry));
+    class Timer { constructor() { this.timeInterval = 0; this.repeats = false; this.schedule = (call) => (this._t = setTimeout(call, this.timeInterval / hurry)); this.invalidate = () => clearTimeout(this._t); return strict(this, 'Timer'); } }
+    class Request { constructor(url) { this.url = url; this.response = {}; const go = async (what) => { asked.push(url + (this.headers ? ' ' + this.headers.Authorization : '')); if (offline) throw new Error('offline'); const takes = what === 'image' ? picturesTake : feedTakes; if (takes) await seconds(takes); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
+          if (what === 'image') { this.response.statusCode = 200; return load(url.includes('/stickers/') ? new URL(url).pathname : url.includes('/image/test-') ? '/stickers/snoopy-v1/r2c2.png' : url); }
           if (!this.headers || !this.headers.Authorization.startsWith('Bearer ')) throw new Error('No key was sent');
           if (key === null) return JSON.stringify(feed);
           // The real server: server.mjs passes this call on to the app.
@@ -127,10 +135,11 @@
     class Menu { constructor() { const actions = []; this.addAction = (t) => actions.push(t); this.addCancelAction = () => {}; this.presentSheet = async () => pick; window.MENU = actions; return strict(this, 'Alert'); } }
     ListWidget.shown = null;
     const Device = strict({ screenSize: () => new Size(...screen) }, 'Device');
-    await window.runScript({ key: key ?? (feed || status !== 200 || offline ? 'test-key' : ''), noCard }, { ListWidget, DrawContext, Path, Rect, Point, Size, Color: ColorDoc, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date: Clock, Alert: Menu });
+    await window.runScript({ key: key ?? (feed || status !== 200 || offline ? 'test-key' : ''), noCard }, { ListWidget, DrawContext, Path, Rect, Point, Size, Color: ColorDoc, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date: Clock, Alert: Menu, Timer });
+    const took = ((performance.now() - started) * hurry) / 1000;
     if (pick !== null) return { shown: ListWidget.shown, done, set: !!widget };
     if (!done || !widget) throw new Error('The script did not finish');
     const n = html(widget, mode); n.classList.add('widget', family); if (screen[1] < 700) n.classList.add('se'); if (screen[0] >= 428) n.classList.add('max'); if (widget.addAccessoryWidgetBackground) n.classList.add('round'); if (widget.backgroundStyle === 'transparent') { n.style.background = 'none'; }
-    return { node: n, asked, minutesToRefresh: Math.round((widget.refreshAfterDate - NOW) / 6e4), url: widget.url };
+    return { node: n, asked, took, minutesToRefresh: Math.round((widget.refreshAfterDate - NOW) / 6e4), url: widget.url };
   };
 })();

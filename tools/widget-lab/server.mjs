@@ -3,6 +3,7 @@
  * It runs the real public/widget/punkrose-widget.js in a stand-in for the app Scriptable.
  * APP_URL (default http://127.0.0.1:3000) is the running app, for "The real feed".
  * http://127.0.0.1:3210/?home shows the Home Screen and the Lock Screen with the real song of one person.
+ * SCRIPT: another version of the widget script, to compare.
  * REPORT: a file for the result of http://127.0.0.1:3210/?report (the iPhone simulator on GitHub).
  */
 import { createServer } from 'node:http';
@@ -20,11 +21,11 @@ const FILES = {
   '/scriptable-standin.js': ['text/javascript', join(here, 'scriptable-standin.js')],
   '/font.woff2': ['font/woff2', join(root, 'public', 'fonts', 'fredoka-v17-latin.woff2')],
 };
-const GIVEN = 'ListWidget, DrawContext, Path, Rect, Point, Size, Color, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date, Alert';
+const GIVEN = 'ListWidget, DrawContext, Path, Rect, Point, Size, Color, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date, Alert, Timer';
 
 /** The real script as a function, so that the page can run it many times. Only its two settings change. */
 async function script() {
-  const text = await readFile(join(root, 'public', 'widget', 'punkrose-widget.js'), 'utf8');
+  const text = await readFile(process.env.SCRIPT || join(root, 'public', 'widget', 'punkrose-widget.js'), 'utf8');
   const ready = text.replace('const KEY = "";', 'const KEY = __settings.key;').replace('const NO_CARD = false;', 'const NO_CARD = __settings.noCard;');
   if (!ready.includes('__settings.key') || !ready.includes('__settings.noCard')) throw new Error('The settings lines of the script changed');
   return `window.runScript = async (__settings, { ${GIVEN} }) => {\n${ready}\n};\n`;

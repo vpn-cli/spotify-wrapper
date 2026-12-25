@@ -21,6 +21,9 @@ const NO_CARD = false; // true: no card behind the pictures, only your wallpaper
 const PINK = "#f585b1";
 const INK = "#4a1f31";
 const KEEP_FOR_DAYS = 7;
+const COVERS_KEPT = 20;
+// iOS gives a widget about 30 seconds. After these times it is drawn with what is there.
+const FEED_SECONDS = 10, PICTURES_SECONDS = 7;
 // iPhones have three groups of widget sizes: a small widget is 148, 155 to 159, or 170 points wide.
 const screen = Device.screenSize();
 const TALL = Math.max(screen.width, screen.height), WIDE = Math.min(screen.width, screen.height);
@@ -232,20 +235,48 @@ const disk = FileManager.local();
 const folder = disk.joinPath(disk.cacheDirectory(), "punkrose");
 if (!disk.fileExists(folder)) disk.createDirectory(folder, true);
 
+/** A file can be damaged, and the phone can be full. The widget is drawn anyway. */
+function onDisk(work) {
+  try {
+    return work();
+  } catch (error) {
+    return null;
+  }
+}
+/** The time limit of a Request counts only the silence. A weak network that drips never reaches it. */
+function inTime(work, seconds) {
+  const timer = new Timer();
+  const late = new Promise((_, reject) => {
+    timer.timeInterval = seconds * 1000;
+    timer.schedule(() => reject(new Error("too slow")));
+  });
+  return Promise.race([work, late]).finally(() => timer.invalidate());
+}
 async function picture(address) {
   if (!address) return null;
   const file = disk.joinPath(folder, address.replace(/[^a-z0-9]+/gi, "-").slice(-90));
+  const kept = onDisk(() => (disk.fileExists(file) ? disk.readImage(file) : null));
+  if (kept) return kept;
   try {
-    if (disk.fileExists(file)) return disk.readImage(file);
     const request = new Request(address);
-    request.timeoutInterval = 8;
-    const image = await request.loadImage();
+    request.timeoutInterval = PICTURES_SECONDS;
+    const image = await inTime(request.loadImage(), PICTURES_SECONDS);
     if (request.response.statusCode !== 200) return null;
-    disk.writeImage(file, image);
+    onDisk(() => disk.writeImage(file, image));
     return image;
   } catch (error) {
     return null; // the widget is drawn without it
   }
+}
+/** The covers of old songs go. Snoopy and the last answer stay. */
+function forgetOldCovers() {
+  const covers = disk.listContents(folder).filter((name) => !name.includes("-stickers-") && !name.endsWith(".json"));
+  covers
+    .map((name) => disk.joinPath(folder, name))
+    .map((file) => ({ file, at: disk.modificationDate(file).getTime() }))
+    .sort((a, b) => b.at - a.at)
+    .slice(COVERS_KEPT)
+    .forEach(({ file }) => disk.remove(file));
 }
 // Snoopy, one for each state. All come at the first start, so the sleeping one is there when the internet is gone.
 const SNOOPY = {
@@ -288,22 +319,20 @@ async function readFeed(key) {
   try {
     const request = new Request(`${SITE}/api/widget/feed`);
     request.headers = { Authorization: `Bearer ${key}`, Accept: "application/json" };
-    request.timeoutInterval = 10;
-    const text = await request.loadString();
+    request.timeoutInterval = FEED_SECONDS;
+    const text = await inTime(request.loadString(), FEED_SECONDS);
     if (request.response.statusCode === 401) {
       if (disk.fileExists(file)) disk.remove(file); // the key was withdrawn: forget the last answer too
       return { state: "login" };
     }
     if (request.response.statusCode !== 200) throw new Error("no answer");
     const answer = JSON.parse(text);
-    disk.writeString(file, text);
+    onDisk(() => disk.writeString(file, text));
     return { ...answer, checkedAt: new Date() };
   } catch (error) {
     // No connection: show the last answer again, with the time at which it was true.
-    if (!disk.fileExists(file)) return { state: "offline" };
-    const checkedAt = disk.modificationDate(file);
-    if (Date.now() - checkedAt.getTime() > KEEP_FOR_DAYS * 864e5) return { state: "offline" };
-    return { ...JSON.parse(disk.readString(file)), checkedAt };
+    const last = onDisk(() => (disk.fileExists(file) ? { ...JSON.parse(disk.readString(file)), checkedAt: disk.modificationDate(file) } : null));
+    return last && Date.now() - last.checkedAt.getTime() <= KEEP_FOR_DAYS * 864e5 ? last : { state: "offline" };
   }
 }
 async function getNews() {
@@ -315,11 +344,19 @@ async function getNews() {
   if (!EMPTY[news.state] && !news.song) news.state = "nothing";
   // The song's end is past: do not say that it plays.
   if (news.state === "playing" && news.song.endsAt && new Date(news.song.endsAt).getTime() + 90000 < Date.now()) news.state = "last";
+  return news;
+}
+/** All pictures of this size at the same time, so that a weak network makes the person wait only once. */
+async function loadPictures(news, family) {
+  // The Lock Screen shows only white shapes, so it needs no picture.
+  if (family.startsWith("accessory")) return;
   // A cover that can't load is painted. "demo:" is no address, so the demo always paints.
   const load = async (address, kind) => ((address || "").startsWith("https://") && (await picture(address))) || demoCover(kind);
-  if (news.song) news.song.image = await load(news.song.cover, "radio");
-  if (news.memory) news.memory.image = await load(news.memory.cover, "lake");
-  return news;
+  const showsMemory = news.memory && family !== "small" && family !== "medium";
+  const [cover, memory] = await Promise.all([news.song && load(news.song.cover, "radio"), showsMemory && load(news.memory.cover, "lake"), fetchSnoopy()]);
+  if (cover) news.song.image = cover;
+  if (memory) news.memory.image = memory;
+  onDisk(forgetOldCovers);
 }
 
 // ── Words ────────────────────────────────────────────────
@@ -632,8 +669,7 @@ function build(family, news) {
 
 // ── Start ────────────────────────────────────────────────
 const news = await getNews();
-// The Lock Screen shows only white shapes, so he can't be there.
-if (!String(config.widgetFamily).startsWith("accessory")) await fetchSnoopy();
+await loadPictures(news, config.widgetFamily || "large");
 if (config.runsInApp) {
   const menu = new Alert();
   menu.title = "punkrose widget";
