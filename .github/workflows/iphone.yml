@@ -4,13 +4,15 @@ name: iphone
 
 on:
   push:
-    branches: ['feat/iphone-widget']
+    # A change of the widget: only the part "widget". The other pictures come by hand.
+    branches: ['feat/**', 'fix/**']
+    paths: ['public/widget/punkrose-widget.js', 'tools/widget-lab/**', '.github/workflows/iphone.yml']
   workflow_dispatch:
     inputs:
       part:
         description: Which pictures
         type: choice
-        options: [all, safari, app, holidays]
+        options: [all, widget, safari, app, holidays]
         default: all
 
 permissions:
@@ -29,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON((!inputs.part || inputs.part == 'all') && '["safari","app","holidays"]' || format('["{0}"]', inputs.part)) }}
+        part: ${{ fromJSON(github.event_name == 'push' && '["widget"]' || inputs.part == 'all' && '["widget","safari","app","holidays"]' || format('["{0}"]', inputs.part)) }}
     env:
       SPOTIFY_LIVE: '0'
       NEXT_DIST_DIR: .next-e2e # without the developer button of Next
@@ -78,6 +80,18 @@ jobs:
           REPORT="$OUT/report.json" nohup node tools/widget-lab/server.mjs > "$OUT/lab.log" 2>&1 &
           source "$RUNNER_TEMP/phone.sh"
           ready "3000/" "3000/?view=widget" "3000/api/widget/feed" "3210/"
+      - name: The widget on the iPhone, on a good, a weak and a lost network
+        if: matrix.part == 'widget'
+        run: |
+          source "$RUNNER_TEMP/phone.sh"
+          export REPORT="$OUT/report.json"
+          picture() { sleep 2; xcrun simctl io "$PHONE" screenshot "$OUT/widget-$1.png"; }
+          open_page "http://127.0.0.1:3210/?report&only&family=large"
+          for second in $(seq 240); do [ -f "$REPORT" ] && break; sleep 1; done
+          cp "$REPORT" "$OUT/fit.json"
+          source tools/widget-lab/on-iphone.sh
+          mv "$OUT/fit.json" "$REPORT"
+          [ "$faults" = 0 ]
       - name: Punkrose and the widget in the iPhone's Safari
         if: matrix.part == 'safari'
         run: |
@@ -91,16 +105,16 @@ jobs:
           xcrun simctl io "$PHONE" screenshot "$OUT/4-widget-large.png"
           show 5-widget-last-played "http://127.0.0.1:3210/?only&family=medium&state=last&mode=dark" 8
           show 6-widget-small "http://127.0.0.1:3210/?only&family=small" 8
-      - name: Does the widget fit, with Apple's letters?
-        if: matrix.part == 'safari'
+      - name: Does the widget fit, with Apple's letters, and does it work on a bad network?
+        if: always() && (matrix.part == 'safari' || matrix.part == 'widget')
         run: |
           python3 -c '
           import json, os, sys
           report = json.load(open(os.environ["OUT"] + "/report.json"))
-          print(report["browser"]); print("\n".join(report["faults"]) or "Every size, state, look and iPhone fits")
+          print(report["browser"]); print("\n".join(report["faults"]) or "Every size, state, look and iPhone fits, and a bad network does not stop it")
           sys.exit(1 if report["faults"] else 0)'
       - name: Punkrose as an installed app
-        if: matrix.part != 'safari'
+        if: matrix.part == 'app' || matrix.part == 'holidays'
         run: |
           app="$RUNNER_TEMP/punkrose.app"; mkdir -p "$app" "$OUT/app"
           cp tools/iphone-app/Info.plist tools/iphone-app/page.js "$app/"
