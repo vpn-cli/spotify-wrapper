@@ -219,11 +219,12 @@
   scale: 1;
   transition: scale var(--motion-fast) var(--ease-out);
 }
+a.mw-guide-copy-button { display: grid; place-items: center; }
 .mw-guide-copy-button:active { scale: 0.94; }
 .mw-guide-copy-button:focus-visible { outline: 2px solid var(--color-dark); outline-offset: 2px; }
 .mw-guide-copy-word { display: inline-block; animation: mw-guide-in 200ms var(--ease-soft); }
 
-/* The iPhone widget: its row in More, and its steps. */
+/* The widget: its row in More, and its steps. */
 .mw-widget-go { display: inline-flex; flex-shrink: 0; }
 .mw-widget-go > svg { rotate: -90deg; }
 .mw-guide-lead { font-size: var(--text-body); line-height: 1.4; font-weight: 500; text-wrap: pretty; }

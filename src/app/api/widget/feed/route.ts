@@ -3,7 +3,7 @@ import { memoryOfTheDay } from '../memoryOfTheDay';
 import { refuse } from '../person';
 import { personOfKey, readWidgetSong, secondsToWait } from '../store';
 
-/** What the iPhone widget shows. Read only, for one person, with the key of the script in `Authorization`. */
+/** What a widget shows, on the iPhone and on Android. Read only, for one person, with its key in `Authorization`. */
 export async function GET(request: Request) {
   try {
     const key = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';

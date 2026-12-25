@@ -95,6 +95,19 @@ describe('the iPhone widget on the server', () => {
     expect(store.size).toBe(0);
   });
 
+  it('has one key for the iPhone and one for Android, and a new one stops only its own old one', async () => {
+    const forAndroid = async () => (await (await makeKey(page('key?phone=android', 'POST'))).json()).key as string;
+    const iphone = await newKey();
+    const oldAndroid = await forAndroid();
+    const android = await forAndroid();
+    await sendSong(page('song', 'POST', song()));
+    for (const key of [iphone, android]) expect((await (await feed(key)).json()).song.title).toBe('Paper Boats');
+    expect((await feed(oldAndroid)).status).toBe(401);
+    await DELETE(page('key', 'DELETE'));
+    for (const key of [iphone, android]) expect((await feed(key)).status).toBe(401);
+    expect(store.size).toBe(0);
+  });
+
   it('keeps no song of a person without a widget', async () => {
     expect(await (await sendSong(page('song', 'POST', song()))).json()).toEqual({ hasWidget: false });
     expect(store.size).toBe(0);

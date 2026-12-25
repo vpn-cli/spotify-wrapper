@@ -2,12 +2,13 @@
 
 import React from "react";
 import { ArrowDownIcon } from "@/components/music/icons";
-import { isIphone, openWidgetGuide } from "./widgetSetup";
+import { openWidgetGuide, widgetPhoneOf } from "./widgetSetup";
 import "./install.css";
 
-/** "iPhone widget" in the phone's More drawer. Only an iPhone shows it. */
+/** "iPhone widget" or "Android widget" in the phone's More drawer. */
 export function WidgetRow({ onStart }: { onStart: () => void }) {
-  if (!isIphone(navigator.userAgent)) return null;
+  const phone = widgetPhoneOf(navigator.userAgent);
+  if (!phone) return null;
   return (
     <button
       type="button"
@@ -26,7 +27,7 @@ export function WidgetRow({ onStart }: { onStart: () => void }) {
         </svg>
       </span>
       <span className="mw-setting-words">
-        <span className="mw-setting-name">iPhone widget</span>
+        <span className="mw-setting-name">{phone === "android" ? "Android widget" : "iPhone widget"}</span>
         <span className="mw-setting-note">Your song on the Home Screen</span>
       </span>
       <span className="mw-install-badge mw-widget-go" aria-hidden="true">

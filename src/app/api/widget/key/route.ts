@@ -2,19 +2,20 @@ import { NextResponse } from 'next/server';
 import { personOfPage, refuse } from '../person';
 import { dropWidgetKey, makeWidgetKey } from '../store';
 
-/** A new key for the person's iPhone widget. It shows once. The key before it stops. */
+/** A new key for the person's widget: `?phone=android`, or the iPhone. It shows once. The key before it stops. */
 export async function POST(request: Request) {
   const person = await personOfPage(request, 'key');
   if ('refusal' in person) return person.refusal;
+  const phone = new URL(request.url).searchParams.get('phone') === 'android' ? 'android' : 'iphone';
   try {
-    return NextResponse.json({ key: await makeWidgetKey(person.userId) }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ key: await makeWidgetKey(person.userId, phone) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[Widget] No key was made:', error);
     return refuse(503, 'Widgets are not available');
   }
 }
 
-/** Turns the widget off. */
+/** Turns the widgets off, on every phone. */
 export async function DELETE(request: Request) {
   const person = await personOfPage(request, 'key');
   if ('refusal' in person) return person.refusal;

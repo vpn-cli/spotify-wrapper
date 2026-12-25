@@ -58,21 +58,28 @@ const personPath = (userId: string) => `${keyPrefix()}widget:person:${hashToken(
 const songPath = (userId: string) => `${keyPrefix()}widget:song:${hashToken(userId)}`;
 const memoryPath = (userId: string) => `${keyPrefix()}widget:memory:${hashToken(userId)}`;
 
-/** Makes a new key and stops the old one. Only its hash is kept, so nobody can read it here later. */
-export async function makeWidgetKey(userId: string): Promise<string> {
+/** The hash of the person's key for each kind of phone. `keyHash` is the iPhone: it was there first. */
+type PersonKeys = { keyHash?: string; androidHash?: string };
+export type WidgetPhone = 'iphone' | 'android';
+const SLOT = { iphone: 'keyHash', android: 'androidHash' } as const;
+const hashesOf = (person: PersonKeys | null) => [person?.keyHash, person?.androidHash].filter((hash) => hash !== undefined);
+
+/** Makes a new key and stops the old one of that kind of phone. Only its hash is kept, so nobody can read it here later. */
+export async function makeWidgetKey(userId: string, phone: WidgetPhone): Promise<string> {
   const key = randomBytes(32).toString('base64url');
   const keyHash = hashToken(key);
-  const old = await read<{ keyHash: string }>(personPath(userId));
+  const person = await read<PersonKeys>(personPath(userId));
+  const old = person?.[SLOT[phone]];
   await write(keyPath(keyHash), { userId }, KEY_LIFETIME_SEC);
-  await write(personPath(userId), { keyHash }, KEY_LIFETIME_SEC);
-  if (old) await remove(keyPath(old.keyHash));
+  await write(personPath(userId), { ...person, [SLOT[phone]]: keyHash }, KEY_LIFETIME_SEC);
+  if (old) await remove(keyPath(old));
   return key;
 }
 
-/** Takes the key back and forgets what the widget showed. */
+/** Takes all keys back and forgets what the widgets showed. */
 export async function dropWidgetKey(userId: string): Promise<void> {
-  const old = await read<{ keyHash: string }>(personPath(userId));
-  await remove(personPath(userId), songPath(userId), memoryPath(userId), ...(old ? [keyPath(old.keyHash)] : []));
+  const person = await read<PersonKeys>(personPath(userId));
+  await remove(personPath(userId), songPath(userId), memoryPath(userId), ...hashesOf(person).map(keyPath));
 }
 
 /** Null for every wrong key. */
@@ -85,11 +92,11 @@ export const readWidgetSong = (userId: string) => read<WidgetSong>(songPath(user
 
 /** False when the person has no widget: then nothing is kept. */
 export async function saveWidgetSong(userId: string, song: WidgetSong): Promise<boolean> {
-  const person = await read<{ keyHash: string }>(personPath(userId));
+  const person = await read<PersonKeys>(personPath(userId));
   if (!person) return false;
   await write(songPath(userId), song, SONG_LIFETIME_SEC);
   await write(personPath(userId), person, KEY_LIFETIME_SEC);
-  await write(keyPath(person.keyHash), { userId }, KEY_LIFETIME_SEC);
+  for (const hash of hashesOf(person)) await write(keyPath(hash), { userId }, KEY_LIFETIME_SEC);
   return true;
 }
 

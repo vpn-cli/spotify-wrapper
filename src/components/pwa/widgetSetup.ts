@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 
-/** The state of the "iPhone widget" steps. The key itself is never kept: it goes into the copied script only. */
+/** The state of the widget steps. The key itself is never kept: it goes into the copied script or the Android app only. */
 interface WidgetSetup {
   isGuideOpen: boolean;
   /** Counts the keys made on this page, so that the song goes to a new widget at once. */
@@ -13,23 +13,45 @@ export const useWidgetSetup = create<WidgetSetup>(() => ({ isGuideOpen: false, k
 export const openWidgetGuide = () => useWidgetSetup.setState({ isGuideOpen: true });
 export const closeWidgetGuide = () => useWidgetSetup.setState({ isGuideOpen: false });
 
-/** The widget needs an app that exists only for the iPhone. */
-export const isIphone = (userAgent: string) => /iPhone|iPod/.test(userAgent);
+export type WidgetPhone = "iphone" | "android";
+/** Each kind of phone has its own way to a widget. A computer has none. */
+export const widgetPhoneOf = (userAgent: string): WidgetPhone | null =>
+  /iPhone|iPod/.test(userAgent) ? "iphone" : /Android/.test(userAgent) ? "android" : null;
+
+async function newKey(phone: WidgetPhone): Promise<string> {
+  const answer = await fetch(`/api/widget/key?phone=${phone}`, { method: "POST" });
+  if (!answer.ok) throw new Error(`No key: ${answer.status}`);
+  const { key } = (await answer.json()) as { key: string };
+  return key;
+}
+const countKey = () => useWidgetSetup.setState((state) => ({ keysMade: state.keysMade + 1 }));
 
 /** The widget script with a new key of this person in it. The key before it stops. */
 export async function makeWidgetScript(): Promise<string> {
   const page = await fetch("/widget/punkrose-widget.js");
   if (!page.ok) throw new Error(`The script did not load: ${page.status}`);
   const script = await page.text();
-  const answer = await fetch("/api/widget/key", { method: "POST" });
-  if (!answer.ok) throw new Error(`No key: ${answer.status}`);
-  const { key } = (await answer.json()) as { key: string };
+  const key = await newKey("iphone");
   const ready = script
     .replace('const KEY = "";', `const KEY = "${key}";`)
     .replace(/const SITE = "[^"]*";/, `const SITE = "${window.location.origin}";`);
   if (!ready.includes(key)) throw new Error("The script has no place for the key");
-  useWidgetSetup.setState((state) => ({ keysMade: state.keysMade + 1 }));
+  countKey();
   return ready;
+}
+
+/** The app from `android/`. It is a test version, so its name ends in `.test`. */
+export const ANDROID_APP = "/widget/punkrose-widget.apk";
+
+/**
+ * Opens the Android app and gives it a new key of this person. The key is an extra for that one app, not a part
+ * of an address. Without the app, Chrome goes to the fallback: a download, so the music on this page plays on.
+ */
+export async function makeAndroidLink(): Promise<string> {
+  const key = await newKey("android");
+  countKey();
+  const fallback = encodeURIComponent(window.location.origin + ANDROID_APP);
+  return `intent://connect#Intent;scheme=punkrose;package=fm.punkrose.widget.test;S.key=${key};S.browser_fallback_url=${fallback};end`;
 }
 
 export async function turnWidgetOff(): Promise<void> {
