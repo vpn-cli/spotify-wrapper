@@ -6,6 +6,7 @@ import { getAuthenticatedSpotifyUserId } from '@/lib/server/spotifyAuthUser';
 import { isFromThisApp } from '@/lib/server/sameOrigin';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import memoriesFixture from '@/mocks/spotify/fixtures/memories.json';
+import { hasRoomFor, isSpotifyUri, VALID_TYPES } from './rules';
 
 interface MockMemoryRecord {
   id: string;
@@ -25,21 +26,15 @@ export function resetMockMemoriesForTesting(): void {
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const VALID_TYPES = ['track', 'artist', 'playlist'] as const;
-type EntityType = typeof VALID_TYPES[number];
 
 function isValidUuid(id: unknown): id is string {
   return typeof id === 'string' && UUID_REGEX.test(id);
 }
 
-function validateUri(uri: string, type: EntityType): boolean {
-  return new RegExp(`^spotify:${type}:[a-zA-Z0-9]+$`).test(uri);
-}
-
 async function parseJsonBody(req: NextRequest): Promise<{ ok: true; data: any } | { ok: false }> {
   try {
     const data = await req.json();
-    return { ok: true, data };
+    return data && typeof data === 'object' ? { ok: true, data } : { ok: false };
   } catch {
     return { ok: false };
   }
@@ -109,7 +104,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid entity_type. Must be track, artist, or playlist.' }, { status: 400 });
   }
 
-  if (!spotifyUri || typeof spotifyUri !== 'string' || !validateUri(spotifyUri, entityType)) {
+  if (!isSpotifyUri(spotifyUri, entityType)) {
     return NextResponse.json({ error: `Invalid spotify_uri format for type "${entityType}".` }, { status: 400 });
   }
 
@@ -150,6 +145,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    if (!(await hasRoomFor(userId, 1))) {
+      return NextResponse.json({ error: 'Too many memories' }, { status: 409 });
+    }
     const [saved] = await db
       .insert(memories)
       .values({

@@ -11,7 +11,7 @@ const saved = vi.fn();
 
 vi.mock('@/db', () => ({
   db: {
-    select: () => ({ from: () => ({ where: () => ({ orderBy: async () => rows }) }) }),
+    select: () => ({ from: () => ({ where: () => Object.assign(Promise.resolve([{ total: rows.length }]), { orderBy: async () => rows }) }) }),
     insert: () => ({ values: (entries: unknown) => (saved(entries), { onConflictDoNothing: async () => {} }) }),
   },
   memories: {},
