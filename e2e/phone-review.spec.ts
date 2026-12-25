@@ -5047,19 +5047,40 @@ test.describe('Round 3 Checks', () => {
     }
 
     // Reduced motion (rule 6): nothing lifts, at both widths. The shadow of the sticker shows, so the
-    // hover is on (PR-42), and the card box is still not drawn.
+    // hover is on (PR-42), and the card box is still not drawn. "At rest" is also the start state, so
+    // the lift is read after the time of the hover transition, and no transform transition may start.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const shadowShows = (card: Locator) =>
       card.evaluate((el) => getComputedStyle(el.querySelector('[data-sticker-shadow]')!).visibility === 'visible');
+    /** Records each transform transition that starts on the card or its cover, from now on. */
+    const recordMoves = (card: Locator) =>
+      card.evaluate((el) => {
+        const seen: string[] = [];
+        (window as unknown as { __cardMoves: string[] }).__cardMoves = seen;
+        for (const node of [el, el.querySelector('.mw-sticker-card-cover')]) {
+          node?.addEventListener('transitionrun', (event) => {
+            const name = (event as TransitionEvent).propertyName;
+            if (event.target === node && ['transform', 'translate', 'scale', 'rotate'].includes(name)) seen.push(`${node === el ? 'card' : 'cover'} ${name}`);
+          });
+        }
+      });
+    const moves = () => page.evaluate(() => (window as unknown as { __cardMoves: string[] }).__cardMoves.slice());
+    /** Two frames and 400ms: longer than the hover transition (--motion-hover, 280ms), so a lift that moves is seen. */
+    const afterHoverTime = () =>
+      page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 400)))));
     for (const [width, height] of SIZES) {
       const card = await loadHome(page, width, height);
+      await recordMoves(card);
       await card.hover();
       await expect.poll(() => shadowShows(card), { message: `${width}, reduced motion: the hover is on`, timeout: 3_000 }).toBe(true);
-      await settled(card, rest, `${width}, reduced motion: hover lifts nothing, and no box shows`);
+      await afterHoverTime();
+      expect(await state(card), `${width}, reduced motion: hover lifts nothing, and no box shows`).toEqual(rest);
       await page.mouse.move(width - 10, height - 14);
       await focusWithKeyboard(page, card, `${width}, reduced motion`);
       await expect.poll(() => shadowShows(card), { message: `${width}, reduced motion: the focus is on`, timeout: 3_000 }).toBe(true);
-      await settled(card, rest, `${width}, reduced motion: keyboard focus lifts nothing, and no box shows`);
+      await afterHoverTime();
+      expect(await state(card), `${width}, reduced motion: keyboard focus lifts nothing, and no box shows`).toEqual(rest);
+      expect(await moves(), `${width}, reduced motion: no transform transition runs on the card or its cover`).toEqual([]);
     }
     await page.emulateMedia({ reducedMotion: 'no-preference' });
   });
@@ -5273,8 +5294,12 @@ test.describe('Round 3 Checks', () => {
           right,
         };
       });
-    /** The first card that the right edge of the row cuts (-1 if none), with the row at its start. */
-    const firstCutCard = () =>
+    /**
+     * Scrolls the row so that the right edge of the row cuts a card by 40px (or by 20 to 40px), and the
+     * rest of it shows. A card that is almost hidden would not test the focus scroll: Chromium scrolls
+     * such a card into view by itself. Returns the index of the cut card (-1 if none).
+     */
+    const prepareCutCard = () =>
       page.evaluate(() => {
         const cards = Array.from(document.querySelectorAll('.mw-sticker-card'));
         // The row of cards is the first ancestor that clips.
@@ -5283,10 +5308,11 @@ test.describe('Round 3 Checks', () => {
         if (!row) return -2;
         row.scrollTo({ left: 0, behavior: 'instant' });
         const right = row.getBoundingClientRect().left + row.clientLeft + row.clientWidth;
-        return cards.findIndex((card) => {
-          const r = card.getBoundingClientRect();
-          return r.left < right && r.right > right;
-        });
+        const index = cards.findIndex((card) => card.getBoundingClientRect().right > right + 20);
+        if (index < 0) return -1;
+        const hidden = cards[index].getBoundingClientRect().right - right;
+        row.scrollTo({ left: Math.max(0, hidden - 40), behavior: 'instant' });
+        return index;
       });
     /** The smaller room at the left or the right of the sticker of a card, inside every ancestor that clips. */
     const roomAround = (index: number) =>
@@ -5321,10 +5347,14 @@ test.describe('Round 3 Checks', () => {
       expect(space!.left, `${width}: room at the left of the first card for its shadow`).toBeGreaterThanOrEqual(12);
       expect(space!.right, `${width}: room at the right of the last card for its shadow, with the row at its end`).toBeGreaterThanOrEqual(12);
 
-      const index = await firstCutCard();
-      expect(index, `${width}: the right edge of the row cuts a card`).toBeGreaterThanOrEqual(0);
+      // Keyboard focus moves from a card that shows in full to the next card, which the row cuts.
+      const index = await prepareCutCard();
+      expect(index, `${width}: the right edge of the row cuts a card, and a card before it shows`).toBeGreaterThanOrEqual(1);
+      await focusWithKeyboard(page, page.locator('.mw-sticker-card').nth(index - 1), `${width}, the card before`);
+      expect(await roomAround(index), `${width}: card ${index + 1} is cut before it gets the focus`).toBeLessThan(0);
       const card = page.locator('.mw-sticker-card').nth(index);
-      await focusWithKeyboard(page, card, `${width}`);
+      await card.focus();
+      expect(await card.evaluate((el) => el.matches(':focus-visible')), `${width}: card ${index + 1} has keyboard focus`).toBe(true);
       await expect
         .poll(() => roomAround(index), {
           message: `${width}: keyboard focus on card ${index + 1} scrolls its whole sticker into the row, with room for its shadow`,
@@ -5336,8 +5366,8 @@ test.describe('Round 3 Checks', () => {
 
   /**
    * The cover fills its cushion (review of 22 Dec 2026). The cover was the size of the card (156 or
-   * 180px), 10px larger than the cushion, so the cushion cut 10px off its right and bottom edges, and
-   * the bottom-right tile of the 2×2 mosaic was smaller than the others.
+   * 180px), 10px larger than the cushion, so the cushion cut 10px off its right and bottom edges: the
+   * right column and the bottom row of the 2×2 mosaic were cut, so its tiles were not equal.
    */
   test('PR-24 Home cover fills its cushion, at every width @phone-review', async ({ page }, testInfo) => {
     const name = testInfo.project.name;
