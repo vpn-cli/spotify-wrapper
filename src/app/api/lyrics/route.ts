@@ -1,6 +1,8 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { parseLrc, detectLyrics, stripTimestamps, timingFitsSong } from '@/lib/lyrics';
 import { lookupLyrics } from '@/lib/lyricsLookup';
+import { ownAccessToken } from '@/lib/server/loginCookies';
 import { db, lyricsCache } from '@/db';
 import { eq, sql } from 'drizzle-orm';
 import { GET as getFromSpotifyProxy } from '@/app/api/spotify/proxy/[...path]/route';
@@ -214,7 +216,7 @@ export async function GET(request: NextRequest) {
     console.log(`[Lyrics Cache] MISS for track "${trackId}"`);
 
     // Only a logged-in listener can start a new lookup.
-    if (!request.cookies.has('spotify_access_token') && !request.cookies.has('spotify_refresh_token')) {
+    if (!ownAccessToken(request.cookies)) {
       if (mistimed) return answerUntimed(mistimed);
       return NextResponse.json({ error: 'Log in to Spotify to look up lyrics' }, { status: 401 });
     }
@@ -326,17 +328,20 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Both sides are hashed, so the time of the answer tells nothing about the secret, not even its length. */
+function isAdmin(req: NextRequest): boolean {
+  const secret = process.env.SCRAPBOOK_ADMIN_SECRET;
+  if (!secret) {
+    console.error('[Lyrics Manual] SCRAPBOOK_ADMIN_SECRET is not set');
+    return false;
+  }
+  const hash = (text: string) => createHash('sha256').update(text).digest();
+  return timingSafeEqual(hash(req.headers.get('x-scrapbook-secret') ?? ''), hash(secret));
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const adminSecret = process.env.SCRAPBOOK_ADMIN_SECRET;
-
-    if (!adminSecret) {
-      return NextResponse.json({ error: 'Server misconfiguration: SCRAPBOOK_ADMIN_SECRET is unset' }, { status: 500 });
-    }
-
-    const secret = req.headers.get('x-scrapbook-secret');
-    if (secret !== adminSecret) {
+    if (!isAdmin(req)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -420,14 +425,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const adminSecret = process.env.SCRAPBOOK_ADMIN_SECRET;
-
-    if (!adminSecret) {
-      return NextResponse.json({ error: 'Server misconfiguration: SCRAPBOOK_ADMIN_SECRET is unset' }, { status: 500 });
-    }
-
-    const secret = req.headers.get('x-scrapbook-secret');
-    if (secret !== adminSecret) {
+    if (!isAdmin(req)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

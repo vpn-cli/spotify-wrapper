@@ -4,17 +4,17 @@
  * It never touches the real site, the real store or Spotify: a flood there would lock friends out.
  */
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { Agent, request as call } from 'node:http';
 import { startStore } from './store.mjs';
 
-const PORT = Number(process.env.PORT || 3001), STORE_PORT = PORT + 9, PEOPLE = 600, PREFIX = 'load:';
+const PORT = Number(process.env.PORT || 3001), STORE_PORT = PORT + 9, PEOPLE = 600, PREFIX = 'load:', SECRET = 'load';
 const hash = (text) => createHash('sha256').update(text).digest('hex');
 const store = await startStore(STORE_PORT);
 const site = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(PORT)], {
   env: {
     ...process.env, NODE_ENV: 'production', NEXT_DIST_DIR: process.env.NEXT_DIST_DIR || '.next-perf', SPOTIFY_LIVE: '1', REDIS_KEY_PREFIX: PREFIX,
-    UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${STORE_PORT}`, UPSTASH_REDIS_REST_TOKEN: 'load',
+    UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${STORE_PORT}`, UPSTASH_REDIS_REST_TOKEN: SECRET,
     DATABASE_URL: 'postgresql://u:p@db.load.invalid/none', NODE_OPTIONS: `--import ${new URL('./cut-database.mjs', import.meta.url).href}`,
   },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -48,7 +48,9 @@ const ask = (path, { headers, body } = {}) => new Promise((done) => {
   out.end(body);
 });
 const feed = ({ key }) => ask('/api/widget/feed', { headers: { Authorization: `Bearer ${key}` } });
-const play = ({ login }, title) => ask('/api/widget/song', { headers: { 'Content-Type': 'application/json', Cookie: `spotify_access_token=${login}` }, body: JSON.stringify({ id: 'abc', title, artist: 'Lake Day', cover: null, durationMs: 200_000, positionMs: 1_000, isPlaying: true }) });
+/** The login cookies as the site sets them: src/lib/server/loginCookies.ts */
+const cookies = (login) => `spotify_access_token=${login}; spotify_login_proof=${createHmac('sha256', SECRET).update(`login:${login}`).digest('base64url')}`;
+const play = ({ login }, title) => ask('/api/widget/song', { headers: { 'Content-Type': 'application/json', Cookie: cookies(login) }, body: JSON.stringify({ id: 'abc', title, artist: 'Lake Day', cover: null, durationMs: 200_000, positionMs: 1_000, isPlaying: true }) });
 
 /** `atOnce` phones ask again and again, for `seconds` or until everybody asked once. */
 async function crowd(work, { atOnce, seconds, once }) {

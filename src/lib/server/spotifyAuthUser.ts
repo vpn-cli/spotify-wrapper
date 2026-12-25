@@ -7,6 +7,7 @@ import {
   reserveSpotifyRateLimit,
   keyPrefix,
 } from './redis';
+import { ownAccessToken } from './loginCookies';
 import { inFlightGetRequests, InFlightResult } from './spotifyInFlight';
 import { recordUpstreamSpotifyRequest } from './spotifyLogger';
 
@@ -26,6 +27,7 @@ interface CacheEntry {
 const userCache = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes in-memory
 const REDIS_USER_CACHE_TTL_SEC = 3600; // 1 hour in Redis
+const SPOTIFY_TIMEOUT_MS = 10_000;
 
 /**
  * Derives the Spotify User ID server-side from the session cookie.
@@ -36,8 +38,7 @@ const REDIS_USER_CACHE_TTL_SEC = 3600; // 1 hour in Redis
  * to ensure an upstream request is never counted twice against the rate limiter.
  */
 export async function getAuthenticatedSpotifyUserId(): Promise<AuthUserResult> {
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get('spotify_access_token')?.value;
+  const accessToken = ownAccessToken(await cookies());
 
   if (!accessToken) {
     return { ok: false, reason: 'unauthenticated' };
@@ -132,6 +133,7 @@ export async function getAuthenticatedSpotifyUserId(): Promise<AuthUserResult> {
       const res = await fetch('https://api.spotify.com/v1/me', {
         headers: { Authorization: `Bearer ${accessToken}` },
         cache: 'no-store',
+        signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
       });
 
       if (res.status === 401) {

@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { ownAccessToken } from '@/lib/server/loginCookies';
 import { isFromThisApp } from '@/lib/server/sameOrigin';
 import { getAuthenticatedSpotifyUserId } from '@/lib/server/spotifyAuthUser';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
       return link(trackId);
     }
 
-    const accessToken = (await cookies()).get('spotify_access_token')?.value;
+    const accessToken = ownAccessToken(await cookies());
     if (!accessToken) return refuse(401, 'Unauthorized');
     const answer = await fetchSpotifySong(trackId, accessToken);
     if (!answer.ok) return refuse(answer.status, answer.error, answer.retryAfter);

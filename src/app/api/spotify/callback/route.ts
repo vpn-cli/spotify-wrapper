@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { LOGIN_COOKIES, setLoginCookies } from '@/lib/server/loginCookies';
 
 const SPOTIFY_CLIENT_ID = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || "";
 
@@ -49,34 +50,12 @@ export async function GET(request: NextRequest) {
       // Create a response that redirects back to the main app
       const res = NextResponse.redirect(`${protocol}//${host}/?spotify_auth=success`);
       
-      // Set secure HttpOnly host-only cookies
-      res.cookies.set('spotify_access_token', response.access_token, {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: response.expires_in,
+      setLoginCookies(res, {
+        accessToken: response.access_token,
+        expiresInSec: response.expires_in,
+        expiresAt: Date.now() + response.expires_in * 1000,
+        refreshToken: response.refresh_token,
       });
-
-      const expiresAt = Date.now() + (response.expires_in * 1000);
-      res.cookies.set('spotify_token_expires_at', String(expiresAt), {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 30, // 30 days
-      });
-
-      if (response.refresh_token) {
-        res.cookies.set('spotify_refresh_token', response.refresh_token, {
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: process.env.NODE_ENV === 'production',
-          path: '/',
-          maxAge: 60 * 60 * 24 * 30, // 30 days
-        });
-      }
-      
       res.cookies.delete('spotify_code_verifier');
 
       // Cleanup legacy domain-scoped cookies for existing visitors
@@ -85,13 +64,7 @@ export async function GET(request: NextRequest) {
         : url.hostname;
       if (legacyDomain) {
         const secureFlag = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-        const cookieNames = [
-          'spotify_access_token',
-          'spotify_token_expires_at',
-          'spotify_refresh_token',
-          'spotify_code_verifier',
-        ];
-        for (const name of cookieNames) {
+        for (const name of [...LOGIN_COOKIES, 'spotify_code_verifier']) {
           res.headers.append(
             'Set-Cookie',
             `${name}=; Path=/; Domain=${legacyDomain}; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly${secureFlag}`

@@ -28,6 +28,7 @@ vi.mock('@/lib/server/redis', () => {
 });
 
 import { cookies } from 'next/headers';
+import { fakeLogin } from '@/lib/server/__tests__/fakeLogin';
 import {
   redis,
   getSpotifyApiLock,
@@ -63,9 +64,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
   });
 
   it('Part 1: blocks request when spotify_api_lock is active and returns 429 without calling Spotify (lock wins over limiter)', async () => {
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: 'valid-token' }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin('valid-token'));
 
     vi.mocked(getSpotifyApiLock).mockResolvedValueOnce({
       locked: true,
@@ -88,9 +87,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
   });
 
   it('Part 1: trips lock when Spotify returns 429 and returns 429 with Retry-After', async () => {
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: 'valid-token' }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin('valid-token'));
 
     vi.mocked(global.fetch).mockResolvedValueOnce({
       status: 429,
@@ -106,9 +103,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
   });
 
   it('under budget passes through and calls Spotify', async () => {
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: 'valid-token' }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin('valid-token'));
 
     const spotifyProfile = { id: 'user_123', display_name: 'Test' };
     vi.mocked(global.fetch).mockResolvedValueOnce({
@@ -129,9 +124,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
   });
 
   it('over budget gives a local 429 with the right Retry-After and source: local-limiter', async () => {
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: 'valid-token' }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin('valid-token'));
 
     vi.mocked(reserveSpotifyRateLimit).mockResolvedValueOnce({
       allowed: false,
@@ -157,7 +150,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
   });
 
   it('a press on the player goes to Spotify also when the own budget is used up', async () => {
-    vi.mocked(cookies).mockResolvedValue({ get: vi.fn().mockReturnValue({ value: 'valid-token' }) } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin('valid-token'));
     vi.mocked(global.fetch).mockResolvedValue(new Response(null, { status: 204 }));
     const overBudget = { allowed: false, retryAfter: 18, appCount: 30, userCount: 30, limitType: 'user' as const };
 
@@ -174,9 +167,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('cache hit does NOT consume budget', async () => {
     const accessToken = 'secret-token-xyz-123';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     const tokenHash = hashToken(accessToken);
     const expectedKey = `${keyPrefix()}spotify_cache:${tokenHash}:https://api.spotify.com/v1/me`;
@@ -215,9 +206,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('cache hit served while the budget is exhausted (cache check before limiter)', async () => {
     const accessToken = 'secret-token-budget-exhausted';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     const spotifyProfile = { id: 'user_cached_vip', display_name: 'Cached VIP' };
     // Rate limiter is exhausted!
@@ -247,9 +236,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('coalescing makes one upstream call for N concurrent callers and each gets a readable body', async () => {
     const accessToken = 'secret-token-coalesce';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     const spotifyProfile = { id: 'coalesced_user', display_name: 'Coalesce Test' };
 
@@ -300,9 +287,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('proves one cache-miss GET and one write each reserve exactly once', async () => {
     const accessToken = 'token-one-reserve-test';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     const spotifyProfile = { id: 'user_single_reserve', display_name: 'Single Reserve' };
     vi.mocked(global.fetch).mockResolvedValue({
@@ -335,9 +320,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('Redis failure lets the request through (fail open)', async () => {
     const accessToken = 'token-redis-failure';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     // reserveSpotifyRateLimit returns allowed: true when failing open on Redis error
     vi.mocked(reserveSpotifyRateLimit).mockResolvedValueOnce({ allowed: true, retryAfter: 0, appCount: 0, userCount: 0 });
@@ -363,9 +346,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('map entry removed after a rejected upstream', async () => {
     const accessToken = 'token-rejected-upstream';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     vi.mocked(global.fetch).mockRejectedValueOnce(new Error('Spotify connection terminated'));
 
@@ -379,9 +360,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('create playlist busts /me/playlists?limit=50 via pattern delete', async () => {
     const accessToken = 'token-playlist-bust';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     const tokenHash = hashToken(accessToken);
     const createdPlaylist = { id: 'new_playlist_1', name: 'My New Playlist' };
@@ -411,9 +390,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('liking a track busts the contains and me/tracks entries', async () => {
     const accessToken = 'token-like-bust';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     const tokenHash = hashToken(accessToken);
     vi.mocked(global.fetch).mockResolvedValueOnce({
@@ -439,9 +416,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
   it('differently ordered params hit the same cache key', async () => {
     const accessToken = 'token-ordered-params';
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn().mockReturnValue({ value: accessToken }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
     const tokenHash = hashToken(accessToken);
     // Expected canonical key with query params sorted alphabetically: limit, offset, q, type
@@ -493,9 +468,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
     it('caches me/top/tracks with 21600s TTL and me/player/recently-played with 60s TTL', async () => {
       const accessToken = 'token-ttl-test';
-      vi.mocked(cookies).mockResolvedValue({
-        get: vi.fn().mockReturnValue({ value: accessToken }),
-      } as any);
+      vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
       // Top tracks
       const topTracks = { items: [{ id: 'track_top_1' }] };
@@ -536,9 +509,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
     it('me/player/queue is never cached in Redis', async () => {
       const accessToken = 'token-queue-uncached';
-      vi.mocked(cookies).mockResolvedValue({
-        get: vi.fn().mockReturnValue({ value: accessToken }),
-      } as any);
+      vi.mocked(cookies).mockResolvedValue(fakeLogin(accessToken));
 
       const queueData = { currently_playing: null, queue: [] };
       vi.mocked(global.fetch).mockResolvedValueOnce({
@@ -612,9 +583,7 @@ describe('Spotify Proxy Route (/api/spotify/proxy/[...path])', () => {
 
     it('live mode (SPOTIFY_LIVE=1) bypasses populated mock fixtures and calls upstream fetch', async () => {
       process.env.SPOTIFY_LIVE = '1';
-      vi.mocked(cookies).mockResolvedValue({
-        get: vi.fn().mockReturnValue({ value: 'live-access-token' }),
-      } as any);
+      vi.mocked(cookies).mockResolvedValue(fakeLogin('live-access-token'));
 
       const upstreamPlaylists = { items: [{ id: 'live_pl_1', name: 'Live Playlist' }], total: 1 };
       vi.mocked(global.fetch).mockResolvedValueOnce({

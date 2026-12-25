@@ -62,6 +62,7 @@ vi.mock('@/lib/server/redis', () => {
 });
 
 import { cookies } from 'next/headers';
+import { fakeLogin } from '@/lib/server/__tests__/fakeLogin';
 import {
   reserveSpotifyRateLimit,
   getSpotifyApiLock,
@@ -487,9 +488,7 @@ describe('Spotify Mock Mode & MSW Integration', () => {
     });
 
     it('proxy executes lock, limiter, and cache paths while MSW fakes upstream fetch with fake user id', async () => {
-      vi.mocked(cookies).mockResolvedValue({
-        get: vi.fn().mockReturnValue({ value: 'dev-mock-access-token' }),
-      } as any);
+      vi.mocked(cookies).mockResolvedValue(fakeLogin('dev-mock-access-token'));
 
       expect(MOCK_USER_ID).toBe('mock-user');
 

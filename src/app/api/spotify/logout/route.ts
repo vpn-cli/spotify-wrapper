@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { LOGIN_COOKIES } from '@/lib/server/loginCookies';
 import { isFromThisApp } from '@/lib/server/sameOrigin';
 
 export async function POST(request?: Request | NextRequest) {
@@ -7,12 +8,7 @@ export async function POST(request?: Request | NextRequest) {
   }
 
   const response = NextResponse.json({ success: true });
-  const cookieNames = [
-    'spotify_access_token',
-    'spotify_token_expires_at',
-    'spotify_refresh_token',
-    'spotify_code_verifier',
-  ];
+  const cookieNames = [...LOGIN_COOKIES, 'spotify_code_verifier'];
 
   // 1. Delete host-only cookies
   for (const name of cookieNames) {

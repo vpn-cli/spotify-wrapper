@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-vi.mock('next/headers', () => ({
-  cookies: vi.fn(async () => ({
-    get: (name: string) => ({ name, value: name === 'spotify_token_expires_at' ? '1' : `${name}-value` }),
-  })),
-}));
+vi.mock('next/headers', async () => {
+  const { loginProofFor } = await import('@/lib/server/loginCookies');
+  const values: Record<string, string> = {
+    spotify_access_token: 'token',
+    spotify_login_proof: loginProofFor('token'),
+    spotify_refresh_token: 'refresh',
+    spotify_token_expires_at: '1',
+  };
+  return { cookies: vi.fn(async () => ({ get: (name: string) => ({ name, value: values[name] }) })) };
+});
 vi.mock('@/lib/server/redis', () => ({
   redis: null,
   hashToken: () => 'hash',
@@ -77,7 +82,7 @@ describe('requests that another website sends', () => {
 
 describe('login cookies', () => {
   const TOKENS = { access_token: 'a', refresh_token: 'r', expires_in: 3600 };
-  const NAMES = ['spotify_access_token', 'spotify_token_expires_at', 'spotify_refresh_token'];
+  const NAMES = ['spotify_access_token', 'spotify_login_proof', 'spotify_token_expires_at', 'spotify_refresh_token'];
 
   it.each([
     ['the login', () => callback(new NextRequest(`${APP}/api/spotify/callback?code=c`, { headers: { cookie: 'spotify_code_verifier=v' } }))],

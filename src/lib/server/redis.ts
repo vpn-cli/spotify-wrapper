@@ -206,7 +206,7 @@ export async function reserveSpotifyRateLimit(
 
     if (!allowed) {
       const countInWindow = limitType === 'user' ? userCount : appCount;
-      console.warn(`[Rate Limiter] user-hash: ${tokenHash}, endpoint: ${endpoint}, count in window: ${countInWindow}`);
+      console.warn(`[Rate Limiter] user-hash: ${tokenHash.slice(0, 8)}, endpoint: ${endpoint}, count in window: ${countInWindow}`);
     }
 
     return {

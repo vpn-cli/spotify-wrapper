@@ -10,6 +10,7 @@ import {
   keyPrefix,
 } from '@/lib/server/redis';
 import { recordUpstreamSpotifyRequest } from '@/lib/server/spotifyLogger';
+import { ownAccessToken } from '@/lib/server/loginCookies';
 import { isFromThisApp } from '@/lib/server/sameOrigin';
 import {
   inFlightGetRequests,
@@ -21,6 +22,8 @@ import playlistsFixture from '@/mocks/spotify/fixtures/playlists.json';
 import playerFixture from '@/mocks/spotify/fixtures/player.json';
 import artistsFixture from '@/mocks/spotify/fixtures/artists.json';
 
+/** Every address that this app asks for. A path cannot lead out of Spotify's own `/v1/`. */
+const PATH_PART = /^[\w-]+$/;
 /** Without a limit, one silent request keeps the screen and the server waiting. */
 const SPOTIFY_TIMEOUT_MS = 10_000;
 
@@ -60,6 +63,16 @@ export function getEndpointTtl(pathString: string): number | null {
 }
 
 export const _inFlightGetRequestsForTesting = inFlightGetRequests;
+
+/** The page needs no more of Spotify's headers. Its cookies and cache rules are not for this site. */
+function passedHeaders(response: Response): Record<string, string> {
+  const passed: Record<string, string> = {};
+  for (const name of ['content-type', 'retry-after']) {
+    const value = response.headers?.get?.(name);
+    if (value) passed[name] = value;
+  }
+  return passed;
+}
 
 function toNextResponse(result: InFlightResult): NextResponse {
   if (result.isNoContent) {
@@ -278,35 +291,17 @@ async function executeUpstreamRequest(
     : '';
   if (responseContentType.includes('application/json')) {
     const data = await response.json().catch(() => null);
-    const safeHeaders: Record<string, string> = {};
-    response.headers?.forEach?.((value, key) => {
-      if (
-        key.toLowerCase() !== 'content-encoding' &&
-        key.toLowerCase() !== 'transfer-encoding'
-      ) {
-        safeHeaders[key] = value;
-      }
-    });
     return {
       status: response.status,
       isJson: true,
       isNoContent: false,
       body: data,
-      headers: safeHeaders,
+      headers: passedHeaders(response),
     };
   }
 
   // Forward non-JSON or uncacheable responses
   const responseBody = await response.arrayBuffer();
-  const safeHeaders: Record<string, string> = {};
-  response.headers?.forEach?.((value, key) => {
-    if (
-      key.toLowerCase() !== 'content-encoding' &&
-      key.toLowerCase() !== 'transfer-encoding'
-    ) {
-      safeHeaders[key] = value;
-    }
-  });
 
   return {
     status: response.status,
@@ -314,7 +309,7 @@ async function executeUpstreamRequest(
     isJson: false,
     isNoContent: false,
     body: responseBody,
-    headers: safeHeaders,
+    headers: passedHeaders(response),
   };
 }
 
@@ -327,6 +322,9 @@ async function handleReq(
   }
 
   const { path } = await params;
+  if (!path.every((part) => PATH_PART.test(part))) {
+    return NextResponse.json({ error: 'Not an address of Spotify' }, { status: 400 });
+  }
   const pathString = path.join('/');
   const url = new URL(request.url);
 
@@ -646,8 +644,7 @@ async function handleReq(
   const qs = searchParams.toString();
   const spotifyUrl = `https://api.spotify.com/v1/${pathString}${qs ? '?' + qs : ''}`;
 
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get('spotify_access_token')?.value;
+  const accessToken = ownAccessToken(await cookies());
 
   if (!accessToken) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

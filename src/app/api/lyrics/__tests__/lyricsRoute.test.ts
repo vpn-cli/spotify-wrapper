@@ -480,6 +480,15 @@ describe('Lyrics API Route (/api/lyrics)', () => {
   });
 
   describe('PATCH /api/lyrics', () => {
+    it.each([undefined, ''])('takes no secret when the server has none (%j)', async (unset) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      if (unset === undefined) delete process.env.SCRAPBOOK_ADMIN_SECRET;
+      else process.env.SCRAPBOOK_ADMIN_SECRET = unset;
+      const req = (method: string) => new NextRequest('http://localhost:3000/api/lyrics', { method, headers: { 'x-scrapbook-secret': '' }, body: '{}' });
+      expect((await POST(req('POST'))).status).toBe(401);
+      expect((await PATCH(req('PATCH'))).status).toBe(401);
+    });
+
     it('rejects requests without valid x-scrapbook-secret with 401', async () => {
       const req = new NextRequest('http://localhost:3000/api/lyrics', {
         method: 'PATCH',

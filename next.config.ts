@@ -35,6 +35,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },
+      // Answers for one person, some with their login token: no cache on the way may keep them.
+      {
+        source: '/api/:area(spotify|memories|share|widget)/:path*',
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+      },
       {
         source: '/sw.js',
         headers: [

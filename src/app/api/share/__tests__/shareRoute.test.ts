@@ -11,7 +11,10 @@ const redis = vi.hoisted(() => ({
   eval: vi.fn(async () => [1, 0, 1, 1, '']),
 }));
 
-vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({ get: () => ({ value: 'person-token' }) })) }));
+vi.mock('next/headers', async () => {
+  const { fakeLogin } = await import('@/lib/server/__tests__/fakeLogin');
+  return { cookies: vi.fn(async () => fakeLogin('person-token')) };
+});
 vi.mock('@/lib/server/spotifyAuthUser', () => ({ getAuthenticatedSpotifyUserId: vi.fn() }));
 vi.mock('@/lib/server/redis', () => ({
   redis,

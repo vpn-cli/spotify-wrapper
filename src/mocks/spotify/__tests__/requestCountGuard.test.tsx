@@ -64,6 +64,7 @@ vi.mock('@/providers/SpotifyPlayerProvider', () => ({
 }));
 
 import { cookies } from 'next/headers';
+import { fakeLogin } from '@/lib/server/__tests__/fakeLogin';
 import SpotifyPlayerUI from '@/components/music/SpotifyPlayerUI';
 import { GET as proxyGET } from '@/app/api/spotify/proxy/[...path]/route';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
@@ -91,12 +92,7 @@ describe('Prompt U: Request Count Guards (MSW)', () => {
     useSpotifyPlayerStore.getState().setCurrentTrack(null);
     interceptedSpotifyRequests.length = 0;
 
-    vi.mocked(cookies).mockResolvedValue({
-      get: vi.fn((name: string) => {
-        if (name === 'spotify_access_token') return { value: 'mock-access-token' };
-        return undefined;
-      }),
-    } as any);
+    vi.mocked(cookies).mockResolvedValue(fakeLogin('mock-access-token'));
 
     // Listen to every request starting with api.spotify.com
     server.events.on('request:start', ({ request }) => {
