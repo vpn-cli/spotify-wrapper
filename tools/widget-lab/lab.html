@@ -123,7 +123,8 @@ window.checkAll = async () => {
 };
 /** A bad network, and a phone that lost power while it wrote. iOS gives a widget about 30 seconds. Gives back the faults. */
 window.checkNetwork = async () => {
-  const found = [], IN_TIME = 20;
+  // An iPhone simulator can stand still for seconds, so there the clock runs at its real speed.
+  const found = [], IN_TIME = 20, hurry = isReport ? 1 : 10;
   const run = async (options) => {
     try {
       const result = await window.renderWidget({ family: 'medium', ...options });
@@ -135,9 +136,9 @@ window.checkNetwork = async () => {
   const feed = (n, memory = null) => ({ v: 1, state: 'playing', colour: '#1f7f88', song: { ...song, title: `Song ${n}`, cover: cover(n) }, memory });
   let r = await run({ feed: feed(1) }); check('the cover loads', r.covers === 1, r);
   r = await run({ feed: feed(1), keepFiles: true }); check('a cover loads once', r.covers === 0, r);
-  r = await run({ feed: feed(2), keepFiles: true, feedTakes: 90 }); check('a feed that drips for 90 seconds: the last song, in time', r.text.includes('Song 1') && r.took < IN_TIME, r);
-  r = await run({ feed: feed(4), keepFiles: true, picturesTake: 90 }); check('a cover that drips for 90 seconds: the new song without it, in time', r.text.includes('Song 4') && r.took < IN_TIME, r);
-  r = await run({ feed: feed(3, withMemory), family: 'large', feedTakes: 6, picturesTake: 5 }); check('a slow network that still works: all pictures, in time', r.text.includes('Song 3') && r.covers === 2 && r.took < IN_TIME, r);
+  r = await run({ feed: feed(2), keepFiles: true, feedTakes: 90, hurry }); check('a feed that drips for 90 seconds: the last song, in time', r.text.includes('Song 1') && r.took < IN_TIME, r);
+  r = await run({ feed: feed(4), keepFiles: true, picturesTake: 90, hurry }); check('a cover that drips for 90 seconds: the new song without it, in time', r.text.includes('Song 4') && r.took < IN_TIME, r);
+  r = await run({ feed: feed(3, withMemory), family: 'large', feedTakes: 6, picturesTake: 5, hurry }); check('a slow network that still works: all pictures, in time', r.text.includes('Song 3') && r.covers === 2 && r.took < IN_TIME, r);
   window.damageFiles();
   r = await run({ feed: feed(3), keepFiles: true }); check('a damaged cover loads again', r.covers === 1, r);
   window.damageFiles();

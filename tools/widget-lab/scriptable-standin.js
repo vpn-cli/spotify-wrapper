@@ -118,7 +118,7 @@
   window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1 }) => {
     // Snoopy stays on the phone after the first start, as in the real app.
     if (!keepFiles) for (const file of [...store.keys()]) if (picturesFail || !file.includes('-stickers-')) store.delete(file);
-    let widget = null, done = false; const asked = [], started = performance.now();
+    let widget = null, done = false; const asked = [], started = performance.now(), phone = new AbortController();
     const seconds = (n) => new Promise((ready) => setTimeout(ready, (n * 1000) / hurry));
     class Timer { constructor() { this.timeInterval = 0; this.repeats = false; this.schedule = (call) => (this._t = setTimeout(call, this.timeInterval / hurry)); this.invalidate = () => clearTimeout(this._t); return strict(this, 'Timer'); } }
     class Request { constructor(url) { this.url = url; this.response = {}; const go = async (what) => { asked.push(url + (this.headers ? ' ' + this.headers.Authorization : '')); if (offline) throw new Error('offline'); const takes = what === 'image' ? picturesTake : feedTakes; if (takes) await seconds(takes); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
@@ -126,7 +126,7 @@
           if (!this.headers || !this.headers.Authorization.startsWith('Bearer ')) throw new Error('No key was sent');
           if (key === null) return JSON.stringify(feed);
           // The real server: server.mjs passes this call on to the app.
-          const answer = await fetch('/app' + new URL(url).pathname, { headers: this.headers }); this.response.statusCode = answer.status; return answer.text(); };
+          const answer = await fetch('/app' + new URL(url).pathname, { headers: this.headers, signal: phone.signal }); this.response.statusCode = answer.status; return answer.text(); };
         this.loadImage = () => go('image'); this.loadString = () => go('text'); return strict(this, 'Request'); } }
     const config = strict({ widgetFamily: family, runsInApp: pick !== null, runsInWidget: pick === null }, 'config');
     const args = strict({ widgetParameter: demo, widgetAction: null }, 'args');
@@ -136,6 +136,7 @@
     ListWidget.shown = null;
     const Device = strict({ screenSize: () => new Size(...screen) }, 'Device');
     await window.runScript({ key: key ?? (feed || status !== 200 || offline ? 'test-key' : ''), noCard }, { ListWidget, DrawContext, Path, Rect, Point, Size, Color: ColorDoc, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date: Clock, Alert: Menu, Timer });
+    phone.abort(); // iOS ends the script with its open calls. Without this, a lost network uses up the browser's six connections.
     const took = ((performance.now() - started) * hurry) / 1000;
     if (pick !== null) return { shown: ListWidget.shown, done, set: !!widget };
     if (!done || !widget) throw new Error('The script did not finish');

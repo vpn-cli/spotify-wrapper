@@ -53,26 +53,32 @@ async function readFeed(authorization) {
   return feed.answer;
 }
 
+const say = (what) => process.env.REPORT && console.log(new Date().toISOString().slice(11, 19), network, what);
 createServer(async (request, response) => {
   const send = (status, type, body) => response.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }).end(body);
   try {
     const { pathname } = new URL(request.url, 'http://lab');
     if (pathname === '/script.js') return send(200, 'text/javascript', await script());
     if (pathname === '/app/api/widget/feed') {
-      if (network === 'cut') return;
+      const now = network; // it may change while punkrose answers
+      say('a widget asks');
+      response.on('close', () => say(`the call of the time "${now}" ends`));
+      if (now === 'cut') return;
       const { status, body } = await readFeed(request.headers.authorization ?? '');
-      if (PIECES_MS[network]) return await sendSlowly(response, status, body, PIECES_MS[network]);
+      if (PIECES_MS[now]) return await sendSlowly(response, status, body, PIECES_MS[now]);
       return send(status, 'application/json', body);
     }
     if (pathname === '/network' && request.method === 'POST') {
-      network = '';
-      for await (const part of request) network += part;
+      let next = '';
+      for await (const part of request) next += part;
+      network = next;
       return send(200, 'text/plain', `The network is ${network}`);
     }
     if (pathname === '/report' && request.method === 'POST' && process.env.REPORT) {
       let body = '';
       for await (const part of request) body += part;
       await writeFile(process.env.REPORT, body);
+      say(`the page shows ${body.slice(0, 80)}`);
       return send(200, 'text/plain', 'Thanks');
     }
     if (/^\/stickers\/[a-z0-9-]+\/[a-z0-9-]+\.(png|webp)$/.test(pathname)) return send(200, `image/${pathname.split('.')[1]}`, await readFile(join(root, 'public', pathname)));

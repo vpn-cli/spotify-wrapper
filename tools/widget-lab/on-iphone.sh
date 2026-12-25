@@ -38,6 +38,7 @@ network cut
 rm -f "$REPORT"
 seen "Umbrella Weather" 90 "no answer at all: the last song stays"
 picture 3-no-network
+sleep 60 # a long tunnel: many looks without an answer
 network good
 song "Back Again" "#1f7f88"
 seen "Back Again" 60 "the network is back: the new song is there"
