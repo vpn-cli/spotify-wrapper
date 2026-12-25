@@ -120,6 +120,8 @@ interface PendingPlay {
   trackId: string | null;
   uri: string | null;
   timestamp: number;
+  /** The player has reported this song: it plays, whatever happens to the request. */
+  isConfirmed?: boolean;
 }
 
 /** How long the screen waits for the tapped song: from the tap, and again from Spotify's answer to it. */
@@ -161,6 +163,11 @@ function pendingLeftMs(): number {
   if (isPlayRequestRunning()) return Math.max(0, Math.min(PENDING_MS, PENDING_MAX_MS - age));
   const since = Date.now() - Math.max(pendingPlay.timestamp, lastPlayRequestEnd());
   return Math.max(0, Math.min(PENDING_MS - since, PENDING_MAX_MS + PENDING_MS - age));
+}
+
+/** True while the screen shows a tapped song that the player has not reported yet. */
+export function isWaitingForTappedSong(): boolean {
+  return pendingLeftMs() > 0;
 }
 
 export function recordPendingTrackId(trackId?: string | null, uri?: string | null): void {
@@ -233,25 +240,29 @@ export function recordPendingTrackId(trackId?: string | null, uri?: string | nul
 /**
  * Shows the tapped song at once: name, cover and length, with the time at 0:00 until it plays. The player
  * still reports the old song for a moment, and those reports do not count then. Gives the way back, for a
- * request that fails: the old song played on, so its time did too.
+ * request that fails: the old song played on, so its time did too. The way back answers false, and changes
+ * nothing, when the tapped song plays already: a lost network can lose only the answer to the request.
  */
-export function showTappedSong(track: any): () => void {
+export function showTappedSong(track: any): () => boolean {
   const store = useSpotifyPlayerStore.getState();
   const { currentTrack, duration, isPaused } = store;
   const positionMs = getSharedPositionMs();
   const tappedAt = Date.now();
 
   recordPendingTrackId(track.id, track.uri);
+  const pending = pendingPlay;
   store.setCurrentTrack(track);
   updateSharedPlaybackState(0, true, track.duration_ms);
 
   return () => {
+    if (pending?.isConfirmed && currentTrack?.uri !== track.uri) return false;
     clearPendingTrackId();
-    if (!currentTrack) return;
+    if (!currentTrack) return true;
     const now = useSpotifyPlayerStore.getState();
     now.setCurrentTrack(currentTrack);
     if (duration > 0) now.setDuration(duration);
     updateSharedPlaybackState(positionMs + (isPaused ? 0 : Date.now() - tappedAt), isPaused, duration);
+    return true;
   };
 }
 
@@ -313,6 +324,7 @@ export function shouldIgnoreIncomingTrack(
   );
 
   if (matchesId || matchesUri) {
+    pendingPlay.isConfirmed = true;
     clearPendingTrackId();
     return false;
   }
@@ -363,7 +375,10 @@ export async function executeContinuousPlayTrack(
   setStoreQueueIndex: (index: number) => void,
   ticket: number = takePlayTicket()
 ): Promise<void> {
-  let goBack = clearPendingTrackId;
+  let goBack = () => {
+    clearPendingTrackId();
+    return true;
+  };
   if (track) goBack = showTappedSong({ ...track, uri: track.uri || uri });
   else recordPendingTrackId(null, uri);
 
@@ -382,8 +397,7 @@ export async function executeContinuousPlayTrack(
     await runPlayRequest(() => playMutation.mutateAsync(requestBody), ticket);
   } catch (e) {
     if (!isNewestPlay(ticket)) return;
-    goBack();
-    throw e;
+    if (goBack()) throw e;
   }
   if (!isNewestPlay(ticket)) return;
   noteSentPart([], 0);

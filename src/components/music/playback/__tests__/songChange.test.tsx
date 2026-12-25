@@ -163,6 +163,18 @@ describe('another song while one plays', () => {
     expect(spotify.sent.map((s) => s.uri)).toEqual([song(1).uri, song(2).uri]);
   });
 
+  it('keeps the tapped song when it plays and only the answer to the request got lost', async () => {
+    const actions = start();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const done = actions.current.playContextTrack(LIST, song(3).uri, songs);
+    await flush();
+    await report(3, 400);
+    await act(async () => { spotify.sent[0].refuse(); await done; });
+    expect(store().currentTrack.name).toBe('Song 3');
+    expect(store().queueIndex).toBe(3);
+    expect(getSharedPositionMs()).toBe(400);
+  });
+
   it('a refused request brings the old song back, with its time', async () => {
     const actions = start();
     vi.spyOn(console, 'error').mockImplementation(() => {});
