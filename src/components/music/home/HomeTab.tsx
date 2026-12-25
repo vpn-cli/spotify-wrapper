@@ -173,14 +173,14 @@ export const HomeTab = React.memo(function HomeTab({
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
-            // The cover fills the cushion: the card (156px, 180px from lg) minus the sticker edge and the
-            // frame (5px each side). `size` picks the image; the important width and height beat the
-            // inline size of PlaylistCover, so the cover fills the cushion before hydration too (PR-24).
+            // The cover fills the cushion (PR-24): the important width and height beat the inline size of
+            // PlaylistCover, also before hydration. `size` only picks the image: the card size keeps the
+            // 640px image on phones, the same one the playlist page header shows after the morph.
             const homeCover = (
               <PlaylistCover
                 images={playlist.images}
                 playlistId={playlist.id}
-                size={isMobile ? 146 : 170}
+                size={isMobile ? 156 : 180}
                 className="!w-full !h-full"
                 fallbackIcon={<MusicNoteIcon size={28} className="text-[var(--color-muted)]" />}
               />
@@ -199,10 +199,20 @@ export const HomeTab = React.memo(function HomeTab({
                 onOpenPlaylist(playlist.id, e.currentTarget);
               }}
               onFocus={(e) => {
-                // Keyboard focus on a card that the row cuts: scroll the whole sticker into the row. The
-                // row's scroll padding leaves room for the shadow. Chromium doesn't scroll a part-visible
-                // card by itself. A tap or a click doesn't scroll, so the row doesn't jump under the finger.
-                if (e.currentTarget.matches(':focus-visible')) e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                // Keyboard focus that moves to a card the row cuts: scroll the row (only the row, sideways)
+                // so the whole sticker shows, inside the row's scroll padding, which leaves room for the
+                // shadow. Chromium doesn't scroll a part-visible card by itself. A tap or a click doesn't
+                // scroll (no :focus-visible), and neither does the window getting the focus back (no
+                // relatedTarget), so the page doesn't jump (PR-42).
+                const row = continueGridRef.current;
+                if (!row || !e.relatedTarget || !e.currentTarget.matches(':focus-visible')) return;
+                const card = e.currentTarget.getBoundingClientRect();
+                const box = row.getBoundingClientRect();
+                const padding = parseFloat(getComputedStyle(row).scrollPaddingLeft) || 0;
+                const left = box.left + row.clientLeft + padding;
+                const right = box.left + row.clientLeft + row.clientWidth - padding;
+                const delta = card.left < left ? card.left - left : card.right > right ? card.right - right : 0;
+                if (delta !== 0) row.scrollBy({ left: delta });
               }}
               className="w-[156px] lg:w-[180px] shrink-0 group rounded-[var(--radius-card)] bg-transparent text-left mw-card mw-sticker-card border-0 overflow-visible"
             >
