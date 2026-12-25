@@ -1401,6 +1401,19 @@ test.describe('Phase 8b PR-keep Baselines', () => {
     const fourTilesGrid = vibesTile.locator('..');
     // With enough rows under the tiles, the sheet reaches its 82dvh limit (692.08px) and starts on a part
     // of a pixel. That is not a change of the tiles, so they go to a whole pixel before the picture.
+    // The place counts only when the sheet has stopped: it still slides up when it is "visible".
+    await expect(fourTilesGrid).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(
+        async () => {
+          const before = await fourTilesGrid.boundingBox();
+          await page.waitForTimeout(250);
+          const after = await fourTilesGrid.boundingBox();
+          return before !== null && before.y === after?.y;
+        },
+        { message: 'the More sheet still moves' }
+      )
+      .toBe(true);
     await fourTilesGrid.evaluate((grid) => {
       const { top } = grid.getBoundingClientRect();
       grid.style.position = 'relative';
