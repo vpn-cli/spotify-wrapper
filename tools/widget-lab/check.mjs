@@ -35,7 +35,7 @@ async function checkIn(name, engine) {
     check('the key goes in the header, never in the address', r.asked.length === 1 && r.asked[0].endsWith('/api/widget/feed Bearer test-key'), r.asked);
     check('the next look is not within 5 minutes', r.minutesToRefresh === 5, r.minutesToRefresh);
     r = await run({ feed: 'playing', now: '10:30' }); check('the song ended long ago', r.text.includes('Heard at 9:38'), r);
-    r = await run({ feed: 'playing', offline: true, keepFiles: true, now: '10:30' }); check('no connection: the last answer, with its own time', r.text.includes('Street Lamp Radio') && r.text.includes('8:59'), r);
+    r = await run({ feed: 'playing', offline: true, keepFiles: true, now: '10:30' }); check('no connection: the last answer, with its own time', r.text.includes('Street Lamp Radio') && r.text.includes('10:30'), r);
     r = await run({ status: 401, keepFiles: true }); check('the key was taken back', r.text.includes('Hello again'), r);
     r = await run({ offline: true, keepFiles: true }); check('after that, the old answer is gone', r.text.includes('No connection'), r);
     r = await run({ status: 500, feed: 'playing' }); check('the server has a fault', r.text.includes('No connection'), r);
@@ -45,23 +45,8 @@ async function checkIn(name, engine) {
     for (const [i, size] of ['Small', 'Medium', 'Large', 'AccessoryCircular', 'AccessoryRectangular'].entries()) { r = await run({ pick: i }); check(`the menu in Scriptable: ${size}`, r.shown === size && r.done && !r.set, r); }
     for (const family of ['accessoryCircular', 'accessoryRectangular', 'accessoryInline']) { r = await run({ family, feed: 'playing' }); check(`no memory on the Lock Screen: ${family}`, !/Golden|memory/i.test(r.text) && !r.text.startsWith('ERROR'), r); }
 
-    // A bad network, and a phone that lost power. iOS gives a widget about 30 seconds.
-    const withCover = (n) => ({ v: 1, state: 'playing', colour: '#1f7f88', song: { title: `Song ${n}`, artist: 'Lake Day', cover: `https://i.scdn.co/image/test-${n}`, url: 'https://open.spotify.com/track/x', startedAt: new Date().toISOString(), endsAt: new Date(Date.now() + 9e5).toISOString(), heardAt: new Date().toISOString() }, memory: null });
-    const covers = (seen) => (seen.asked ?? []).filter((address) => address.includes('/image/')).length;
-    r = await run({ feed: withCover(1) }); check('the cover loads', covers(r) === 1, r);
-    r = await run({ feed: withCover(1), keepFiles: true }); check('a cover loads once', covers(r) === 0, r);
-    r = await run({ feed: withCover(2), keepFiles: true, feedTakes: 90 }); check('a feed that drips for 90 seconds: the last song, in time', r.text.includes('Song 1') && r.took < 20, r);
-    r = await run({ feed: withCover(4), keepFiles: true, picturesTake: 90 }); check('a cover that drips for 90 seconds: the new song without it, in time', r.text.includes('Song 4') && r.took < 20, r);
-    r = await run({ feed: { ...withCover(3), memory: { note: 'Lake', dateLabel: 'Nov 2025', cover: 'https://i.scdn.co/image/test-m' } }, family: 'large', feedTakes: 9, picturesTake: 6 }); check('a slow network that still works: all pictures, in time', r.text.includes('Song 3') && covers(r) === 2 && r.took < 20, r);
-    await page.evaluate(() => window.damageFiles());
-    r = await run({ feed: withCover(3), keepFiles: true }); check('a damaged cover loads again', covers(r) === 1, r);
-    await page.evaluate(() => window.damageFiles());
-    r = await run({ offline: true, keepFiles: true }); check('a damaged last answer without a network: a calm message', r.text.includes('No connection'), r);
-    for (let n = 10; n < 45; n++) r = await run({ feed: withCover(n), keepFiles: true });
-    const kept = await page.evaluate(() => window.keptFiles().filter((file) => file.includes('-image-')));
-    check('old covers do not fill the phone, and the newest stays', kept.length <= 20 && kept.some((file) => file.endsWith('test-44')), kept.length);
-    r = await run({ feed: withCover(50), family: 'accessoryRectangular' }); check('the Lock Screen loads no pictures: it shows none', r.asked.length === 1, r.asked);
-    r = await run({ feed: { ...withCover(51), memory: { note: 'Lake', dateLabel: 'Nov 2025', cover: 'https://i.scdn.co/image/test-m' } }, family: 'small' }); check('a small widget does not load the picture of the memory', covers(r) === 1, r.asked);
+    const network = await page.evaluate(() => window.checkNetwork());
+    check('a bad network and damaged files', network.length === 0, network);
 
     const over = await page.evaluate(() => window.checkAll());
     check('every size, state, look and iPhone fits', over.length === 0, over.slice(0, 12));

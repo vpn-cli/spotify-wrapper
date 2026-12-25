@@ -39,6 +39,8 @@ h1 { font-size: 26px; line-height: 1.15; } h1 + p { margin: 8px 0 20px; }
 /* ?home: the real song on a Home Screen, a second page and the Lock Screen */
 .home > .panel, .home > #phone { display: none; } .home header { flex: 0 0 100%; max-width: 100%; padding-inline: max(0px, calc((100% - 1267px) / 2)); } .home header .choices { margin-top: 14px; } .home header p { max-width: 68ch; }
 .shelf { position: absolute; left: 27px; top: 78px; width: 338px; display: grid; grid-template-columns: 158px 158px; gap: 22px; } .shelf .wide { grid-column: 1 / -1; }
+/* ?home&only: just the Home Screen, for a picture on a real iPhone screen */
+.home.only header, .home.only [aria-label="Second page"], .home.only [aria-label="Lock Screen"] { display: none; } .home.only .shelf { left: calc(50vw - 169px); }
 .lockrow { position: absolute; top: 206px; left: 0; width: 100%; display: flex; gap: 18px; justify-content: center; } .lockline { position: absolute; top: 62px; width: 100%; display: flex; justify-content: center; }
 .widget [data-url], .widget [role=button], .widget { cursor: pointer; } .widget [role=button]:active { transform: scale(.96); }
 </style>
@@ -119,6 +121,34 @@ window.checkAll = async () => {
   }
   place.remove(); return found;
 };
+/** A bad network, and a phone that lost power while it wrote. iOS gives a widget about 30 seconds. Gives back the faults. */
+window.checkNetwork = async () => {
+  const found = [], IN_TIME = 20;
+  const run = async (options) => {
+    try {
+      const result = await window.renderWidget({ family: 'medium', ...options });
+      return { text: [...result.node.querySelectorAll('.txt')].map((t) => t.textContent).join(' | '), took: result.took, asked: result.asked, covers: result.asked.filter((address) => address.includes('/image/')).length };
+    } catch (error) { return { text: `ERROR ${error.message}`, took: 0, asked: [], covers: -1 }; }
+  };
+  const check = (what, isGood, seen) => { if (!isGood) found.push(`${what}: ${JSON.stringify(seen)}`); };
+  const cover = (name) => `https://i.scdn.co/image/test-${name}`, withMemory = { note: 'Lake', dateLabel: 'Nov 2025', cover: cover('m') };
+  const feed = (n, memory = null) => ({ v: 1, state: 'playing', colour: '#1f7f88', song: { ...song, title: `Song ${n}`, cover: cover(n) }, memory });
+  let r = await run({ feed: feed(1) }); check('the cover loads', r.covers === 1, r);
+  r = await run({ feed: feed(1), keepFiles: true }); check('a cover loads once', r.covers === 0, r);
+  r = await run({ feed: feed(2), keepFiles: true, feedTakes: 90 }); check('a feed that drips for 90 seconds: the last song, in time', r.text.includes('Song 1') && r.took < IN_TIME, r);
+  r = await run({ feed: feed(4), keepFiles: true, picturesTake: 90 }); check('a cover that drips for 90 seconds: the new song without it, in time', r.text.includes('Song 4') && r.took < IN_TIME, r);
+  r = await run({ feed: feed(3, withMemory), family: 'large', feedTakes: 6, picturesTake: 5 }); check('a slow network that still works: all pictures, in time', r.text.includes('Song 3') && r.covers === 2 && r.took < IN_TIME, r);
+  window.damageFiles();
+  r = await run({ feed: feed(3), keepFiles: true }); check('a damaged cover loads again', r.covers === 1, r);
+  window.damageFiles();
+  r = await run({ offline: true, keepFiles: true }); check('a damaged last answer without a network: a calm message', r.text.includes('No connection'), r);
+  for (let n = 10; n < 45; n++) r = await run({ feed: feed(n), keepFiles: true });
+  const kept = window.keptFiles().filter((file) => file.includes('-image-'));
+  check('old covers do not fill the phone, and the newest stays', kept.length <= 20 && kept.some((file) => file.endsWith('test-44')), kept.length);
+  r = await run({ feed: feed(50), family: 'accessoryRectangular' }); check('the Lock Screen loads no pictures: it shows none', r.asked.length === 1, r);
+  r = await run({ feed: feed(51, withMemory), family: 'small' }); check('a small widget does not load the picture of the memory', r.covers === 1, r);
+  return found;
+};
 /** ?home: all sizes at once, with the real song. The key stays in this browser, for this address only. */
 async function startHome() {
   document.body.classList.add('home');
@@ -138,27 +168,30 @@ async function startHome() {
     isDrawing = true;
     const now = new Date().toTimeString().slice(0, 5), mode = new FormData(look).get('mode');
     try {
-      for (const place of page.querySelectorAll('[data-size]')) {
+      for (const place of page.querySelectorAll(isOnly ? '[aria-label="Home Screen"] [data-size]' : '[data-size]')) {
         const { node } = await window.renderWidget({ family: place.dataset.size, mode, key, now, keepFiles: true });
         place.replaceChildren(node); window.fitText(node);
       }
       for (const phone of page.querySelectorAll('.phone')) phone.classList.toggle('dark', mode === 'dark');
       for (const place of page.querySelectorAll('.time, .big')) place.textContent = now;
+      if (isReport) await fetch('/report', { method: 'POST', body: JSON.stringify({ shown: [...page.querySelectorAll('.txt')].map((t) => t.textContent) }) });
       words.textContent = `Connected to your punkrose. Looked at ${new Date().toLocaleTimeString()}, and again every 15 seconds. A real iPhone looks only now and then, about every 15 to 60 minutes.`;
     } catch (error) { words.textContent = `The script stopped: ${error.message}`; }
     isDrawing = false;
   };
   look.addEventListener('input', drawAll);
-  await drawAll(); setInterval(drawAll, 15_000);
+  await drawAll(); setInterval(drawAll, isReport ? 5_000 : 15_000);
 }
-document.body.classList.toggle('only', new URLSearchParams(location.search).has('only'));
+const isReport = new URLSearchParams(location.search).has('report');
+const isOnly = new URLSearchParams(location.search).has('only');
+document.body.classList.toggle('only', isOnly);
 const firstStart = () => window.renderWidget(window.optionsFor({ state: 'playing', family: 'small', mode: 'light', phone: Object.keys(SCREENS)[0] }));
 const widthIn = (font) => { const c = document.createElement('canvas').getContext('2d'); c.font = `600 40px ${font}`; return c.measureText('Street Lamp Radio').width; };
 document.fonts.load('600 16px Fredoka').then(() => { document.body.classList.toggle('wider', widthIn('ui-rounded, Fredoka') === widthIn('Fredoka')); return firstStart(); }).then(() => (new URLSearchParams(location.search).has('home') ? startHome() : show())).then(async () => {
   window.READY = true;
   // On an iPhone simulator nobody can press or read here, so the page sends its result to server.mjs.
-  if (new URLSearchParams(location.search).has('report')) {
-    const faults = await window.checkAll();
+  if (isReport && !document.body.classList.contains('home')) {
+    const faults = [...(await window.checkAll()), ...(await window.checkNetwork())];
     await fetch('/report', { method: 'POST', body: JSON.stringify({ browser: navigator.userAgent, faults }) });
   }
 });

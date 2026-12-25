@@ -2,7 +2,8 @@
  * The test page for the iPhone widget: node tools/widget-lab/server.mjs, then open http://127.0.0.1:3210
  * It runs the real public/widget/punkrose-widget.js in a stand-in for the app Scriptable.
  * APP_URL (default http://127.0.0.1:3000) is the running app, for "The real feed".
- * http://127.0.0.1:3210/?home shows the Home Screen and the Lock Screen with the real song of one person.
+ * http://127.0.0.1:3210/?home#key=<your key> shows the Home Screen and the Lock Screen with the real song of one person.
+ * POST /network with good, weak, drip or cut: how the network between the phone and punkrose is from now on.
  * SCRIPT: another version of the widget script, to compare.
  * REPORT: a file for the result of http://127.0.0.1:3210/?report (the iPhone simulator on GitHub).
  */
@@ -32,8 +33,17 @@ async function script() {
 }
 
 /** The page draws six widgets at once, and the app allows 30 looks in 5 minutes. So one answer serves them all. */
-const FEED_KEPT_MS = 12_000;
+const FEED_KEPT_MS = process.env.REPORT ? 1_000 : 12_000;
 let feed = null;
+/** weak: an answer in pieces, 4 seconds. drip: the same, 60 seconds. cut: no answer at all. */
+const PIECES_MS = { weak: 4_000, drip: 60_000 }, PIECES = 20;
+let network = 'good';
+async function sendSlowly(response, status, body, takesMs) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  const bytes = Buffer.from(body), size = Math.ceil(bytes.length / PIECES);
+  for (let at = 0; at < bytes.length && !response.destroyed; at += size) { response.write(bytes.subarray(at, at + size)); await new Promise((ready) => setTimeout(ready, takesMs / PIECES)); }
+  response.end();
+}
 async function readFeed(authorization) {
   if (feed?.authorization !== authorization || Date.now() - feed.at > FEED_KEPT_MS) {
     const answer = fetch(`${app}/api/widget/feed`, { headers: { Authorization: authorization } }).then(async (a) => ({ status: a.status, body: await a.text() }));
@@ -49,8 +59,15 @@ createServer(async (request, response) => {
     const { pathname } = new URL(request.url, 'http://lab');
     if (pathname === '/script.js') return send(200, 'text/javascript', await script());
     if (pathname === '/app/api/widget/feed') {
+      if (network === 'cut') return;
       const { status, body } = await readFeed(request.headers.authorization ?? '');
+      if (PIECES_MS[network]) return await sendSlowly(response, status, body, PIECES_MS[network]);
       return send(status, 'application/json', body);
+    }
+    if (pathname === '/network' && request.method === 'POST') {
+      network = '';
+      for await (const part of request) network += part;
+      return send(200, 'text/plain', `The network is ${network}`);
     }
     if (pathname === '/report' && request.method === 'POST' && process.env.REPORT) {
       let body = '';
