@@ -200,6 +200,13 @@ describe('the iPhone widget on the server', () => {
     expect((await feed(key)).status).toBe(401);
   });
 
+  it('tells the page to try later when the login check hangs', async () => {
+    vi.mocked(getAuthenticatedSpotifyUserId).mockReturnValueOnce(new Promise(() => {}));
+    const started = performance.now();
+    expect((await sendSong(page('song', 'POST', song()))).status).toBe(503);
+    expect(performance.now() - started).toBeLessThan(8_000);
+  });
+
   it('answers 503 when the store fails, so the widget shows its last answer', async () => {
     redis.get.mockRejectedValueOnce(new Error('down'));
     expect((await feed('x'.repeat(43))).status).toBe(503);

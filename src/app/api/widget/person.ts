@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { isFromThisApp } from '@/lib/server/sameOrigin';
 import { getAuthenticatedSpotifyUserId } from '@/lib/server/spotifyAuthUser';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
-import { canStoreWidgets, secondsToWait } from './store';
+import { canStoreWidgets, inTime, secondsToWait } from './store';
+
+/** The page waits 10 seconds for its whole call. */
+const LOGIN_TIMEOUT_MS = 5_000;
 
 export const refuse = (status: number, error: string, retryAfter?: number) =>
   NextResponse.json(
@@ -14,7 +17,10 @@ export const refuse = (status: number, error: string, retryAfter?: number) =>
 export async function personOfPage(request: Request, kind: 'key' | 'song'): Promise<{ userId: string } | { refusal: NextResponse }> {
   if (!isFromThisApp(request)) return { refusal: refuse(403, 'Forbidden: Origin mismatch') };
   if (isSpotifyMockMode()) return { userId: 'mock-user' };
-  const auth = await getAuthenticatedSpotifyUserId();
+  const auth = await inTime(getAuthenticatedSpotifyUserId(), LOGIN_TIMEOUT_MS).catch((error) => {
+    console.warn('[Widget] The login was not checked in time:', error);
+    return { ok: false, reason: 'upstream' } as const;
+  });
   if (!auth.ok) {
     if (auth.reason === 'unauthenticated') return { refusal: refuse(401, 'Unauthorized') };
     if (auth.reason === 'rate_limited') return { refusal: refuse(429, auth.error, auth.retryAfter) };
