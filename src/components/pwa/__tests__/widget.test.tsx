@@ -13,8 +13,11 @@ const KEY = 'k'.repeat(43);
 const calls: { url: string; method: string; body?: unknown }[] = [];
 let hasWidget = true;
 let keyStatus = 200;
+/** What the song meets, one for each call: a status, or no network. After the last one all is well. */
+let trouble: (number | 'offline' | 'hangs')[] = [];
 
 beforeEach(() => {
+  trouble = [];
   calls.length = 0;
   hasWidget = true;
   keyStatus = 200;
@@ -23,6 +26,10 @@ beforeEach(() => {
     calls.push({ url, method: init?.method ?? 'GET', body: init?.body && JSON.parse(String(init.body)) });
     if (url.endsWith('.js')) return new Response(SCRIPT);
     if (url.startsWith('/api/widget/key')) return init?.method === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ key: KEY }, { status: keyStatus });
+    const met = trouble.shift();
+    if (met === 'offline') throw new TypeError('Failed to fetch');
+    if (met === 'hangs') return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
+    if (met) return Response.json({ error: 'no' }, { status: met, headers: met === 429 ? { 'Retry-After': '40' } : {} });
     return Response.json({ hasWidget });
   }));
 });
@@ -156,6 +163,71 @@ describe('the song for the widget', () => {
     await settle();
     expect(calls).toHaveLength(2);
     expect(calls[1].body).toMatchObject({ isPlaying: false });
+  });
+
+  const pass = (seconds: number) => act(async () => { await vi.advanceTimersByTimeAsync(seconds * 1000); });
+
+  it('goes out again when the network was away, at once when it is back', async () => {
+    trouble = ['offline'];
+    play('1');
+    render(<Host />);
+    await settle();
+    expect(calls).toHaveLength(1);
+    act(() => void window.dispatchEvent(new Event('online')));
+    await pass(1);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].body).toMatchObject({ id: '1' });
+    // It is there now, so nothing more goes out.
+    act(() => void window.dispatchEvent(new Event('online')));
+    await pass(300);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('tries a busy server a few times, then waits for the next song', async () => {
+    trouble = [503, 'hangs', 503, 503, 503, 503, 503];
+    play('1');
+    render(<Host />);
+    await pass(600);
+    expect(calls.length).toBeGreaterThan(2);
+    expect(calls.length).toBeLessThan(6);
+    const before = calls.length;
+    trouble = [];
+    act(() => play('2'));
+    await settle();
+    expect(calls).toHaveLength(before + 1);
+    expect(calls.at(-1)?.body).toMatchObject({ id: '2' });
+  });
+
+  it('waits as long as the server says, and does not repeat what the server refuses', async () => {
+    trouble = [429, 400];
+    play('1');
+    render(<Host />);
+    await pass(38);
+    expect(calls).toHaveLength(1);
+    await pass(10);
+    expect(calls).toHaveLength(2);
+    await pass(600);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('never sends the old song after a new one', async () => {
+    trouble = ['offline'];
+    play('1');
+    render(<Host />);
+    await settle();
+    act(() => play('2'));
+    await settle();
+    act(() => void window.dispatchEvent(new Event('online')));
+    await pass(300);
+    expect(calls.map((call) => (call.body as { id: string }).id)).toEqual(['1', '2']);
+  });
+
+  it('sends the cover that is large enough for a widget, not the largest', async () => {
+    const images = [640, 300, 64].map((width) => ({ url: `https://i.scdn.co/image/${width}`, width, height: width }));
+    useSpotifyPlayerStore.setState({ currentTrack: { id: '1', name: 'Song 1', artists: [], album: { images } } as never, duration: 200_000, isPaused: false });
+    render(<Host />);
+    await settle();
+    expect(calls[0].body).toMatchObject({ cover: 'https://i.scdn.co/image/300' });
   });
 
   it('stops after one call for a person without a widget, and starts again with a new key', async () => {
