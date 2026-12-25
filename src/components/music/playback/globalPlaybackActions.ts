@@ -104,8 +104,8 @@ export async function playTrackGlobal(
     );
   } catch (e: any) {
     if (!isNewestPlay(ticket)) return;
-    goBack?.();
     console.error("[playTrackGlobal] Error playing track:", e);
+    if (goBack && !goBack()) return;
     haptic('warning');
     useToastStore.getState().showToast({ message: "Couldn't play that song" });
   }
@@ -176,8 +176,11 @@ export async function playQueueItemGlobal(index: number): Promise<void> {
   } catch (e: any) {
     console.error("[playQueueItemGlobal] Error playing track:", e);
     if (!isNewestPlay(ticket)) return;
-    // The old song goes on, so show that one again.
-    goBack?.();
+    if (goBack && !goBack()) {
+      noteSentPart(useContext ? [] : queue, index);
+      return;
+    }
+    // The old song goes on, and it is on screen again.
     const now = useSpotifyPlayerStore.getState();
     if (now.queue === queue && now.queueIndex === index) now.setQueueIndex(before.queueIndex);
     if (before.orderChanged) now.setOrderChanged(true);

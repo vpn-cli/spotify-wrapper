@@ -176,8 +176,7 @@ export function usePlaybackActions({
       await runPlayRequest(() => mutationsRef.current.play.mutateAsync(requestBody), ticket);
     } catch (e) {
       if (!isNewestPlay(ticket)) return;
-      goBack?.();
-      throw e;
+      if (!goBack || goBack()) throw e;
     }
     if (!isNewestPlay(ticket)) return;
     noteSentPart(inOwnOrder ? [] : plan.queue, plan.index);
