@@ -12,9 +12,17 @@ import { HydrationMarker } from "@/components/HydrationMarker";
 import { LaunchOverlay, LaunchScript } from "@/components/pwa/LaunchOverlay";
 import "./globals.css";
 
+const TITLE = "punkrose.fm — Music World";
+const DESCRIPTION = "A cozy kawaii music player and memory scrapbook powered by Spotify.";
+const ADDRESS = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
+/** Chat apps show a shared link as a card: these words, and the picture `opengraph-image.jpg` (the start screen). */
 export const metadata: Metadata = {
-  title: "punkrose.fm — Music World",
-  description: "A cozy kawaii music player and memory scrapbook powered by Spotify.",
+  metadataBase: new URL(ADDRESS ? `https://${ADDRESS}` : "http://127.0.0.1:3000"),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: "punkrose", title: TITLE, description: DESCRIPTION, url: "/" },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export const viewport: Viewport = {
