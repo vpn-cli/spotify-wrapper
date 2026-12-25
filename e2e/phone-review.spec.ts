@@ -1399,6 +1399,13 @@ test.describe('Phase 8b PR-keep Baselines', () => {
     const vibesTile = drawer.getByRole('button', { name: /Vibes/i }).first();
     await expect(vibesTile).toBeVisible();
     const fourTilesGrid = vibesTile.locator('..');
+    // With enough rows under the tiles, the sheet reaches its 82dvh limit (692.08px) and starts on a part
+    // of a pixel. That is not a change of the tiles, so they go to a whole pixel before the picture.
+    await fourTilesGrid.evaluate((grid) => {
+      const { top } = grid.getBoundingClientRect();
+      grid.style.position = 'relative';
+      grid.style.top = `${Math.round(top) - top}px`;
+    });
     await expect(fourTilesGrid).toHaveScreenshot('keep-more-tiles.png', {
       animations: 'disabled',
     });
