@@ -5,6 +5,8 @@
  */
 import { timingFitsSong } from './lyrics';
 
+const MAX_NAME_LENGTH = 300;
+
 export interface LrclibTrack {
   id?: number;
   name?: string;
@@ -154,8 +156,11 @@ export function isCloseMatch(
   target: { title: string; artist: string },
   candidate: LrclibTrack
 ): boolean {
+  // Anybody can add a record, with a name of any length.
+  const candTitle = (candidate.trackName || candidate.name || '').slice(0, MAX_NAME_LENGTH);
+  const candArtist = (candidate.artistName || '').slice(0, MAX_NAME_LENGTH);
   const targetCleanTitle = cleanTrackTitle(target.title);
-  const candCleanTitle = cleanTrackTitle(candidate.trackName || candidate.name || '');
+  const candCleanTitle = cleanTrackTitle(candTitle);
 
   const normTargetTitle = normalizeForMatching(targetCleanTitle);
   const normCandTitle = normalizeForMatching(candCleanTitle);
@@ -164,8 +169,8 @@ export function isCloseMatch(
 
   // 1. Artist Matching
   const targetPrimaryArtist = normalizeForMatching(getPrimaryArtist(target.artist));
-  const candPrimaryArtist = normalizeForMatching(getPrimaryArtist(candidate.artistName || ''));
-  const normCandFullArtist = normalizeForMatching(candidate.artistName || '');
+  const candPrimaryArtist = normalizeForMatching(getPrimaryArtist(candArtist));
+  const normCandFullArtist = normalizeForMatching(candArtist);
 
   // Strip leading "the " for comparison if needed
   const stripThe = (s: string) => s.replace(/^the\s+/, '');

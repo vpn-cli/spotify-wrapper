@@ -174,8 +174,17 @@ export function formatTimeDisplay(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-export const RANGE_HEADER_REGEX =
+const RANGE_HEADER_REGEX =
   /^\s*[•\*\-·▪▫◦⁃]?\s*\[?\s*((?:\d+:)?\d{1,2}:\d{2}(?:\.\d+)?)\s*[-–—−―]\s*((?:\d+:)?\d{1,2}:\d{2}(?:\.\d+)?)\s*\]?\s*(?:[\|:]|\s+-\s+|\s+|$)(.*)$/;
+
+/**
+ * The header of a range at the start of this line. The pattern takes many seconds for thousands of spaces in a row, so
+ * each run of spaces counts as one.
+ */
+const matchRangeHeader = (line: string) => line.replace(/\s+/g, ' ').match(RANGE_HEADER_REGEX);
+
+/** No label is longer. The patterns below get slow with very long lines. */
+const LONGEST_LABEL = 200;
 
 const NON_LYRIC_PATTERNS = [
   /^intro(?:duction)?$/i,
@@ -198,7 +207,9 @@ const NON_LYRIC_PATTERNS = [
 
 export function isNonLyricLabel(rawText: string): boolean {
   if (!rawText) return false;
-  let text = rawText
+  const short = rawText.replace(/\s+/g, ' ');
+  if (short.length > LONGEST_LABEL) return false;
+  let text = short
     .replace(/^\s*[•\*\-·▪▫◦⁃]\s*/, '')
     .trim();
   text = text.replace(/^[\[\(\{<](.*)[\]\)\}>]$/, '$1').trim();
@@ -210,7 +221,7 @@ export function isNonLyricLabel(rawText: string): boolean {
 export function hasRangeTimestamps(text: string): boolean {
   if (!text) return false;
   const lines = text.split('\n');
-  return lines.some((l) => RANGE_HEADER_REGEX.test(l));
+  return lines.some((l) => matchRangeHeader(l));
 }
 
 export interface RangeBlock {
@@ -235,7 +246,7 @@ export function parseRangeBlocks(text: string): ParsedRangeResult {
     const trimmedLine = rawLine.trim();
     if (!trimmedLine) continue;
 
-    const match = rawLine.match(RANGE_HEADER_REGEX);
+    const match = matchRangeHeader(rawLine);
     if (match) {
       const startMs = parseTimestampToMs(match[1]);
       const endMs = parseTimestampToMs(match[2]);
@@ -315,7 +326,7 @@ export function stripTimestamps(text: string): string {
   return text
     .split('\n')
     .map((line) => {
-      const match = line.match(RANGE_HEADER_REGEX);
+      const match = matchRangeHeader(line);
       if (match) {
         const trailing = (match[3] || '').replace(/^\s*[•\*\-·▪▫◦⁃]\s*/, '').trim();
         return isNonLyricLabel(trailing) ? '♪' : trailing;
