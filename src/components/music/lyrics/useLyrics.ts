@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { attachEstimatedWordTimings, LyricLine } from '@/lib/lyrics';
+import { askWithLogin } from '@/lib/askWithLogin';
 
 export type LyricsStatus = 'loading' | 'found' | 'instrumental' | 'not_found' | 'error';
 
@@ -108,7 +109,7 @@ export async function prefetchLyrics(
       if (forceRefresh) params.set('refresh', 'true');
       if (durationMs) params.set('duration', String(Math.round(durationMs / 1000)));
 
-      const res = await fetch(`/api/lyrics?${params.toString()}`);
+      const res = await askWithLogin(() => fetch(`/api/lyrics?${params.toString()}`));
       if (res.ok) {
         const data = await res.json();
         if (data?.synced) {

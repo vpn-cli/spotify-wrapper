@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { askWithLogin } from "@/lib/askWithLogin";
 
 /** The state of the widget steps. The key itself is never kept: it goes into the copied script or the Android app only. */
 interface WidgetSetup {
@@ -19,7 +20,7 @@ export const widgetPhoneOf = (userAgent: string): WidgetPhone | null =>
   /iPhone|iPod/.test(userAgent) ? "iphone" : /Android/.test(userAgent) ? "android" : null;
 
 async function newKey(phone: WidgetPhone): Promise<string> {
-  const answer = await fetch(`/api/widget/key?phone=${phone}`, { method: "POST" });
+  const answer = await askWithLogin(() => fetch(`/api/widget/key?phone=${phone}`, { method: "POST" }));
   if (!answer.ok) throw new Error(`No key: ${answer.status}`);
   const { key } = (await answer.json()) as { key: string };
   return key;
@@ -55,7 +56,7 @@ export async function makeAndroidLink(): Promise<string> {
 }
 
 export async function turnWidgetOff(): Promise<void> {
-  const answer = await fetch("/api/widget/key", { method: "DELETE" });
+  const answer = await askWithLogin(() => fetch("/api/widget/key", { method: "DELETE" }));
   if (!answer.ok) throw new Error(`The key was not taken back: ${answer.status}`);
 }
 

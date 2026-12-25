@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { getSharedPositionMs } from "@/components/music/playback/playbackClock";
 import { pickImage } from "@/lib/spotify/images";
+import { askWithLogin } from "@/lib/askWithLogin";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useWidgetSetup } from "./widgetSetup";
 
@@ -42,7 +43,7 @@ export function useWidgetSong() {
       const limit = setTimeout(() => mine.abort(), TIMEOUT_MS);
       let askedToWaitMs = 0;
       try {
-        const answer = await fetch("/api/widget/song", {
+        const answer = await askWithLogin(() => fetch("/api/widget/song", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           keepalive: true,
@@ -57,7 +58,7 @@ export function useWidgetSong() {
             positionMs: getSharedPositionMs(),
             isPlaying: !isPaused,
           }),
-        });
+        }));
         if (answer.ok) {
           if (!(await answer.json()).hasWidget) withoutWidgetAt.current = keysMade;
           return;

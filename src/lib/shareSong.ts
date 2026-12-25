@@ -1,4 +1,4 @@
-import { getFreshToken } from '@/lib/spotifyClient';
+import { askWithLogin } from '@/lib/askWithLogin';
 import { useToastStore } from '@/store/toastStore';
 
 interface SharedSong {
@@ -34,15 +34,14 @@ const links = new Map<string, { url: string | null; request: Promise<string | nu
 
 async function requestLink(trackId: string): Promise<string | null> {
   const signal = AbortSignal.timeout(LINK_REQUEST_MS);
-  const ask = () =>
+  const response = await askWithLogin(() =>
     fetch('/api/share', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ trackId }),
       signal,
-    });
-  let response = await ask();
-  if (response.status === 401 && (await getFreshToken({ silent: true }))) response = await ask();
+    }),
+  );
   if (!response.ok) return null;
   const { path } = await response.json();
   return typeof path === 'string' && /^\/s\/\w+$/.test(path) ? new URL(path, window.location.origin).href : null;
