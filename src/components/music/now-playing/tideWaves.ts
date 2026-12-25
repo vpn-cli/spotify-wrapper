@@ -11,6 +11,8 @@ export interface TideWaveInput {
   playing: boolean;
   /** No motion: reduced motion, a hidden page or a closed panel. The canvas shows one still picture. */
   still: boolean;
+  /** Something covers the panel for a while. The waves stop as they are, and go on at the same speed and height after it. */
+  covered?: boolean;
 }
 
 export interface TideWaves {
@@ -21,12 +23,14 @@ export interface TideWaves {
 }
 
 const TAU = Math.PI * 2;
-/** Cells inside this share of the stage width are behind the record and are not drawn. */
+/** Cells inside this share of the shorter side of the stage are behind the record and are not drawn. */
 const RECORD_RADIUS = 0.405;
 const CELL = 9.8; // px for one character
 const GAP = 5.6; // rows from one wave to the next: the air between two waves stays open
 const RISE = 0.62; // rows a second: the waves climb the stage
 const DRIFT = 0.9; // cells a second: the shapes of a wave move sideways
+/** The loop sleeps this much less than the time to the next picture, so a late timer still gets the right frame. */
+const WAKE_EARLY_MS = 13;
 
 /** Three shapes of wave come in turn. Each list is the top line of one shape, from low in the cell to high. */
 const TOPS = [
@@ -173,6 +177,8 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
   const ctx = canvas.getContext('2d');
   const input: TideWaveInput = { level: 0.15, playing: false, still: false };
   let raf = 0;
+  let sleep: ReturnType<typeof setTimeout> | undefined;
+  let running = false;
   let last = 0;
   let t = 0;
   let amp = 0.15;
@@ -236,7 +242,7 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = color;
     // The record hides the middle. Sliding shapes go a little more under its edge.
-    const edge = RECORD_RADIUS * W - 1.1 * cellW;
+    const edge = RECORD_RADIUS * Math.min(W, H) - 1.1 * cellW;
     const hidden = edge * edge;
     const melt = dt < 0 ? 1 : 1 - Math.exp((-dt * 1000) / timing.fadeMs);
     for (let r = -1; r <= rows; r++) {
@@ -292,8 +298,14 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
     ctx.globalAlpha = 1;
   };
 
+  /** The next frame of the screen, but not before a picture is almost due: the page sleeps through the frames between. */
+  const wait = () => {
+    const ms = last + timing.frameMs - WAKE_EARLY_MS - performance.now();
+    if (ms < 1) raf = requestAnimationFrame(tick);
+    else sleep = setTimeout(() => (raf = requestAnimationFrame(tick)), ms);
+  };
+
   const tick = (now: number) => {
-    raf = 0;
     if (now - last >= timing.frameMs - 6) {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
@@ -306,23 +318,26 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
       draw(now, dt);
       if (!input.playing && settled && speed < 0.02 && !pulsing) {
         speed = 0;
+        running = false;
         canvas.dataset.state = 'still';
         return;
       }
     }
-    raf = requestAnimationFrame(tick);
+    wait();
   };
 
   const start = () => {
-    if (raf || input.still) return;
+    if (running || input.still || input.covered) return;
+    running = true;
     canvas.dataset.state = 'running';
     last = performance.now() - timing.frameMs;
     raf = requestAnimationFrame(tick);
   };
 
   const stop = () => {
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
+    cancelAnimationFrame(raf);
+    clearTimeout(sleep);
+    running = false;
     canvas.dataset.state = 'still';
   };
 
@@ -340,7 +355,7 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
   document.fonts
     ?.load?.(font || '600 14px Fredoka')
     .then(() => {
-      if (!raf) draw(performance.now());
+      if (!running) draw(performance.now());
     })
     .catch(() => {});
 
@@ -351,13 +366,15 @@ export function createTideWaves(canvas: HTMLCanvasElement): TideWaves {
         stop();
         amp = input.level;
         speed = 0;
-        draw(performance.now());
+        // Covered, or on its way out: the last picture stays. The still one is drawn when the way is free.
+        if (!input.covered) draw(performance.now());
         return;
       }
-      start();
+      if (input.covered) stop();
+      else start();
     },
     pulse() {
-      if (input.still) return;
+      if (input.still || input.covered) return;
       pulseAt = performance.now();
       start();
     },

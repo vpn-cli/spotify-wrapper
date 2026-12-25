@@ -43,7 +43,7 @@ export async function refreshSpotifyToken(refreshToken: string): Promise<TokenRe
   };
 
   try {
-    const response = await fetch("https://accounts.spotify.com/api/token", payload);
+    const response = await fetch("https://accounts.spotify.com/api/token", { ...payload, signal: AbortSignal.timeout(10_000) });
     const responseText = await response.text();
 
     if (response.ok) {

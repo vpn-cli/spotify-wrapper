@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo } from "react";
-import { m } from "motion/react";
 import { useConfettiStore } from "@/store/confettiStore";
-import { spring } from "@/lib/motion/presets";
+import "./motion/player-motion.css";
 
 const PIECE_COUNT = 16;
 
@@ -23,7 +22,7 @@ const COLORS = [
   "var(--color-dark)",
 ];
 
-export default function LikeConfetti() {
+export function LikeConfetti() {
   const burst = useConfettiStore((s) => s.burst);
   const clearConfetti = useConfettiStore((s) => s.clearConfetti);
 
@@ -65,22 +64,18 @@ export default function LikeConfetti() {
         style={{ left: burst.x, top: burst.y }}
       >
         {pieces.map((p, idx) => (
-          <m.span
+          <span
             key={idx}
-            initial={{ x: 0, y: 0, scale: 0.3, opacity: 1, rotate: 0 }}
-            animate={{
-              x: p.dx,
-              y: p.dy,
-              scale: p.scale,
-              opacity: 0,
-              rotate: p.rotate,
-            }}
-            transition={{
-              default: spring.playful,
-              opacity: { duration: 0.85, ease: "easeIn" },
-            }}
-            className="absolute -translate-x-1/2 -translate-y-1/2"
-            style={{ color: p.colorVar }}
+            className="mw-confetti-piece"
+            style={
+              {
+                color: p.colorVar,
+                "--dx": `${p.dx}px`,
+                "--dy": `${p.dy}px`,
+                "--s": p.scale,
+                "--turn": `${p.rotate}deg`,
+              } as React.CSSProperties
+            }
           >
             {p.kind === "star" ? (
               <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
@@ -91,7 +86,7 @@ export default function LikeConfetti() {
                 <path d="M8 14.2L2.1 8.5C0.6 7 0.6 4.5 2.2 3C3.6 1.6 5.9 1.7 7.2 3.2L8 4.1L8.8 3.2C10.1 1.7 12.4 1.6 13.8 3C15.4 4.5 15.4 7 13.9 8.5L8 14.2Z" />
               </svg>
             )}
-          </m.span>
+          </span>
         ))}
       </div>
     </div>

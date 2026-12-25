@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { QueueModal } from '../QueueModal';
 import { QueuePanel } from '../now-playing/QueuePanel';
@@ -19,7 +19,7 @@ vi.mock('../StickerIcon', () => ({
 
 /**
  * The phone Queue (below 1024px) uses the shared rows since the live-test fixes of 20 Dec 2026.
- * The tests below that check the numbered, draggable rows run at the desktop width, where those rows stay.
+ * The tests below that check the numbered rows run at the desktop width, where those rows stay.
  */
 function setViewport(kind: 'desktop' | 'phone') {
   (window.matchMedia as unknown as ReturnType<typeof vi.fn>).mockImplementation((query: string) => ({
@@ -32,6 +32,21 @@ function setViewport(kind: 'desktop' | 'phone') {
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   }));
+}
+
+/** Rows are 60px high here. A mouse takes a row by its name and moves it one place down. */
+function dragOnePlaceDown(name: string) {
+  const ROW = 60;
+  const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW);
+  const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return Array.from(this.parentElement?.children ?? []).indexOf(this) * ROW;
+  });
+  const mouse = { pointerType: 'mouse', button: 0, clientX: 100 };
+  fireEvent.pointerDown(screen.getByText(name), { ...mouse, clientY: 300 });
+  fireEvent.pointerMove(window, { ...mouse, clientY: 300 + ROW });
+  fireEvent.pointerUp(window, { ...mouse, clientY: 300 + ROW });
+  height.mockRestore();
+  top.mockRestore();
 }
 
 const sampleTracks = [
@@ -63,10 +78,12 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         />
       );
 
-      // Current song (Song 2) is in the Now Playing banner, but NOT in Up Next list
-      expect(screen.getByText('Up Next (2 tracks)')).toBeTruthy();
-      expect(screen.getByText('Up Next (2)')).toBeTruthy();
-      expect(screen.getByText('2 Tracks')).toBeTruthy();
+      // Current song (Song 2) is in the Now Playing card, but NOT in Up Next list.
+      // The count shows once, in its tab (round 3: no "2 Tracks" pill, no count in the list title).
+      const upNextTab = screen.getByRole('button', { name: 'Up Next 2' });
+      expect(within(upNextTab).getByTestId('count-pop').textContent).toBe('2');
+      expect(screen.getByText('Up next')).toBeTruthy();
+      expect(screen.queryByText('2 Tracks')).toBeNull();
 
       // Only Song 3 and Song 4 are in the upcoming rows
       expect(screen.queryByText('Song 0')).toBeNull();
@@ -74,12 +91,13 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(screen.getByText('Song 3')).toBeTruthy();
       expect(screen.getByText('Song 4')).toBeTruthy();
 
-      // Row numbering starts at 1 and 2
-      expect(screen.getByText('1')).toBeTruthy();
-      expect(screen.getByText('2')).toBeTruthy();
-      expect(screen.queryByText('3')).toBeNull();
-      expect(screen.queryByText('4')).toBeNull();
-      expect(screen.queryByText('5')).toBeNull();
+      // Row numbering starts at 1 and 2 (read in the list panel: the tab's count chip also shows "2")
+      const list = within(screen.getByText('Song 3').closest('.mw-row')!.parentElement!);
+      expect(list.getByText('1')).toBeTruthy();
+      expect(list.getByText('2')).toBeTruthy();
+      expect(list.queryByText('3')).toBeNull();
+      expect(list.queryByText('4')).toBeNull();
+      expect(list.queryByText('5')).toBeNull();
     });
 
     it('playing displayed row 2 sets store index 4', () => {
@@ -129,8 +147,8 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
     it('a drag within the upcoming rows maps to the right store indexes (e.g. 3 to 4)', () => {
       const origMatchMedia = window.matchMedia;
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        // Desktop width: the draggable rows are the desktop layout (the phone Queue uses the shared rows).
-        matches: query.includes('min-width'),
+        // Desktop width, and reduced motion: a row is down as soon as the mouse lets go.
+        matches: /min-width|reduce/.test(query),
         media: query,
         onchange: null,
         addListener: vi.fn(),
@@ -151,13 +169,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
           />
         );
 
-        const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-        const song4Row = screen.getByText('Song 4').closest('.mw-row')!;
-        expect(song3Row.getAttribute('draggable')).toBe('true');
-
-        fireEvent.dragStart(song3Row, { dataTransfer: { effectAllowed: 'move' } });
-        fireEvent.dragOver(song4Row);
-        fireEvent.drop(song4Row);
+        dragOnePlaceDown('Song 3');
 
         expect(reorderSpy).toHaveBeenCalledWith(3, 4);
       } finally {
@@ -183,7 +195,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
 
       // Switch to recent, close, and reopen with initialTab='queue'
       fireEvent.click(screen.getByRole('button', { name: /Recently Played/i }));
-      expect(screen.getByText('Recent Sessions')).toBeTruthy();
+      expect(screen.getByText('Recent sessions')).toBeTruthy();
 
       rerender(
         <QueueModal
@@ -202,7 +214,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         />
       );
 
-      expect(screen.getByRole('button', { name: 'Up Next (2)' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByRole('button', { name: 'Up Next 2' }).getAttribute('aria-pressed')).toBe('true');
       expect(screen.getByText('Song 3')).toBeTruthy();
     });
 
@@ -243,8 +255,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       );
 
       expect(screen.getByText('Queue is Empty')).toBeTruthy();
-      expect(screen.getByText('Up Next (0)')).toBeTruthy();
-      expect(screen.getByText('0 Tracks')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Up Next 0' })).toBeTruthy();
     });
 
     it('does not violate rules of hooks when toggling isOpen from false to true and back', () => {
@@ -255,7 +266,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
           onPlayTrack={vi.fn()}
         />
       );
-      expect(screen.queryByText('Up Next (2)')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Up Next 2' })).toBeNull();
 
       rerender(
         <QueueModal
@@ -264,7 +275,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
           onPlayTrack={vi.fn()}
         />
       );
-      expect(screen.getByText('Up Next (2)')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Up Next 2' })).toBeTruthy();
 
       rerender(
         <QueueModal
@@ -273,7 +284,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
           onPlayTrack={vi.fn()}
         />
       );
-      expect(screen.queryByText('Up Next (2)')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Up Next 2' })).toBeNull();
     });
   });
 
@@ -286,18 +297,18 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       render(<QueueModal isOpen={true} onClose={vi.fn()} onPlayTrack={vi.fn()} onAddToPlaylist={vi.fn()} />);
 
       expect(screen.getByRole('heading', { name: 'Queue' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Up Next (2)' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Recently Played (0)' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Up Next 2' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Recently Played 0' })).toBeTruthy();
       expect(screen.queryByText('2 Tracks')).toBeNull();
       expect(screen.queryByText(/Up Next \(2 tracks\)/i)).toBeNull();
-      expect(screen.queryByText('1')).toBeNull();
-      expect(screen.queryByText('2')).toBeNull();
 
       const rows = screen.getAllByTestId('mobile-list-row');
       expect(rows).toHaveLength(2);
       for (const row of rows) {
         const labels = Array.from(row.querySelectorAll('button[aria-label]')).map((b) => b.getAttribute('aria-label'));
         expect(labels).toEqual(['Remove from queue', 'Add to playlist']);
+        // No row number. The "2" of the tab's count chip is not in a row.
+        expect(within(row).queryByText(/^\d+$/)).toBeNull();
       }
       expect(rows[0].querySelector('[data-testid="row-subtitle"]')?.textContent).toBe('Artist 3 · 3:40');
       expect(screen.getByText('2 songs · 7 min')).toBeTruthy();
@@ -320,7 +331,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       const state = useSpotifyPlayerStore.getState();
       expect(state.queue.map((q) => q.track.id)).toEqual(['t0', 't1', 't2', 't4']);
       expect(state.queueIndex).toBe(2);
-      expect(screen.getByRole('button', { name: 'Up Next (1)' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Up Next 1' })).toBeTruthy();
       expect(screen.getByText('1 song · 4 min')).toBeTruthy();
     });
 
@@ -339,7 +350,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       mockRecentData = [{ track: sampleTracks[0], played_at: '2026-12-20T10:00:00Z', context: null }];
       try {
         render(<QueueModal isOpen={true} onClose={vi.fn()} onPlayTrack={vi.fn()} />);
-        expect(screen.getByRole('button', { name: 'Up Next (3)' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Up Next 3' })).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: /Recently Played/i }));
         fireEvent.click(screen.getByRole('button', { name: 'Add to queue' }));
@@ -347,7 +358,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         const state = useSpotifyPlayerStore.getState();
         expect(state.queue.map((q) => q.track.name)).toEqual(['Live Track 1', 'Live Track 2', 'Live Track 3', 'Song 0']);
         expect(state.queueIndex).toBe(-1);
-        expect(screen.getByRole('button', { name: 'Up Next (4)' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Up Next 4' })).toBeTruthy();
       } finally {
         mockLiveQueueData = null;
         mockRecentData = [];
@@ -446,12 +457,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         />
       );
 
-      const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-      const song4Row = screen.getByText('Song 4').closest('.mw-row')!;
-
-      fireEvent.dragStart(song3Row, { dataTransfer: { effectAllowed: 'move' } });
-      fireEvent.dragOver(song4Row);
-      fireEvent.drop(song4Row);
+      dragOnePlaceDown('Song 3');
 
       expect(reorderSpy).toHaveBeenCalledWith(3, 4);
     });
@@ -477,7 +483,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(screen.getByText('Queue (0)')).toBeTruthy();
     });
 
-    it('disables HTML5 draggable on touch devices', () => {
+    it('has no HTML5 drag on touch devices', () => {
       const origMatchMedia = window.matchMedia;
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
         matches: query.includes('hover: none') || query.includes('pointer: coarse'),
@@ -503,7 +509,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         );
 
         const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-        expect(song3Row.getAttribute('draggable')).toBe('false');
+        expect(song3Row.getAttribute('draggable')).not.toBe('true');
       } finally {
         window.matchMedia = origMatchMedia;
       }
@@ -554,7 +560,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         />
       );
 
-      expect(screen.getByText('Up Next (3 tracks)')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Up Next 3' })).toBeTruthy();
       expect(screen.getByText('Live Track 1')).toBeTruthy();
       expect(screen.getByText('Live Track 2')).toBeTruthy();
       expect(screen.getByText('Live Track 3')).toBeTruthy();

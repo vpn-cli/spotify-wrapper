@@ -75,12 +75,19 @@
   border: none;
   margin-top: -12.5px;
   cursor: pointer;
-  transition: transform 150ms ease;
+  transition: transform var(--spring-pop);
   box-shadow: none;
 }
 
-.volume-slider:hover:not(:disabled)::-webkit-slider-thumb {
-  transform: scale(1.15);
+@media (hover: hover) {
+  .volume-slider:hover:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+}
+/* Held: the sticker grows and leans, and it springs back when you let go. */
+.volume-slider:active:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.35) rotate(-8deg);
+  transition: transform 140ms var(--ease-out);
 }
 
 .volume-slider::-moz-range-thumb {
@@ -90,7 +97,11 @@
   background: url('/hampter/hello_kitty_pin.png') center / contain no-repeat;
   border: none;
   cursor: pointer;
+  transition: transform var(--spring-pop);
   box-shadow: none;
+}
+.volume-slider:active:not(:disabled)::-moz-range-thumb {
+  transform: scale(1.35) rotate(-8deg);
 }
 
 /* Volume Popover */
@@ -102,9 +113,8 @@
   width: 220px;
   max-width: calc(100vw - 32px);
   border-radius: 9999px;
-  border: 1px solid var(--color-muted);
-  background-color: var(--color-surface);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  background-color: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted), 0 12px 26px -8px var(--shade-14);
   z-index: var(--z-popover);
   box-sizing: border-box;
   padding: 4px 10px;
@@ -126,6 +136,7 @@
   transform: translateY(-4px) scale(0.96);
   pointer-events: none;
   visibility: hidden;
+  transition-duration: 100ms; /* it leaves faster than it comes */
 }
 
 /* Vinyl 3D Perspective & Flipper */
@@ -324,6 +335,14 @@
   .mw-volume-popover {
     transition: none !important;
   }
+  .volume-slider:not(:disabled)::-webkit-slider-thumb {
+    transform: none !important;
+    transition: none !important;
+  }
+  .volume-slider:not(:disabled)::-moz-range-thumb {
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 /* ── Toy record player (every width) ── */
@@ -387,6 +406,14 @@
     radial-gradient(circle closest-side, rgb(255 255 255 / 0) 0 45.6%, rgb(255 255 255 / 0.3) 46% 46.9%, rgb(255 255 255 / 0) 47.3% 63.6%, rgb(255 255 255 / 0.24) 64% 64.9%, rgb(255 255 255 / 0) 65.3% 81.6%, rgb(255 255 255 / 0.2) 82% 82.9%, rgb(255 255 255 / 0) 83.3%),
     repeating-radial-gradient(circle closest-side, rgb(255 255 255 / 0) 0 2.2%, rgb(255 255 255 / 0.08) 2.2% 3%);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+
+/* The record before the first song: plain pink vinyl. */
+.vinyl-blank {
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--color-vibrant) 78%, var(--color-paper)), color-mix(in srgb, var(--color-vibrant) 52%, var(--color-paper)));
+}
+.vinyl-blank-grooves {
+  inset: 0;
 }
 
 .vinyl-label {
@@ -590,27 +617,210 @@
   box-shadow: 0 0 0 2px var(--color-light), 0 0 0 4px var(--color-vibrant);
 }
 
-/* Phones: the sheet fits the screen without scrolling, and the controls rest at the bottom, in
-   reach of the thumb. The record stage takes the room that is left: it grows to the column width
-   and, on a short screen, it shrinks first. --np-rest is the height of all the other parts
-   (top bar 72, lyric line 44, a two-line title with the artist 96, progress 78, controls 90,
-   bottom row 68, paddings 32), measured on 21 Dec 2026 at 390x844. */
+/* The item that the holding finger points at: the disc and the label take the album color. */
+.mw-snoopy-item[data-aimed] .mw-snoopy-item-disc,
+.mw-snoopy-item[data-aimed] .mw-snoopy-item-label {
+  background: var(--color-vibrant);
+  color: var(--on-vibrant);
+}
+
+/* The disc presses in under the finger. */
+.mw-snoopy-item-disc { transition: scale var(--spring-pop); }
+.mw-snoopy-item:active .mw-snoopy-item-disc {
+  scale: 0.9;
+  transition: scale var(--motion-fast) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-snoopy-item:active .mw-snoopy-item-disc { scale: 1; }
+}
+
+/* The record and its arm are always square and in the middle of the box. */
+/* The record box: a paper sticker, like the strip of controls under it. White paper edge, a thin album
+   ring and a thicker lower lip. The outside size is the size of the old box. */
+.mw-np-stage {
+  background: var(--color-bg);
+  border: 5px solid var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 4px 0 0 var(--color-muted);
+}
+.mw-np-stage-tape {
+  z-index: 1;
+  top: -12px;
+  left: 24px;
+  width: 56px;
+  height: 16px;
+  rotate: -5deg;
+}
+.mw-np-turntable {
+  width: 100%;
+  height: 100%;
+}
+
+/* The road above the progress bar. The top of the bar is 17px above the bottom of the touch box, and a thin light
+   gap keeps the bar apart from the hills. The road stands behind the words, so a second title line covers the sky and nothing moves. */
+.mw-np-road {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  height: 38px;
+  pointer-events: none;
+}
+
+/* The cover that flies between the record and the mini player. Its shadow has the album's color, as the record. */
+.mw-np-flying-cover {
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-vibrant) 34%, transparent), 0 0 0 1px var(--color-muted);
+}
+
+/* The bottom row on phones: Lyrics and the next song are two paper tiles of the same height, with the ring and
+   the lip of the controls strip (.mw-deck). The next song has the tape. */
+.mw-np-tile {
+  --np-tile: 56px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--np-tile);
+  border-radius: 18px;
+}
+.mw-np-lyrics-tile {
+  width: 64px;
+  gap: 3px;
+}
+.mw-np-ticket {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  padding: 0 12px 0 7px;
+  text-align: left;
+}
+.mw-np-ticket-tape {
+  top: -7px;
+  right: 18px;
+  width: 34px;
+  height: 12px;
+  rotate: 7deg;
+}
+.mw-np-ticket-cover {
+  position: relative;
+  flex: none;
+  width: calc(var(--np-tile) - 14px);
+  height: calc(var(--np-tile) - 14px);
+}
+/* The cover is a small record: a white paper edge, the album ring, and a hole in the middle. */
+.mw-np-ticket-record {
+  border: 3px solid var(--color-paper);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 2px 0 0 var(--color-muted);
+}
+.mw-np-ticket-record::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 5px);
+  border-radius: 50%;
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted);
+}
+.mw-np-ticket-words {
+  flex: 1;
+  min-width: 0;
+}
+@media (min-height: 800px) {
+  .mw-np-tile {
+    --np-tile: 68px;
+    border-radius: 22px;
+  }
+  .mw-np-lyrics-tile {
+    width: 72px;
+  }
+}
+
+/* Phones: the sheet fits the screen without scrolling. The record box is always as wide as the
+   controls bar. It is square when the screen is tall enough; on a shorter screen it gets lower, not
+   narrower, and the record fills it. --np-rest is the height of all the other parts at their closest
+   (top bar 68, words 118, progress 62, controls 86, bottom row 78, bottom edge 26), measured on
+   24 Dec 2026. Room that is left over goes in equal parts between the rows. */
 @media (max-width: 1023.98px) {
   .mw-np-column {
     flex: 1 0 auto;
   }
   .mw-np-track {
     flex: 1 0 auto;
+    justify-content: space-evenly;
   }
   .mw-np-stage {
-    width: min(
-      100%,
-      380px,
-      calc(100svh - var(--np-rest, 480px) - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 20px))
+    container-type: size;
+    max-height: max(
+      140px,
+      calc(100svh - var(--np-rest, 438px) - env(safe-area-inset-top, 0px) - max(0px, env(safe-area-inset-bottom, 0px) - 20px))
     );
-    min-width: 140px;
-    max-width: none;
-    margin-top: auto;
-    margin-bottom: auto;
+  }
+  .mw-np-turntable {
+    width: min(100cqw, 108cqh);
+    height: min(100cqw, 108cqh);
+    flex: none;
+  }
+  /* The line keeps its 44px for the finger and shares a few of them with its neighbours. */
+  .mw-np-words .mw-np-lyric-slot {
+    margin: -4px 0 -6px;
+  }
+  /* Room for a two-line title, so the box keeps its size from song to song. */
+  .mw-np-song {
+    min-height: 80px;
+    margin-bottom: 4px;
+  }
+  /* Behind the words. The words must not get a layer of their own: it would hold their menu under the record. */
+  .mw-np-road {
+    z-index: -1;
+  }
+}
+/* Short phones (a browser with its bars): the title stays on one line, and the record gets that room. */
+@media (max-width: 1023.98px) and (max-height: 799.98px) {
+  .mw-np-column {
+    --np-rest: 398px;
+  }
+  .mw-np-song {
+    min-height: 52px;
+  }
+  .mw-np-song h3 {
+    -webkit-line-clamp: 1;
+  }
+}
+/* The sky of the road needs the room of a second title line. A one-line title leaves it free on tall phones; a
+   lower phone gets a few px of its own, and on the lowest screens only the hills show. */
+@media (max-width: 1023.98px) and (min-height: 720px) and (max-height: 799.98px) {
+  .mw-np-column {
+    --np-rest: 412px;
+  }
+  .mw-np-song {
+    margin-bottom: 18px;
+  }
+}
+@media (max-width: 1023.98px) and (max-height: 719.98px) {
+  .mw-np-road-sky {
+    display: none;
+  }
+}
+/* Computers: on a low screen the record box gets lower too, so the controls and the queue under it stay on the
+   screen. 522px is the height of all the other parts with one row of the queue: at 900px the box is square. */
+@media (min-width: 1024px) {
+  .mw-np-stage {
+    container-type: size;
+    max-height: max(150px, calc(100svh - 522px));
+  }
+  .mw-np-turntable {
+    width: min(100cqw, 108cqh);
+    height: min(100cqw, 108cqh);
+    flex: none;
+  }
+}
+/* Under this height the empty queue would show only the top of Snoopy's head. The tab says "Queue (0)" already. */
+@media (min-width: 1024px) and (max-height: 974.98px) {
+  .mw-queue-empty {
+    display: none;
+  }
+}
+/* Tablets: the column has 20px of padding on every side. */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .mw-np-column {
+    --np-rest: 458px;
   }
 }

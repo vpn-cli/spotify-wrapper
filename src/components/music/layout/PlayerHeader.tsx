@@ -8,6 +8,7 @@ import { StickerIcon } from "../StickerIcon";
 import { HEADER_TITLE } from "../textConfig";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
+import "./frame-motion.css";
 
 export interface PlayerHeaderProps {
   onGoHome?: () => void;
@@ -61,7 +62,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
         {onGoHome && (
           <button
             onClick={onGoHome}
-            className="mw-btn kitty-pill-bounce group px-2.5 sm:px-3 py-1 min-h-[44px] sm:min-h-[28px] bg-white/50 hover:bg-[var(--color-light)] border border-[var(--color-muted)] rounded-full flex items-center gap-1.5"
+            className="mw-btn kitty-pill-bounce group px-2.5 sm:px-3 py-1 min-h-[44px] sm:min-h-[28px] mw-paper-btn rounded-full flex items-center gap-1.5"
             aria-label="Return to Home World"
             title="Return to Home World"
           >
@@ -93,11 +94,14 @@ export const PlayerHeader = React.memo(function PlayerHeader({
             </span>
           </button>
         ) : (
-          <StickerIcon name="header" size={30} className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0" />
+          <span className="mw-frame-sticker shrink-0">
+            <StickerIcon name="header" size={30} className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0" />
+          </span>
         )}
         <span className="font-pixel text-body font-bold text-[var(--color-dark)] hidden xl:inline-block">{HEADER_TITLE}</span>
       </div>
-      <div className="flex-1 min-w-0 max-w-md sm:mx-2 relative">
+      <div className="mw-search flex-1 min-w-0 max-w-md sm:mx-2 relative">
+        <span aria-hidden="true" className="mw-search-halo" />
         <input
           id="global-search"
           name="global-search"
@@ -106,13 +110,17 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={isMobile ? "Search" : "Search songs, artists..."}
           aria-label="Search songs, artists, playlists"
-          className="w-full bg-white/95 border-2 border-[var(--color-muted)] rounded-full pl-9 pr-10 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75 focus:outline-none focus:border-[var(--color-vibrant)] focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]/20 transition-colors"
+          aria-keyshortcuts="Control+K Meta+K"
+          title={isMobile ? undefined : "Search (Ctrl+K)"}
+          className="mw-paper-field relative w-full min-h-[44px] rounded-full pl-9 pr-10 py-2 font-pixel text-base sm:text-body pointer-coarse:text-base text-[var(--color-dark)] placeholder:text-[var(--color-dark)]/75"
         />
-        <SearchIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
+        <span aria-hidden="true" className="mw-search-icon absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none">
+          <SearchIcon size={15} />
+        </span>
         {searchQuery && (
           <button
             onClick={onClearSearch}
-            className="mw-btn kitty-interactive-btn absolute right-1 top-1/2 -translate-y-1/2 text-[var(--color-dark)] hover:text-[var(--color-dark)] w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full"
+            className="mw-btn mw-search-clear absolute right-1 top-1/2 -translate-y-1/2 text-[var(--color-dark)] hover:text-[var(--color-dark)] w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full"
             aria-label="Clear search"
             title="Clear search"
           >
@@ -124,7 +132,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
         {isStandalone && (
           <button
             onClick={switchToWidget}
-            className="mw-btn kitty-pill-bounce px-2.5 py-1 min-h-[44px] sm:min-h-[28px] bg-white/50 hover:bg-[var(--color-light)] border border-[var(--color-muted)] rounded-full flex items-center gap-1.5 font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wider uppercase group cursor-pointer"
+            className="mw-btn kitty-pill-bounce px-2.5 py-1 min-h-[44px] sm:min-h-[28px] mw-paper-btn rounded-full flex items-center gap-1.5 font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wider uppercase group cursor-pointer"
             title="Switch to compact widget view"
             aria-label="Switch to compact widget view"
           >
@@ -132,7 +140,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           </button>
         )}
         <InstallAppButton />
-        <div className="hidden lg:flex px-3 py-1 bg-white/50 border border-[var(--color-muted)] rounded-full items-center gap-1.5 mr-2">
+        <div className="hidden lg:flex px-3 py-1 mw-paper-note rounded-full items-center gap-1.5 mr-2">
           <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wider uppercase">Music World</span>
           <MusicNoteIcon size={12} className="text-[var(--color-vibrant)]" />
         </div>

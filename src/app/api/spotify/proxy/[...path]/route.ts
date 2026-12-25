@@ -10,6 +10,8 @@ import {
   keyPrefix,
 } from '@/lib/server/redis';
 import { recordUpstreamSpotifyRequest } from '@/lib/server/spotifyLogger';
+import { ownAccessToken } from '@/lib/server/loginCookies';
+import { isFromThisApp } from '@/lib/server/sameOrigin';
 import {
   inFlightGetRequests,
   InFlightResult,
@@ -19,6 +21,11 @@ import tracksFixture from '@/mocks/spotify/fixtures/tracks.json';
 import playlistsFixture from '@/mocks/spotify/fixtures/playlists.json';
 import playerFixture from '@/mocks/spotify/fixtures/player.json';
 import artistsFixture from '@/mocks/spotify/fixtures/artists.json';
+
+/** Every address that this app asks for. A path cannot lead out of Spotify's own `/v1/`. */
+const PATH_PART = /^[\w-]+$/;
+/** Without a limit, one silent request keeps the screen and the server waiting. */
+const SPOTIFY_TIMEOUT_MS = 10_000;
 
 export interface EndpointCacheRule {
   exact?: string;
@@ -57,6 +64,16 @@ export function getEndpointTtl(pathString: string): number | null {
 
 export const _inFlightGetRequestsForTesting = inFlightGetRequests;
 
+/** The page needs no more of Spotify's headers. Its cookies and cache rules are not for this site. */
+function passedHeaders(response: Response): Record<string, string> {
+  const passed: Record<string, string> = {};
+  for (const name of ['content-type', 'retry-after']) {
+    const value = response.headers?.get?.(name);
+    if (value) passed[name] = value;
+  }
+  return passed;
+}
+
 function toNextResponse(result: InFlightResult): NextResponse {
   if (result.isNoContent) {
     return new NextResponse(null, { status: 204 });
@@ -93,6 +110,7 @@ async function executeUpstreamRequest(
   const options: RequestInit = {
     method: request.method,
     headers,
+    signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS),
   };
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     const body = await request.text();
@@ -273,35 +291,17 @@ async function executeUpstreamRequest(
     : '';
   if (responseContentType.includes('application/json')) {
     const data = await response.json().catch(() => null);
-    const safeHeaders: Record<string, string> = {};
-    response.headers?.forEach?.((value, key) => {
-      if (
-        key.toLowerCase() !== 'content-encoding' &&
-        key.toLowerCase() !== 'transfer-encoding'
-      ) {
-        safeHeaders[key] = value;
-      }
-    });
     return {
       status: response.status,
       isJson: true,
       isNoContent: false,
       body: data,
-      headers: safeHeaders,
+      headers: passedHeaders(response),
     };
   }
 
   // Forward non-JSON or uncacheable responses
   const responseBody = await response.arrayBuffer();
-  const safeHeaders: Record<string, string> = {};
-  response.headers?.forEach?.((value, key) => {
-    if (
-      key.toLowerCase() !== 'content-encoding' &&
-      key.toLowerCase() !== 'transfer-encoding'
-    ) {
-      safeHeaders[key] = value;
-    }
-  });
 
   return {
     status: response.status,
@@ -309,7 +309,7 @@ async function executeUpstreamRequest(
     isJson: false,
     isNoContent: false,
     body: responseBody,
-    headers: safeHeaders,
+    headers: passedHeaders(response),
   };
 }
 
@@ -317,12 +317,19 @@ async function handleReq(
   request: Request,
   { params }: { params: Promise<{ path: string[] }> },
 ) {
+  if (request.method !== 'GET' && !isFromThisApp(request)) {
+    return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
+  }
+
   const { path } = await params;
+  if (!path.every((part) => PATH_PART.test(part))) {
+    return NextResponse.json({ error: 'Not an address of Spotify' }, { status: 400 });
+  }
   const pathString = path.join('/');
   const url = new URL(request.url);
 
   // In mock mode: short-circuit allowlisted GET endpoints. Writes (POST/PUT/DELETE)
-  // fall through to the 501 below — see handoff note re: me/player/play|pause.
+  // fall through to the 501 below, except play.
   if (isSpotifyMockMode()) {
     if (getMockSpotifyProduct() === 'free') {
       if (pathString === 'me/player' || pathString.startsWith('me/player/')) {
@@ -608,6 +615,12 @@ async function handleReq(
       }
     }
 
+    // Spotify accepts a play request with an empty answer. After a refusal the app shows the old song
+    // again, so without this a tapped song would never stay in mock mode.
+    if (request.method === 'PUT' && pathString === 'me/player/play') {
+      return new NextResponse(null, { status: 204 });
+    }
+
     return NextResponse.json(
       { error: 'mock endpoint not implemented' },
       { status: 501 },
@@ -631,8 +644,7 @@ async function handleReq(
   const qs = searchParams.toString();
   const spotifyUrl = `https://api.spotify.com/v1/${pathString}${qs ? '?' + qs : ''}`;
 
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get('spotify_access_token')?.value;
+  const accessToken = ownAccessToken(await cookies());
 
   if (!accessToken) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -641,6 +653,11 @@ async function handleReq(
   const tokenHash = hashToken(accessToken);
 
   try {
+    // A person has pressed play, pause, skip or seek and waits for the sound: both checks run at the same time.
+    // The press counts in the app's own budget, but only Spotify's lock can refuse it.
+    const isPlayerCommand = request.method === 'PUT' && /^me\/player(\/|$)/.test(pathString);
+    const counted = isPlayerCommand ? reserveSpotifyRateLimit(tokenHash, pathString) : null;
+
     // 1. Check Circuit Breaker Lock
     const lock = await getSpotifyApiLock();
     if (lock) {
@@ -721,8 +738,8 @@ async function handleReq(
       return toNextResponse(result);
     } else {
       // Non-GET requests (PUT, POST, DELETE, etc.) - writes
-      const limitRes = await reserveSpotifyRateLimit(tokenHash, pathString);
-      if (!limitRes.allowed) {
+      const limitRes = await (counted ?? reserveSpotifyRateLimit(tokenHash, pathString));
+      if (!limitRes.allowed && !isPlayerCommand) {
         return NextResponse.json(
           {
             error: 'Too Many Requests (Rate Limit Exceeded)',
@@ -750,6 +767,10 @@ async function handleReq(
       return toNextResponse(result);
     }
   } catch (error: any) {
+    if (error?.name === 'TimeoutError') {
+      console.warn(`[Spotify Proxy] No answer in ${SPOTIFY_TIMEOUT_MS} ms: ${request.method} ${pathString}`);
+      return NextResponse.json({ error: 'Spotify did not answer in time' }, { status: 504 });
+    }
     console.error('Proxy error:', error);
     // TODO: Sentry.captureException(error)
     return NextResponse.json(

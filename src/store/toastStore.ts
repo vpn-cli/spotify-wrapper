@@ -1,8 +1,11 @@
 import { create } from 'zustand';
+import type { MomentSlot } from '@/components/music/stickerConfig';
 
 export interface ToastItem {
   id: number;
   message: string;
+  /** A Snoopy in front of the words, for good news. */
+  sticker?: MomentSlot;
   onUndo?: () => void | Promise<void>;
   onCommit?: () => void | Promise<void>;
 }

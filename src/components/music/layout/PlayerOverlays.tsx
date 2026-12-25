@@ -1,11 +1,13 @@
 "use client";
 
 import React from "react";
-import { WarningIcon, CloseIcon, ChevronLeftIcon, KeyIcon } from "../icons";
+import { WarningIcon, CloseIcon } from "../icons";
 import { redirectToSpotifyAuth, logoutSpotify } from "@/lib/spotifyAuth";
-import { HEADER_TITLE } from "../textConfig";
 import { SpotifyRestingBanner } from "../SpotifyRestingBanner";
 import { FreeTierNotice } from "../FreeTierNotice";
+import { StartScreen } from "../start/StartScreen";
+import { InstallGuideSheet } from "@/components/pwa/InstallGuideSheet";
+import { WidgetGuideSheet } from "@/components/pwa/WidgetGuideSheet";
 import { sfx } from "@/lib/audio";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
@@ -13,6 +15,28 @@ import { useMobileBottomOffset } from "@/hooks/useMobileBottomBarHeight";
 
 /** On phones the playback error banner hides itself after this long (Vipin, 21 Dec). */
 const PHONE_ERROR_BANNER_MS = 6000;
+
+const LOGIN_NOTES: Record<string, string> = {
+  cancelled: "You cancelled the Spotify login. Connect whenever you're ready.",
+  error: "The Spotify login didn't work. Please try again.",
+};
+
+/** What to say after a login that did not finish. The callback route puts the outcome in the address. */
+function useLoginNote(): string | null {
+  const [note, setNote] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcomeNote = LOGIN_NOTES[url.searchParams.get("spotify_auth") ?? ""];
+    if (!outcomeNote) return;
+    setNote(outcomeNote);
+    // Without this, the note would come back after every refresh.
+    url.searchParams.delete("spotify_auth");
+    window.history.replaceState(window.history.state, "", url.toString());
+  }, []);
+
+  return note;
+}
 
 export interface PlayerOverlaysProps {
   isReconnecting: boolean;
@@ -56,6 +80,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
     const id = window.setTimeout(() => dismissRef.current(), PHONE_ERROR_BANNER_MS);
     return () => window.clearTimeout(id);
   }, [isPhone, errorShowing, recoveryError, isChromeHidden, isChromeInert]);
+  const loginNote = useLoginNote();
   const [isLocalhost, setIsLocalhost] = React.useState(false);
 
   React.useEffect(() => {
@@ -106,99 +131,18 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
         </div>
       )}
 
-      {isSessionExpired && (
-        <div className="absolute inset-0 z-(--z-blocking) flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
-          {onGoHome && (
-            <div className="absolute top-4 left-4 z-10">
-              <button
-                onClick={handleGoHome}
-                className="kitty-pill-bounce group px-3.5 py-1.5 bg-white/90 hover:bg-white border-2 border-[var(--color-muted)] rounded-full flex items-center gap-1.5 shadow-sm hover:shadow transition-all cursor-pointer"
-                aria-label="Return to World Selection"
-                title="Return to World Selection"
-              >
-                <ChevronLeftIcon size={12} className="text-[var(--color-dark)] group-hover:-translate-x-0.5 transition-transform" />
-                <span className="font-pixel text-caption text-[var(--color-dark)] font-bold uppercase tracking-wider group-hover:text-[var(--color-vibrant)] transition-colors">
-                  World Select
-                </span>
-              </button>
-            </div>
-          )}
-
-          <div className="bg-white/95 rounded-3xl border-2 border-[var(--color-muted)] shadow-[0_18px_45px_var(--color-muted)] shadow-opacity-20 p-8 flex flex-col items-center gap-4 max-w-sm text-center w-full">
-            <div className="animate-bounce text-[var(--color-vibrant)]"><KeyIcon size={36} /></div>
-            <h3 className="font-pixel text-title font-bold text-[var(--color-dark)] leading-snug">SESSION EXPIRED</h3>
-            <p className="font-pixel text-caption text-[var(--color-dark)] leading-relaxed">
-              Your music is still playing! But the controls need a fresh login to keep working.
-            </p>
-            <button
-              onClick={onReLogin}
-              className="w-full mt-2 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-title font-bold py-3 px-6 rounded-full shadow-[0_8px_22px_var(--color-vibrant)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
-            >
-              RE-LOGIN TO SPOTIFY
-            </button>
-            {onGoHome && (
-              <button
-                onClick={handleGoHome}
-                className="kitty-pill-bounce w-full bg-white hover:bg-[var(--color-light)] text-[var(--color-dark)] border-2 border-[var(--color-muted)] font-pixel text-caption font-bold py-2.5 px-4 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--color-vibrant)]"
-              >
-                <ChevronLeftIcon size={12} className="text-[var(--color-dark)]" />
-                <span>Back to World Select</span>
-              </button>
-            )}
-          </div>
-        </div>
+      {(isSessionExpired || (!token && !isSessionPending)) && (
+        <StartScreen
+          key={isSessionExpired ? "expired" : "start"}
+          screen={isSessionExpired ? "expired" : "start"}
+          loginNote={loginNote}
+          onLogin={isSessionExpired ? onReLogin : onConnect}
+          onGoHome={onGoHome ? handleGoHome : undefined}
+          onResetSession={isLocalhost && !isSessionExpired ? onResetSession : undefined}
+        />
       )}
-
-      {!token && !isSessionExpired && !isSessionPending && (
-        <div className="absolute inset-0 z-(--z-blocking) flex items-center justify-center bg-[var(--color-bg)]/75 backdrop-blur-sm px-4">
-          {onGoHome && (
-            <div className="absolute top-4 left-4 z-10">
-              <button
-                onClick={handleGoHome}
-                className="kitty-pill-bounce group px-3.5 py-1.5 bg-white/90 hover:bg-white border-2 border-[var(--color-muted)] rounded-full flex items-center gap-1.5 shadow-sm hover:shadow transition-all cursor-pointer"
-                aria-label="Return to World Selection"
-                title="Return to World Selection"
-              >
-                <ChevronLeftIcon size={12} className="text-[var(--color-dark)] group-hover:-translate-x-0.5 transition-transform" />
-                <span className="font-pixel text-caption text-[var(--color-dark)] font-bold uppercase tracking-wider group-hover:text-[var(--color-vibrant)] transition-colors">
-                  World Select
-                </span>
-              </button>
-            </div>
-          )}
-
-          <div className="bg-white/95 rounded-3xl border-2 border-[var(--color-muted)] shadow-[0_18px_45px_var(--color-muted)] shadow-opacity-20 p-8 flex flex-col items-center gap-4 max-w-sm text-center w-full">
-            <img src="/hampter/hello_kitty_pin.png" alt="" className="w-16 h-16 object-contain" />
-            <h3 className="font-pixel text-heading font-bold text-[var(--color-dark)] leading-snug">{HEADER_TITLE}</h3>
-            <p className="font-pixel text-body text-[var(--color-dark)] leading-relaxed font-medium">
-              Connect Spotify to load your playlists, queue, and soundscape controls.
-            </p>
-            <button
-              onClick={onConnect}
-              className="w-full mt-2 bg-[var(--color-vibrant)] hover:bg-[var(--color-vibrant)] text-[var(--on-vibrant)] font-pixel text-title font-bold py-3 px-6 rounded-full shadow-[0_8px_22px_var(--color-vibrant)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
-            >
-              Connect Spotify
-            </button>
-            {onGoHome && (
-              <button
-                onClick={handleGoHome}
-                className="kitty-pill-bounce w-full bg-white/80 hover:bg-white text-[var(--color-dark)] border-2 border-[var(--color-muted)] font-pixel text-caption font-bold py-2.5 px-4 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--color-vibrant)]"
-              >
-                <ChevronLeftIcon size={12} className="text-[var(--color-dark)]" />
-                <span>Back to World Select</span>
-              </button>
-            )}
-            {isLocalhost && (
-              <button
-                onClick={onResetSession}
-                className="font-pixel text-caption text-[var(--color-dark)] hover:text-[var(--color-dark)] font-medium cursor-pointer"
-              >
-                Reset local session
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      <InstallGuideSheet />
+      <WidgetGuideSheet />
     </>
   );
 });

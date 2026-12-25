@@ -189,7 +189,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await expect(npPanel).toHaveAttribute('data-sheet-state', 'open');
   });
 
-  test('Stacking: Now Playing -> Lyrics -> AddLyricsModal (1 Escape = 1 layer) & MemoryEditor dismissal', async ({ page }, testInfo) => {
+  test('Stacking: Now Playing -> Lyrics (1 Escape = 1 layer) & MemoryEditor dismissal', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only sheet check');
     await setupMockE2ERoutes(page);
     await page.route('**/api/lyrics*', async (route) => {
@@ -219,38 +219,11 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await expect(memoryDialog).toBeHidden({ timeout: 5_000 });
     await expect(npPanel).toHaveAttribute('data-sheet-state', 'open');
 
-    // Open LyricsView with uncached/not-found lyrics & edit mode enabled -> AddLyricsModal
-    await page.evaluate(() => window.localStorage.setItem('arh_edit_mode', 'true'));
+    // Open LyricsView with uncached/not-found lyrics
     await npPanel.getByRole('button', { name: 'Toggle Lyrics' }).click();
     await expect(page.locator('.lyrics-container')).toBeVisible();
 
-    const editBtn = page.getByRole('button', { name: /EDIT MODE/i });
-    const editText = await editBtn.textContent();
-    if (!editText?.includes('ON')) {
-      await editBtn.click();
-    }
-
-    await page.getByRole('button', { name: '+ ADD LYRICS' }).click();
-    const addLyricsDialog = page.getByRole('dialog', { name: 'ADD LYRICS (EDIT MODE)' });
-    await expect(addLyricsDialog).toBeVisible();
-    await expect.poll(() =>
-      page.evaluate(() => Boolean(document.querySelector('[aria-label="Lyrics"]')?.closest('[inert]')))
-    ).toBe(true);
-    const addLyricsSnap = await page.locator('body').ariaSnapshot();
-    expect(addLyricsSnap).toContain('ADD LYRICS (EDIT MODE)');
-    expect(addLyricsSnap).not.toContain('button "More"');
-    await page.keyboard.press('Tab');
-    expect(await addLyricsDialog.evaluate((dialog) => {
-      const active = document.activeElement;
-      return Boolean((active && dialog.contains(active)) || active === document.body || active === null);
-    })).toBe(true);
-
-    // One Escape closes ONLY AddLyricsModal, leaving LyricsView open
-    await page.keyboard.press('Escape');
-    await expect(addLyricsDialog).toBeHidden({ timeout: 5_000 });
-    await expect(page.locator('.lyrics-container')).toBeVisible();
-
-    // Next Escape closes LyricsView without closing Now Playing
+    // One Escape closes ONLY LyricsView, leaving Now Playing open
     await page.keyboard.press('Escape');
     await expect(page.locator('.lyrics-container')).toBeHidden({ timeout: 5_000 });
     await expect(npPanel).toHaveAttribute('data-sheet-state', 'open');
@@ -358,9 +331,9 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     expect(playlistFilterFont).toBeGreaterThanOrEqual(16);
     expect((await textFieldsUnder16()).under16).toEqual([]);
 
-    // Create playlist modal (More > + New Playlist): name and description
+    // Create playlist modal (More > New playlist, the first card of the round 3 shelf): name and description
     await nav.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('button', { name: /New Playlist/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'New playlist', exact: true }).click();
     const modal = page.getByRole('dialog').filter({ hasText: /create playlist/i });
     await expect(modal).toBeVisible();
     const inModal = await textFieldsUnder16();
@@ -373,7 +346,12 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.locator('[data-testid="mobile-mini-player"] button').first().click();
     await page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Open Queue' }).click();
     // On phones the Queue search field opens from the Search button in the header (PR-5, 20 Dec 2026).
-    await page.getByRole('button', { name: 'Search this list' }).click();
+    // Search sits where Open Queue was, and a sheet ignores a second tap there for 500 ms after it opens
+    // (isBackdropDoubleTap). A quick runner tapped inside that time and the field never opened.
+    const queueSearchButton = page.getByRole('button', { name: 'Search this list' });
+    await expect(queueSearchButton).toBeVisible();
+    await page.waitForTimeout(600);
+    await queueSearchButton.click();
     const queueSearchFont = await page.locator('#queue-search').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(queueSearchFont).toBeGreaterThanOrEqual(16);
     expect((await textFieldsUnder16()).under16).toEqual([]);
@@ -570,31 +548,12 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.keyboard.press('Escape');
     await expect(memoryDialog).toBeHidden({ timeout: 5_000 });
 
-    // 7. LyricsView over Now Playing -> AddLyricsModal & SyncOffsetControl secret modal
-    await page.evaluate(() => window.localStorage.setItem('arh_edit_mode', 'true'));
+    // 7. LyricsView over Now Playing
     await npPanel.getByRole('button', { name: 'Toggle Lyrics' }).click();
     await expect(page.locator('.lyrics-container')).toBeVisible();
     await expect(npPanel).toHaveAttribute('inert', '');
     await assertCleanAriaSnapshot('Close Lyrics');
     await assertZeroBackgroundTabStops(page.locator('[aria-label="Lyrics"]'), 'LyricsView', 8);
-
-    const editBtn = page.getByRole('button', { name: /EDIT MODE/i });
-    if (!(await editBtn.textContent())?.includes('ON')) {
-      await editBtn.click();
-    }
-    const saveOffsetBtn = page.getByRole('button', { name: 'Save', exact: true });
-    if (await saveOffsetBtn.isVisible().catch(() => false)) {
-      await saveOffsetBtn.click();
-      const secretDialog = page.getByRole('dialog', { name: /ADMIN SECRET/i });
-      await expect(secretDialog).toBeVisible();
-      await expect.poll(() =>
-        page.evaluate(() => Boolean(document.querySelector('[aria-label="Lyrics"]')?.closest('[inert]')))
-      ).toBe(true);
-      await assertCleanAriaSnapshot('ADMIN SECRET');
-      await assertZeroBackgroundTabStops(secretDialog, 'SyncOffsetControl Modal', 6);
-      await page.keyboard.press('Escape');
-      await expect(secretDialog).toBeHidden({ timeout: 5_000 });
-    }
 
     // Close Lyrics -> returns to Now Playing -> close Now Playing -> returns focus to mini-player
     await page.keyboard.press('Escape');

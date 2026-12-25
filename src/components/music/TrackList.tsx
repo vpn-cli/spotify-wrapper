@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { TrackRow } from './TrackRow';
 import { GripIcon } from './icons';
 import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
+import { useNearRows } from './useNearRows';
 
 interface TrackListProps {
   tracks: any[];
@@ -16,12 +17,15 @@ interface TrackListProps {
   variant?: 'default' | 'compact';
   hideCover?: boolean;
   staggerEntrance?: boolean;
+  /** Desktop: the rows lie in their own paper panel. False when the list is already inside one (Mix). */
+  framed?: boolean;
 }
 
-export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, onAddToQueue, onAddToPlaylist, onRemoveFromPlaylist, onAddMemory, onReorder, emptyMessage = "NO TRACKS FOUND", isLoading = false, variant = 'default', hideCover = false, staggerEntrance = false }: TrackListProps) {
+export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, onAddToQueue, onAddToPlaylist, onRemoveFromPlaylist, onAddMemory, onReorder, emptyMessage = "NO TRACKS FOUND", isLoading = false, variant = 'default', hideCover = false, staggerEntrance = false, framed = true }: TrackListProps) {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const shouldStagger = useFirstMountStagger(staggerEntrance ? tracks.length : 0);
+  const drawRows = useNearRows(tracks.length);
   const rowClassName = tracks.length > 20 ? 'mw-list-row-cv' : '';
 
   if (isLoading) {
@@ -33,8 +37,10 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
   }
 
   return (
-    <div className="flex flex-col gap-0 lg:gap-1">
-      {tracks.map((t, i) => (
+    <div className={`mw-song-rows mw-song-lines flex flex-col ${framed ? 'mw-song-panel' : ''}`}>
+      {drawRows((i) => {
+        const t = tracks[i];
+        return (
         <StaggerItem key={`${t.id || t.uri || 'track'}-${i}`} index={i} enabled={staggerEntrance && shouldStagger}>
         <div
           draggable={!!onReorder}
@@ -81,7 +87,8 @@ export const TrackList = React.memo(function TrackList({ tracks, onPlayTrack, on
           </div>
         </div>
         </StaggerItem>
-      ))}
+        );
+      })}
     </div>
   );
 });

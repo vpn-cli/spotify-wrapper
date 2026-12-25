@@ -36,12 +36,19 @@ vi.mock('@/lib/lyrics', async (importOriginal) => {
   };
 });
 
+const LOGGED_IN = { headers: { cookie: 'spotify_access_token=token' } };
+const askSpotify = vi.hoisted(() => vi.fn());
+vi.mock('@/app/api/spotify/proxy/[...path]/route', () => ({ GET: askSpotify }));
+
 describe('Lyrics API Route (/api/lyrics)', () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
     vi.clearAllMocks();
     clearUpstreamErrorCooldown();
+    askSpotify.mockImplementation(async () =>
+      Response.json({ name: 'Real Song', artists: [{ name: 'Real Artist' }], album: { name: 'Real Album' }, duration_ms: 200_000 })
+    );
     process.env = { ...originalEnv, SCRAPBOOK_ADMIN_SECRET: 'test-admin-secret' };
   });
 
@@ -124,26 +131,23 @@ describe('Lyrics API Route (/api/lyrics)', () => {
         lrclibRecordId: 98765,
       });
 
-      mockInsert.mockReturnValue({
-        values: () => ({
-          onConflictDoUpdate: (args: any) => {
-            // Verify offsetMs is NOT in the conflict update set so refreshing never resets offset_ms
-            expect(args.set.offsetMs).toBeUndefined();
-            return {
-              returning: () => [{ offsetMs: 0 }],
-            };
-          },
-        }),
-      });
+      const onConflictDoUpdate = vi.fn((_args: { set: Record<string, unknown> }) => ({
+        returning: () => [{ offsetMs: 0 }],
+      }));
+      mockInsert.mockReturnValue({ values: () => ({ onConflictDoUpdate }) });
 
       const req = new NextRequest(
-        'http://localhost:3000/api/lyrics?trackId=track-lookup-1&title=Song&artist=Artist'
+        'http://localhost:3000/api/lyrics?trackId=track-lookup-1&title=Song&artist=Artist',
+        LOGGED_IN
       );
       const res = await GET(req);
       const json = await res.json();
 
       expect(res.status).toBe(200);
       expect(json.offsetMs).toBe(0);
+      // offsetMs is NOT in the conflict update set, so refreshing never resets offset_ms
+      expect(onConflictDoUpdate).toHaveBeenCalledTimes(1);
+      expect(onConflictDoUpdate.mock.calls[0][0].set).not.toHaveProperty('offsetMs');
 
       // Verify server log line includes LRCLIB record id used
       expect(consoleLogSpy).toHaveBeenCalledWith(
@@ -169,7 +173,8 @@ describe('Lyrics API Route (/api/lyrics)', () => {
       });
 
       const req = new NextRequest(
-        'http://localhost:3000/api/lyrics?trackId=track-error-1&title=ErrorSong&artist=ErrorArtist'
+        'http://localhost:3000/api/lyrics?trackId=track-error-1&title=ErrorSong&artist=ErrorArtist',
+        LOGGED_IN
       );
       const res = await GET(req);
       const json = await res.json();
@@ -201,7 +206,8 @@ describe('Lyrics API Route (/api/lyrics)', () => {
 
       // First call hits lookupLyrics and fails
       const req1 = new NextRequest(
-        'http://localhost:3000/api/lyrics?trackId=track-cooldown-1&title=TimeoutSong&artist=Artist'
+        'http://localhost:3000/api/lyrics?trackId=track-cooldown-1&title=TimeoutSong&artist=Artist',
+        LOGGED_IN
       );
       const res1 = await GET(req1);
       expect(res1.status).toBe(503);
@@ -209,7 +215,8 @@ describe('Lyrics API Route (/api/lyrics)', () => {
 
       // Second call within 60s cooldown returns 503 immediately without calling lookupLyrics again
       const req2 = new NextRequest(
-        'http://localhost:3000/api/lyrics?trackId=track-cooldown-1&title=TimeoutSong&artist=Artist'
+        'http://localhost:3000/api/lyrics?trackId=track-cooldown-1&title=TimeoutSong&artist=Artist',
+        LOGGED_IN
       );
       const res2 = await GET(req2);
       const json2 = await res2.json();
@@ -241,7 +248,8 @@ describe('Lyrics API Route (/api/lyrics)', () => {
       const { lookupLyrics } = await import('@/lib/lyricsLookup');
 
       const req = new NextRequest(
-        'http://localhost:3000/api/lyrics?trackId=track-nf-recent&title=Song&artist=Artist&refresh=true'
+        'http://localhost:3000/api/lyrics?trackId=track-nf-recent&title=Song&artist=Artist&refresh=true',
+        LOGGED_IN
       );
       const res = await GET(req);
       const json = await res.json();
@@ -289,7 +297,8 @@ describe('Lyrics API Route (/api/lyrics)', () => {
       });
 
       const req = new NextRequest(
-        'http://localhost:3000/api/lyrics?trackId=track-nf-old&title=Song&artist=Artist&refresh=true'
+        'http://localhost:3000/api/lyrics?trackId=track-nf-old&title=Song&artist=Artist&refresh=true',
+        LOGGED_IN
       );
       const res = await GET(req);
       const json = await res.json();
@@ -301,7 +310,185 @@ describe('Lyrics API Route (/api/lyrics)', () => {
     });
   });
 
+  describe('GET /api/lyrics: saved timing that runs past the end of the song', () => {
+    const saved = vi.fn((_row: Record<string, unknown>) => ({
+      onConflictDoUpdate: () => ({ returning: () => [{ offsetMs: 0 }] }),
+    }));
+    const url = 'http://localhost:3000/api/lyrics?trackId=song1&title=Song&artist=Artist&duration=128';
+    const lookUp = async (outcome: Record<string, unknown>) => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      vi.mocked(lookupLyrics).mockResolvedValue(outcome as unknown as Awaited<ReturnType<typeof lookupLyrics>>);
+      return vi.mocked(lookupLyrics);
+    };
+
+    beforeEach(() => {
+      const row = {
+        spotifyId: 'song1', source: 'lrclib', synced: '[00:21.89] first\n[02:19.78] last', plain: 'first\nlast',
+        instrumental: false, fetchedAt: new Date(), offsetMs: 0,
+      };
+      mockSelect.mockReturnValue({ from: () => ({ where: () => ({ limit: () => [row] }) }) });
+      mockInsert.mockReturnValue({ values: saved });
+    });
+
+    it('looks the song up again and saves the better record', async () => {
+      await lookUp({
+        result: { syncedLyrics: '[00:01.36] first', plainLyrics: 'first', instrumental: false },
+        matchedStep: 'c', hasUpstreamError: false,
+      });
+      const json = await (await GET(new NextRequest(url, LOGGED_IN))).json();
+      expect(json.synced[0].timeMs).toBe(1360);
+      expect(saved).toHaveBeenCalledWith(expect.objectContaining({ synced: '[00:01.36] first' }));
+    });
+
+    it('shows the words without timing to someone who may not start a lookup, or when LRCLIB is down', async () => {
+      const lookupLyrics = await lookUp({ result: null, matchedStep: 'none', hasUpstreamError: true, upstreamError: 'timeout' });
+      for (const init of [undefined, LOGGED_IN, LOGGED_IN]) {
+        const res = await GET(new NextRequest(url, init));
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ status: 'found', synced: null, plain: 'first\nlast' });
+      }
+      expect(lookupLyrics).toHaveBeenCalledTimes(1); // the third one is in the cooldown
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('keeps the saved timing when it fits', async () => {
+      const lookupLyrics = await lookUp({});
+      const json = await (await GET(new NextRequest(url.replace('128', '141'), LOGGED_IN))).json();
+      expect(json.synced).toHaveLength(2);
+      expect(lookupLyrics).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/lyrics: what may be saved', () => {
+    const saved = vi.fn((_row: Record<string, unknown>) => ({
+      onConflictDoUpdate: () => ({ returning: () => [{ offsetMs: 0 }] }),
+    }));
+
+    beforeEach(async () => {
+      mockSelect.mockReturnValue({ from: () => ({ where: () => ({ limit: () => [] }) }) });
+      mockInsert.mockReturnValue({ values: saved });
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      vi.mocked(lookupLyrics).mockResolvedValue({
+        result: { syncedLyrics: null, plainLyrics: 'words', instrumental: false },
+        matchedStep: 'a',
+        hasUpstreamError: false,
+      } as Awaited<ReturnType<typeof lookupLyrics>>);
+    });
+
+    it('refuses to look up a new song for someone who is not logged in', async () => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      const res = await GET(new NextRequest('http://localhost:3000/api/lyrics?trackId=song1&title=Song&artist=Artist'));
+
+      expect(res.status).toBe(401);
+      expect(lookupLyrics).not.toHaveBeenCalled();
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('looks up and saves the song that Spotify names, not the one the caller names', async () => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      const res = await GET(
+        new NextRequest('http://localhost:3000/api/lyrics?trackId=song1&title=Other&artist=Other', LOGGED_IN)
+      );
+
+      expect(res.status).toBe(200);
+      expect(lookupLyrics).toHaveBeenCalledWith(
+        expect.objectContaining({ trackId: 'song1', title: 'Real Song', artist: 'Real Artist', durationSec: 200 })
+      );
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    it('still answers, but saves nothing, when Spotify does not confirm the song', async () => {
+      askSpotify.mockResolvedValue(Response.json({ error: 'rate limited' }, { status: 429 }));
+      const res = await GET(
+        new NextRequest('http://localhost:3000/api/lyrics?trackId=song1&title=Song&artist=Artist', LOGGED_IN)
+      );
+
+      expect(res.status).toBe(200);
+      expect((await res.json()).plain).toBe('words');
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('does not save "no lyrics" for a song that Spotify does not confirm', async () => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      vi.mocked(lookupLyrics).mockResolvedValue({ result: null, matchedStep: 'none', hasUpstreamError: false } as Awaited<
+        ReturnType<typeof lookupLyrics>
+      >);
+      askSpotify.mockRejectedValue(new Error('offline'));
+      const res = await GET(
+        new NextRequest('http://localhost:3000/api/lyrics?trackId=song1&title=Song&artist=Artist', LOGGED_IN)
+      );
+
+      expect((await res.json()).status).toBe('not_found');
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it.each(['../me/player', 'a'.repeat(65), 'a b'])('refuses the song ID %s', async (trackId) => {
+      const res = await GET(
+        new NextRequest(`http://localhost:3000/api/lyrics?trackId=${encodeURIComponent(trackId)}`, LOGGED_IN)
+      );
+
+      expect(res.status).toBe(400);
+      expect(mockSelect).not.toHaveBeenCalled();
+      expect(askSpotify).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/lyrics when the database does not answer', () => {
+    const databaseDown = () => {
+      throw new Error('No database connection string was provided to `neon()`');
+    };
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockSelect.mockImplementation(databaseDown);
+      mockInsert.mockImplementation(databaseDown);
+    });
+
+    it('still looks the lyrics up and returns them', async () => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      vi.mocked(lookupLyrics).mockResolvedValue({
+        result: { syncedLyrics: '[00:01.00] test', plainLyrics: 'test', instrumental: false },
+        matchedStep: 'a',
+        hasUpstreamError: false,
+        lrclibRecordId: 1,
+      } as Awaited<ReturnType<typeof lookupLyrics>>);
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/lyrics?trackId=track-db-down-1&title=Song&artist=Artist', LOGGED_IN));
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.status).toBe('found');
+      expect(json.synced).toHaveLength(1);
+      expect(json.offsetMs).toBe(0);
+    });
+
+    it('still reports a song without lyrics as not found', async () => {
+      const { lookupLyrics } = await import('@/lib/lyricsLookup');
+      vi.mocked(lookupLyrics).mockResolvedValue({
+        result: null,
+        matchedStep: 'none',
+        hasUpstreamError: false,
+      } as Awaited<ReturnType<typeof lookupLyrics>>);
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/lyrics?trackId=track-db-down-2&title=Song&artist=Artist', LOGGED_IN));
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.status).toBe('not_found');
+      expect(json.notFound).toBe(true);
+    });
+  });
+
   describe('PATCH /api/lyrics', () => {
+    it.each([undefined, ''])('takes no secret when the server has none (%j)', async (unset) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      if (unset === undefined) delete process.env.SCRAPBOOK_ADMIN_SECRET;
+      else process.env.SCRAPBOOK_ADMIN_SECRET = unset;
+      const req = (method: string) => new NextRequest('http://localhost:3000/api/lyrics', { method, headers: { 'x-scrapbook-secret': '' }, body: '{}' });
+      expect((await POST(req('POST'))).status).toBe(401);
+      expect((await PATCH(req('PATCH'))).status).toBe(401);
+    });
+
     it('rejects requests without valid x-scrapbook-secret with 401', async () => {
       const req = new NextRequest('http://localhost:3000/api/lyrics', {
         method: 'PATCH',

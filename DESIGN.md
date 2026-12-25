@@ -141,7 +141,7 @@ Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs
 - **Card lift** (`0 10px 24px -4px rgba(0,0,0,0.12), 0 4px 8px -2px rgba(0,0,0,0.06)`): on a `::after` layer of `.mw-card`. Only its opacity animates, on hover and focus. The Home playlist stickers do not use it (PR-41).
 - **Cover cushion** (`drop-shadow(0 8px 12px rgb(0 0 0 / 0.12))`): static on the detail-page cover. On the Home playlist stickers it is a layer behind the sticker, at every width. Only its opacity animates, on hover and focus (PR-42).
 
-**Layers:** use the z-index tokens (`--z-content` 10, `--z-chrome` 30, `--z-banner` 35, `--z-player-sheet` 40, `--z-overlay` 50, `--z-modal` 60, `--z-popover` 70, `--z-blocking` 90). Never plain numbers.
+**Layers:** use the z-index tokens (`--z-content` 10, `--z-chrome` 30, `--z-banner` 35, `--z-player-sheet` 40, `--z-snow` 45, `--z-overlay` 50, `--z-modal` 60, `--z-popover` 70, `--z-blocking` 90). Never plain numbers.
 
 **Film grain:** there is none in this repo. The global lock on a `body::after` grain applies only if one exists. Adding one would be a new look and needs Vipin's approval.
 
@@ -154,12 +154,14 @@ Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs
   - the vinyl and avatars are circles.
 - **Borders:** 1 px in Album Muted; 2 px for emphasis.
 - **Stickers:** die-cut PNG art (`StickerIcon`, `public/icons/app/`), placed on top of the shapes, never cropped into them.
+- **Snoopy:** three folders: `snoopy-v1` (first sheet), `snoopy-v2` (second sheet) and `snoopy-winter` (winter and holidays). `stickerConfig.ts` says who stands where, and `stickerSrc()` gives the file. Each place keeps its own Snoopy. At a song change another one stands on the sleeve each time (16, and 5 winter ones from December to February). Good news in a message can have one too (`sticker` in `showToast`).
 
 ## Components
 
 **Buttons (`.mw-btn-primary`, `.mw-btn-secondary`):** friendly pills.
 - 40 px tall on desktop, 44 px on phones; `0 18px` padding; caption type in bold.
-- Primary: Album Vibrant. Secondary: Surface with a muted border.
+- Primary: a cushion sticker in Album Vibrant, with a 3 px white paper edge and a darker lip (round 4b). Secondary: Surface with a muted border.
+- `.mw-paper-btn` on a secondary or round button: white paper, a 1 px album ring and a thin lip. It sits beside a sticker button (Re-mix, Shuffle, Back, Logout).
 - Hover (fine pointer only): `translateY(-1px)`. Press: `scale(0.98)`. Focus: a 2 px Album Ink outline, offset 2 px. Disabled: 50% opacity, no transform.
 
 **Kitty pills (`.kitty-pill-bounce`, `.kitty-interactive-btn`):** bouncy pills.
@@ -178,7 +180,29 @@ Mostly flat, with tonal layers and tinted borders. Shadows are small (`shadow-xs
 - A transparent border, which turns Album Muted with a `--row-hover` fill on hover.
 - The row actions are always visible on touch.
 
-**Bottom nav and More drawer:** five tabs (Home, Playlists, Mix, Memories, More). More opens a bottom sheet with four tiles (Vibes, Library, Frequencies, Recent Plays) and Your Playlists.
+**Bottom nav and More drawer:** five tabs (Home, Playlists, Mix, Memories, More). More opens a bottom sheet with four tiles (Vibes, Library, Frequencies, Recent Plays), then "Your playlists" as a sticker shelf: a row of 104px sticker covers that scrolls sideways, "New playlist" first. Logout is a small ink pill with a door icon under it. The desktop sidebar shows the same playlists as a grid of three stickers, with its title on tape and Logout as a paper pill.
+
+**Queue:** the tabs are pills on a soft track, each with its count in a round chip. Up Next starts with a paper card for the song that plays: a sticker cover, a still record that peeks out of the sleeve, and "Now playing" on washi tape. The songs of each tab sit in one paper panel with thin lines between rows. Desktop has the same tabs, card and panels.
+
+**Now Playing controls (round 4):** the five controls sit on a die-cut paper strip (`.mw-deck`): a white face, a 1px album ring and a thicker lower lip, held by a short washi tape. Play is a cushion sticker in Album Vibrant (`.mw-deck-play`): a white paper edge and a darker lip. It keeps its size (64 px on phones, 56 px on desktop) and the `kitty-play-pulse`. The docked desktop panel has the same strip.
+
+**Now Playing without a song:** the same layout with the same heights, so nothing moves when the first song starts. A plain pink record sleeps in the paper box with the arm parked, Snoopy waits at the start of the road, and the five controls and Lyrics rest at 40%. The words are "Nothing playing yet" and "Pick a song and the record wakes up". On a low computer screen (under 900 px) the record box gets lower, as on phones, so the controls and one row of the queue stay on the screen.
+
+**Playlists tab (round 4):** the header with its tape stays, and the count sits under the title. The filter is a white paper pill with a magnifier (`.mw-paper-field`). "New" is a cushion sticker pill, the same shape and height as the header search (PR-9). The list ends with the moon Snoopy and a washi tape note.
+
+**Create and Edit Playlist (round 4):** a tilted sticker beside the name shows its first letter (Edit shows the playlist cover). The name is large; Public is a pill switch (`.mw-switch`, a real checkbox); the description is ruled paper (`.mw-ruled`) with a count to 300. Cancel and Save are pills; Save is a cushion sticker.
+
+**Desktop Home, Recently Played (round 4):** one paper panel with thin lines (`.mw-panel-rows`), as in the Queue. Each row has a small tilted sticker cover (`.mw-mini-sticker`), the title and artist, when it played (from `xl`) and its length. Phones keep their song rows.
+
+**The other screens (round 4b):** Frequencies, Mix, Vibes, Liked Songs, Recent Plays, Search and the detail pages use the same parts.
+- **Titles** sit on washi tape (`SectionHeader tape`), most with a small Snoopy. The Daily Birthday Mix title has no tape (PR-keep).
+- **Lists** (`.mw-song-rows`): each cover is a small tilted sticker, drawn inside the size of the plain cover (52 px on phones, 48 px on desktop). On phones the rows lie on the page, without a box. On desktop they lie in one paper panel with thin lines (`.mw-song-panel`, `.mw-song-lines`). Artists and playlists in two columns are single paper notes (`.mw-paper-cards`).
+- **Listening Profile:** three white paper notes (`.mw-paper-note`), each held by a strip of tape. The time-range buttons above them stay as they were.
+- **Vibes:** the genre covers are cushion stickers, as the playlists on Home.
+- **Range buttons in Mix and Vibes** (`SegmentedControl`): a white paper strip (`.mw-seg`), with the picked range as a small sticker (`.mw-seg-pill`).
+- **Desktop detail pages:** the cover is a photo print, a little crooked (`.mw-photo-print`).
+- **Desktop sidebar:** the open page is a die-cut sticker with a white edge and a lower lip. The top card has a strip of tape.
+- **1024 to 1279 px:** the middle column is about 320 px wide, so buttons go under the title, detail headers stack, and rows hide their number.
 
 **Signature: the vinyl (`VinylRecord`, `SoundWaves`):**
 - The record spins (10 s a turn) only while a song plays, the sheet is open and the page is visible.

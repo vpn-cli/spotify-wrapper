@@ -60,6 +60,20 @@
   --color-text-muted: color-mix(in srgb, var(--color-dark) 65%, var(--color-bg));
   --sidebar-width: 256px;
   --color-surface: color-mix(in srgb, var(--color-bg) 50%, #ffffff);
+  /* White paper: the sticker edges, the cards, the fields and the switches. */
+  --color-paper: #ffffff;
+  /* The Spotify green of the free tier, and the launch screen (the background color in the manifest). */
+  --color-spotify: #1DB954;
+  --color-launch: #FAEDF2;
+  /* The white stripes of the tape, and the black of the soft shadows. The number is the strength in %. */
+  --gloss-42: rgb(255 255 255 / 0.42);
+  --gloss-45: rgb(255 255 255 / 0.45);
+  --gloss-50: rgb(255 255 255 / 0.5);
+  --shade-6: rgb(0 0 0 / 0.06);
+  --shade-12: rgb(0 0 0 / 0.12);
+  --shade-14: rgb(0 0 0 / 0.14);
+  --shade-15: rgb(0 0 0 / 0.15);
+  --shadow-mini-player: 0 6px 20px rgb(32 35 63 / 0.12);
   --motion-fast: 120ms;
   --motion-base: 180ms;
   --motion-slow: 240ms;
@@ -76,6 +90,8 @@
   --z-chrome: 30;
   --z-banner: 35;
   --z-player-sheet: 40;
+  /* Snow on the holidays: over the pages and the player sheet, under dialogs. */
+  --z-snow: 45;
   --z-overlay: 50;
   --z-modal: 60;
   --z-popover: 70;
@@ -130,7 +146,8 @@
 
 html {
   overflow-x: clip;
-  background-color: #FFFFFF;
+  /* Safari on an iPhone paints the strips above and below the page with this colour. */
+  background-color: var(--color-bg);
 }
 
 /* Fredoka. Family, optical sizing and letter-spacing stay unlayered, as before.
@@ -138,7 +155,7 @@ html {
    without a weight class renders 600, and a weight class (font-bold...) wins.
    Unlayered, the 600 beat every weight class (8c.4). */
 .font-pixel {
-  font-family: 'Fredoka', 'Quicksand', system-ui, sans-serif;
+  font-family: var(--font-pixel);
   font-optical-sizing: auto;
   letter-spacing: 0.015em;
 }
@@ -186,11 +203,11 @@ html {
     contain-intrinsic-size: auto var(--mobile-row-height);
   }
 }
-.font-dot { font-family: 'DotGothic16', monospace; letter-spacing: 0.04em; }
-.font-baloo { font-family: 'Baloo 2', cursive, sans-serif; }
-.font-sniglet { font-family: 'Sniglet', cursive, sans-serif; }
-.font-quicksand { font-family: 'Quicksand', system-ui, sans-serif; }
-.font-nunito { font-family: 'Nunito', system-ui, sans-serif; }
+.font-dot { font-family: var(--font-dot); letter-spacing: 0.04em; }
+.font-baloo { font-family: var(--font-baloo); }
+.font-sniglet { font-family: var(--font-sniglet); }
+.font-quicksand { font-family: var(--font-quicksand); }
+.font-nunito { font-family: var(--font-nunito); }
 .font-terminal { font-family: var(--font-terminal, 'JetBrains Mono', monospace); }
 .font-letter-handwritten { font-family: var(--font-handwriting, 'Caveat', cursive); }
 
@@ -200,72 +217,73 @@ html.custom-cursor-active * {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  html[data-kitty="default"],
-  html[data-kitty="default"] * {
+  /*
+   * Kitty's normal face is on every element and never changes. Another face goes only on what lies under the
+   * pointer (kittyFace.ts), so a new face does not restyle the whole page: "area" is a button or a row with
+   * everything in it, "face" is one element alone.
+   */
+  html[data-kitty],
+  html[data-kitty] * {
     cursor: url('/hampter/cursor/kitty_default_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_default_32.png') 1x,
       url('/hampter/cursor/kitty_default_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="blink"],
-  html[data-kitty="blink"] * {
-    cursor: url('/hampter/cursor/kitty_blink_32.png') 5 1, auto !important;
-    cursor: image-set(
-      url('/hampter/cursor/kitty_blink_32.png') 1x,
-      url('/hampter/cursor/kitty_blink_64.png') 2x
-    ) 5 1, auto !important;
-  }
-  html[data-kitty="squeeze"],
-  html[data-kitty="squeeze"] * {
+  html[data-kitty-face="squeeze"],
+  html[data-kitty] [data-kitty-face="squeeze"],
+  html[data-kitty] [data-kitty-area="squeeze"],
+  html[data-kitty] [data-kitty-area="squeeze"] * {
     cursor: url('/hampter/cursor/kitty_squeeze_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_squeeze_32.png') 1x,
       url('/hampter/cursor/kitty_squeeze_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="happy"],
-  html[data-kitty="happy"] * {
+  html[data-kitty-face="happy"],
+  html[data-kitty] [data-kitty-face="happy"],
+  html[data-kitty] [data-kitty-area="happy"],
+  html[data-kitty] [data-kitty-area="happy"] * {
     cursor: url('/hampter/cursor/kitty_happy_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_happy_32.png') 1x,
       url('/hampter/cursor/kitty_happy_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="sleepy"],
-  html[data-kitty="sleepy"] * {
-    cursor: url('/hampter/cursor/kitty_sleepy_32.png') 5 1, auto !important;
-    cursor: image-set(
-      url('/hampter/cursor/kitty_sleepy_32.png') 1x,
-      url('/hampter/cursor/kitty_sleepy_64.png') 2x
-    ) 5 1, auto !important;
-  }
-  html[data-kitty="dizzy"],
-  html[data-kitty="dizzy"] * {
-    cursor: url('/hampter/cursor/kitty_dizzy_32.png') 5 1, auto !important;
-    cursor: image-set(
-      url('/hampter/cursor/kitty_dizzy_32.png') 1x,
-      url('/hampter/cursor/kitty_dizzy_64.png') 2x
-    ) 5 1, auto !important;
-  }
-  html[data-kitty="locked"],
-  html[data-kitty="locked"] * {
+  html[data-kitty-face="locked"],
+  html[data-kitty] [data-kitty-face="locked"],
+  html[data-kitty] [data-kitty-area="locked"],
+  html[data-kitty] [data-kitty-area="locked"] * {
     cursor: url('/hampter/cursor/kitty_locked_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_locked_32.png') 1x,
       url('/hampter/cursor/kitty_locked_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="hover"],
-  html[data-kitty="hover"] * {
+  html[data-kitty-face="dizzy"],
+  html[data-kitty] [data-kitty-face="dizzy"],
+  html[data-kitty] [data-kitty-area="dizzy"],
+  html[data-kitty] [data-kitty-area="dizzy"] * {
+    cursor: url('/hampter/cursor/kitty_dizzy_32.png') 5 1, auto !important;
+    cursor: image-set(
+      url('/hampter/cursor/kitty_dizzy_32.png') 1x,
+      url('/hampter/cursor/kitty_dizzy_64.png') 2x
+    ) 5 1, auto !important;
+  }
+  html[data-kitty-face="hover"],
+  html[data-kitty] [data-kitty-face="hover"],
+  html[data-kitty] [data-kitty-area="hover"],
+  html[data-kitty] [data-kitty-area="hover"] * {
     cursor: url('/hampter/cursor/kitty_hover_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_hover_32.png') 1x,
       url('/hampter/cursor/kitty_hover_64.png') 2x
     ) 5 1, auto !important;
   }
-  html[data-kitty="music"],
-  html[data-kitty="music"] * {
+  html[data-kitty-face="music"],
+  html[data-kitty] [data-kitty-face="music"],
+  html[data-kitty] [data-kitty-area="music"],
+  html[data-kitty] [data-kitty-area="music"] * {
     cursor: url('/hampter/cursor/kitty_music_32.png') 5 1, auto !important;
     cursor: image-set(
       url('/hampter/cursor/kitty_music_32.png') 1x,
@@ -315,6 +333,12 @@ html.custom-cursor-active * {
 .kitty-pill-bounce:active {
   transform: translateY(1px) scale(0.96);
   transition-duration: 0.08s;
+}
+
+/* A disabled pill doesn't lift or press. */
+.kitty-interactive-btn:disabled,
+.kitty-pill-bounce:disabled {
+  transform: none;
 }
 
 .kitty-music-control:active {
@@ -372,7 +396,7 @@ html.custom-cursor-active * {
 
   /* Detail header cover only: a static drop-shadow on the wrapper follows the cushion outline. */
   .mw-cushion-shadow {
-    filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.12));
+    filter: drop-shadow(0 8px 12px var(--shade-12));
   }
 
   /* The lift and the colors are in this one transition. Do not put a color-only transition utility
@@ -391,7 +415,7 @@ html.custom-cursor-active * {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.12), 0 4px 8px -2px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 10px 24px -4px var(--shade-12), 0 4px 8px -2px var(--shade-6);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--motion-hover) var(--ease-soft);
@@ -412,10 +436,10 @@ html.custom-cursor-active * {
   .mw-card:active { transform: scale(0.97); transition-duration: var(--motion-fast); }
 
   .mw-panel {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-muted);
+    background-color: var(--color-paper);
+    box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
     border-radius: 1.25rem;
-    padding: 20px;
+    padding: var(--space-5);
   }
 
   .mw-card-play {
@@ -426,11 +450,11 @@ html.custom-cursor-active * {
     height: 40px;
     border-radius: 9999px;
     background-color: var(--color-vibrant);
-    color: var(--on-vibrant, #ffffff);
+    color: var(--on-vibrant);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 4px 12px var(--shade-15);
     opacity: 0;
     transform: translateY(4px);
     transition: opacity var(--motion-base, 180ms) var(--ease-out),
@@ -451,13 +475,13 @@ html.custom-cursor-active * {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     height: 40px;
     min-height: 40px;
     padding: 0 18px;
     border-radius: 9999px;
     background-color: var(--color-vibrant);
-    color: var(--on-vibrant, #ffffff);
+    color: var(--on-vibrant);
     font-family: var(--font-pixel, inherit);
     font-size: var(--text-caption);
     font-weight: 700;
@@ -474,7 +498,7 @@ html.custom-cursor-active * {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     height: 40px;
     min-height: 40px;
     padding: 0 18px;
@@ -514,6 +538,8 @@ html.custom-cursor-active * {
 
   .mw-memory-card {
     background-color: var(--color-surface);
+    border: 0;
+    box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
     --memory-tilt: -1.2deg;
     transform: rotate(var(--memory-tilt));
     /* The same soft curve as the other cards. */
@@ -860,7 +886,7 @@ html.custom-cursor-active * {
     width: 3px;
     height: 16px;
     border-radius: 2px;
-    background: #fff;
+    background: var(--color-paper);
     transform-origin: 50% 100%;
     transform: scaleY(0.45);
   }
@@ -955,6 +981,20 @@ html.custom-cursor-active * {
      from motion's spring(0.22, 0.12). Settled to the eye after about 250 ms. */
   --spring-snappy: 450ms linear(0, 0.1874, 0.4853, 0.7206, 0.8675, 0.9464, 0.9833, 0.9981, 1.0025, 1.0029, 1.0021, 1.0012, 1.0006, 1, 1);
 }
+/* The CSS form of two more springs. Safari before iOS 17.2 does not know linear(): it gets a plain curve,
+   because a rule with an unknown value is dropped as a whole, with its fades. */
+:root {
+  --spring-playful: 500ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  --spring-pop: 350ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    /* spring.playful in src/lib/motion/presets.ts (visualDuration 0.5, bounce 0.28). To the eye it is at its place after about 350 ms. */
+    --spring-playful: 850ms linear(0, 0.0463, 0.1568, 0.2979, 0.4459, 0.5854, 0.7078, 0.809, 0.8883, 0.9472, 0.9884, 1.015, 1.0303, 1.0372, 1.0383, 1.0357, 1.031, 1.0254, 1.0198, 1.0146, 1.0101, 1.0064, 1.0036, 1.0015, 1.0001, 0.9992, 0.9987, 1);
+    /* cssSpring.pop in the same file: a small, quick swap. */
+    --spring-pop: 700ms linear(0, 0.12, 0.3667, 0.6221, 0.8271, 0.9637, 1.0379, 1.0658, 1.0652, 1.051, 1.0332, 1.0174, 1.006, 0.9992, 0.9961, 0.996, 0.9972, 0.9984, 0.9993, 0.9999, 1, 1);
+  }
+}
 
 /* More button: the three dots turn into a close mark while the More sheet is open (PR-23). */
 .mw-more-dot,
@@ -1043,7 +1083,7 @@ html.custom-cursor-active * {
   isolation: isolate;
   min-width: 0;
   max-width: 100%;
-  padding: 1px 12px 2px;
+  padding: 1px var(--space-3) 2px;
   rotate: -1.2deg;
 }
 .mw-tape::before {
@@ -1052,8 +1092,8 @@ html.custom-cursor-active * {
   inset: 0;
   z-index: -1;
   background:
-    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.42) 0 5px, transparent 5px 10px),
-    color-mix(in srgb, var(--color-vibrant) 22%, #ffffff);
+    repeating-linear-gradient(135deg, var(--gloss-42) 0 5px, transparent 5px 10px),
+    color-mix(in srgb, var(--color-vibrant) 22%, var(--color-paper));
   clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 3px) 100%, 3px 100%, 0 80%, 3px 60%, 0 40%, 3px 20%);
 }
 
@@ -1063,68 +1103,117 @@ html.custom-cursor-active * {
   translate: 0 3px;
 }
 .mw-cushion-paper {
-  background: #ffffff;
+  background: var(--color-paper);
 }
 
-/* Launch overlay (PR-2, Phase 8e task 3). It shows only when the script in LaunchOverlay.tsx set
-   data-launch on <html>: in the installed app, once for each start. The color is the manifest's
-   background_color, and the image is the app icon, so it takes over from Android's splash.
-   Timeline (0.85 s): hold 100 ms, bounce 420 ms, then a 300 ms fade that starts at 550 ms. The fade
-   ends with visibility: hidden, so the overlay is gone and not only clear. It takes no input.
-   --launch-image-size and --launch-image-shift set the size and the vertical place of the image. */
+/* Launch overlay (PR-2). It shows only when the script in LaunchOverlay.tsx set data-launch on <html>:
+   in the installed app, once for each start. The first picture is Android's splash: the same color, the
+   same icon, the same place. Then (0.1 to 0.7 s) the icon becomes a sticker, a record slides out and the
+   name appears on tape. The record turns until the app is ready. data-launch="out": Kitty flies to the
+   header and the overlay fades. Only transform and opacity move. It takes no input.
+   --launch-image-size sets the size of the icon. --launch-logo-x and -y are the middle of the header's Kitty. */
 .mw-launch {
   display: none;
 }
 html[data-launch] .mw-launch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  --launch-image-size: 192px;
+  --launch-logo-x: 27px;
+  --launch-logo-y: calc(27px + env(safe-area-inset-top, 0px));
+  display: block;
   position: fixed;
   inset: 0;
   z-index: var(--z-blocking);
-  background-color: #FAEDF2;
+  overflow: hidden;
+  background-color: var(--color-launch);
   pointer-events: none;
-  animation: mw-launch-out 300ms var(--ease-out) 550ms forwards;
+}
+.mw-launch-stage,
+.mw-launch-slide {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+.mw-launch-slide {
+  top: 0;
+  left: 0;
+}
+.mw-launch-stage .mw-launch-image,
+.mw-launch-paper,
+.mw-launch-record {
+  position: absolute;
+  width: var(--launch-image-size);
+  height: var(--launch-image-size);
+  top: calc(var(--launch-image-size) / -2);
+  left: calc(var(--launch-image-size) / -2);
 }
 html[data-launch] .mw-launch-image {
-  width: var(--launch-image-size, 192px);
-  height: var(--launch-image-size, 192px);
-  margin-top: var(--launch-image-shift, 0px);
   background: url('/icons/app/icon-maskable-512.png') center / contain no-repeat;
-  animation: mw-launch-bounce 420ms var(--ease-soft) 100ms both;
+  clip-path: url(#mw-cushion);
 }
-/* With a wink frame: open, wink, open. The image does not bounce then. */
-html[data-launch] .mw-launch[data-wink] .mw-launch-image {
-  animation: none;
+.mw-launch-paper {
+  overflow: visible;
+  filter: drop-shadow(0 10px 14px var(--shade-12));
 }
-html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
+.mw-launch-paper path { transform-origin: 0.5px 0.5px; transform: scale(1.08); }
+.mw-launch-paper .mw-launch-ring { fill: var(--color-muted); transform: scale(1.095); }
+.mw-launch-paper .mw-launch-lip { fill: var(--color-muted); transform: translateY(0.026px) scale(1.09); }
+.mw-launch-record {
+  scale: 0.94;
+}
+.mw-launch-record > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+}
+.mw-launch-name {
   position: absolute;
-  background-position: center;
-  background-size: contain;
-  background-repeat: no-repeat;
-  opacity: 0;
-  animation: mw-launch-wink 420ms steps(1, end) 100ms both;
+  top: calc(var(--launch-image-size) * 0.66);
+  left: 0;
+  width: max-content;
+  translate: -50% 0;
+  font-family: var(--font-pixel);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-dark);
 }
-@keyframes mw-launch-out {
-  to { opacity: 0; visibility: hidden; }
+.mw-launch-name > .mw-tape { display: block; padding: 3px var(--space-5, 20px) 5px; }
+html[data-launch] .mw-launch-slide { animation: mw-launch-slide 520ms var(--ease-soft) 180ms both; }
+html[data-launch] .mw-launch-image { animation: mw-launch-pop 460ms var(--ease-soft) 100ms both; }
+html[data-launch] .mw-launch-paper { animation: mw-launch-peel 360ms var(--ease-soft) 100ms both; }
+html[data-launch] .mw-launch-record { animation: mw-launch-record 520ms var(--ease-soft) 180ms both; }
+/* The shine makes the turning visible. */
+.mw-launch-record > span::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: conic-gradient(from 30deg, transparent 0 6%, var(--gloss-42) 13%, transparent 20% 56%, var(--gloss-42) 63%, transparent 70%);
+  opacity: 0.55;
 }
-@keyframes mw-launch-bounce {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.08); }
-  75% { transform: scale(0.98); }
-  100% { transform: scale(1); }
+html[data-launch] .mw-launch-record > span { animation: mw-launch-turn 1800ms linear 180ms infinite; }
+html[data-launch] .mw-launch-name { animation: mw-launch-name 320ms var(--ease-soft) 380ms both; }
+html[data-launch='out'] .mw-launch { animation: mw-launch-out 260ms var(--ease-out) 180ms both; }
+html[data-launch='out'] .mw-launch-stage { animation: mw-launch-home 440ms var(--ease-sheet) both; }
+html[data-launch='out'] .mw-launch-slide { animation: mw-launch-slide-back 300ms var(--ease-out) both; }
+html[data-launch='out'] .mw-launch-record { animation: mw-launch-record-back 220ms var(--ease-out) both; }
+html[data-launch='out'] .mw-launch-name { animation: mw-launch-name-out 120ms var(--ease-out) both; }
+@keyframes mw-launch-pop { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.06); } }
+@keyframes mw-launch-peel { from { transform: scale(0.9); opacity: 0; } 40% { opacity: 1; } 55% { transform: scale(1.05); } }
+@keyframes mw-launch-slide { to { transform: translateX(-34px); } }
+@keyframes mw-launch-slide-back { from { transform: translateX(-34px); } }
+@keyframes mw-launch-record { from { transform: none; opacity: 0; } 30% { opacity: 1; } to { transform: translateX(104px); } }
+@keyframes mw-launch-record-back { from { transform: translateX(104px); } to { transform: none; opacity: 0; } }
+@keyframes mw-launch-turn { to { transform: rotate(1turn); } }
+@keyframes mw-launch-name { from { transform: translateY(8px) scale(0.9); opacity: 0; } }
+@keyframes mw-launch-name-out { to { opacity: 0; } }
+@keyframes mw-launch-home {
+  to { transform: translate(calc(var(--launch-logo-x) - 50vw), calc(var(--launch-logo-y) - 50vh)) scale(0.21); }
 }
-@keyframes mw-launch-wink {
-  0% { opacity: 0; }
-  35% { opacity: 1; }
-  70% { opacity: 0; }
-  100% { opacity: 0; }
-}
+@keyframes mw-launch-out { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
-  html[data-launch] .mw-launch {
-    display: none;
-    animation: none;
-  }
+  html[data-launch] .mw-launch { display: none; animation: none; }
 }
 
 /* Detail pages on phones: the sticky bar (PR-29). It lies over the top of the content column, so it
@@ -1155,14 +1244,24 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
 
 /* Home playlist cards, at every width: the card box is not drawn, so the cover is the sticker. The
    cover lifts, the box does not, and the box shadow of .mw-card::after is off (PR-41). The press
-   shrink of .mw-card:active stays. */
+   shrink of .mw-card:active stays. The playlist shelf (More sheet, desktop sidebar) has the same lift
+   under its own class, .mw-shelf-card, so the Home checks (PR-41, PR-42) still find a Home card first.
+   A Vibe card is a box with two buttons, Open and Play; the focus on Open (the direct child) counts as
+   the focus on the card. */
 .mw-sticker-card:hover:not(:active),
-.mw-sticker-card:focus-visible:not(:active) { transform: none; }
-.mw-sticker-card::after { display: none; }
+.mw-sticker-card:focus-visible:not(:active),
+.mw-sticker-card:has(> button:focus-visible):not(:active),
+.mw-shelf-card:hover:not(:active),
+.mw-shelf-card:focus-visible:not(:active) { transform: none; }
+.mw-sticker-card::after,
+.mw-shelf-card::after { display: none; }
 .mw-sticker-card-cover { transition: transform var(--motion-hover) var(--ease-soft); }
-.mw-sticker-card:focus-visible .mw-sticker-card-cover { transform: translateY(-3px); }
+.mw-sticker-card:focus-visible .mw-sticker-card-cover,
+.mw-sticker-card:has(> button:focus-visible) .mw-sticker-card-cover,
+.mw-shelf-card:focus-visible .mw-sticker-card-cover { transform: translateY(-3px); }
 @media (hover: hover) {
-  .mw-sticker-card:hover .mw-sticker-card-cover { transform: translateY(-3px); }
+  .mw-sticker-card:hover .mw-sticker-card-cover,
+  .mw-shelf-card:hover .mw-sticker-card-cover { transform: translateY(-3px); }
 }
 
 /* The hover shadow of that sticker follows the cushion, not the card box (PR-42). The layer sits
@@ -1176,14 +1275,15 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.12));
+  filter: drop-shadow(0 8px 12px var(--shade-12));
   transition: opacity var(--motion-hover) var(--ease-soft),
               visibility 0s linear var(--motion-hover);
 }
 .mw-sticker-shadow-shape {
   background: var(--color-muted);
 }
-.mw-sticker-card:focus-visible .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
+.mw-sticker-card:focus-visible .mw-sticker-shadow,
+.mw-sticker-card:has(> button:focus-visible) .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
 @media (hover: hover) {
   .mw-sticker-card:hover .mw-sticker-shadow { opacity: 1; visibility: visible; transition-delay: 0s; }
 }
@@ -1192,27 +1292,350 @@ html[data-launch] .mw-launch[data-wink] .mw-launch-wink {
 }
 
 /* Playlists tab: each cover is a small sticker, and neighbours lean opposite ways. */
-.mw-sticker-rows .mw-row-main > div:first-of-type {
-  border: 3px solid #ffffff;
+.mw-sticker-rows .mw-row-cover,
+.mw-song-rows .mw-row-cover {
+  border: 3px solid var(--color-paper);
   border-bottom-width: 5px;
   box-shadow: 0 0 0 1px var(--color-muted);
   rotate: -3deg;
 }
-.mw-sticker-rows > :nth-child(even) .mw-row-main > div:first-of-type {
+.mw-sticker-rows > :nth-child(even) .mw-row-cover,
+.mw-song-rows > :nth-child(even) .mw-row-cover {
   rotate: 2.5deg;
 }
 
 /* Memories: washi tape fasteners in the album tint. */
 .mw-washi {
   background:
-    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.45) 0 4px, transparent 4px 8px),
-    color-mix(in srgb, var(--color-vibrant) 28%, #ffffff);
+    repeating-linear-gradient(135deg, var(--gloss-45) 0 4px, transparent 4px 8px),
+    color-mix(in srgb, var(--color-vibrant) 28%, var(--color-paper));
   opacity: 0.92;
 }
 /* The tag and the date label show in sentence case, whatever case the user typed. */
 .mw-memory-tag::first-letter,
 .mw-memory-when::first-letter {
   text-transform: uppercase;
+}
+
+/* Queue, Now Playing card: the record that peeks out of the cover's sleeve. It doesn't spin, so it costs
+   nothing while idle. Album colors, darkened for the grooves. */
+.mw-queue-record {
+  background:
+    radial-gradient(circle, var(--color-vibrant) 0 17%, color-mix(in srgb, var(--color-dark) 70%, black) 18% 21%, transparent 22%),
+    repeating-radial-gradient(circle, color-mix(in srgb, var(--color-dark) 82%, black) 0 2px, color-mix(in srgb, var(--color-dark) 92%, black) 2px 4px);
+}
+
+/* Queue lists: the songs sit in one paper panel, with a thin line between two rows, 16px in from each end.
+   A background image, not a border: the row's own border rules (.mw-row) win over divide-y, and a border
+   would bend with the row's round corners. */
+.mw-panel-rows > * + * {
+  background-image: linear-gradient(color-mix(in srgb, var(--color-muted) 80%, transparent), color-mix(in srgb, var(--color-muted) 80%, transparent));
+  background-repeat: no-repeat;
+  background-position: top center;
+  background-size: calc(100% - 32px) 1px;
+}
+
+/* Now Playing controls (round 4): a die-cut paper strip, like the cushion stickers. A white paper face,
+   a 1px ring in the album tint and a thicker lower lip. The lip is a fixed shadow: nothing animates here. */
+.mw-deck {
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+/* Play: a cushion sticker in the album color, with a white paper edge and a darker lower lip.
+   The free tier sets --deck-lip to its own green. The pulse (.kitty-play-pulse) is unchanged (rule 4). */
+.mw-deck-play,
+.mw-btn-primary {
+  border: 3px solid var(--color-paper);
+  box-shadow:
+    0 0 0 1px var(--color-muted),
+    0 4px 0 0 var(--deck-lip, color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark)));
+}
+/* This shadow wins over Tailwind's focus ring (a box-shadow in the utilities layer), so keyboard focus
+   draws an ink outline instead. */
+.mw-deck-play:focus-visible,
+.mw-btn-primary:focus-visible {
+  outline: 2px solid var(--color-dark);
+  outline-offset: 2px;
+}
+/* The free tier keeps the Spotify green, with a darker green lip. */
+.mw-deck-play-free {
+  --deck-lip: color-mix(in srgb, var(--color-spotify) 55%, var(--color-dark));
+}
+/* Playlists tab (round 4): a paper text field, with the same ring and lip as the strip.
+   Keyboard focus draws a 2px ink ring in place of the album ring. */
+.mw-paper-field {
+  background: var(--color-paper);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 2px 0 0 var(--color-muted);
+}
+.mw-paper-field:focus,
+.mw-paper-field:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-dark), 0 2px 0 0 var(--color-muted);
+  /* Invisible here; forced colors (Windows High Contrast) remove the shadow and draw this outline. */
+  outline: 2px solid transparent;
+}
+/* Create and Edit Playlist (round 4): the description field is ruled paper. One line every 1.5rem, under
+   each line of text (the field has 10px of top padding). The lines scroll with the text. */
+.mw-ruled {
+  line-height: 1.5rem;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(1.5rem - 1px),
+    color-mix(in srgb, var(--color-muted) 75%, transparent) calc(1.5rem - 1px) 1.5rem
+  );
+  background-attachment: local;
+  background-position: 0 10px;
+}
+/* The Public switch: a real checkbox drawn as a pill. Only the knob moves (transform). The track color
+   changes at once. Under reduced motion the knob does not slide. */
+.mw-switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-muted) 55%, var(--color-paper));
+  /* Off: the track edge and the knob edge are in the muted text color, so both reach 3:1 (WCAG 1.4.11). */
+  box-shadow: inset 0 0 0 2px var(--color-text-muted);
+  cursor: pointer;
+}
+.mw-switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-text-muted);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.mw-switch:checked {
+  background: var(--color-vibrant);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-vibrant) 70%, var(--color-dark));
+}
+.mw-switch:checked::before {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-dark) 25%, transparent);
+}
+@media (forced-colors: active) {
+  .mw-switch { border: 1px solid CanvasText; }
+  .mw-switch::before { background: CanvasText; }
+  .mw-switch:checked { background: Highlight; }
+}
+.mw-switch:checked::before {
+  transform: translateX(18px);
+}
+.mw-switch:focus-visible {
+  outline: 2px solid var(--color-dark);
+  outline-offset: 2px;
+}
+.mw-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-switch::before { transition: none; }
+}
+/* Desktop Home, Recently Played (round 4): a small cover drawn as a sticker (white paper edge, thicker
+   lower edge, an album ring). Neighbours lean opposite ways, as on the Playlists tab. */
+.mw-mini-sticker {
+  border: 3px solid var(--color-paper);
+  border-bottom-width: 5px;
+  box-shadow: 0 0 0 1px var(--color-muted);
+  rotate: -3deg;
+}
+.mw-panel-rows > :nth-child(even) .mw-mini-sticker {
+  rotate: 2.5deg;
+}
+/* A short strip of washi tape that holds the strip to the page. */
+.mw-deck-tape {
+  width: 40px;
+  height: 14px;
+  rotate: -9deg;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(135deg, var(--gloss-50) 0 4px, transparent 4px 8px),
+    color-mix(in srgb, var(--color-vibrant) 48%, var(--color-paper));
+  opacity: 0.9;
+}
+
+/* ══════════ Round 4b: the round 4 look on the other screens ══════════ */
+
+/* A paper button beside a cushion sticker (Re-mix, Shuffle, Back, Logout...): white paper, an album ring
+   and a thin lower lip. The shadow wins over Tailwind's focus ring, so focus draws an ink outline. */
+.mw-paper-btn {
+  background: var(--color-paper);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+.mw-paper-btn:focus-visible {
+  outline: 2px solid var(--color-dark);
+  outline-offset: 2px;
+}
+/* A paper note (the Listening Profile numbers). The strip of tape is .mw-deck-tape. */
+.mw-paper-note {
+  background: var(--color-paper);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+/* The same edge on a face that keeps its own color (the tab tracks, the Home card, the song in a dialog). */
+.mw-paper-edge {
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+/* A small window or notice that floats over the page: the same edge, and a soft shade under it. */
+.mw-paper-float {
+  border: 0;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted), 0 12px 26px -8px var(--shade-14);
+}
+/* A paper button that is open or on: the album color with a darker lip, as the picked range has. */
+.mw-paper-on {
+  background: var(--color-vibrant);
+  color: var(--on-vibrant);
+  box-shadow:
+    0 0 0 1px var(--color-muted),
+    0 3px 0 0 color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark));
+}
+/* The same color under a mouse pointer (the close buttons, the buttons over the player). */
+@media (hover: hover) {
+  .mw-paper-hot:hover:not(:disabled) {
+    background: var(--color-vibrant);
+    color: var(--on-vibrant);
+    box-shadow:
+      0 0 0 1px var(--color-muted),
+      0 3px 0 0 color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark));
+  }
+}
+/* A round photo with the sticker edge (the Mix artists on phones). */
+.mw-photo-sticker {
+  border: 3px solid var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+/* The desktop detail pages: the cover is a photo with a white paper edge, a little crooked. */
+.mw-photo-print {
+  border: 5px solid var(--color-paper);
+  border-bottom-width: 9px;
+  box-shadow: 0 0 0 1px var(--color-muted), 0 8px 16px -4px var(--shade-14);
+  rotate: -2deg;
+}
+
+/* Range buttons (Mix, Vibes): a paper strip, with the picked range as a small cushion sticker on it.
+   The sticker still glides with a transform. */
+.mw-seg {
+  background: var(--color-paper);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+}
+.mw-seg-pill {
+  background: var(--color-vibrant);
+  box-shadow: 0 2px 0 0 color-mix(in srgb, var(--color-vibrant) 55%, var(--color-dark));
+}
+
+/* Song, album, artist and playlist rows: each cover is a sticker, as on the Playlists tab (the edge and
+   the tilt are in the .mw-sticker-rows rules). The sticker stays inside the box that the plain cover
+   had, so a title keeps its width (PR-7). */
+.mw-song-rows { --row-cover: 52px; }
+.mw-song-rows .mw-row-cover {
+  width: var(--row-cover);
+  height: var(--row-cover);
+}
+/* !important: desktop rows set the picture size inline. */
+.mw-song-rows .mw-row-cover > * {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+  box-shadow: none;
+}
+.mw-song-rows .mw-row-cover:not(.rounded-full) > * {
+  border-radius: calc(var(--radius-thumb) - 3px);
+}
+
+@media (min-width: 1024px) {
+  .mw-song-rows { --row-cover: 48px; }
+
+  /* Desktop: the rows lie in one paper panel with thin lines, as Recently Played on Home. On phones
+     they lie on the page, without a box. */
+  .mw-song-panel {
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background: var(--color-paper);
+    box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+  }
+  .mw-song-lines > * + * {
+    background-image: linear-gradient(color-mix(in srgb, var(--color-muted) 80%, transparent), color-mix(in srgb, var(--color-muted) 80%, transparent));
+    background-repeat: no-repeat;
+    background-position: top center;
+    background-size: calc(100% - 32px) 1px;
+  }
+  .mw-song-lines .mw-row {
+    padding: 9px var(--space-4);
+    border-color: transparent;
+    border-radius: 0;
+  }
+  .mw-song-lines .mw-row:has(> .mw-row-main:focus-visible) { outline-offset: -3px; }
+
+  /* Artists and playlists in two columns: each one is its own paper note. */
+  .mw-paper-cards .mw-row {
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-card);
+    background-color: var(--color-paper);
+    box-shadow: 0 0 0 1px var(--color-muted), 0 3px 0 0 var(--color-muted);
+  }
+}
+@media (min-width: 1024px) and (hover: hover) {
+  .mw-paper-cards .mw-row:hover { background-color: var(--color-bg); }
+  /* The hidden row buttons take no width until the pointer or the keyboard focus is on the row, so a
+     title can use the whole line. They stay focusable. */
+  .mw-song-rows .mw-row:not(:hover, :focus-within) > .mw-row-action { position: absolute; }
+}
+/* Small desktops and tablets (the middle column is about 320px wide): the song title comes first. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .mw-song-rows .mw-row { padding-inline: var(--space-3); }
+  .mw-song-rows .mw-row-rank { display: none; }
+  .mw-song-rows .mw-row-time { width: auto; }
+  .mw-song-rows .mw-row:is(:hover, :focus-within):has(> .mw-row-action) .mw-row-time { display: none; }
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) and (hover: none) {
+  .mw-song-rows .mw-row:has(> .mw-row-action) .mw-row-time { display: none; }
+}
+
+/* Phones: the bottom bar is a strip of white paper, so it stands out from the pink page. The open page is the
+   same die-cut sticker as in the desktop sidebar: album tint, white paper edge, lower lip. */
+.mw-tabbar {
+  background: var(--color-paper);
+  /* A border, not a shadow: a shadow falls on the mini player above the bar. */
+  border-top: 2px solid var(--color-muted);
+}
+.mw-tabbar .mw-nav-pill {
+  background: color-mix(in srgb, var(--color-vibrant) 20%, var(--color-paper));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-vibrant) 38%, var(--color-paper)), 0 3px 0 0 color-mix(in srgb, var(--color-vibrant) 46%, var(--color-paper));
+}
+
+/* Desktop sidebar: the open page is a die-cut sticker (album tint, white paper edge, lower lip). The edge
+   is an inset shadow, so nothing moves when the page changes. */
+.mw-nav-item[aria-current="page"] {
+  background-color: var(--color-light);
+  box-shadow:
+    inset 0 0 0 3px var(--color-paper),
+    0 0 0 1px var(--color-muted),
+    0 4px 0 0 var(--color-muted);
+}
+.mw-nav-item[aria-current="page"] .mw-nav-icon { rotate: -5deg; }
+/* Keyboard focus in the sidebar and the song lists is the ink outline of the stickers: the album pink on
+   white paper has too little contrast (WCAG 1.4.11, 3:1). */
+.mw-nav-item:focus-visible,
+.mw-song-rows .mw-row:has(> .mw-row-main:focus-visible) { outline-color: var(--color-dark); }
+.mw-song-rows .mw-row-action button:focus-visible { --tw-ring-color: var(--color-dark); }
+/* The card at the top of the sidebar: the same sticker, with a strip of tape. */
+.mw-side-card {
+  background-color: var(--color-light);
+  box-shadow:
+    inset 0 0 0 4px var(--color-paper),
+    0 0 0 1px var(--color-muted),
+    0 4px 0 0 var(--color-muted);
 }
 
 /* Film grain over the whole screen. Locked values (Vipin): z-index 9999, no pointer events, a 200px tile,

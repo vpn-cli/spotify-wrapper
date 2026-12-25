@@ -14,8 +14,8 @@ import {
   useMusicModalsStore,
 } from "@/store/useMusicModalsStore";
 import { useMobileTrackActionsStore } from "@/store/mobileTrackActionsStore";
+import { useSleepTimerStore } from "@/store/sleepTimerStore";
 import { preloadResponsiveSheet } from "@/components/ui/ResponsiveSheet";
-import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import {
   SheetLoadingContext,
   SheetLoadingShell,
@@ -26,6 +26,8 @@ interface MusicModalsHostProps {
   onPlayTrack: (uri: string, contextUri?: string, track?: any) => void;
   playQueueItem: (index: number) => Promise<void> | void;
   onPlaylistRemoved: (playlistId: string) => void;
+  onOpenArtist: (artistId: string) => void;
+  onOpenAlbum: (albumId: string) => void;
 }
 
 let loadedQueueModal: typeof QueueModalType | null = null;
@@ -124,7 +126,6 @@ function QueueModalSlot({
   const isQueueModalOpen = useMusicModalsStore((s) => s.isQueueModalOpen);
   const queueModalTab = useMusicModalsStore((s) => s.queueModalTab);
   const closeQueueModal = useMusicModalsStore((s) => s.closeQueueModal);
-  const isMobile = useIsBelowBreakpoint("lg");
   const [hasOpened, setHasOpened] = useState(isQueueModalOpen);
   const slotRef = useRef<SheetLoadingSlotState>({ wasShown: false, wasSettled: false });
 
@@ -161,7 +162,7 @@ function QueueModalSlot({
           <SheetLoadingShell
             open={isQueueModalOpen}
             onClose={closeQueueModal}
-            title={isMobile ? "Queue" : "Playback Queue"}
+            title="Queue"
             closeButtonAriaLabel="Close queue modal"
             fullHeight
             backdropClassName="bg-black/50 backdrop-blur-sm"
@@ -225,9 +226,8 @@ function MemoryEditorSlot() {
             open={isOpen}
             onClose={closeMemoryEditor}
             title={memoryEditorMemoryId ? "EDIT MEMORY" : "ADD MEMORY"}
-            backdropClassName="bg-[var(--color-light)]/80 backdrop-blur-sm"
-            popupClassName="bg-white border-4 border-[var(--color-muted)] sm:rounded-3xl sm:max-w-sm shadow-[0_10px_40px_rgba(255,105,180,0.4)]"
-            headerClassName="px-5 sm:px-6 pt-3 pb-2 border-b-2 border-[var(--color-light)]"
+            popupClassName="bg-[var(--color-light)] border-2 border-[var(--color-muted)] sm:max-w-sm shadow-xl"
+            headerClassName="p-4 border-b border-[var(--color-muted)]/30 bg-white/50"
           />
         }
       >
@@ -463,7 +463,23 @@ const LazyTrackActionsSheet = React.lazy(() =>
   import("./TrackActionsSheet").then((m) => ({ default: m.TrackActionsSheet }))
 );
 
-function TrackActionsSlot() {
+const LazySleepTimerSheet = React.lazy(() =>
+  import("./SleepTimerSheet").then((m) => ({ default: m.SleepTimerSheet }))
+);
+
+function SleepTimerSlot() {
+  const isOpen = useSleepTimerStore((s) => s.isSheetOpen);
+  const [mounted, setMounted] = useState(false);
+  if (isOpen && !mounted) setMounted(true);
+  if (!mounted) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazySleepTimerSheet />
+    </Suspense>
+  );
+}
+
+function TrackActionsSlot({ onOpenArtist, onOpenAlbum }: Pick<MusicModalsHostProps, "onOpenArtist" | "onOpenAlbum">) {
   const hasPayload = useMobileTrackActionsStore((s) => Boolean(s.payload));
   const [mounted, setMounted] = useState(false);
   if (hasPayload && !mounted) {
@@ -472,7 +488,7 @@ function TrackActionsSlot() {
   if (!mounted && !hasPayload) return null;
   return (
     <Suspense fallback={null}>
-      <LazyTrackActionsSheet />
+      <LazyTrackActionsSheet onOpenArtist={onOpenArtist} onOpenAlbum={onOpenAlbum} />
     </Suspense>
   );
 }
@@ -486,6 +502,8 @@ export const MusicModalsHost = React.memo(function MusicModalsHost({
   onPlayTrack,
   playQueueItem,
   onPlaylistRemoved,
+  onOpenArtist,
+  onOpenAlbum,
 }: MusicModalsHostProps) {
   return (
     <>
@@ -495,7 +513,8 @@ export const MusicModalsHost = React.memo(function MusicModalsHost({
       <CreatePlaylistSlot />
       <EditPlaylistSlot />
       <RemovePlaylistSlot onPlaylistRemoved={onPlaylistRemoved} />
-      <TrackActionsSlot />
+      <TrackActionsSlot onOpenArtist={onOpenArtist} onOpenAlbum={onOpenAlbum} />
+      <SleepTimerSlot />
     </>
   );
 });

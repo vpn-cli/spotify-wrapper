@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { pickImage, SpotifyImage } from '@/lib/spotify/images';
 import { MusicNoteIcon } from './icons';
 import { useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
@@ -38,6 +38,7 @@ export const PlaylistCover = React.memo(function PlaylistCover({
   const [failedIndices, setFailedIndices] = useState<Record<number, boolean>>({});
   const [singleFailed, setSingleFailed] = useState(false);
   const queryClient = useOptionalQueryClient();
+  const rootRef = useRef<HTMLDivElement>(null);
   const [fetchedTracks, setFetchedTracks] = useState<any[] | null>(() => {
     if (!playlistId || !queryClient) return null;
     const cached = queryClient.getQueryData<{ items?: any[] }>(['spotify', 'playlistItems', playlistId]);
@@ -52,20 +53,39 @@ export const PlaylistCover = React.memo(function PlaylistCover({
       setFetchedTracks(cached.items);
       return;
     }
-    queryClient
-      .fetchQuery({
-        queryKey: ['spotify', 'playlistItems', playlistId],
-        queryFn: () => getPlaylistItems(playlistId),
-        staleTime: 5 * 60 * 1000,
-      })
-      .then((res: any) => {
-        if (!cancelled && res?.items) {
-          setFetchedTracks(res.items);
-        }
-      })
-      .catch(() => {});
+    const load = () =>
+      queryClient
+        .fetchQuery({
+          queryKey: ['spotify', 'playlistItems', playlistId],
+          queryFn: () => getPlaylistItems(playlistId),
+          staleTime: 5 * 60 * 1000,
+        })
+        .then((res: any) => {
+          if (!cancelled && res?.items) {
+            setFetchedTracks(res.items);
+          }
+        })
+        .catch(() => {});
+
+    // Each cover is one request. A long library asks only for the covers that come near the screen.
+    const root = rootRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (root && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer?.disconnect();
+          void load();
+        },
+        { rootMargin: '400px' }
+      );
+      observer.observe(root);
+    } else {
+      void load();
+    }
     return () => {
       cancelled = true;
+      observer?.disconnect();
     };
   }, [playlistId, tracks, queryClient]);
 
@@ -100,6 +120,7 @@ export const PlaylistCover = React.memo(function PlaylistCover({
 
     return (
       <div
+        ref={rootRef}
         data-testid="playlist-cover"
         className={`w-full h-full grid grid-cols-2 grid-rows-2 bg-[var(--color-muted)]/20 ${className}`}
         style={{ width: `${size}px`, height: `${size}px` }}
@@ -156,6 +177,7 @@ export const PlaylistCover = React.memo(function PlaylistCover({
   if (singleUrl && !singleFailed) {
     return (
       <div
+        ref={rootRef}
         data-testid="playlist-cover"
         style={{ width: `${size}px`, height: `${size}px` }}
         className={`w-full h-full overflow-hidden ${className}`}
@@ -177,6 +199,7 @@ export const PlaylistCover = React.memo(function PlaylistCover({
   // 3. Fallback
   return (
     <div
+      ref={rootRef}
       data-testid="playlist-cover"
       style={{ width: `${size}px`, height: `${size}px` }}
       className={`w-full h-full bg-[var(--color-muted)]/20 text-[var(--color-dark)] font-bold flex items-center justify-center text-body ${className}`}

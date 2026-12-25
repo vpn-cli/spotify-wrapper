@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { CursorMode } from "@/components/ui/cursorUtils";
+import type { CursorMode } from "@/components/ui/cursorUtils";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 interface CursorContextType {

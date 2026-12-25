@@ -5,7 +5,10 @@ import { AnimatePresence, m } from 'motion/react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { popoverIn, popoverOut, reducedFade } from '@/lib/motion/presets';
+import { haptic } from '@/lib/haptics';
+import { prepareSongLink, shareSong, songLink } from '@/lib/shareSong';
 import { openInSpotify } from './playback/playbackHelpers';
+import './motion/player-motion.css';
 
 export interface TrackActionsMenuProps {
   track: any;
@@ -14,9 +17,14 @@ export interface TrackActionsMenuProps {
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
   onOpenArtist?: (artistId: string) => void;
   onOpenAlbum?: (albumId: string) => void;
+  onOpenSleepTimer?: () => void;
   className?: string;
   buttonClassName?: string;
 }
+
+/** One menu item with its gap, and the menu's border, padding and distance from the button, in px. */
+const ITEM_HEIGHT = 40;
+const MENU_EDGES = 28;
 
 export const TrackActionsMenu = React.memo(function TrackActionsMenu({
   track,
@@ -25,10 +33,13 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
   onAddMemory,
   onOpenArtist,
   onOpenAlbum,
+  onOpenSleepTimer,
   className = '',
   buttonClassName = '',
 }: TrackActionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  /** On phones the button sits low in Now Playing, with no room for the menu under it. */
+  const [opensUp, setOpensUp] = useState(false);
   const prefersReducedMotion = usePrefersReducedMotion();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -115,11 +126,18 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
     }
   }, []);
 
-  const toggleMenu = useCallback(() => {
+  const toggleMenu = () => {
+    const button = buttonRef.current?.getBoundingClientRect();
+    if (button) setOpensUp(window.innerHeight - button.bottom < items.length * ITEM_HEIGHT + MENU_EDGES);
     setIsOpen((prev) => !prev);
-  }, []);
+  };
 
   const trackUri = track?.uri || (track?.id ? `spotify:track:${track.id}` : '');
+
+  // The link of an opened menu is on its way before anybody taps Share.
+  useEffect(() => {
+    if (isOpen) prepareSongLink({ uri: trackUri });
+  }, [isOpen, trackUri]);
 
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
   const isFree = accountTier === 'free';
@@ -131,7 +149,10 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
     items.push({
       id: 'queue',
       label: 'Add to queue',
-      action: () => onAddToQueue(track),
+      action: () => {
+        haptic('success');
+        onAddToQueue(track);
+      },
     });
   }
 
@@ -177,6 +198,14 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
       label: 'Go to album',
       action: () => onOpenAlbum(albumId),
     });
+  }
+
+  if (songLink(track)) {
+    items.push({ id: 'share', label: 'Share', action: () => void shareSong(track) });
+  }
+
+  if (onOpenSleepTimer && track && !isFree) {
+    items.push({ id: 'sleep', label: 'Sleep timer', action: onOpenSleepTimer });
   }
 
   const hasSpotifyLink = Boolean(
@@ -244,10 +273,10 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
                 : { opacity: 0, scale: 0.94, transition: popoverOut }
             }
             transition={prefersReducedMotion ? reducedFade : popoverIn}
-            style={{ transformOrigin: 'top right' }}
-            className="absolute right-0 top-full mt-1.5 z-(--z-popover) min-w-[180px] w-max max-w-[240px] bg-[var(--color-light)] border-2 border-[var(--color-muted)] rounded-xl shadow-lg p-1.5 flex flex-col gap-1"
+            style={{ transformOrigin: opensUp ? 'bottom right' : 'top right' }}
+            className={`absolute right-0 ${opensUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-(--z-popover) min-w-[180px] w-max max-w-[240px] mw-paper-float bg-[var(--color-light)] rounded-2xl p-1.5 flex flex-col gap-1`}
           >
-            {items.map((item) => (
+            {items.map((item, index) => (
               <button
                 key={item.id}
                 type="button"
@@ -257,7 +286,14 @@ export const TrackActionsMenu = React.memo(function TrackActionsMenu({
                   item.action();
                   setIsOpen(false);
                 }}
-                className="mw-btn w-full text-left font-pixel text-caption font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-white px-3 py-1.5 min-h-[32px] rounded-lg transition-colors flex items-center justify-between"
+                style={
+                  // The item next to the button comes first.
+                  {
+                    '--i': opensUp ? items.length - 1 - index : index,
+                    '--from': opensUp ? '6px' : '-6px',
+                  } as React.CSSProperties
+                }
+                className="mw-btn mw-item-in w-full text-left font-pixel text-caption font-bold text-[var(--color-dark)] hover:text-[var(--color-dark)] hover:bg-white px-3 py-1.5 min-h-[32px] rounded-lg transition-colors flex items-center justify-between"
               >
                 <span>{item.label}</span>
               </button>

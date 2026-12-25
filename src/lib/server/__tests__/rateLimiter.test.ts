@@ -213,7 +213,7 @@ describe('Server-Side Sliding-Window Rate Limiter (redis.ts with SPOTIFY_RATE_LI
     // Verify single warning line format: user-hash, endpoint, count in window
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledWith(
-      `[Rate Limiter] user-hash: ${userHash}, endpoint: ${endpoint}, count in window: 2`
+      `[Rate Limiter] user-hash: ${userHash.slice(0, 8)}, endpoint: ${endpoint}, count in window: 2`
     );
 
     warnSpy.mockRestore();
@@ -270,7 +270,7 @@ describe('Server-Side Sliding-Window Rate Limiter (redis.ts with SPOTIFY_RATE_LI
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledWith(
-      `[Rate Limiter] user-hash: ${userD}, endpoint: /me/top/tracks, count in window: 3`
+      `[Rate Limiter] user-hash: ${userD.slice(0, 8)}, endpoint: /me/top/tracks, count in window: 3`
     );
 
     warnSpy.mockRestore();

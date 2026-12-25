@@ -1,29 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, memories, NewMemoryEntry } from '@/db';
 import { getAuthenticatedSpotifyUserId } from '@/lib/server/spotifyAuthUser';
-
-const VALID_TYPES = ['track', 'artist', 'playlist'] as const;
-type EntityType = typeof VALID_TYPES[number];
-
-function validateUri(uri: string, type: EntityType): boolean {
-  return new RegExp(`^spotify:${type}:[a-zA-Z0-9]+$`).test(uri);
-}
-
-function checkOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get('origin');
-  if (!origin) return true;
-  try {
-    const originHost = new URL(origin).host;
-    const reqHost = req.headers.get('host') || req.nextUrl.host;
-    return originHost === reqHost;
-  } catch {
-    return false;
-  }
-}
+import { isFromThisApp } from '@/lib/server/sameOrigin';
+import { hasRoomFor, isSpotifyUri, VALID_TYPES } from '../rules';
 
 // POST /api/memories/import — Batch import memories from client localStorage (max 500)
 export async function POST(req: NextRequest) {
-  if (!checkOrigin(req)) {
+  if (!isFromThisApp(req)) {
     return NextResponse.json({ error: 'Forbidden: Origin mismatch' }, { status: 403 });
   }
 
@@ -66,7 +49,7 @@ export async function POST(req: NextRequest) {
     const { entityType, spotifyUri, note, category, dateLabel, createdAt } = entry;
 
     if (!entityType || !VALID_TYPES.includes(entityType)) continue;
-    if (!spotifyUri || typeof spotifyUri !== 'string' || !validateUri(spotifyUri, entityType)) continue;
+    if (!isSpotifyUri(spotifyUri, entityType)) continue;
     if (typeof note !== 'string' || note.trim().length < 1 || note.trim().length > 2000) continue;
 
     let parsedCreatedAt = now;
@@ -94,6 +77,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    if (!(await hasRoomFor(auth.userId, validEntries.length))) {
+      return NextResponse.json({ error: 'Too many memories' }, { status: 409 });
+    }
     await db
       .insert(memories)
       .values(validEntries)

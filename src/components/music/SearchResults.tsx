@@ -6,7 +6,19 @@ import { ArtistCard } from './ArtistCard';
 import { AlbumCard } from './AlbumCard';
 import { PlaylistCard } from './PlaylistCard';
 import { MomentSticker } from './MomentSticker';
+import { Arrive, Swap, useCameBack } from './pageMotion';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
+
+/** Sticker covers at every width; on desktop the rows lie in one paper panel. */
+const LIST_CLASS = 'mw-song-rows mw-song-lines mw-song-panel flex flex-col';
+
+function SearchHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mw-tape self-start">
+      <h2 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)]">{children}</h2>
+    </div>
+  );
+}
 
 interface SearchResultsProps {
   query: string;
@@ -28,6 +40,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
   const { data: libraryPlaylists = [] } = usePlaylists({ enabled: true });
   // Phones: song rows carry both row icons, as every other song list does (PR-12). Desktop is unchanged (rule 3).
   const isMobile = useIsBelowBreakpoint('lg');
+  const cameBack = useCameBack();
 
   const trimmedQuery = query.trim();
   const normalizedQuery = trimmedQuery.toLowerCase();
@@ -57,7 +70,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center text-center mt-8 gap-2">
-        <MomentSticker moment="error" size={64} />
+        <div className="pg-land"><MomentSticker moment="error" size={64} /></div>
         <div className="text-[var(--color-dark)] font-pixel text-body font-medium">
           Error searching. Please try again!
         </div>
@@ -87,7 +100,7 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
   if (!hasResults) {
     return (
       <div className="flex flex-col items-center justify-center text-center mt-8 gap-2">
-        <MomentSticker moment="searchEmpty" size={64} />
+        <div className="pg-land"><MomentSticker moment="searchEmpty" size={64} /></div>
         <div className="text-[var(--color-dark)] font-pixel text-body font-medium">
           No matches found for &quot;{query}&quot;
         </div>
@@ -105,41 +118,54 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
     onClickAlbum(id, sourceEl);
   };
 
+  // The first results come in row by row. New results for a longer text come up as one block: the list
+  // changes with every pause in the typing.
+  const firstResults = [tracks[0], artists[0], albums[0], matchingPlaylists[0]].map((item: any) => item?.id ?? '').join();
+
   return (
-    <div className="flex flex-col gap-6" data-testid="search-results" aria-busy={isBusy}>
+    <Arrive ready className={cameBack ? 'pg-return' : ''}>
+    <Swap at={firstResults} isBusy={isBusy} className="flex flex-col gap-6" data-testid="search-results">
       {tracks.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Tracks</h4>
+        <div className="flex flex-col gap-2">
+          <SearchHeading>Tracks</SearchHeading>
+          <div className={LIST_CLASS}>
           {tracks.map((t, idx) => (
             <TrackRow key={`${t.id}-${idx}`} track={t} onPlay={onPlayTrack} onAddToQueue={onAddToQueue} onAddToPlaylist={isMobile ? onAddToPlaylist : undefined} onAddMemory={(track) => onAddMemory(track, 'track')} variant="compact" />
           ))}
+          </div>
         </div>
       )}
 
       {artists.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Artists</h4>
+        <div className="flex flex-col gap-2">
+          <SearchHeading>Artists</SearchHeading>
+          <div className={LIST_CLASS}>
           {artists.map((a, idx) => (
             <ArtistCard key={`${a.id}-${idx}`} artist={a} onClick={handleArtistClick} onAddMemory={(artist) => onAddMemory(artist, 'artist')} variant="compact" morphOrigin="search-artists" morphIndex={idx} />
           ))}
+          </div>
         </div>
       )}
 
       {albums.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Albums</h4>
+        <div className="flex flex-col gap-2">
+          <SearchHeading>Albums</SearchHeading>
+          <div className={LIST_CLASS}>
           {albums.map((a, idx) => (
             <AlbumCard key={`${a.id}-${idx}`} album={a} onClick={handleAlbumClick} variant="compact" morphOrigin="search-albums" morphIndex={idx} />
           ))}
+          </div>
         </div>
       )}
 
       {matchingPlaylists.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="font-pixel text-body font-bold text-[var(--color-dark)] tracking-wider uppercase px-1 mb-1">Playlists</h4>
+        <div className="flex flex-col gap-2">
+          <SearchHeading>Playlists</SearchHeading>
+          <div className={LIST_CLASS}>
           {matchingPlaylists.map((p: any, idx: number) => (
             <PlaylistCard key={`${p.id}-${idx}`} playlist={p} onClick={(e) => onClickPlaylist(p.id, e?.currentTarget)} onAddMemory={(playlist) => onAddMemory(playlist, 'playlist')} variant="compact" morphOrigin="search-playlists" morphIndex={idx} />
           ))}
+          </div>
         </div>
       )}
 
@@ -147,11 +173,12 @@ export const SearchResults = React.memo(function SearchResults({ query, isPendin
         <button
           onClick={() => fetchNextPage()}
           disabled={isFetchingNextPage}
-          className="w-full bg-white hover:bg-[var(--color-light)] border border-[var(--color-muted)] text-[var(--color-dark)] transition-colors py-2.5 rounded-xl font-pixel text-caption font-bold disabled:opacity-50 mt-2 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]"
+          className="mw-btn-secondary mw-paper-btn self-center mt-2"
         >
           {isFetchingNextPage ? 'Loading more…' : 'Load more results'}
         </button>
       )}
-    </div>
+    </Swap>
+    </Arrive>
   );
 });

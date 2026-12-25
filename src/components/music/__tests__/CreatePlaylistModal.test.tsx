@@ -2,10 +2,12 @@ import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { CreatePlaylistModal } from "../PlaylistModals";
+import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 
 let mockPending = false;
 const mockCreateMutate = vi.fn();
 const mockUpdateMutate = vi.fn();
+const mockAddItems = vi.fn();
 
 vi.mock("@/hooks/useSpotify", () => ({
   usePlaylists: () => ({ data: [], isLoading: false }),
@@ -25,7 +27,7 @@ vi.mock("@/hooks/usePlaylistMutations", () => ({
         return mockPending;
       },
     },
-    addItems: { mutate: vi.fn(), isPending: false },
+    addItems: { mutate: vi.fn(), mutateAsync: mockAddItems, isPending: false },
     removePlaylist: { mutate: vi.fn(), isPending: false, isError: false, error: null },
   }),
 }));
@@ -62,5 +64,44 @@ describe("CreatePlaylistModal", () => {
     rerender(<CreatePlaylistModal isOpen={true} playlistToEdit={pl2} onClose={onClose} />);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("puts the songs of the queue in the new playlist, 100 at a time and in order", async () => {
+    const uris = Array.from({ length: 150 }, (_, i) => `spotify:track:${i}`);
+    useSpotifyPlayerStore.setState({ queue: uris.map((uri) => ({ track: { uri } })) as never });
+    mockCreateMutate.mockImplementation((_data, { onSuccess }) => onSuccess({ id: "new" }));
+    const onClose = vi.fn();
+    render(<CreatePlaylistModal isOpen={true} onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Evening" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Add the 150 songs in the queue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mockAddItems.mock.calls.map(([call]) => call)).toEqual([
+      { playlistId: "new", uris: uris.slice(0, 100) },
+      { playlistId: "new", uris: uris.slice(100) },
+    ]);
+    useSpotifyPlayerStore.setState({ queue: [] });
+  });
+
+  it("keeps Save ready, and asks for a name when it is empty or only spaces", () => {
+    render(<CreatePlaylistModal isOpen={true} onClose={vi.fn()} />);
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    const name = screen.getByLabelText("Name");
+    expect(save.disabled).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    for (const value of ["", "   "]) {
+      fireEvent.change(name, { target: { value } });
+      fireEvent.click(save);
+      expect(screen.getByRole("alert").textContent).toBe("Give the playlist a name.");
+      expect(name.getAttribute("aria-invalid")).toBe("true");
+      expect(document.activeElement).toBe(name);
+      expect(mockCreateMutate).not.toHaveBeenCalled();
+    }
+
+    fireEvent.change(name, { target: { value: "Rainy days" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(save);
+    expect(mockCreateMutate.mock.calls[0][0]).toMatchObject({ name: "Rainy days" });
   });
 });

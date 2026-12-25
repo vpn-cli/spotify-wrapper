@@ -1,6 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPlaylist, updatePlaylist, addItemsToPlaylist, removeItemsFromPlaylist, reorderPlaylistItems, removePlaylistFromLibrary } from '@/lib/spotify/playlists';
+import { useToastStore } from '@/store/toastStore';
 import { useSpotifySession } from './useSpotify';
+
+/** Says that a change did not reach Spotify. Without it, the list on screen would look changed. */
+const showFailure = (message: string) => () => useToastStore.getState().showToast({ message });
 
 export function usePlaylistMutations() {
   const queryClient = useQueryClient();
@@ -10,6 +14,7 @@ export function usePlaylistMutations() {
     mutationFn: async (data: { name: string, description?: string, public?: boolean }) => {
       return await createPlaylist(data);
     },
+    onError: showFailure("Couldn't create the playlist"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlists'] });
     }
@@ -20,6 +25,7 @@ export function usePlaylistMutations() {
       await updatePlaylist(playlistId, data);
       return playlistId;
     },
+    onError: showFailure("Couldn't save the playlist"),
     onSuccess: (playlistId) => {
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlist', playlistId] });
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlists'] });
@@ -30,6 +36,7 @@ export function usePlaylistMutations() {
     mutationFn: async ({ playlistId, uris }: { playlistId: string, uris: string[] }) => {
       return await addItemsToPlaylist(playlistId, uris);
     },
+    onError: showFailure("Couldn't add the song to the playlist"),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlist', variables.playlistId] });
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlistItems', variables.playlistId] });
@@ -40,6 +47,7 @@ export function usePlaylistMutations() {
     mutationFn: async ({ playlistId, uri, snapshot_id }: { playlistId: string, uri: string, snapshot_id?: string }) => {
       return await removeItemsFromPlaylist(playlistId, uri, snapshot_id);
     },
+    onError: showFailure("Couldn't remove the song from the playlist"),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlist', variables.playlistId] });
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlistItems', variables.playlistId] });
@@ -50,6 +58,7 @@ export function usePlaylistMutations() {
     mutationFn: async ({ playlistId, range_start, insert_before, snapshot_id }: { playlistId: string, range_start: number, insert_before: number, snapshot_id?: string }) => {
       return await reorderPlaylistItems(playlistId, range_start, insert_before, snapshot_id);
     },
+    onError: showFailure("Couldn't move the song"),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlist', variables.playlistId] });
       queryClient.invalidateQueries({ queryKey: ['spotify', 'playlistItems', variables.playlistId] });

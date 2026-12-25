@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { proxyFetch, spotifyQueue, registerDeviceRecoveryHandler, getFreshToken, getSpotifySession, clearClientSpotifyLock } from '../spotifyClient';
+import { proxyFetch, onLoginRequired, spotifyQueue, registerDeviceRecoveryHandler, getFreshToken, getSpotifySession, clearClientSpotifyLock } from '../spotifyClient';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
 describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
@@ -113,6 +113,19 @@ describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
     const data = await proxyFetch('/me/tracks');
     expect(data).toEqual({ items: ['recovered'] });
     expect(global.fetch).toHaveBeenCalledWith('/api/spotify/proxy/me/tracks', expect.any(Object));
+  });
+
+  it('a 401 while the login check has no answer does not ask the person to log in again', async () => {
+    const onLogin = vi.fn();
+    const stop = onLoginRequired(onLogin);
+    (global.fetch as any).mockImplementation(async (url: string) =>
+      url === '/api/spotify/session'
+        ? { ok: false, status: 503, json: async () => ({}) }
+        : { ok: false, status: 401, json: async () => ({ error: 'expired' }) }
+    );
+    await expect(proxyFetch('/me/playlists')).rejects.toMatchObject({ status: 503 });
+    expect(onLogin).not.toHaveBeenCalled();
+    stop();
   });
 
   it('should run device recovery and retry once on non-GET 404 Device not found', async () => {
@@ -416,6 +429,29 @@ describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
 
     // Exactly 1 fetch attempt - PUT mutation was never retried!
     expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a press on the player goes out at once while covers and lists fill the line', async () => {
+    const answers: ((value: unknown) => void)[] = [];
+    (global.fetch as any).mockImplementation(() => new Promise((answer) => answers.push(answer)));
+    const lists = [1, 2, 3, 4].map((n) => proxyFetch(`/playlists/${n}`).catch(() => null));
+    void proxyFetch('/me/player/play', { method: 'PUT' }).catch(() => null);
+    await Promise.resolve();
+    expect((global.fetch as any).mock.calls.map((c: any[]) => c[0])).toContain('/api/spotify/proxy/me/player/play');
+
+    (global.fetch as any).mockImplementation(async () => new Response(null, { status: 204 }));
+    answers.forEach((answer) => answer(new Response(null, { status: 204 })));
+    await Promise.all(lists);
+  });
+
+  it("Spotify's own 429 on a press fails at once: the song does not start by itself later", async () => {
+    (global.fetch as any).mockResolvedValue({
+      ok: false, status: 429, json: async () => ({ error: 'Too Many Requests', retryAfter: 1 }),
+    });
+    await expect(proxyFetch('/me/player/play', { method: 'PUT' })).rejects.toMatchObject({ status: 429 });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    clearClientSpotifyLock();
+    spotifyQueue.start();
   });
 
   it('drops polling requests instead of retrying them on local 429', async () => {

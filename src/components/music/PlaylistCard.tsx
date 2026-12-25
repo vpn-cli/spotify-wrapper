@@ -33,7 +33,7 @@ export function PlaylistCard({
 
   return (
     <div
-      className="group relative w-full flex items-center gap-3 p-2 rounded-xl mw-row text-left shrink-0 select-none"
+      className="group relative w-full flex items-center gap-3 px-0 py-1.5 lg:p-2 rounded-xl mw-row text-left shrink-0 select-none"
     >
       <button
         ref={buttonRef}
@@ -43,14 +43,14 @@ export function PlaylistCard({
           prefetchPlaylistDetail(queryClient, playlist.id, firstCoverUrl);
         }}
         onClick={handleClick}
-        className="mw-row-main flex-1 flex items-center gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
+        className="mw-row-main flex-1 flex items-center gap-2.5 lg:gap-3 text-left min-w-0 outline-none focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
         aria-label={`Open playlist ${playlist.name}`}
       >
         <MorphArtwork
           kind="playlist"
           entityId={playlist.id}
           morphId={morphId}
-          className={`${imgSize} rounded-xl shadow-2xs overflow-hidden shrink-0 border border-[var(--color-muted)]/30`}
+          className={`mw-row-cover ${imgSize} rounded-xl shadow-2xs overflow-hidden shrink-0 border border-[var(--color-muted)]/30`}
         >
           {playlist.images && playlist.images.length >= 4 ? (
             <div className="w-full h-full grid grid-cols-2 grid-rows-2 bg-[var(--color-muted)]">
@@ -68,7 +68,7 @@ export function PlaylistCard({
         </MorphArtwork>
         <div className="flex-1 overflow-hidden min-w-0 flex flex-col justify-center">
           <div
-            className="font-pixel text-body font-bold text-[var(--color-dark)] truncate leading-snug"
+            className="font-pixel text-body font-semibold lg:font-bold text-[var(--color-dark)] truncate leading-snug"
             title={playlist.name}
           >
             {playlist.name}
@@ -76,7 +76,7 @@ export function PlaylistCard({
           {(() => {
             const trackCount = playlist.items?.total ?? playlist.tracks?.total ?? playlist.total_tracks ?? (Array.isArray(playlist.items) ? playlist.items.length : (Array.isArray(playlist.tracks?.items) ? playlist.tracks.items.length : (Array.isArray(playlist.tracks) ? playlist.tracks.length : undefined)));
             return (
-              <div className="font-pixel text-meta font-medium text-[var(--color-text-muted)] truncate mt-0.5 leading-tight">
+              <div className="font-pixel text-meta font-normal lg:font-medium text-[var(--color-text-muted)] truncate mt-0.5 leading-tight">
                 Playlist • {playlist.owner?.display_name || 'Spotify'}{trackCount !== undefined ? ` • ${trackCount} tracks` : ''}
               </div>
             );

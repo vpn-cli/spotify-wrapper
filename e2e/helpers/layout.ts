@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { generatePalette } from '../../src/lib/palette';
 
 /**
  * Waits until the root has hydrated (HydrationMarker sets html[data-hydrated]).
@@ -207,4 +208,251 @@ export function getCssContrastRatio(fg: string, bg: string): number | null {
   const lighter = Math.max(l1, l2);
   const darker = Math.min(l1, l2);
   return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+}
+
+/** The album palettes that contrast checks use: pink (the mock album), yellow, blue-gray and dark. */
+export const CHECK_PALETTES = [
+  { name: 'pink', base: '#C2185B' },
+  { name: 'yellow', base: '#FFEB3B' },
+  { name: 'blue-gray', base: '#607D8B' },
+  { name: 'dark', base: '#121212' },
+] as const;
+
+/**
+ * Sets the 7 color variables that generatePalette derives from `base` on <html>, as
+ * PaletteBackground does for an album. The first call keeps the app's own values for clearCheckPalette.
+ */
+export async function applyCheckPalette(page: Page, base: string): Promise<void> {
+  const pal = generatePalette(base);
+  await page.evaluate((vars) => {
+    const root = document.documentElement;
+    const store = window as unknown as { __checkPaletteSaved?: Record<string, string> };
+    if (!store.__checkPaletteSaved) {
+      store.__checkPaletteSaved = Object.fromEntries(Object.keys(vars).map((k) => [k, root.style.getPropertyValue(k)]));
+    }
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  }, {
+    '--color-bg': pal.bg, '--color-light': pal.light, '--color-muted': pal.muted, '--color-dark': pal.dark,
+    '--color-vibrant': pal.vibrant, '--on-vibrant': pal.onVibrant, '--color-text-muted': pal.textMuted,
+  });
+}
+
+/** Puts back the app's own palette values that the first applyCheckPalette call replaced. */
+export async function clearCheckPalette(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    const store = window as unknown as { __checkPaletteSaved?: Record<string, string> };
+    for (const [k, v] of Object.entries(store.__checkPaletteSaved ?? {})) {
+      if (v) root.style.setProperty(k, v);
+      else root.style.removeProperty(k);
+    }
+    delete store.__checkPaletteSaved;
+  });
+}
+
+export interface ContrastPart {
+  label: string;
+  /** Where the text is, in page pixels. */
+  box: Rect;
+  /** The text color as getComputedStyle gives it. */
+  color: string;
+  /** The product of `opacity` from the text up to <html>. */
+  opacity: number;
+}
+
+/** A screenshot in CSS pixels of a clip, cut to the viewport, for the contrast helpers below. */
+export interface ContrastShot {
+  b64: string;
+  /** The page position of the top-left pixel. */
+  origin: { x: number; y: number };
+}
+
+export async function contrastShot(page: Page, clip: Rect): Promise<ContrastShot> {
+  const view = page.viewportSize();
+  const x = Math.max(0, Math.floor(clip.x));
+  const y = Math.max(0, Math.floor(clip.y));
+  const right = Math.min(view?.width ?? Infinity, Math.ceil(clip.x + clip.width));
+  const bottom = Math.min(view?.height ?? Infinity, Math.ceil(clip.y + clip.height));
+  const png = await page.screenshot({
+    clip: { x, y, width: right - x, height: bottom - y },
+    animations: 'disabled',
+    scale: 'css',
+  });
+  return { b64: png.toString('base64'), origin: { x, y } };
+}
+
+/**
+ * WCAG contrast of text against the real rendered background. `background` is a contrastShot taken
+ * with the text of every part transparent, so it holds only what is drawn behind the text, film grain
+ * included. For each pixel of a part's box, the text color at its effective alpha (color alpha x
+ * opacity) is mixed over that pixel, and the ratio of the mix against the pixel counts. Returns the
+ * worst ratio of each part (NaN when the box is not inside the shot or the color can't be parsed).
+ */
+export async function worstContrastOnRenderedBackground(
+  page: Page,
+  background: ContrastShot,
+  parts: ContrastPart[]
+): Promise<Array<{ label: string; worst: number }>> {
+  return page.evaluate(
+    async ({ b64, origin, parts: measured }) => {
+      const probe = document.createElement('canvas');
+      probe.width = probe.height = 1;
+      const probeCtx = probe.getContext('2d', { willReadFrequently: true })!;
+      // A color the canvas can't parse leaves fillStyle as it was. Two sentinels catch that: no color.
+      const toRgba = (color: string) => {
+        const parsed = ['#010203', '#040506'].some((sentinel) => {
+          probeCtx.fillStyle = sentinel;
+          probeCtx.fillStyle = color;
+          return probeCtx.fillStyle !== sentinel;
+        });
+        if (!parsed) return null;
+        probeCtx.clearRect(0, 0, 1, 1);
+        probeCtx.fillRect(0, 0, 1, 1);
+        const d = probeCtx.getImageData(0, 0, 1, 1).data;
+        return [d[0], d[1], d[2], d[3] / 255];
+      };
+      const lum = (r: number, g: number, b: number) => {
+        const f = (v: number) => {
+          const s = v / 255;
+          return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(bitmap, 0, 0);
+      const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
+      return measured.map((part) => {
+        const fg = toRgba(part.color);
+        if (!fg) return { label: part.label, worst: NaN };
+        const a = fg[3] * part.opacity;
+        const x0 = clamp(Math.floor(part.box.x - origin.x), canvas.width);
+        const x1 = clamp(Math.ceil(part.box.x + part.box.width - origin.x), canvas.width);
+        const y0 = clamp(Math.floor(part.box.y - origin.y), canvas.height);
+        const y1 = clamp(Math.ceil(part.box.y + part.box.height - origin.y), canvas.height);
+        let worst = x1 > x0 && y1 > y0 ? Infinity : NaN;
+        for (let row = y0; row < y1; row++) {
+          for (let col = x0; col < x1; col++) {
+            const i = (row * canvas.width + col) * 4;
+            const bg = [px[i], px[i + 1], px[i + 2]];
+            const mixed = [0, 1, 2].map((k) => fg[k] * a + bg[k] * (1 - a));
+            const l1 = lum(mixed[0], mixed[1], mixed[2]);
+            const l2 = lum(bg[0], bg[1], bg[2]);
+            worst = Math.min(worst, (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05));
+          }
+        }
+        return { label: part.label, worst };
+      });
+    },
+    { ...background, parts }
+  );
+}
+
+/**
+ * Contrast of text as it is drawn. `drawn` and `background` are contrastShots of the same clip: the
+ * text shown, then the text transparent. For each box, the best ratio of a pixel in `drawn` against the
+ * same pixel in `background`, which is where a glyph covers the pixel fully. So anything drawn over
+ * the text counts (an overlay, a fade). A box whose text draws nothing gives 1; a box outside the
+ * shots gives NaN.
+ */
+export async function bestDrawnContrast(
+  page: Page,
+  drawn: ContrastShot,
+  background: ContrastShot,
+  boxes: Array<{ label: string; box: Rect }>
+): Promise<Array<{ label: string; best: number }>> {
+  return page.evaluate(
+    async ({ drawnB64, backgroundB64, origin, boxes: measured }) => {
+      const pixels = async (b64: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(bitmap, 0, 0);
+        return { width: bitmap.width, height: bitmap.height, data: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data };
+      };
+      const text = await pixels(drawnB64);
+      const back = await pixels(backgroundB64);
+      const lum = (px: Uint8ClampedArray, i: number) => {
+        const f = (v: number) => {
+          const s = v / 255;
+          return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * f(px[i]) + 0.7152 * f(px[i + 1]) + 0.0722 * f(px[i + 2]);
+      };
+      const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
+      return measured.map(({ label, box }) => {
+        const x0 = clamp(Math.floor(box.x - origin.x), text.width);
+        const x1 = clamp(Math.ceil(box.x + box.width - origin.x), text.width);
+        const y0 = clamp(Math.floor(box.y - origin.y), text.height);
+        const y1 = clamp(Math.ceil(box.y + box.height - origin.y), text.height);
+        let best = x1 > x0 && y1 > y0 ? 1 : NaN;
+        for (let row = y0; row < y1; row++) {
+          for (let col = x0; col < x1; col++) {
+            const i = (row * text.width + col) * 4;
+            const l1 = lum(text.data, i);
+            const l2 = lum(back.data, i);
+            best = Math.max(best, (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05));
+          }
+        }
+        return { label, best };
+      });
+    },
+    { drawnB64: drawn.b64, backgroundB64: background.b64, origin: drawn.origin, boxes }
+  );
+}
+
+/**
+ * Text pixels of `reference` that `shot` leaves out. All three are contrastShots of the same clip;
+ * `empty` has the text gone. A pixel is text where it differs from `empty` by 2:1 or more, and holds
+ * nothing where it differs by less than 1.2:1, so edge pixels that only blend differently don't count.
+ * Returns the text pixels of `reference`, the missing ones, and the rows (from the top) that hold them.
+ */
+export async function missingInk(
+  page: Page,
+  shot: ContrastShot,
+  reference: ContrastShot,
+  empty: ContrastShot
+): Promise<{ reference: number; missing: number; rows: number[] }> {
+  return page.evaluate(
+    async ({ shotB64, referenceB64, emptyB64 }) => {
+      const pixels = async (b64: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(bitmap, 0, 0);
+        return { width: bitmap.width, data: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data };
+      };
+      const [drawn, wanted, none] = [await pixels(shotB64), await pixels(referenceB64), await pixels(emptyB64)];
+      const lum = (px: Uint8ClampedArray, i: number) => {
+        const f = (v: number) => {
+          const s = v / 255;
+          return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * f(px[i]) + 0.7152 * f(px[i + 1]) + 0.0722 * f(px[i + 2]);
+      };
+      const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      let reference = 0;
+      let missing = 0;
+      const rows = new Set<number>();
+      for (let i = 0; i < none.data.length; i += 4) {
+        const back = lum(none.data, i);
+        if (ratio(lum(wanted.data, i), back) < 2) continue;
+        reference++;
+        if (ratio(lum(drawn.data, i), back) < 1.2) {
+          missing++;
+          rows.add(Math.floor(i / 4 / none.width));
+        }
+      }
+      return { reference, missing, rows: [...rows].sort((a, b) => a - b) };
+    },
+    { shotB64: shot.b64, referenceB64: reference.b64, emptyB64: empty.b64 }
+  );
 }

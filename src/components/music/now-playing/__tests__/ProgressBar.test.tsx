@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
-import { ProgressBar } from '../ProgressBar';
+import { ProgressBar, type ProgressBarHandle } from '../ProgressBar';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
 describe('ProgressBar', () => {
@@ -44,6 +44,22 @@ describe('ProgressBar', () => {
     // Root container provides fixed clear spacing above the bar
     const root = container.firstChild as HTMLDivElement | null;
     expect(root?.className).toContain('mt-4');
+  });
+
+  it('works with the keyboard', () => {
+    const onSeek = vi.fn();
+    const { getByRole } = render(<ProgressBar getPositionMs={() => 60_000} onSeek={onSeek} onDragSeek={vi.fn()} />);
+    for (const key of ['ArrowRight', 'ArrowLeft', 'PageUp', 'Home', 'End', 'a']) fireEvent.keyDown(getByRole('slider'), { key });
+    expect(onSeek.mock.calls.map(([ms]) => ms)).toEqual([65_000, 55_000, 90_000, 0, 179_000]);
+  });
+
+  it('tells a screen reader the time, also after a jump while paused', () => {
+    useSpotifyPlayerStore.setState({ isPaused: true });
+    const ref = React.createRef<ProgressBarHandle>();
+    const { getByRole } = render(<ProgressBar ref={ref} getPositionMs={() => 0} onSeek={vi.fn()} onDragSeek={vi.fn()} />);
+    ref.current?.showPosition(46_000);
+    expect(getByRole('slider').getAttribute('aria-valuenow')).toBe('46000');
+    expect(getByRole('slider').getAttribute('aria-valuetext')).toBe('0:46 of 3:00');
   });
 
   it('applies scale 1.25 while dragging and reverts when drag ends, with origin at wheel line', () => {

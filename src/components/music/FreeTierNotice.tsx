@@ -46,7 +46,7 @@ export function FreeTierNotice({
       style={{ "--mobile-bottom-offset": bottomOffset } as React.CSSProperties}
       className="fixed bottom-[calc(var(--mobile-bottom-offset,140px)+0.5rem)] lg:bottom-14 left-1/2 -translate-x-1/2 z-(--z-banner) max-w-md w-full px-4 pointer-events-none transition-all duration-300"
     >
-      <div className="pointer-events-auto bg-[var(--color-bg)]/95 border-2 border-[var(--color-muted)] text-[var(--color-dark)] px-4 py-2.5 rounded-2xl font-pixel text-caption flex items-center justify-between gap-3 shadow-md backdrop-blur-md">
+      <div className="pointer-events-auto mw-paper-float bg-[var(--color-bg)] text-[var(--color-dark)] px-4 py-2.5 rounded-2xl font-pixel text-caption flex items-center justify-between gap-3">
         <span>Playback opens in the Spotify app. In-browser playback needs Spotify Premium.</span>
         <button
           onClick={handleDismiss}

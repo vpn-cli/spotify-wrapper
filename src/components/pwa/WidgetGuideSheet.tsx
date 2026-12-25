@@ -1,0 +1,157 @@
+"use client";
+
+import React from "react";
+import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+import { haptic } from "@/lib/haptics";
+import { ANDROID_APP, closeWidgetGuide, copyWhenReady, makeAndroidLink, makeWidgetScript, turnWidgetOff, useWidgetSetup, widgetPhoneOf } from "./widgetSetup";
+import "./install.css";
+
+const SCRIPTABLE = "https://apps.apple.com/app/scriptable/id1405459188";
+
+type CopyState = "ready" | "working" | "copied" | "again" | "failed";
+const COPY_WORDS: Record<CopyState, string> = { ready: "Copy script", working: "One moment", copied: "Copied", again: "Tap to copy", failed: "Try again" };
+
+/** Makes the script with this person's key, and copies it. */
+function CopyScript() {
+  const [state, setState] = React.useState<CopyState>("ready");
+  // One key for as long as the steps are open: a second tap copies the same script.
+  const script = React.useRef<Promise<string> | null>(null);
+
+  const copy = async () => {
+    if (state === "working") return;
+    setState("working");
+    script.current ??= makeWidgetScript();
+    const made = script.current;
+    try {
+      await copyWhenReady(made);
+      setState("copied");
+      haptic("success");
+    } catch {
+      // The browser refused the late copy, but the script is there: the next tap copies it at once.
+      const hasScript = await made.then(() => true, () => false);
+      if (!hasScript) script.current = null;
+      setState(hasScript ? "again" : "failed");
+      haptic("warning");
+    }
+  };
+  return (
+    <button type="button" onClick={copy} className="mw-guide-copy-button">
+      <span key={state} className="mw-guide-copy-word" aria-live="polite">{COPY_WORDS[state]}</span>
+    </button>
+  );
+}
+
+type ConnectState = "ready" | "working" | "open" | "failed";
+const CONNECT_WORDS: Record<ConnectState, string> = { ready: "Connect", working: "One moment", open: "Open the app", failed: "Try again" };
+
+/** Opens the Android app with this person's key. */
+function ConnectApp() {
+  const [state, setState] = React.useState<ConnectState>("ready");
+  // One key for as long as the steps are open: a second tap opens the app with the same one.
+  const link = React.useRef<string | null>(null);
+
+  const connect = async () => {
+    if (state === "working") return;
+    setState("working");
+    try {
+      link.current ??= await makeAndroidLink();
+      setState("open");
+      window.location.assign(link.current);
+    } catch {
+      setState("failed");
+      haptic("warning");
+    }
+  };
+  return (
+    <button type="button" onClick={connect} className="mw-guide-copy-button">
+      <span key={state} className="mw-guide-copy-word" aria-live="polite">{CONNECT_WORDS[state]}</span>
+    </button>
+  );
+}
+
+function TurnOff() {
+  const [state, setState] = React.useState<"ready" | "working" | "off" | "failed">("ready");
+  const words = { ready: "Turn the widget off", working: "One moment", off: "The widget is off", failed: "That didn't work. Try again" };
+  return (
+    <button
+      type="button"
+      className="mw-guide-off"
+      aria-live="polite"
+      onClick={async () => {
+        if (state === "working" || state === "off") return;
+        setState("working");
+        try {
+          await turnWidgetOff();
+          setState("off");
+        } catch {
+          setState("failed");
+        }
+      }}
+    >
+      {words[state]}
+    </button>
+  );
+}
+
+interface Guide {
+  title: string;
+  lead: string;
+  steps: { text: React.ReactNode; note?: string; more?: React.ReactNode }[];
+}
+const IPHONE: Guide = {
+  title: "iPhone widget",
+  lead: "Your song on the Home Screen and the Lock Screen. iOS looks for a new song now and then, so it can be up to an hour late.",
+  steps: [
+    { text: <>Install <a href={SCRIPTABLE} target="_blank" rel="noreferrer" className="mw-guide-link">Scriptable</a> from the App Store.</>, note: "It is free, and it draws the widget." },
+    { text: "Copy your script.", note: "It holds your own key, so don't share it. A new copy stops the old one.", more: <CopyScript /> },
+    { text: "In Scriptable, tap the plus, paste, and name it punkrose." },
+    { text: "Hold your Home Screen, tap Edit, then Add Widget, and pick Scriptable." },
+    { text: "Hold the new widget, tap Edit Widget, and choose punkrose at Script." },
+  ],
+};
+const ANDROID: Guide = {
+  title: "Android widget",
+  lead: "Your song and a play button on the Home Screen. This is a first test version.",
+  steps: [
+    { text: "Download the app, open the file and install it.", note: "It comes from punkrose, not from the Play Store, so Android asks if you trust it. It needs no permissions.", more: <a href={ANDROID_APP} download className="mw-guide-copy-button">Download</a> },
+    { text: "Come back here and connect it.", note: "The app gets its own key for your song. It never sees your Spotify login.", more: <ConnectApp /> },
+    { text: "In the app, tap Add the widget." },
+  ],
+};
+
+/** The steps for the widget of this phone. Mounted once; `openWidgetGuide()` opens it. */
+export function WidgetGuideSheet() {
+  const isOpen = useWidgetSetup((s) => s.isGuideOpen);
+  const { title, lead, steps } = widgetPhoneOf(globalThis.navigator?.userAgent ?? "") === "android" ? ANDROID : IPHONE;
+  return (
+    <ResponsiveSheet
+      open={isOpen}
+      onOpenChange={(open) => !open && closeWidgetGuide()}
+      breakpoint="lg"
+      title={title}
+      closeButtonAriaLabel="Close widget steps"
+      backdropClassName="bg-black/45 backdrop-blur-xs"
+      popupClassName="max-w-lg lg:max-w-md mx-auto border-2 border-[var(--color-muted)] max-lg:border-b-0 bg-[var(--color-bg)]"
+      headerClassName="pt-2.5 pb-2 px-4 lg:py-3 border-b border-[var(--color-muted)]/40 bg-white/75"
+      titleClassName="font-pixel text-title font-bold text-[var(--color-dark)]"
+      bodyClassName="p-5 pb-6"
+    >
+      <div className="mw-guide font-pixel">
+        <p className="mw-guide-lead">{lead}</p>
+        <ol className="mw-guide-steps">
+          {steps.map(({ text, note, more }, index) => (
+            <li key={index} style={{ "--i": index } as React.CSSProperties}>
+              <span className="mw-guide-icon mw-guide-number" aria-hidden="true">{index + 1}</span>
+              <span className="mw-guide-words">
+                <span>{text}</span>
+                {note && <span className="mw-guide-note"><span>{note}</span></span>}
+                {more && <span className="mw-guide-copy">{more}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <TurnOff />
+      </div>
+    </ResponsiveSheet>
+  );
+}

@@ -102,14 +102,6 @@ export function InfoIcon({ size = 16, className = '', strokeWidth = 2 }: IconPro
   );
 }
 
-export function BoltIcon({ size = 14, className = '' }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-    </svg>
-  );
-}
-
 export function ArrowDownIcon({ size = 14, className = '', strokeWidth = 2.2 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">

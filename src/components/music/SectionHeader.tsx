@@ -47,19 +47,21 @@ export const SectionHeader = React.memo(function SectionHeader({
     return sticker;
   }, [sticker, stickerSize]);
 
+  // Desktop: when the title and the buttons don't fit on one line, the buttons go to a second line.
+  // A long subtitle asks for 260px, not for its whole line, so it wraps before the buttons move.
   return (
-    <header className={`flex ${subtitle ? 'flex-col sm:flex-row sm:items-center' : 'flex-row flex-wrap sm:flex-nowrap items-center'} justify-between gap-2 sm:gap-3 mb-[var(--mobile-section-header-gap)] lg:mb-4 shrink-0 ${className}`}>
-      <div className="flex items-center gap-2 min-w-0">
+    <header className={`flex ${subtitle ? 'flex-col sm:flex-row sm:items-center' : 'flex-row flex-wrap sm:flex-nowrap items-center'} lg:flex-wrap justify-between gap-2 sm:gap-3 mb-[var(--mobile-section-header-gap)] lg:mb-4 shrink-0 ${className}`}>
+      <div className={`flex items-center gap-2 min-w-0 ${subtitle && actions ? 'lg:flex-[1_1_260px]' : ''}`}>
         {renderedSticker}
         <div className="flex flex-col min-w-0">
           {tape ? (
             <div className="mw-tape self-start">
-              <HeadingTag className={`font-pixel ${titleClassName} ${titleWeightClass} text-[var(--color-dark)] tracking-wide truncate`}>
+              <HeadingTag className={`font-pixel ${titleClassName} lg:max-xl:text-title ${titleWeightClass} text-[var(--color-dark)] tracking-wide truncate`}>
                 {title}
               </HeadingTag>
             </div>
           ) : (
-            <HeadingTag className={`font-pixel ${titleClassName} ${titleWeightClass} text-[var(--color-dark)] tracking-wide truncate`}>
+            <HeadingTag className={`font-pixel ${titleClassName} lg:max-xl:text-title ${titleWeightClass} text-[var(--color-dark)] tracking-wide truncate`}>
               {title}
             </HeadingTag>
           )}
@@ -72,7 +74,7 @@ export const SectionHeader = React.memo(function SectionHeader({
       </div>
 
       {actions && (
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div className="flex items-center gap-2 shrink-0 lg:max-xl:shrink flex-wrap">
           {actions}
         </div>
       )}

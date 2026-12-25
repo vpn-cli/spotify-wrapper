@@ -180,6 +180,30 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
   });
 
+  test('mobile: a slow drag just past a quarter of the screen closes the sheet', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    // Motion starts the spring back to the top when the finger lifts, and calls the app's drag-end
+    // handler one frame later. The app read the sheet's place then, when the spring had moved it up
+    // again, so it could leave the sheet open after a long drag (PR-37, CI run 51358787038).
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+
+    const height = page.viewportSize()!.height;
+    // The sheet follows the finger at 0.8 of its distance, and closes past a quarter of the screen.
+    const distance = Math.ceil((height * 0.25) / 0.8) + 6;
+    await page.mouse.move(100, 32);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(100, 32 + (distance * i) / 12);
+    // The finger rests before it lifts, so the speed is 0 and only the distance can close the sheet.
+    await page.waitForTimeout(300);
+    expect((await panel.boundingBox())!.y, 'the sheet is past a quarter of the screen').toBeGreaterThan(height * 0.25);
+    await page.mouse.up();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+  });
+
   test('mobile: rapid double-tap and Minimize mid-open never leave clone or mini cover stuck', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
@@ -263,6 +287,66 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     expect(lowestPoint, 'the cover never goes below where it lands').toBeLessThanOrEqual(endY + 4);
   });
 
+  // Vipin, 25 Dec 2026: "in the now playing full view mode, there should be a functionality so that we can
+  // actually swipe down in order to close and make sure to go into the small mini player."
+  test('mobile: a swipe down that starts on the record closes the player, and the record gets no tap', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
+    await loadMobileApp(page);
+
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+    const record = panel.getByRole('button', { name: /record/i }).first();
+    const box = (await record.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const { width, height } = page.viewportSize()!;
+
+    // To the side: the player stays where it is. (With a mouse this is a click for the browser, with a finger not.)
+    await performTouchDrag(page, x, y, x + width * 0.3, y + 12, 8, 15);
+    expect(Math.abs((await panel.boundingBox())!.y)).toBeLessThan(2);
+    const name = await record.getAttribute('aria-label');
+    // A short pull: the player springs back, and the record did not take it for a tap.
+    await performTouchDrag(page, x, y, x, y + height * 0.14, 12, 25);
+    await expect.poll(async () => Math.abs((await panel.boundingBox())!.y)).toBeLessThan(2);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    await expect(record).toHaveAttribute('aria-label', name!);
+    // A real swipe.
+    await performTouchDrag(page, x, y, x, y + height * 0.4, 12, 20);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+    await expect(page.locator('html')).not.toHaveAttribute('data-sheet-moving');
+  });
+
+  test('mobile: a real finger swipe down closes the player also on a screen where it scrolls', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'pixel', 'Real touch events need the Chromium protocol');
+    // The record gets smaller down to about 500px. Under that the player is higher than the screen.
+    await page.setViewportSize({ width: 360, height: 440 });
+    await loadMobileApp(page);
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+    const lost = await panel.evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(lost, 'the player is higher than this screen').toBeGreaterThan(20);
+
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (from: number, to: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: from }] });
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y: from + ((to - from) * i) / 12 }] });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // Up: the player scrolls, as before. Down again from there: it scrolls back and stays open.
+    await swipe(200, 80);
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(10);
+    await swipe(150, 350);
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open');
+    // From its top, the same move closes it.
+    await swipe(150, 370);
+    await expect(panel).toHaveAttribute('data-sheet-state', 'closed', { timeout: 5_000 });
+  });
+
   test('mobile: scrubbing ProgressBar and scrolling queue do not move the sheet', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
@@ -287,8 +371,11 @@ test.describe('Phase 3: Now Playing Sheet', () => {
     const boxAfterScrub = await panel.boundingBox();
     expect(Math.abs(boxAfterScrub!.y)).toBeLessThan(2);
 
-    // Drag inside QueuePanel area -> sheet must not move
-    const queueList = panel.locator('.mw-queue-panel-container .overflow-y-auto');
+    // On phones the queue opens as its own sheet over Now Playing (PR-11). Drag inside its list -> Now Playing must not move
+    await panel.getByRole('button', { name: /Open Queue/i }).click();
+    const queueList = page.getByRole('dialog', { name: /Queue/i }).locator('.overflow-y-auto').first();
+    await expect(queueList).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(450);
     const queueBox = await queueList.boundingBox();
     expect(queueBox).not.toBeNull();
     await performTouchDrag(

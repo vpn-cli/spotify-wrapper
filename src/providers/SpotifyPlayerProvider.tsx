@@ -13,11 +13,19 @@ import {
   clearNeedsRecovery,
 } from "@/lib/spotifyRecovery";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
+import { useToastStore } from "@/store/toastStore";
 import { getPersistedVolume } from "./volumeStore";
 import { MediaSessionHost } from "@/components/music/pip/MediaSessionHost";
+import { SongAnnouncer } from "@/components/music/SongAnnouncer";
 import { updateSharedPlaybackState } from "@/components/music/playback/playbackClock";
-import { PLAYBACK_DEBUG, shouldIgnoreIncomingTrack } from "@/components/music/playback/playbackHelpers";
-import { loadSpotifySDK } from "./spotifySdkLoader";
+import {
+  PLAYBACK_DEBUG,
+  isWaitingForTappedSong,
+  shouldIgnoreIncomingTrack,
+} from "@/components/music/playback/playbackHelpers";
+import { isPlayRequestRunning } from "@/components/music/playback/queueOrder";
+import { createStaleReportWatch } from "@/components/music/playback/staleReportWatch";
+import { loadSpotifySDK, ownsNoLockScreen } from "./spotifySdkLoader";
 import { useAccountTier } from "@/hooks/useAccountTier";
 
 declare global {
@@ -44,6 +52,11 @@ let sharedLatestState: any = null;
 let onPlayerStateChanged: ((state: any) => void) | null = null;
 const subscribers = new Set<(state: any) => void>();
 const playerListeners = new Set<() => void>();
+
+/** True when the screen shows this song already, with all that it needs. The player sends a new object with each report. */
+function isAlreadyShown(track: any, shown: any): boolean {
+  return Boolean(track?.uri && track.uri === shown?.uri && shown.name && shown.artists?.length && shown.album?.images?.length);
+}
 
 function notifyPlayerChanged() {
   playerListeners.forEach((l) => {
@@ -190,10 +203,12 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       }
     };
 
+    // A return to the page gives "visible" and "focus" together: one check, and one connect, is enough.
+    let lastReturnAt = -Infinity;
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        checkStateHealth();
-      }
+      if (document.visibilityState !== "visible" || performance.now() - lastReturnAt < 1000) return;
+      lastReturnAt = performance.now();
+      checkStateHealth();
     };
 
     const handleOnline = () => {
@@ -252,6 +267,9 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           }
         },
         volume: getPersistedVolume(),
+        // On an iPhone only Spotify's frame can name the song and take Next and Previous on the lock screen.
+        // Everywhere else this page does it, with the queue of the app (useMediaSession).
+        enableMediaSession: ownsNoLockScreen(navigator.userAgent),
       });
 
       sharedPlayer = spotifyPlayer;
@@ -302,8 +320,16 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
         useSpotifyPlayerStore.getState().setIsReady(false);
       });
 
-      const handlePlayerState = (state: any) => {
-        if (!state) return;
+      const staleWatch = createStaleReportWatch({
+        seek: (positionMs) => void spotifyPlayer.seek?.(positionMs)?.catch?.(() => {}),
+        onLate: (positionMs) =>
+          sharedLatestState && handlePlayerState({ ...sharedLatestState, position: positionMs }),
+        isWaitingForSong: () => isPlayRequestRunning() || isWaitingForTappedSong(),
+      });
+
+      const handlePlayerState = (reported: any) => {
+        if (!reported) return;
+        const state = staleWatch.onReport(reported);
         latestStateRef.current = state;
         sharedLatestState = state;
 
@@ -315,31 +341,36 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           });
         }
 
-        updateSharedPlaybackState(state.position, state.paused, state.duration);
+        // The player reports from here, so this browser is Spotify's device: a press needs no reconnect.
+        needsRecoveryRef.current = false;
+        clearNeedsRecovery();
 
         const newTrack = state.track_window?.current_track;
         const store = useSpotifyPlayerStore.getState();
+        // One write for the whole report, and only of what changed: every write saves the queue again.
+        const changes: Partial<typeof store> = { isPaused: state.paused };
+        // While the screen waits for a tapped song, a late report is about the old one: its time does not count.
         if (!shouldIgnoreIncomingTrack(newTrack)) {
-          store.setCurrentTrack(newTrack);
+          updateSharedPlaybackState(state.position, state.paused, state.duration);
+          if (!isAlreadyShown(newTrack, store.currentTrack)) changes.currentTrack = newTrack ?? null;
+          changes.duration = state.duration;
         }
-        store.setIsPaused(state.paused);
         const incomingShuffle =
           typeof state.shuffle === "boolean"
             ? state.shuffle
             : typeof state.shuffle_state === "boolean"
               ? state.shuffle_state
               : undefined;
-        if (typeof incomingShuffle === "boolean") {
-          store.setIsShuffle(incomingShuffle);
-        }
+        if (typeof incomingShuffle === "boolean") changes.isShuffle = incomingShuffle;
         if (state.repeat_mode !== undefined) {
           const rMap: Record<string, "off" | "context" | "track"> = {
             "0": "off", "1": "context", "2": "track", off: "off", context: "context", track: "track",
           };
           const nextRepeat = rMap[String(state.repeat_mode)];
-          if (nextRepeat) store.setRepeatMode(nextRepeat);
+          if (nextRepeat) changes.repeatMode = nextRepeat;
         }
-        store.setDuration(state.duration);
+        const isNews = (Object.keys(changes) as (keyof typeof changes)[]).some((key) => changes[key] !== store[key]);
+        if (isNews) useSpotifyPlayerStore.setState(changes);
 
         // Notify subscribers
         subscribers.forEach((cb) => {
@@ -353,6 +384,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
 
       onPlayerStateChanged = handlePlayerState;
       spotifyPlayer.addListener("player_state_changed", handlePlayerState);
+      spotifyPlayer.addListener("progress", staleWatch.onProgress);
 
       ["initialization_error", "authentication_error", "playback_error"].forEach((evt) => {
         spotifyPlayer.addListener(evt, ({ message }: { message: string }) => {
@@ -363,6 +395,10 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           console.error(`[Spotify SDK ${evt}] ${message}`);
           useSpotifyPlayerStore.getState().setError(message);
         });
+      });
+      // The browser refused to start the sound without a tap (phones, most often an iPhone).
+      spotifyPlayer.addListener("autoplay_failed", () => {
+        useToastStore.getState().showToast({ message: "Tap play to start the sound" });
       });
       spotifyPlayer.addListener("account_error", ({ message }: { message: string }) => {
         console.error(`[Spotify SDK account_error] ${message}`);
@@ -393,6 +429,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
   return (
     <SpotifyPlayerContext.Provider value={value}>
       <MediaSessionHost />
+      <SongAnnouncer />
       {children}
     </SpotifyPlayerContext.Provider>
   );

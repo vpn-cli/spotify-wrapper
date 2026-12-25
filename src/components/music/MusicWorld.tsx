@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { m } from "motion/react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { sfx } from "@/lib/audio";
-import { spring } from "@/lib/motion/presets";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import SpotifyPlayerUI from "./SpotifyPlayerUI";
@@ -11,13 +10,44 @@ import { useMusicView } from "./hooks/useMusicView";
 import { WidgetPlayer } from "./widget/WidgetPlayer";
 import { useMusicWorldMemories } from "./hooks/useMusicWorldMemories";
 import { MusicNoteIcon } from "./icons";
+import { useSeason } from "@/lib/season";
+import "./ambient.css";
+
+// Loaded only on the holidays.
+const SeasonLayer = dynamic(() => import("./season/SeasonLayer").then((m) => m.SeasonLayer), { ssr: false });
 
 export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   useMusicWorldMemories();
   const { isWidgetView } = useMusicView();
+  const season = useSeason();
   const prefersReducedMotion = usePrefersReducedMotion();
   const isMobile = useIsMobile();
   const [isAmbientPaused, setIsAmbientPaused] = useState(false);
+  // The notes and circles show only while the page fades in over them. After that the page covers them.
+  const [hasPageArrived, setHasPageArrived] = useState(false);
+  const isAmbientCovered = hasPageArrived || prefersReducedMotion;
+  if (isWidgetView && hasPageArrived) setHasPageArrived(false);
+
+  // The page comes in with a CSS animation (ambient.css), so it starts at the first paint. With Motion the page
+  // stayed invisible until the app's code and Motion's own code had loaded. On a slow phone the animation can
+  // end before this code runs, so ask the animation itself: an event would be missed.
+  const pageRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (isWidgetView) return;
+    let isGone = false;
+    const entrance = pageRef.current
+      ?.getAnimations?.()
+      .find((animation) => (animation as CSSAnimation).animationName === "mw-world-in");
+    Promise.resolve(entrance?.finished).then(
+      () => {
+        if (!isGone) setHasPageArrived(true);
+      },
+      () => {} // Cancelled: the page left before it had come in.
+    );
+    return () => {
+      isGone = true;
+    };
+  }, [isWidgetView]);
 
   interface FloatingNote {
     id: number;
@@ -47,6 +77,12 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
     setNotes(generatedNotes);
   }, []);
 
+  // The same function each time, so a change here does not draw the whole app again.
+  const handleGoHome = useCallback(() => {
+    sfx.select();
+    onGoHome?.();
+  }, [onGoHome]);
+
   if (isWidgetView) {
     return <WidgetPlayer />;
   }
@@ -64,7 +100,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
         aria-hidden="true"
         className={`mw-ambient absolute inset-0 pointer-events-none z-0 ${
           isAmbientPaused ? "mw-ambient-paused" : ""
-        }`}
+        } ${isAmbientCovered ? "mw-ambient-covered" : ""}`}
       >
         {/* Soft glowing orbs (radial gradients, no blur filter) */}
         <div
@@ -116,24 +152,16 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
 
 
       {/* Main Content Flow */}
-      <m.main
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={prefersReducedMotion ? { duration: 0 } : spring.entrance}
+      <main
+        ref={pageRef}
         className="mw-world-main relative z-(--z-content) w-full h-full overflow-hidden"
       >
         <SpotifyPlayerUI
           onAmbientPausedChange={setIsAmbientPaused}
-          onGoHome={
-            onGoHome
-              ? () => {
-                  sfx.select();
-                  onGoHome();
-                }
-              : undefined
-          }
+          onGoHome={onGoHome ? handleGoHome : undefined}
         />
-      </m.main>
+      </main>
+      {season && <SeasonLayer season={season} />}
     </div>
   );
 }

@@ -58,6 +58,7 @@ export const PaletteBackground = React.memo(function PaletteBackground({
   }, [palette]);
 
   useEffect(() => {
+    let isOutdated = false;
     const getArt = (track: any) =>
       track?.album?.images?.[0]?.url ||
       (typeof track?.album?.images?.[0] === "string" ? track.album.images[0] : null);
@@ -88,7 +89,8 @@ export const PaletteBackground = React.memo(function PaletteBackground({
 
     urisToFetch.forEach((art) => {
       fetchPalette(art).then((data) => {
-        if (currentArt === art && data) {
+        // The colors of an earlier song can arrive after the ones of the song that plays now.
+        if (currentArt === art && data && !isOutdated) {
           setPalette((prev: any) => {
             if (prev?.vibrant === data.vibrant) return prev;
 
@@ -106,6 +108,9 @@ export const PaletteBackground = React.memo(function PaletteBackground({
         }
       });
     });
+    return () => {
+      isOutdated = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrack?.id, effectiveQueue?.length, queueIndex]);
 

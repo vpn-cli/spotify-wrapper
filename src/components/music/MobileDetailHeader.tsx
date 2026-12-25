@@ -7,6 +7,7 @@ import { CushionCover } from './CushionShape';
 import { DetailStickyBar } from './DetailStickyBar';
 import { useButtonTapRecovery } from '@/lib/motion/tapRecovery';
 import type { MorphKind } from '@/lib/motion/morphStore';
+import { useReplay } from './pageMotion';
 
 export interface MobileDetailHeaderProps {
   backLabel: string;
@@ -16,12 +17,13 @@ export interface MobileDetailHeaderProps {
   morphEntityId: string;
   coverUrl?: string | null;
   coverSlot?: React.ReactNode;
+  /** The whole cover, with its own frame and its own morph target. It replaces the cushion. */
+  framedCover?: React.ReactNode;
   isRoundCover?: boolean;
   title: string;
   subtitle?: string;
   metaLine?: string;
   description?: string;
-  descriptionIsHtml?: boolean;
   onPlay?: () => void;
   playDisabled?: boolean;
   playAriaLabel?: string;
@@ -38,7 +40,7 @@ export interface MobileDetailHeaderProps {
 const FLOATING_BUTTON_CLASS =
   'absolute top-0 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full text-[var(--color-dark)] cursor-pointer flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)]';
 const FLOATING_SURFACE_CLASS =
-  'w-10 h-10 rounded-full bg-[var(--color-surface)] border border-[var(--color-muted)] shadow-xs flex items-center justify-center';
+  'mw-paper-btn w-10 h-10 rounded-full flex items-center justify-center';
 
 export function MobileDetailHeader({
   backLabel,
@@ -48,12 +50,12 @@ export function MobileDetailHeader({
   morphEntityId,
   coverUrl,
   coverSlot,
+  framedCover,
   isRoundCover = false,
   title,
   subtitle,
   metaLine,
   description,
-  descriptionIsHtml = false,
   onPlay,
   playDisabled = false,
   playAriaLabel = 'Play',
@@ -66,6 +68,8 @@ export function MobileDetailHeader({
   onMorePointerDown,
 }: MobileDetailHeaderProps) {
   const { buttonRef: backButtonRef, handleClick: handleBackClick } = useButtonTapRecovery(() => onBack());
+  const [presses, setPresses] = useState(0);
+  const starRun = useReplay(presses);
   const [descExpanded, setDescExpanded] = useState(false);
   const [descOverflows, setDescOverflows] = useState(false);
   const descRef = useRef<HTMLParagraphElement>(null);
@@ -115,10 +119,10 @@ export function MobileDetailHeader({
           className={
             isRoundCover
               ? `w-[var(--mobile-detail-cover)] aspect-square ${coverShapeClass} overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]`
-              : 'w-[var(--mobile-detail-cover)] aspect-square min-h-0 shrink-0 mw-cushion-shadow'
+              : `w-[var(--mobile-detail-cover)] aspect-square min-h-0 shrink-0 ${framedCover ? '' : 'mw-cushion-shadow'}`
           }
         >
-          <MorphArtwork
+          {framedCover ?? <MorphArtwork
             kind={morphKind}
             entityId={morphEntityId}
             isTarget
@@ -129,7 +133,7 @@ export function MobileDetailHeader({
             ) : (
               <CushionCover>{coverContent}</CushionCover>
             )}
-          </MorphArtwork>
+          </MorphArtwork>}
         </div>
 
         {/* Title (22px bold, up to 2 lines) */}
@@ -162,24 +166,14 @@ export function MobileDetailHeader({
         {/* Description (14px, 400, at most 2 lines with "more") */}
         {description && (
           <div data-testid="detail-description" className="mt-1 w-full text-center">
-            {descriptionIsHtml ? (
-              <p
-                ref={descRef}
-                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] leading-snug ${
-                  descExpanded ? '' : 'line-clamp-2'
-                }`}
-                dangerouslySetInnerHTML={{ __html: description }}
-              />
-            ) : (
-              <p
-                ref={descRef}
-                className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] leading-snug ${
-                  descExpanded ? '' : 'line-clamp-2'
-                }`}
-              >
-                {description}
-              </p>
-            )}
+            <p
+              ref={descRef}
+              className={`font-pixel text-[length:var(--text-mobile-sm)] font-normal text-[var(--color-text-muted)] leading-snug ${
+                descExpanded ? '' : 'line-clamp-2'
+              }`}
+            >
+              {description}
+            </p>
             {(descOverflows || descExpanded) && (
               <button
                 type="button"
@@ -199,14 +193,20 @@ export function MobileDetailHeader({
             {onToggleSave && (
               <button
                 type="button"
-                onClick={onToggleSave}
+                data-haptic={isSaved ? 'select' : 'success'}
+                onClick={() => {
+                  setPresses((n) => n + 1);
+                  onToggleSave();
+                }}
                 aria-label={isSaved ? 'Remove from library' : 'Save to library'}
                 aria-pressed={!!isSaved}
-                className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center shadow-xs scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 ${
+                className={`w-11 h-11 min-w-[44px] min-h-[44px] mw-paper-btn rounded-full flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 ${
                   isSaved ? 'text-[var(--color-vibrant)]' : 'text-[var(--color-dark)]'
                 }`}
               >
-                <StarIcon size={20} filled={!!isSaved} />
+                <span className={`inline-flex ${starRun && `pg-pop-${starRun}`}`}>
+                  <StarIcon size={20} filled={!!isSaved} />
+                </span>
               </button>
             )}
             {/* PR-28: More floats at the top-right of the header (the header is its positioned
@@ -235,10 +235,11 @@ export function MobileDetailHeader({
             {onShuffle && (
               <button
                 type="button"
+                data-haptic="tap"
                 onClick={onShuffle}
                 disabled={shuffleDisabled}
                 aria-label="Shuffle"
-                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-white/80 border border-[var(--color-muted)] text-[var(--color-dark)] flex items-center justify-center shadow-xs scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50"
+                className="w-14 h-14 min-w-[56px] min-h-[56px] mw-paper-btn rounded-full text-[var(--color-dark)] flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 <ShuffleIcon size={22} />
               </button>
@@ -246,10 +247,11 @@ export function MobileDetailHeader({
             {onPlay && (
               <button
                 type="button"
+                data-haptic="tap"
                 onClick={onPlay}
                 disabled={playDisabled}
                 aria-label={playAriaLabel}
-                className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-md scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50"
+                className="w-14 h-14 min-w-[56px] min-h-[56px] mw-deck-play rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center scale-100 active:scale-95 transition-transform motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 <PlayIcon size={22} className="ml-0.5" />
               </button>

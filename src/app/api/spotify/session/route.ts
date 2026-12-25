@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { ownAccessToken, setLoginCookies } from '@/lib/server/loginCookies';
 import { refreshSpotifyToken } from '@/lib/server/spotifyAuthServer';
 import { isSpotifyMockMode, MOCK_ACCESS_TOKEN, MOCK_REFRESH_TOKEN } from '@/mocks/spotify/config';
 
@@ -19,18 +20,21 @@ export async function GET() {
     if (!accessToken || !expiresAt || expiresAt <= Date.now()) {
       res.cookies.set('spotify_access_token', mockAccessToken, {
         httpOnly: true,
+        sameSite: 'lax',
         secure: false,
         path: '/',
         maxAge: 3600,
       });
       res.cookies.set('spotify_token_expires_at', String(mockExpiresAt), {
         httpOnly: true,
+        sameSite: 'lax',
         secure: false,
         path: '/',
         maxAge: 3600,
       });
       res.cookies.set('spotify_refresh_token', MOCK_REFRESH_TOKEN, {
         httpOnly: true,
+        sameSite: 'lax',
         secure: false,
         path: '/',
         maxAge: 3600 * 24 * 30,
@@ -40,6 +44,9 @@ export async function GET() {
     return res;
   }
 
+  // A token without this app's own signature is not a login here. People from before the signature get a new token once.
+  accessToken = ownAccessToken(cookieStore) ?? undefined;
+
   // Refresh if token is missing or expires within 60 seconds
   const isExpiringSoon = !expiresAt || (expiresAt - Date.now() <= 60_000);
 
@@ -47,30 +54,13 @@ export async function GET() {
     const refreshResult = await refreshSpotifyToken(refreshToken);
 
     if (refreshResult.success) {
-      accessToken = refreshResult.accessToken;
-      const newExpiresAt = refreshResult.expiresAt;
-      const res = NextResponse.json({ accessToken, expiresAt: newExpiresAt });
-      
-      res.cookies.set('spotify_access_token', refreshResult.accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: refreshResult.expiresIn,
+      const res = NextResponse.json({ accessToken: refreshResult.accessToken, expiresAt: refreshResult.expiresAt });
+      setLoginCookies(res, {
+        accessToken: refreshResult.accessToken,
+        expiresInSec: refreshResult.expiresIn,
+        expiresAt: refreshResult.expiresAt,
+        refreshToken: refreshResult.refreshToken,
       });
-      res.cookies.set('spotify_token_expires_at', String(newExpiresAt), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 30, // 30 days
-      });
-      if (refreshResult.refreshToken) {
-        res.cookies.set('spotify_refresh_token', refreshResult.refreshToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          path: '/',
-          maxAge: 60 * 60 * 24 * 30, // 30 days
-        });
-      }
       return res;
     } else {
       // Differentiate between revoked token (invalid_grant) and transient blip / Spotify 5xx

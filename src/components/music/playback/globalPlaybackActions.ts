@@ -1,6 +1,8 @@
 "use client";
 
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
+import { useToastStore } from "@/store/toastStore";
+import { haptic } from "@/lib/haptics";
 import { proxyFetch } from "@/lib/spotifyClient";
 import {
   recoverPlaybackDevice,
@@ -12,10 +14,20 @@ import {
   computePrevQueueIndex,
   isValidContextUri,
   openInSpotify,
+  pausedByPerson,
   sfx,
+  showTappedSong,
   PLAYBACK_DEBUG,
-  executePlayTracks,
 } from "./playbackHelpers";
+import {
+  buildUriRequest,
+  getSpotifyShuffle,
+  isNewestPlay,
+  noteSentPart,
+  noteSpotifyShuffle,
+  runPlayRequest,
+  takePlayTicket,
+} from "./queueOrder";
 import { seekSharedClock } from "./playbackClock";
 
 export async function ensurePlaybackDevice(fallbackUri?: string): Promise<string | null> {
@@ -59,9 +71,11 @@ export async function playTrackGlobal(
   trackObj?: any
 ): Promise<void> {
   sfx.select();
+  const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(uri);
-  if (targetDevice === null) return;
+  if (targetDevice === null || !isNewestPlay(ticket)) return;
 
+  const goBack = trackObj ? showTappedSong(trackObj) : null;
   try {
     let url = "/me/player/play";
     if (targetDevice) url += `?device_id=${targetDevice}`;
@@ -80,16 +94,41 @@ export async function playTrackGlobal(
         targetDevice,
       });
     }
-    await proxyFetch(url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (trackObj) {
-      useSpotifyPlayerStore.getState().setCurrentTrack(trackObj);
-    }
+    await runPlayRequest(() =>
+      proxyFetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      ticket
+    );
   } catch (e: any) {
+    if (!isNewestPlay(ticket)) return;
     console.error("[playTrackGlobal] Error playing track:", e);
+    if (goBack && !goBack()) return;
+    haptic('warning');
+    useToastStore.getState().showToast({ message: "Couldn't play that song" });
+  }
+}
+
+let shuffleRequest: boolean | null = null;
+
+/** Sets Spotify's own shuffle. The app shuffles its lists itself, so this is off while a list of the app plays. */
+export async function setSpotifyShuffle(on: boolean): Promise<void> {
+  const { deviceId } = useSpotifyPlayerStore.getState();
+  const device = deviceId ? `&device_id=${encodeURIComponent(deviceId)}` : "";
+  const before = getSpotifyShuffle();
+  if (shuffleRequest === on) return;
+  shuffleRequest = on;
+  noteSpotifyShuffle(on);
+  try {
+    await proxyFetch(`/me/player/shuffle?state=${on}${device}`, { method: "PUT" });
+  } catch (e) {
+    // Still wrong at Spotify: the app then starts each next song itself (see spotifyWouldStray).
+    noteSpotifyShuffle(before);
+    console.warn("[setSpotifyShuffle] Could not change shuffle at Spotify:", e);
+  } finally {
+    shuffleRequest = null;
   }
 }
 
@@ -101,50 +140,53 @@ export async function playQueueItemGlobal(index: number): Promise<void> {
   if (!item) return;
 
   sfx.select();
+  const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(item.track?.uri);
-  if (targetDevice === null) return;
+  if (targetDevice === null || !isNewestPlay(ticket)) return;
 
+  const before = { queueIndex: store.queueIndex, orderChanged: store.orderChanged };
   store.setQueueIndex(index);
-  if (item.track) {
-    store.setCurrentTrack(item.track);
+  const goBack = item.track ? showTappedSong(item.track) : null;
+
+  // A playlist or album that plays in its own order goes to Spotify by name: it then has no length limit.
+  // Every other list goes as songs, in the order that the app shows.
+  const contextUri = store.queueContextUri;
+  const useContext = isValidContextUri(contextUri) && item.contextUri === contextUri && !store.orderChanged;
+  const list = buildUriRequest(queue, index);
+  const body = useContext ? { context_uri: contextUri, offset: { uri: item.track?.uri } } : list;
+  if (!useContext && list.uris.length === 0) return;
+
+  let url = "/me/player/play";
+  if (targetDevice) url += `?device_id=${targetDevice}`;
+  if (PLAYBACK_DEBUG) {
+    console.debug("[PLAYBACK_DEBUG] playQueueItemGlobal request:", body);
   }
 
-  const contextUri =
-    item.contextUri ||
-    (isValidContextUri((item as any).context?.uri) ? (item as any).context?.uri : undefined);
-
-  if (contextUri && isValidContextUri(contextUri)) {
-    try {
-      let url = "/me/player/play";
-      if (targetDevice) url += `?device_id=${targetDevice}`;
-      const body = {
-        context_uri: contextUri,
-        offset: { uri: item.track?.uri },
-      };
-      if (PLAYBACK_DEBUG) {
-        console.debug("[PLAYBACK_DEBUG] playQueueItemGlobal context request:", body);
-      }
-      await proxyFetch(url, {
+  store.setOrderChanged(false);
+  try {
+    await runPlayRequest(() =>
+      proxyFetch(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-      });
-    } catch (e: any) {
-      console.error("[playQueueItemGlobal] Error playing context track:", e);
+      }),
+      ticket
+    );
+    if (isNewestPlay(ticket)) noteSentPart(useContext ? [] : queue, index);
+  } catch (e: any) {
+    console.error("[playQueueItemGlobal] Error playing track:", e);
+    if (!isNewestPlay(ticket)) return;
+    if (goBack && !goBack()) {
+      noteSentPart(useContext ? [] : queue, index);
+      return;
     }
-    return;
+    // The old song goes on, and it is on screen again.
+    const now = useSpotifyPlayerStore.getState();
+    if (now.queue === queue && now.queueIndex === index) now.setQueueIndex(before.queueIndex);
+    if (before.orderChanged) now.setOrderChanged(true);
+    haptic('warning');
+    useToastStore.getState().showToast({ message: "Couldn't play that song" });
   }
-
-  const uris = queue.map((q) => q.track?.uri).filter(Boolean) as string[];
-  await executePlayTracks(
-    uris,
-    queue,
-    index,
-    targetDevice,
-    null,
-    store.setQueue,
-    store.setQueueIndex
-  );
 }
 
 async function hasSdkLoadedTrack(activePlayer: any): Promise<boolean> {
@@ -158,6 +200,17 @@ async function hasSdkLoadedTrack(activePlayer: any): Promise<boolean> {
   }
 }
 
+/** Starts the current song when Spotify holds nothing, for example after a refresh. The queue goes along. */
+async function startCurrentTrack(): Promise<void> {
+  const { currentTrack, queue, queueIndex } = useSpotifyPlayerStore.getState();
+  if (!currentTrack?.uri) return;
+  if (queue[queueIndex]?.track?.uri === currentTrack.uri) {
+    await playQueueItemGlobal(queueIndex);
+  } else {
+    await playTrackGlobal(currentTrack.uri, undefined, currentTrack);
+  }
+}
+
 export async function togglePlayGlobal(): Promise<void> {
   sfx.select();
   const store = useSpotifyPlayerStore.getState();
@@ -167,27 +220,28 @@ export async function togglePlayGlobal(): Promise<void> {
 
   const activePlayer = store.player;
   if (!activePlayer) {
-    if (currentTrack?.uri) {
-      await playTrackGlobal(currentTrack.uri, undefined, currentTrack);
-    }
+    await startCurrentTrack();
     return;
   }
 
   try {
     const state = await activePlayer.getCurrentState?.();
     if (!state || !state.track_window?.current_track) {
-      if (currentTrack?.uri) {
-        await playTrackGlobal(currentTrack.uri, undefined, currentTrack);
-      }
+      await startCurrentTrack();
     } else {
+      pausedByPerson.current = !state.paused;
       await activePlayer.togglePlay();
     }
   } catch (e: any) {
     console.warn("[togglePlayGlobal] State exception:", e);
-    if (currentTrack?.uri) {
-      await playTrackGlobal(currentTrack.uri, undefined, currentTrack);
-    }
+    await startCurrentTrack();
   }
+}
+
+/** Pauses the music without a sound, for the sleep timer. */
+export async function pauseGlobal(): Promise<void> {
+  pausedByPerson.current = true;
+  await useSpotifyPlayerStore.getState().player?.pause?.();
 }
 
 export function nextTrackGlobal(): void {

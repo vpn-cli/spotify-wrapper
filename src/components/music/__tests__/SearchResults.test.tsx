@@ -56,6 +56,12 @@ describe("SearchResults between searches (8c.4 task 1, F1)", () => {
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   });
 
+  it("names each group of results with a second-level heading, as the other pages do", async () => {
+    searchMock.mockResolvedValueOnce(page([radiohead]));
+    render(renderResults(client, "radiohead"));
+    expect(await screen.findByRole("heading", { level: 2, name: "Artists" })).toBeTruthy();
+  });
+
   it("keeps the old results mounted while the next search loads, and marks the list busy", async () => {
     searchMock.mockResolvedValueOnce(page([radiohead]));
     const { rerender } = render(renderResults(client, "ok computer"));

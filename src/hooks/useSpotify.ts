@@ -1,7 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { proxyFetch, getSpotifySession, getLastSessionFailureReason } from '@/lib/spotifyClient';
+import { proxyFetch, getSpotifySession, getLastSessionFailureReason, type SpotifySessionPayload } from '@/lib/spotifyClient';
 import { useSpotifyPlayerStore, type AccountTier } from '@/store/spotifyStore';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
+import { getMyPlaylists } from '@/lib/spotify/playlists';
+import { getSongLikes, savedSongKey } from '@/lib/spotify/songLikes';
 import { fetchLikedTracks } from './useLikedTracks';
 
 const FREE_SPOTIFY_PRODUCTS = new Set(['free', 'open']);
@@ -26,20 +28,28 @@ export function resolveAccountTierFromProduct(
   return currentTier === 'free' ? 'free' : 'premium';
 }
 
+const SESSION_RETRY_MS = 5000;
+
 export function useSpotifySession() {
   return useQuery({
     queryKey: ['spotifySession'],
-    queryFn: async () => {
+    queryFn: async ({ client, queryKey }): Promise<SpotifySessionPayload | null> => {
       const session = await getSpotifySession();
       if (!session?.accessToken) {
-        if (getLastSessionFailureReason() === 'expired') {
+        const reason = getLastSessionFailureReason();
+        if (reason === 'expired') {
           throw new Error('Session expired');
         }
+        // No network for a moment is not a logout: the player stays connected and the music plays on.
+        if (reason === 'unavailable') return client.getQueryData<SpotifySessionPayload | null>(queryKey) ?? null;
         return null;
       }
       return session;
     },
     retry: false,
+    // Opened without a network: look again until there is an answer, so nobody has to reload.
+    refetchInterval: (query) =>
+      query.state.data === null && getLastSessionFailureReason() === 'unavailable' ? SESSION_RETRY_MS : false,
     staleTime: 55 * 60 * 1000, // 55 minutes
   });
 }
@@ -80,26 +90,26 @@ export function useSpotifyMe(options?: {
 
 export function usePlaylists(options?: { enabled?: boolean }) {
   const queryClient = useQueryClient();
+  const queryKey = ['spotify', 'playlists'];
   const { isSuccess, data: sessionData } = useSpotifySession();
   const isAuthenticated = isSuccess && !!sessionData?.accessToken;
   const isEnabled = options?.enabled !== false && isAuthenticated;
 
   return useQuery({
-    queryKey: ['spotify', 'playlists'],
+    queryKey,
     queryFn: async () => {
-      const [meData, playlistsData] = await Promise.all([
-        queryClient.ensureQueryData({
+      const userId = queryClient
+        .ensureQueryData({
           queryKey: ['spotify', 'me'],
           queryFn: fetchSpotifyMe,
           staleTime: 5 * 60 * 1000,
-        }).catch(() => null),
-        proxyFetch('/me/playlists?limit=50').catch(() => null)
-      ]);
-      const currentUserId = meData?.id;
-      const allPlaylists = playlistsData?.items || [];
-      if (!currentUserId) return allPlaylists;
-      const userPlaylists = allPlaylists.filter((p: any) => p?.owner?.id === currentUserId);
-      return userPlaylists.length > 0 ? userPlaylists : allPlaylists;
+        })
+        .then((me) => me?.id)
+        // Without the profile the list only can't tell which playlists are your own.
+        .catch(() => undefined);
+      return getMyPlaylists(userId, (firstPage) => {
+        if (!queryClient.getQueryData(queryKey)) queryClient.setQueryData(queryKey, firstPage);
+      });
     },
     enabled: isEnabled,
     staleTime: 60 * 1000,
@@ -177,7 +187,7 @@ export function useTrackSavedStatus(trackId?: string) {
   const isMockTrack = Boolean(trackId && trackId.startsWith('track_mock_'));
 
   return useQuery({
-    queryKey: ['spotify', 'saved', trackId],
+    queryKey: savedSongKey(trackId ?? ''),
     queryFn: async () => {
       if (!trackId) return false;
       const data = await proxyFetch(`/me/library/contains?uris=spotify:track:${trackId}`, { isPolling: true });
@@ -219,16 +229,7 @@ export function useSpotifyMutations() {
     }
   });
 
-  const toggleSave = useMutation({
-    mutationFn: async ({ trackId, isSaved }: { trackId: string, isSaved: boolean }) => {
-      const method = isSaved ? 'DELETE' : 'PUT';
-      await proxyFetch(`/me/library?uris=spotify:track:${trackId}`, { method });
-      return { trackId, newStatus: !isSaved };
-    },
-    onSuccess: (data) => {
-      queryClient.setQueryData(['spotify', 'saved', data.trackId], data.newStatus);
-    }
-  });
+  const toggleSave = getSongLikes(queryClient);
 
   const toggleShuffle = useMutation({
     mutationFn: async ({ state, device_id }: { state: boolean, device_id?: string }) => {

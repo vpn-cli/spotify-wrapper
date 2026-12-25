@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   cleanTrackTitle,
   getPrimaryArtist,
@@ -6,6 +6,7 @@ import {
   pickBestSearchResult,
   processCandidateLyrics,
   extractPlainFromLrc,
+  lookupLyrics,
   LrclibTrack
 } from '../lyricsLookup';
 
@@ -170,6 +171,58 @@ describe('lyricsLookup picking and duration rule', () => {
   it('extracts plain lyrics from LRC string cleanly', () => {
     const lrc = '[00:10.00] Hello world\n[00:15.50] How are you';
     expect(extractPlainFromLrc(lrc)).toBe('Hello world\nHow are you');
+  });
+});
+
+describe('lyricsLookup timing of another version', () => {
+  // As LRCLIB answers for "METAMORPHOSIS 3" (128 s): its first record has words until 2:19.
+  const wrong: LrclibTrack = {
+    id: 1, trackName: 'METAMORPHOSIS 3', artistName: 'INTERWORLD', duration: 128,
+    plainLyrics: 'first\nlast', syncedLyrics: '[00:21.89] first\n[02:19.78] last\n[02:21.28] ',
+  };
+  const right: LrclibTrack = {
+    id: 2, trackName: 'METAMORPHOSIS 3', artistName: 'INTERWORLD, zxcursed, Sadfriendd', duration: 128,
+    plainLyrics: 'first\nlast', syncedLyrics: '[00:01.36] first\n[02:05.89] last\n[02:06.32] ',
+  };
+  const song = { trackId: 't', title: 'METAMORPHOSIS 3', artist: 'INTERWORLD', album: 'METAMORPHOSIS 3', durationSec: 128 };
+
+  /** `get` and `search` give the answers of the two LRCLIB addresses. */
+  const answerWith = (get: LrclibTrack | null, search: () => Response) => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      asked.push(new URL(url).pathname);
+      if (url.includes('/api/search')) return search();
+      return get ? Response.json(get) : new Response('{}', { status: 404 });
+    }));
+    return asked;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('takes no timing that goes on after the end of the song, and keeps the words', () => {
+    expect(processCandidateLyrics(wrong, 128)).toEqual({ syncedLyrics: null, plainLyrics: 'first\nlast', instrumental: false });
+    expect(processCandidateLyrics(right, 128).syncedLyrics).toBe(right.syncedLyrics);
+  });
+
+  it('looks for another record when the first one has wrong timing', async () => {
+    const asked = answerWith(wrong, () => Response.json([wrong, right]));
+    const outcome = await lookupLyrics(song);
+    expect(outcome.lrclibRecordId).toBe(2);
+    expect(outcome.result?.syncedLyrics).toBe(right.syncedLyrics);
+    expect(asked).toEqual(['/api/get', '/api/search']);
+  });
+
+  it('gives the words without timing when no record fits', async () => {
+    answerWith(wrong, () => Response.json([wrong]));
+    const outcome = await lookupLyrics(song);
+    expect(outcome.result).toEqual({ syncedLyrics: null, plainLyrics: 'first\nlast', instrumental: false });
+    expect(outcome.hasUpstreamError).toBe(false);
+  });
+
+  it('says so when the search for the timing failed, so the words are not saved for good', async () => {
+    answerWith(wrong, () => new Response('{}', { status: 400 }));
+    const outcome = await lookupLyrics(song);
+    expect(outcome.result?.plainLyrics).toBe('first\nlast');
+    expect(outcome.hasUpstreamError).toBe(true);
   });
 });
 

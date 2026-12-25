@@ -44,6 +44,19 @@ describe("Mobile Navigation & Mini Player", () => {
     });
   });
 
+  it("does not leave the focus on a tapped tab, and takes it from the search field (PR-45)", () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <input aria-label="Search" />
+        <MobileBottomNav activeTab="home" onNavigate={vi.fn()} onOpenPlaylist={vi.fn()} onCreatePlaylist={vi.fn()} />
+      </QueryClientProvider>
+    );
+    screen.getByLabelText("Search").focus();
+    // false: the default action (the button takes the focus) is off.
+    expect(fireEvent.mouseDown(screen.getByRole("button", { name: /Playlists/i }))).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("renders primary mobile tabs and opens More drawer for Vibes, Library, Frequencies, and playlists", async () => {
     const onNavigate = vi.fn();
     const onOpenPlaylist = vi.fn();

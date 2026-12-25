@@ -1,0 +1,122 @@
+/* The small player (WidgetPlayer.tsx). One set of elements, two shapes:
+   low (a PC window of about 440 x 210, or any wide window) and tall (a phone held upright). */
+.mw-widget-page {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100dvh;
+  overflow: hidden;
+  padding: 16px;
+}
+.mw-widget-dots {
+  background-color: var(--color-light);
+  background-image: radial-gradient(color-mix(in srgb, var(--color-muted) 55%, transparent) 2px, transparent 2px);
+  background-size: 24px 24px;
+}
+
+/* The card: a paper sticker, like the record box and the strip of controls. */
+.mw-widget {
+  --art: 150px;
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 456px;
+  grid-template-columns: calc(var(--art) + 30px) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "art words expand"
+    "art seek  seek"
+    "art deck  like";
+  grid-template-rows: auto 1fr auto;
+  min-height: 210px;
+  column-gap: 10px;
+  padding: 14px;
+  border: 5px solid var(--color-paper);
+  border-radius: 28px;
+  background: var(--color-bg);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 4px 0 0 var(--color-muted), 0 14px 24px -10px var(--shade-14);
+}
+.mw-widget-tape { top: -10px; left: 34px; width: 56px; height: 16px; rotate: -5deg; }
+.mw-widget-art { grid-area: art; align-self: center; position: relative; width: var(--art); height: var(--art); rotate: -2deg; }
+.mw-widget-art > * { position: relative; }
+.mw-widget-art > .mw-widget-record {
+  position: absolute;
+  inset: 5%;
+  border-radius: 9999px;
+  transition: transform 420ms var(--ease-soft);
+}
+.mw-widget-art[data-playing="true"] > .mw-widget-record { transform: translateX(24%) rotate(40deg); }
+.mw-widget-words { grid-area: words; min-width: 0; padding-top: 2px; }
+.mw-widget-title { font-size: var(--text-title, 1.125rem); line-height: 1.25; }
+.mw-widget-expand { grid-area: expand; justify-self: end; width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+.mw-widget-like { grid-area: like; align-self: center; }
+.mw-widget-seek { grid-area: seek; align-self: center; min-width: 0; }
+.mw-widget-seek .mw-seek { margin-top: 0; gap: 0; }
+.mw-widget-deck { grid-area: deck; min-width: 0; padding: 3px 6px; }
+.mw-widget-key,
+.mw-widget-like { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+.mw-widget-play { width: 46px; height: 46px; min-width: 46px; min-height: 46px; }
+
+/* The window has the size of the card: the card is the window. */
+@media (max-width: 520px) and (max-height: 260px) {
+  .mw-widget-page { display: block; height: 100vh; min-height: 0; padding: 0; }
+  .mw-widget {
+    --art: min(150px, calc(100vh - 44px));
+    height: 100vh;
+    min-height: 0;
+    max-width: none;
+    padding: max(10px, env(titlebar-area-height, 0px)) 12px 12px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .mw-widget-tape { display: none; }
+}
+
+/* Windows takes about 40px of the window for its title bar. */
+@media (max-width: 520px) and (max-height: 190px) {
+  .mw-widget { --art: min(140px, calc(100vh - 34px)); padding: 7px 12px 10px; }
+  .mw-widget-words { padding-top: 0; }
+  .mw-widget-title { font-size: 1rem; line-height: 1.15; }
+  .mw-widget-seek { align-self: end; }
+  .mw-widget-key,
+  .mw-widget-like { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+  .mw-widget-play { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+  .mw-widget-deck { padding: 1px 8px; }
+}
+
+/* A phone held upright: the cover on top, then the song, the bar and the big keys. */
+@media (orientation: portrait) and (min-height: 480px) {
+  .mw-widget-page { padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .mw-widget {
+    --art: min(58vw, 40dvh, 270px);
+    min-height: 0;
+    max-width: 400px;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "like .     expand"
+      "art  art   art"
+      "words words words"
+      "seek seek  seek"
+      "deck deck  deck";
+    grid-template-rows: auto;
+    column-gap: 0;
+    padding: 14px 16px 20px;
+    border-radius: 36px;
+  }
+  .mw-widget-tape { left: calc(50% - 36px); width: 72px; height: 20px; rotate: -3deg; }
+  .mw-widget-expand { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .mw-widget-art { justify-self: center; margin: 2px 0 22px; translate: -9% 0; }
+  .mw-widget-words { text-align: center; }
+  .mw-widget-title { font-size: 1.5rem; white-space: normal; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .mw-widget-seek { align-self: auto; margin-top: 14px; }
+  .mw-widget-deck { margin-top: 14px; padding: 8px 28px; }
+  .mw-widget-like { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .mw-widget-key { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
+  .mw-widget-play { width: 64px; height: 64px; min-width: 64px; min-height: 64px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-widget-art > .mw-widget-record { transition: none; }
+}

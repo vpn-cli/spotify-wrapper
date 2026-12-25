@@ -1,17 +1,26 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { PR4_ANCHOR_LINE, PR4_LYRICS, routePr4Lyrics, setupMockE2ERoutes } from './helpers/mockRoutes';
 import { setupQueueMocks } from './helpers/queueMocks';
 import AxeBuilder from '@axe-core/playwright';
 import { generatePalette } from '../src/lib/palette';
 import {
+  CHECK_PALETTES,
+  applyCheckPalette,
   assertNoHorizontalOverflow,
+  bestDrawnContrast,
   assertNoNestedScroll,
   assertNoOverlap,
   assertZeroSeriousCriticalAxe,
+  clearCheckPalette,
+  contrastShot,
   findSmallTargets,
+  missingInk,
+  rectsOverlap,
   waitForHydration,
+  worstContrastOnRenderedBackground,
+  type ContrastPart,
 } from './helpers/layout';
 
 function makeTrack(idx: number, name?: string) {
@@ -350,15 +359,539 @@ async function waitForStill(page: Page) {
     .toEqual({ mainMoving: false, rowsMoving: false, boxesMoved: false });
 }
 
-async function loadMobile(page: Page, viewport = { width: 390, height: 844 }) {
+/** `prepare` runs after the shared routes and before the page loads, so a route it adds wins. */
+async function loadMobile(
+  page: Page,
+  viewport = { width: 390, height: 844 },
+  prepare?: (page: Page) => Promise<void>
+) {
   await page.setViewportSize(viewport);
   await setupPhoneReviewRoutes(page);
+  await prepare?.(page);
   await page.goto('/');
   await waitForHydration(page);
   await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(450);
   await waitForStill(page);
+}
+
+/**
+ * PR-4 (Lyrics). The synced list is the first child of `.lyrics-container`. Its rows are lyric lines
+ * (they hold `.lyric-word` spans) and interlude-dots rows. Boxes are read as drawn, so the scale of
+ * the active line counts.
+ */
+interface LyricRow {
+  /** The line number, or -1 for a dots row. */
+  index: number;
+  isLine: boolean;
+  active: boolean;
+  top: number;
+  bottom: number;
+  textAlign: string;
+  fontSize: number;
+  fontWeight: string;
+  /** In px; NaN for `normal`. */
+  lineHeight: number;
+  letterSpacing: number;
+  wordSpacing: number;
+  /** The left edge of each row of text (its first word). */
+  rowStarts: number[];
+  /** The right edge of each row of text (its last word). */
+  rowEnds: number[];
+  /** Layout px, without the scale of the depth. */
+  layoutTop: number;
+  layoutBottom: number;
+  /** The depth of the line: how big it is drawn, how strong, and how soft (blur in px). */
+  scale: number;
+  opacity: number;
+  blur: number;
+  /**
+   * The distance from each row of text to the next, in layout px (`offsetTop` of the first words,
+   * whole pixels), so the scale of the active line and the lift of the word-wipe don't count.
+   */
+  rowPitches: number[];
+  wordsLeft: number;
+  wordsRight: number;
+  overflowX: number;
+  overflowY: number;
+  transitionProperty: string;
+  transitionDuration: string;
+}
+
+interface LyricsRead {
+  /**
+   * `sideways` is the scrollLeft the Lyrics box takes when it is asked to scroll to its full width:
+   * how far it can scroll sideways, whatever clips its content. `scrollLeft` is its position at rest.
+   */
+  container: { left: number; right: number; top: number; bottom: number; sideways: number; scrollLeft: number };
+  /** The list of rows. It clips sideways at its own edges, 24px inside the Lyrics box. */
+  list: { left: number; right: number };
+  rows: LyricRow[];
+}
+
+function readLyricRows(page: Page): Promise<LyricsRead> {
+  return page.evaluate(() => {
+    const container = document.querySelector('.lyrics-container')!;
+    const c = container.getBoundingClientRect();
+    const l = container.firstElementChild!.getBoundingClientRect();
+    let lineIndex = 0;
+    const rows = Array.from(container.firstElementChild!.children).map((el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      const fontSize = parseFloat(s.fontSize);
+      const wordEls = Array.from(el.querySelectorAll<HTMLElement>(':scope > .lyric-word'));
+      const words = wordEls.map((w) => w.getBoundingClientRect());
+      const isLine = words.length > 0;
+      const rowStarts: number[] = [];
+      const rowEnds: number[] = [];
+      const rowTops: number[] = [];
+      words.forEach((w, i) => {
+        if (i === 0 || Math.abs(w.top - words[i - 1].top) > fontSize / 2) {
+          rowStarts.push(w.left);
+          rowEnds.push(w.right);
+          rowTops.push(wordEls[i].offsetTop);
+        } else {
+          rowEnds[rowEnds.length - 1] = w.right;
+        }
+      });
+      const box = el as HTMLElement;
+      return {
+        index: isLine ? lineIndex++ : -1,
+        isLine,
+        active: el.classList.contains('lyric-line-active'),
+        top: r.top,
+        bottom: r.bottom,
+        textAlign: s.textAlign,
+        fontSize,
+        fontWeight: s.fontWeight,
+        lineHeight: parseFloat(s.lineHeight),
+        letterSpacing: parseFloat(s.letterSpacing),
+        wordSpacing: parseFloat(s.wordSpacing),
+        rowStarts,
+        rowEnds,
+        layoutTop: box.offsetTop,
+        layoutBottom: box.offsetTop + box.offsetHeight,
+        scale: r.width / box.offsetWidth,
+        opacity: parseFloat(s.opacity),
+        blur: parseFloat(s.filter.match(/blur\((.+?)px\)/)?.[1] ?? '0'),
+        rowPitches: rowTops.slice(1).map((top, i) => top - rowTops[i]),
+        wordsLeft: isLine ? Math.min(...words.map((w) => w.left)) : NaN,
+        wordsRight: isLine ? Math.max(...words.map((w) => w.right)) : NaN,
+        overflowX: el.scrollWidth - el.clientWidth,
+        overflowY: el.scrollHeight - el.clientHeight,
+        transitionProperty: s.transitionProperty,
+        transitionDuration: s.transitionDuration,
+      };
+    });
+    // After the rows are read: push the box to its far right, read where it went, put it back.
+    const scrollLeft = container.scrollLeft;
+    container.scrollLeft = container.scrollWidth;
+    const sideways = container.scrollLeft;
+    container.scrollLeft = scrollLeft;
+    return {
+      container: { left: c.left, right: c.right, top: c.top, bottom: c.bottom, sideways, scrollLeft },
+      list: { left: l.left, right: l.right },
+      rows,
+    };
+  });
+}
+
+const rowName = (r: LyricRow) => (r.isLine ? `line ${r.index}${r.active ? ' (active)' : ''}` : 'dots');
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const rowGaps = (rows: LyricRow[]) =>
+  rows.slice(1).map((lower, i) => ({ upper: rows[i], lower, gap: lower.top - rows[i].bottom }));
+
+/** Lyrics is open: its first words are drawn and the view has faded in. */
+async function waitForLyricsOpen(page: Page) {
+  await expect(page.locator('.lyrics-container .lyric-word').first()).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(() => page.locator('[aria-label="Lyrics"]').evaluate((el) => getComputedStyle(el).opacity), {
+      message: 'Lyrics has opened',
+      timeout: 10_000,
+    })
+    .toBe('1');
+}
+
+/** A tap on a line seeks there. Then wait until that line is active and no row moves. */
+async function anchorLyrics(page: Page, index: number) {
+  const isActive = () =>
+    page.evaluate((i) => {
+      const lines = Array.from(document.querySelector('.lyrics-container')!.firstElementChild!.children).filter((el) =>
+        el.querySelector(':scope > .lyric-word')
+      );
+      return lines[i].classList.contains('lyric-line-active');
+    }, index);
+  await page.evaluate((i) => {
+    const lines = Array.from(document.querySelector('.lyrics-container')!.firstElementChild!.children).filter((el) =>
+      el.querySelector(':scope > .lyric-word')
+    );
+    // A dispatched click: the line can sit outside the shown part of the list (and at opacity 0 on the
+    // old code), where a pointer can't reach it. The app seeks on the click either way.
+    lines[i].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }, index);
+  await expect.poll(isActive, { message: `line ${index} becomes active`, timeout: 15_000 }).toBe(true);
+  await waitForLyricRowsStill(page);
+}
+
+/** No lyric row moves: every drawn row top is the same at 0, 150 and 300 ms. */
+async function waitForLyricRowsStill(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const rows = Array.from(document.querySelector('.lyrics-container')!.firstElementChild!.children);
+          const tops = () => rows.map((el) => Math.round(el.getBoundingClientRect().top * 10) / 10).join();
+          const first = tops();
+          await new Promise((done) => setTimeout(done, 150));
+          const second = tops();
+          await new Promise((done) => setTimeout(done, 150));
+          return first === second && second === tops();
+        }),
+      { message: 'the lyric rows still move', timeout: 10_000 }
+    )
+    .toBe(true);
+}
+
+/**
+ * Browses to the end of the lyrics: a 120px wheel event a frame until no row moves for 3 frames, then
+ * until the rows stand still. Then a 0px wheel event every 250 ms keeps the browsing on without moving
+ * the list ("Back to now" ends it 3 s after the last event), until stopBrowsingLyrics.
+ * page.mouse.wheel throws in mobile WebKit, so the events are sent.
+ */
+async function browseLyricsToEnd(page: Page) {
+  await page.evaluate(async () => {
+    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+    const container = document.querySelector<HTMLElement>('.lyrics-container')!;
+    const rows = Array.from(container.firstElementChild!.children);
+    const tops = () => rows.map((el) => Math.round(el.getBoundingClientRect().top * 10) / 10).join();
+    const wheel = (deltaY: number) =>
+      container.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+    let last = tops();
+    for (let k = 0, still = 0; k < 240 && still < 3; k++) {
+      wheel(120);
+      await frame();
+      const now = tops();
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+    (window as unknown as { __pr4Browsing?: number }).__pr4Browsing = window.setInterval(() => wheel(0), 250);
+  });
+  await waitForLyricRowsStill(page);
+}
+
+/** Ends the browsing of browseLyricsToEnd: a tap on the anchor line goes back to it. */
+async function stopBrowsingLyrics(page: Page) {
+  await page.evaluate(() => window.clearInterval((window as unknown as { __pr4Browsing?: number }).__pr4Browsing));
+  await anchorLyrics(page, PR4_ANCHOR_LINE);
+}
+
+/**
+ * PR-4, the look with depth. Vipin, 24 Dec 2026: "there is a depth and there is actually a blur on both
+ * extremities". So the lines far from the current one are faint on purpose. What must stay readable
+ * (at least 3:1 against the real background, on the pink, yellow, blue-gray and dark palettes):
+ * - `next`: at rest, the line that comes next. The current line has its own check.
+ * - `all`: while browsing by hand, every line, with no blur. The words under the soft edges at the top
+ *   and the bottom of the list count by color, not as drawn: the edges fade them out.
+ * The color at its real alpha (color alpha x every opacity up to
+ * <html>) is mixed over each pixel drawn behind it. A blur or a mask would change the drawn text, so
+ * none may apply. Lines that show in part count, with the box cut to the Lyrics edges.
+ * And as drawn: every inactive word fully on the screen has a pixel at 3:1 or more against the same
+ * pixel with the text gone, so anything drawn over the text (an overlay, a fade) counts too.
+ */
+async function expectInactiveLinesReadable(page: Page, state: string, which: 'next' | 'all') {
+  for (const [n, palette] of CHECK_PALETTES.entries()) {
+    await applyCheckPalette(page, palette.base);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const shown = await page.evaluate((only) => {
+      const container = document.querySelector('.lyrics-container')!;
+      const c = container.getBoundingClientRect();
+      // The soft edges lie over the list. Between them nothing may cover a word.
+      const view = container.closest('[aria-label="Lyrics"]')!;
+      const clearTop = view.querySelector('.lyrics-edge-top')!.getBoundingClientRect().bottom;
+      const clearBottom = view.querySelector('.lyrics-edge-bottom')!.getBoundingClientRect().top;
+      const lines = Array.from(container.firstElementChild!.children).filter((el) => !!el.querySelector(':scope > .lyric-word'));
+      const parts: Array<ContrastPart & { effects: string[] }> = [];
+      const words: Array<{ label: string; box: { x: number; y: number; width: number; height: number } }> = [];
+      const activeIndex = lines.findIndex((line) => line.classList.contains('lyric-line-active'));
+      lines.forEach((line, index) => {
+        if (index === activeIndex || (only === 'next' && index !== activeIndex + 1)) return;
+        const r = line.getBoundingClientRect();
+        const top = Math.max(r.top, c.top);
+        const bottom = Math.min(r.bottom, c.bottom);
+        if (bottom - top < 1) return;
+        const word = line.querySelector(':scope > .lyric-word')!;
+        const ws = getComputedStyle(word);
+        let opacity = 1;
+        const effects: string[] = [];
+        for (let node: Element | null = word; node; node = node.parentElement) {
+          const s = getComputedStyle(node);
+          opacity *= parseFloat(s.opacity);
+          if (s.filter !== 'none') effects.push(`filter ${s.filter}`);
+          const mask = s.maskImage || s.webkitMaskImage;
+          if (mask && mask !== 'none') {
+            effects.push(`mask on ${node.classList.contains('lyrics-container') ? '.lyrics-container' : node.tagName.toLowerCase()}`);
+          }
+        }
+        parts.push({
+          label: `line ${index}`,
+          box: { x: r.left, y: top, width: r.width, height: bottom - top },
+          color: ws.webkitTextFillColor || ws.color,
+          opacity,
+          effects,
+        });
+        line.querySelectorAll(':scope > .lyric-word').forEach((el) => {
+          const w = el.getBoundingClientRect();
+          if (w.width < 1 || w.top < clearTop - 0.5 || w.bottom > clearBottom + 0.5) return;
+          words.push({ label: `line ${index} "${el.textContent}"`, box: { x: w.left, y: w.top, width: w.width, height: w.height } });
+        });
+        line.setAttribute('data-pr4-measured', '');
+      });
+      return { clip: { x: c.left, y: c.top, width: c.width, height: c.height }, parts, words };
+    }, which);
+    const drawn = await contrastShot(page, shown.clip);
+    // The measured text goes transparent by one style rule, so the app's own styles stay as they are.
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.id = 'pr4-transparent-text';
+      style.textContent =
+        '[data-pr4-measured], [data-pr4-measured] .lyric-word { color: transparent !important; -webkit-text-fill-color: transparent !important; }';
+      document.head.append(style);
+    });
+    const background = await contrastShot(page, shown.clip);
+    if (which === 'next') {
+      expect(shown.parts.length, `${state}, ${palette.name}: the next line is on the screen`).toBe(1);
+    } else {
+      expect(shown.parts.length, `${state}, ${palette.name}: at least 4 inactive lines on the screen`).toBeGreaterThanOrEqual(4);
+    }
+    if (n === 0 && which === 'all') {
+      expect
+        .soft(
+          shown.parts.filter((p) => p.effects.length > 0).map((p) => `${p.label}: ${p.effects.join(', ')}`),
+          `${state}: inactive lines have no blur and no mask`
+        )
+        .toEqual([]);
+    }
+    const worst = await worstContrastOnRenderedBackground(page, background, shown.parts);
+    const best = await bestDrawnContrast(page, drawn, background, shown.words);
+    await page.evaluate(() => {
+      document.getElementById('pr4-transparent-text')?.remove();
+      document.querySelectorAll('[data-pr4-measured]').forEach((el) => el.removeAttribute('data-pr4-measured'));
+    });
+    expect
+      .soft(
+        worst
+          .filter((w) => !(w.worst >= 3))
+          .map((w) => {
+            const part = shown.parts.find((p) => p.label === w.label)!;
+            return `${w.label}: ${round2(w.worst)} (${part.color}, opacity ${round2(part.opacity)})`;
+          }),
+        `${state}, ${palette.name}: ${which === 'next' ? 'the next line' : 'every inactive line'} has at least 3:1`
+      )
+      .toEqual([]);
+    const wordsNeeded = which === 'next' ? 1 : 8;
+    expect(shown.words.length, `${state}, ${palette.name}: at least ${wordsNeeded} of the words clear of the soft edges`).toBeGreaterThanOrEqual(wordsNeeded);
+    expect
+      .soft(
+        best.filter((b) => !(b.best >= 3)).map((b) => `${b.label}: ${round2(b.best)}`),
+        `${state}, ${palette.name}: every word clear of the soft edges is drawn at 3:1 or more (whatever is drawn over it counts)`
+      )
+      .toEqual([]);
+  }
+  await clearCheckPalette(page);
+}
+
+/**
+ * PR-4 on one read of the rows: centred with at least 24px on both sides, line height, weight and size,
+ * and the gap between rows. `phone`: the text is about 24px.
+ */
+function expectLyricsLayout({ container, list, rows }: LyricsRead, label: string, phone: boolean) {
+  const lines = rows.filter((r) => r.isLine);
+
+  // Centred: every row of text, wrapped rows too, has its middle on the middle of the list.
+  expect
+    .soft(lines.filter((r) => r.textAlign !== 'center').map((r) => `${rowName(r)}: ${r.textAlign}`), `${label}: every line has text-align center`)
+    .toEqual([]);
+  const middle = (list.left + list.right) / 2;
+  expect
+    .soft(
+      lines.flatMap((r) =>
+        r.rowStarts
+          .map((x, i) => round2((x + r.rowEnds[i]) / 2 - middle))
+          .filter((off) => Math.abs(off) > 1)
+          .map((off) => `${rowName(r)}: ${off}px off`)
+      ),
+      `${label}: every row of text is centred`
+    )
+    .toEqual([]);
+  expect
+    .soft(
+      round2(Math.min(...lines.map((r) => r.wordsLeft)) - container.left),
+      `${label}: the text starts at least 24px from the left edge`
+    )
+    .toBeGreaterThanOrEqual(23.5);
+  expect
+    .soft(
+      round2(container.right - Math.max(...lines.map((r) => r.wordsRight))),
+      `${label}: the text ends at least 24px before the right edge`
+    )
+    .toBeGreaterThanOrEqual(23.5);
+  // A blur paints past the box of its line. It must not make the Lyrics box scrollable sideways:
+  // a click there would scroll it and move the text off its middle.
+  expect
+    .soft(container.sideways, `${label}: the Lyrics box can't scroll sideways (scrollLeft after a push to its full width)`)
+    .toBeLessThanOrEqual(1);
+  expect.soft(container.scrollLeft, `${label}: the Lyrics box is not scrolled sideways`).toBe(0);
+
+  // Line height 1.3x the font size or less (`normal` fails).
+  expect
+    .soft(
+      lines.filter((r) => !(r.lineHeight / r.fontSize <= 1.301)).map((r) => `${rowName(r)}: ${round2(r.lineHeight / r.fontSize)}`),
+      `${label}: line height is 1.3x the font size or less`
+    )
+    .toEqual([]);
+  // The same as laid out inside a wrapped line: padding or a line height of the words can't add space.
+  // offsetTop is in whole pixels, so 1px of slack.
+  expect(lines.some((r) => r.rowPitches.length > 0), `${label}: at least one line wraps`).toBe(true);
+  expect
+    .soft(
+      lines.flatMap((r) =>
+        r.rowPitches.filter((p) => p > 1.3 * r.fontSize + 1).map((p) => `${rowName(r)}: ${p}px (${round2(p / r.fontSize)}x)`)
+      ),
+      `${label}: the rows of text inside a line are 1.3x the font size apart or less`
+    )
+    .toEqual([]);
+
+  // 8d task 4: weight 700 on every line and one size, so nothing reflows when the active line changes.
+  expect.soft([...new Set(lines.map((r) => r.fontWeight))], `${label}: every line has weight 700`).toEqual(['700']);
+  const sizes = [...new Set(lines.map((r) => r.fontSize))];
+  expect.soft(sizes, `${label}: one font size on every line`).toHaveLength(1);
+  if (phone) expect.soft(Math.abs(sizes[0] - 24), `${label}: the size is about 24px (${sizes[0]}px)`).toBeLessThanOrEqual(2);
+
+  // 16px between lyric rows on phones and 20px on computers, as laid out, next to the dots row too. The
+  // depth draws the other lines smaller, so as drawn the gap is never less than that.
+  const wanted = phone ? 16 : 20;
+  const gaps = rowGaps(rows);
+  expect(gaps.filter((g) => g.upper.isLine && g.lower.isLine).length, `${label}: at least 10 pairs of lines`).toBeGreaterThanOrEqual(10);
+  const activeAt = rows.findIndex((r) => r.active);
+  expect(activeAt > 0 && activeAt < rows.length - 1, `${label}: the active line has a row above and below`).toBe(true);
+  const dotsAt = rows.findIndex((r) => !r.isLine);
+  expect(dotsAt > 0 && dotsAt < rows.length - 1, `${label}: the dots row has a row above and below`).toBe(true);
+  expect
+    .soft(
+      gaps
+        .filter((g) => Math.abs(g.lower.layoutTop - g.upper.layoutBottom - wanted) > 1 || g.gap < wanted - 1)
+        .map((g) => `${rowName(g.upper)} / ${rowName(g.lower)}: ${g.lower.layoutTop - g.upper.layoutBottom}, drawn ${round2(g.gap)}`),
+      `${label}: ${wanted}px between lyric lines`
+    )
+    .toEqual([]);
+}
+
+/**
+ * The depth of the lyrics (Vipin, 24 Dec 2026): the current line is drawn sharp, in full strength and
+ * biggest. Each of the 5 steps away from it, up and down, is softer and smaller, and never stronger.
+ */
+function expectLyricsDepth({ rows }: LyricsRead, label: string) {
+  const lines = rows.filter((r) => r.isLine);
+  const active = lines.findIndex((r) => r.active);
+  const depthOf = (r: LyricRow) => ({ scale: round2(r.scale), opacity: r.opacity, blur: r.blur });
+  expect.soft(depthOf(lines[active]), `${label}: the current line is sharp, strong and biggest`).toEqual({ scale: 1, opacity: 1, blur: 0 });
+  for (const side of [-1, 1]) {
+    for (let step = 1; step <= 5; step++) {
+      const near = lines[active + side * (step - 1)];
+      const far = lines[active + side * step];
+      const name = `${label}: ${rowName(far)} against ${rowName(near)}`;
+      expect.soft(far.blur, `${name}, softer`).toBeGreaterThan(near.blur);
+      expect.soft(far.scale, `${name}, smaller`).toBeLessThan(near.scale);
+      expect.soft(far.opacity, `${name}, not stronger`).toBeLessThanOrEqual(near.opacity);
+    }
+  }
+}
+
+/** WCAG 1.4.12: with line height 1.5, letter spacing 0.12em and word spacing 0.16em forced, nothing overlaps or is cut. */
+async function expectForcedSpacingFits(page: Page, label: string) {
+  const forced = await page.addStyleTag({
+    content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
+  });
+  await anchorLyrics(page, PR4_ANCHOR_LINE);
+  // The forced spacing makes the app place the list again. On a slow machine that starts after the rows
+  // stood still for a moment: rows up to 12 away glide, and rows further away jump, so they overlap
+  // until the glide ends. Read again until the rows are in place; an overlap that stays still fails.
+  const overlaps = (read: LyricsRead) =>
+    rowGaps(read.rows).filter((g) => g.gap < -0.5).map((g) => `${rowName(g.upper)} / ${rowName(g.lower)}: ${round2(g.gap)}`);
+  let read = await readLyricRows(page);
+  for (const end = Date.now() + 5_000; overlaps(read).length > 0 && Date.now() < end; ) {
+    await waitForLyricRowsStill(page);
+    read = await readLyricRows(page);
+  }
+  const { list, rows } = read;
+  const lines = rows.filter((r) => r.isLine);
+  expect(
+    lines
+      .filter(
+        (r) =>
+          Math.abs(r.lineHeight / r.fontSize - 1.5) > 0.01 ||
+          Math.abs(r.letterSpacing - 0.12 * r.fontSize) > 0.05 ||
+          Math.abs(r.wordSpacing - 0.16 * r.fontSize) > 0.05
+      )
+      .map(rowName),
+    `${label}, 1.4.12: the forced spacing applies to every line`
+  ).toEqual([]);
+  expect
+    .soft(overlaps(read), `${label}, 1.4.12: no two lines overlap`)
+    .toEqual([]);
+  // The list clips at its own edges, so a word drawn past them is cut. The words are read as drawn
+  // (the scale of the active line counts); the line's own overflow is in layout px.
+  expect
+    .soft(
+      lines
+        .filter((r) => r.wordsLeft < list.left - 0.5 || r.wordsRight > list.right + 0.5 || r.overflowX > 1 || r.overflowY > 1)
+        .map((r) => `${rowName(r)}: words ${round2(r.wordsLeft)}-${round2(r.wordsRight)}, overflow ${r.overflowX}x${r.overflowY}`),
+      `${label}, 1.4.12: no line is clipped (the list spans ${round2(list.left)}-${round2(list.right)})`
+    )
+    .toEqual([]);
+  await forced.evaluate((el) => (el as Element).remove());
+  await anchorLyrics(page, PR4_ANCHOR_LINE);
+}
+
+/**
+ * 8d task 4: the active line keeps the word-wipe, and no line is clipped. The wipe paints the text
+ * only inside each word box (`background-clip: text`), and the anchor line has letters whose marks
+ * stand above a 1.25 line box (PR4_LYRICS). Sung to its end (`animations: 'disabled'`), the wiped line
+ * must draw every pixel that the same line draws as plain text in --color-dark.
+ */
+async function expectActiveLineDrawnInFull(page: Page, label: string) {
+  await page.evaluate(() => document.fonts.ready);
+  const clip = await page.evaluate(() => {
+    const line = document.querySelector('.lyric-line-active')!;
+    const c = document.querySelector('.lyrics-container')!.getBoundingClientRect();
+    const r = line.getBoundingClientRect();
+    const half = parseFloat(getComputedStyle(line).fontSize) / 2;
+    const top = Math.max(c.top, r.top - half);
+    return { x: c.left, y: top, width: c.width, height: Math.min(c.bottom, r.bottom + half) - top };
+  });
+  const wiped = await contrastShot(page, clip);
+  const plain = await page.addStyleTag({
+    content:
+      '.lyric-line-active .lyric-word { background: none !important; color: var(--color-dark) !important; -webkit-text-fill-color: var(--color-dark) !important; }',
+  });
+  const plainText = await contrastShot(page, clip);
+  await plain.evaluate((el) => (el as Element).remove());
+  const gone = await page.addStyleTag({
+    content:
+      '.lyric-line-active, .lyric-line-active .lyric-word { background: none !important; color: transparent !important; -webkit-text-fill-color: transparent !important; }',
+  });
+  const empty = await contrastShot(page, clip);
+  await gone.evaluate((el) => (el as Element).remove());
+  const ink = await missingInk(page, wiped, plainText, empty);
+  expect(ink.reference, `${label}: the active line draws text`).toBeGreaterThan(500);
+  // Edge pixels can blend differently through the wipe: a few may count, never a whole band.
+  expect
+    .soft(
+      ink.missing,
+      `${label}: the word-wipe draws every glyph of the active line (text pixels left out, of ${ink.reference}; rows ${ink.rows.join(', ')} of the shot)`
+    )
+    .toBeLessThanOrEqual(Math.ceil(ink.reference * 0.002));
 }
 
 /** 8c.4 task 5: the detail header cover is clamp(96px, min(42vw, 100svh − 620px), 160px). */
@@ -422,50 +955,87 @@ test.describe('Phase 8a Phone Review Checks', () => {
     }
   });
 
+  // v33 (round 3, 23 Dec 2026): the playlists are a sticker shelf. Before v33 each playlist was a tile
+  // in the style of the four top tiles; Vipin approved the shelf ("ok i like this") and the new PR-3 row.
   test('PR-3 More drawer playlists @phone-review', async ({ page }) => {
     await loadMobile(page);
 
     await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'More', exact: true }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible({ timeout: 5_000 });
+    await expect(drawer.getByRole('heading', { name: 'Your playlists' })).toBeVisible();
 
-    const vibesTile = drawer.getByRole('button', { name: /Vibes/i }).first();
-    await expect(vibesTile).toBeVisible();
+    const playlistCards = drawer.locator('[data-testid="more-playlist-tile"]');
+    await expect(playlistCards.first()).toBeVisible({ timeout: 5_000 });
+    const newCard = drawer.getByRole('button', { name: /New playlist/i });
+    await expect(newCard).toBeVisible();
 
-    const playlistTiles = drawer.locator('[data-testid="more-playlist-tile"]');
-    await expect(playlistTiles.first()).toBeVisible({ timeout: 5_000 });
-
-    const getTileStyle = (loc: typeof vibesTile) =>
-      loc.evaluate((el) => {
-        const s = window.getComputedStyle(el);
-        const norm = (c: string) => {
-          const ctx = document.createElement('canvas').getContext('2d')!;
-          ctx.fillStyle = c;
-          return ctx.fillStyle;
+    await expect(async () => {
+      const facts = await drawer.evaluate((dialog) => {
+        const cards = Array.from(dialog.querySelectorAll<HTMLElement>('[data-testid="more-playlist-tile"]'));
+        const shelf = cards[0]?.parentElement;
+        const items = shelf ? Array.from(shelf.children) as HTMLElement[] : [];
+        const card = (el: HTMLElement) => {
+          const s = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return {
+            label: el.getAttribute('aria-label') ?? (el.textContent ?? '').trim(),
+            sticker: el.classList.contains('mw-card') && el.classList.contains('mw-sticker-card'),
+            stickerCover: !!el.querySelector('[data-sticker-shadow]'),
+            background: s.backgroundColor,
+            borderWidth: s.borderTopWidth,
+            width: r.width,
+            height: r.height,
+            text: (el.textContent ?? '').trim(),
+          };
         };
+        const logout = Array.from(dialog.querySelectorAll('button')).find((b) => (b.textContent ?? '').trim() === 'Logout');
+        const title = Array.from(dialog.querySelectorAll('h3')).find((h) => (h.textContent ?? '').trim() === 'Your playlists');
+        const lr = logout?.getBoundingClientRect();
         return {
-          borderRadius: s.borderRadius,
-          borderWidth: s.borderTopWidth,
-          borderColor: norm(s.borderTopColor),
-          backgroundColor: norm(s.backgroundColor),
-          paddingTop: s.paddingTop,
-          paddingLeft: s.paddingLeft,
+          shelfOverflowX: shelf ? getComputedStyle(shelf).overflowX : '',
+          itemTops: items.map((el) => Math.round(el.getBoundingClientRect().top)),
+          items: items.map(card),
+          playlistCount: cards.length,
+          pageFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+          dialogFits: (dialog as HTMLElement).scrollWidth <= (dialog as HTMLElement).clientWidth,
+          logout: logout && lr
+            ? {
+                height: lr.height,
+                round: parseFloat(getComputedStyle(logout).borderTopLeftRadius) >= lr.height / 2 - 0.5,
+                color: getComputedStyle(logout).color,
+                belowShelf: !!shelf && lr.top >= shelf.getBoundingClientRect().bottom - 0.5,
+              }
+            : null,
+          titleColor: title ? getComputedStyle(title).color : '',
         };
       });
 
-    const playlistCount = await playlistTiles.count();
-    expect(playlistCount).toBeGreaterThan(0);
+      // One row that scrolls sideways; the page and the drawer don't.
+      expect(facts.shelfOverflowX, 'the shelf scrolls sideways').toBe('auto');
+      expect(new Set(facts.itemTops).size, 'all cards in one row').toBe(1);
+      expect(facts.pageFits, 'the page does not scroll sideways').toBe(true);
+      expect(facts.dialogFits, 'the drawer does not scroll sideways').toBe(true);
 
-    await expect(async () => {
-      const refStyle = await getTileStyle(vibesTile);
-      for (let i = 0; i < playlistCount; i++) {
-        const tileStyle = await getTileStyle(playlistTiles.nth(i));
-        expect(tileStyle).toEqual(refStyle);
+      // "New playlist" first, then every playlist.
+      expect(facts.items.length).toBe(facts.playlistCount + 1);
+      expect(facts.items[0].label).toMatch(/New playlist/i);
+      for (const [i, item] of facts.items.entries()) {
+        expect(item.sticker, `card ${i}: the Home sticker card`).toBe(true);
+        expect(item.stickerCover, `card ${i}: a sticker cover`).toBe(true);
+        expect(item.background, `card ${i}: no card box`).toBe('rgba(0, 0, 0, 0)');
+        expect(item.borderWidth, `card ${i}: no border`).toBe('0px');
+        expect(item.width, `card ${i}: at least 104px wide`).toBeGreaterThanOrEqual(103.5);
+        expect(item.height, `card ${i}: at least 44px to tap`).toBeGreaterThanOrEqual(44);
+        if (i > 0) expect(item.text, `card ${i}: name and song count`).toMatch(/\S.*\d+ songs?$/);
       }
-      const newPlaylistTile = drawer.getByRole('button', { name: /New Playlist/i }).first();
-      await expect(newPlaylistTile).toBeVisible();
-      const newStyle = await getTileStyle(newPlaylistTile);
-      expect(newStyle).toEqual(refStyle);
+
+      // Logout: a round pill under the row, in the ink color of the title.
+      expect(facts.logout, 'Logout').not.toBeNull();
+      expect(facts.logout!.height).toBeGreaterThanOrEqual(44);
+      expect(facts.logout!.round, 'Logout is a pill').toBe(true);
+      expect(facts.logout!.belowShelf, 'Logout is under the row').toBe(true);
+      expect(facts.logout!.color, 'Logout text is ink, not pink').toBe(facts.titleColor);
     }).toPass({ timeout: 3000 });
   });
 
@@ -829,6 +1399,26 @@ test.describe('Phase 8b PR-keep Baselines', () => {
     const vibesTile = drawer.getByRole('button', { name: /Vibes/i }).first();
     await expect(vibesTile).toBeVisible();
     const fourTilesGrid = vibesTile.locator('..');
+    // With enough rows under the tiles, the sheet reaches its 82dvh limit (692.08px) and starts on a part
+    // of a pixel. That is not a change of the tiles, so they go to a whole pixel before the picture.
+    // The place counts only when the sheet has stopped: it still slides up when it is "visible".
+    await expect(fourTilesGrid).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(
+        async () => {
+          const before = await fourTilesGrid.boundingBox();
+          await page.waitForTimeout(250);
+          const after = await fourTilesGrid.boundingBox();
+          return before !== null && before.y === after?.y;
+        },
+        { message: 'the More sheet still moves' }
+      )
+      .toBe(true);
+    await fourTilesGrid.evaluate((grid) => {
+      const { top } = grid.getBoundingClientRect();
+      grid.style.position = 'relative';
+      grid.style.top = `${Math.round(top) - top}px`;
+    });
     await expect(fourTilesGrid).toHaveScreenshot('keep-more-tiles.png', {
       animations: 'disabled',
     });
@@ -1029,15 +1619,24 @@ test.describe('Phase 8b Phone Review Checks', () => {
     await expect(status).toContainText('Added to queue');
     const bottomNav = page.getByRole('navigation', { name: 'Mobile Navigation' });
     await assertNoOverlap(status, bottomNav, 'status vs bottomNav (no mini player)');
-    const statusBox = await status.boundingBox();
-    const navBox = await bottomNav.boundingBox();
-    expect(statusBox).not.toBeNull();
-    expect(navBox).not.toBeNull();
-    if (statusBox && navBox) {
-      const gap = navBox.y - (statusBox.y + statusBox.height);
-      expect(gap).toBeGreaterThanOrEqual(4);
-      expect(gap).toBeLessThanOrEqual(32);
-    }
+    // The message slides in on a spring, so measure it when it has stopped (Vipin, 24 Dec 2026). The limits are the same.
+    const readGap = async () => {
+      const statusBox = await status.boundingBox();
+      const navBox = await bottomNav.boundingBox();
+      expect(statusBox).not.toBeNull();
+      expect(navBox).not.toBeNull();
+      return navBox!.y - (statusBox!.y + statusBox!.height);
+    };
+    let gap = await readGap();
+    await expect
+      .poll(async () => {
+        const before = gap;
+        gap = await readGap();
+        return Math.abs(gap - before);
+      }, { intervals: [100] })
+      .toBeLessThan(0.05);
+    expect(gap).toBeGreaterThanOrEqual(4);
+    expect(gap).toBeLessThanOrEqual(32);
     await status.getByRole('button', { name: 'Undo' }).click();
   });
 
@@ -1492,7 +2091,9 @@ test.describe('Phase 8c Phone Review Checks', () => {
 
     // 7. Lyrics
     await npDialog.getByRole('button', { name: /Toggle Lyrics/i }).click();
-    await expect(page.getByText('Karma police, arrest this man')).toBeVisible({ timeout: 10_000 });
+    // Now Playing shows the same line (PR-30), so wait for it in the Lyrics view itself: an Escape before
+    // that view is open closes Now Playing instead.
+    await expect(page.locator('.lyrics-container').getByText('Karma police, arrest this man')).toBeVisible({ timeout: 10_000 });
     await scanScreen('Lyrics');
     await page.keyboard.press('Escape');
     await npDialog.getByRole('button', { name: /Minimize/i }).click();
@@ -1641,9 +2242,36 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     await contentCol.getByText('Four Albums Mix').first().click();
     await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
     const detailCover = contentCol.locator('[data-testid="detail-cover"]');
-    await expectCushion('Playlist header', detailCover);
-    await page.waitForTimeout(400);
-    await expect(detailCover).toHaveScreenshot('cushion-detail-cover.png', { animations: 'disabled' });
+    // One whole cover as a photo print in the middle, and two more behind it, no cushion
+    // (Vipin, 24 Dec 2026: "yes, add all five looks and push the branch").
+    const front = detailCover.locator('.mw-fan-front');
+    await expect(front.locator('img')).toBeVisible();
+    await expect(detailCover.locator('.mw-fan-card img')).toHaveCount(2, { timeout: 5000 });
+    expect(await detailCover.locator('[data-cushion]').count(), 'Playlist header: no cushion').toBe(0);
+    await page.waitForTimeout(700);
+    const fan = await detailCover.evaluate((el) => {
+      const cover = el.querySelector<HTMLElement>('.mw-fan-front')!;
+      const r = cover.getBoundingClientRect();
+      const behind = Array.from(el.querySelectorAll('.mw-fan-card')).map((card) => card.getBoundingClientRect());
+      return {
+        clipPath: getComputedStyle(cover).clipPath,
+        offSquare: Math.abs(cover.offsetWidth - cover.offsetHeight),
+        offCentre: Math.abs(r.left + r.width / 2 - window.innerWidth / 2),
+        left: Math.min(...behind.map((b) => b.left)),
+        right: Math.max(...behind.map((b) => b.right)),
+        frontLeft: r.left,
+        frontRight: r.right,
+        window: window.innerWidth,
+      };
+    });
+    expect(fan.clipPath, 'Playlist header: nothing of the cover is cut off').toBe('none');
+    expect(fan.offSquare, 'Playlist header: the cover is square').toBeLessThanOrEqual(1);
+    expect(fan.offCentre, 'Playlist header: the cover is in the middle').toBeLessThanOrEqual(2);
+    expect(fan.left, 'a cover shows at the left of the front one').toBeLessThan(fan.frontLeft - 8);
+    expect(fan.right, 'a cover shows at the right of the front one').toBeGreaterThan(fan.frontRight + 8);
+    expect(fan.left, 'the covers stay on the screen').toBeGreaterThanOrEqual(0);
+    expect(fan.right, 'the covers stay on the screen').toBeLessThanOrEqual(fan.window);
+    await expect(detailCover).toHaveScreenshot('playlist-cover-fan.png', { animations: 'disabled' });
 
     // Row thumbnails stay rounded squares; the small cover in the playlist menu stays as it is.
     expect(await contentCol.locator('[data-testid="mobile-list-row"] [data-cushion]').count(), 'rows must not use the cushion').toBe(0);
@@ -1679,7 +2307,13 @@ test.describe('Phase 8c.1 Phone Review Checks', () => {
     await nav.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog');
     await expect(more).toBeVisible();
-    expect(await more.locator('[data-cushion]').count(), 'More drawer tiles must not use the cushion').toBe(0);
+    // Only the four tiles: the playlist shelf under them has sticker covers with a cushion since round 3
+    // (Vipin, 23 Dec 2026: "yes, change both checks to match the approved shelf").
+    for (const name of [/Vibes Genres/i, /Library/i, /Frequencies/i, /Recent Plays/i]) {
+      const tile = more.getByRole('button', { name });
+      await expect(tile, `More drawer: one ${name} tile`).toHaveCount(1);
+      expect(await tile.locator('[data-cushion]').count(), `More drawer: the ${name} tile must not use the cushion`).toBe(0);
+    }
     await more.getByRole('button', { name: /Vibes Genres/i }).click();
     await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
     await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
@@ -2711,7 +3345,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
           stacked: !!t && !!n && n.top >= t.bottom - 0.5,
           titleText: (title?.textContent ?? '').trim(),
           noteSmaller: !!title && !!note && parseFloat(getComputedStyle(note).fontSize) < parseFloat(getComputedStyle(title).fontSize),
-          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => (tab.textContent ?? '').trim()),
+          // Round 3 (23 Dec 2026): the tab shows the count in a chip, and its name is what it shows ("Up Next 20").
+          tabs: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] button')).map((tab) => (tab.textContent ?? '').replace(/\s+/g, ' ').trim()),
+          tabChips: Array.from(dialog.querySelectorAll('[data-testid="queue-tabs"] [data-testid="count-pop"]')).map((chip) => (chip.textContent ?? '').trim()),
           heading: (dialog.querySelector('h1, h2')?.textContent ?? '').trim(),
         };
       });
@@ -2721,12 +3357,14 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     expect(upNextHeader.noteSmaller, 'the note is smaller than the title').toBe(true);
     expect(upNextHeader.titleText, 'no count in the section title').not.toMatch(/\d/);
     expect(upNextHeader.heading, 'the header is "Queue" with no count pill').toBe('Queue');
-    expect(upNextHeader.tabs).toEqual(['Up Next (20)', 'Recently Played (20)']);
+    expect(upNextHeader.tabs).toEqual(['Up Next 20', 'Recently Played 20']);
+    expect(upNextHeader.tabChips, 'each count shows in its tab chip').toEqual(['20', '20']);
 
     // Remove keeps today's behavior: the song leaves Up Next.
     await rows.first().getByRole('button', { name: 'Remove from queue', exact: true }).click();
     await expect(rows).toHaveCount(19);
-    await expect(queue.getByRole('button', { name: /^Up Next/ })).toHaveText('Up Next (19)');
+    await expect(queue.getByRole('button', { name: 'Up Next 19', exact: true })).toBeVisible();
+    await expect(queue.getByTestId('queue-tabs').getByTestId('count-pop').first()).toHaveText('19');
 
     // Recently Played: Add to queue and Add to playlist, with the time in line 2.
     await queue.getByRole('button', { name: /^Recently Played/ }).click();
@@ -2917,7 +3555,8 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     await kitty.click();
     await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page', { timeout: 5_000 });
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 10_000 });
-    expect(await iconMotion(), 'a transform animation runs on the icon').toEqual(['transform']);
+    // WebKit can send animationstart after Home is already on the screen, so wait for it.
+    await expect.poll(iconMotion, { message: 'a transform animation runs on the icon', timeout: 3_000 }).toEqual(['transform']);
 
     // From a playlist page
     await nav.getByRole('button', { name: 'Playlists' }).click();
@@ -3010,6 +3649,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     // Records, for every sheet (role="dialog"): its top edge on every frame, and every transition it
     // starts (property, duration, start and end value). The transition record does not depend on the
     // frame rate: WebKit in Docker draws only a few frames a second, too few to see a 400 ms slide.
+    // The browser reports a transition (`transitionrun`) only when it draws. On a slow run WebKit drew
+    // nothing while the Queue was open, so the report never came (CI run 51358787038). The probe
+    // therefore also asks each sheet for its transitions as soon as its open or close state changes.
     type Run = { id: number; prop: string; duration: number; from: string; to: string };
     type ProbeResult = { before: number[]; frames: Record<number, number>[]; runs: Run[] };
     const startProbe = () =>
@@ -3028,11 +3670,12 @@ test.describe('Live-test fixes Phone Review Checks', () => {
         };
         const probe: Probe = { stop: false, before: [], frames: [], runs: [] };
         probe.before = Array.from(document.querySelectorAll('[role="dialog"]')).map(idOf);
-        const onRun = (event: Event) => {
-          const target = event.target;
-          if (!(target instanceof Element) || target.getAttribute('role') !== 'dialog') return;
-          const prop = (event as TransitionEvent).propertyName;
-          const anim = target.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop);
+        const seen = new WeakSet<Animation>();
+        const record = (target: Element, prop: string, anim: Animation | undefined) => {
+          if (anim) {
+            if (seen.has(anim)) return;
+            seen.add(anim);
+          }
           const effect = anim?.effect as KeyframeEffect | null | undefined;
           let from = '';
           let to = '';
@@ -3045,13 +3688,34 @@ test.describe('Live-test fixes Phone Review Checks', () => {
           }
           probe.runs.push({ id: idOf(target), prop, duration: Number(effect?.getComputedTiming().duration ?? 0), from, to });
         };
+        const onRun = (event: Event) => {
+          const target = event.target;
+          if (!(target instanceof Element) || target.getAttribute('role') !== 'dialog') return;
+          const prop = (event as TransitionEvent).propertyName;
+          record(target, prop, target.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop));
+        };
+        const stateObserver = new MutationObserver((changes) => {
+          for (const target of new Set(changes.map((change) => change.target as Element))) {
+            if (target.getAttribute('role') !== 'dialog') continue;
+            for (const anim of target.getAnimations()) {
+              if (anim instanceof CSSTransition) record(target, anim.transitionProperty, anim);
+            }
+          }
+        });
+        stateObserver.observe(document.body, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['data-starting-style', 'data-ending-style'],
+        });
         document.addEventListener('transitionrun', onRun, true);
         const tick = () => {
           const tops: Record<number, number> = {};
           for (const el of Array.from(document.querySelectorAll('[role="dialog"]'))) tops[idOf(el)] = el.getBoundingClientRect().top;
           probe.frames.push(tops);
-          if (probe.stop) document.removeEventListener('transitionrun', onRun, true);
-          else requestAnimationFrame(tick);
+          if (probe.stop) {
+            document.removeEventListener('transitionrun', onRun, true);
+            stateObserver.disconnect();
+          } else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
         w.__sheetProbe = probe;
@@ -3062,6 +3726,12 @@ test.describe('Live-test fixes Phone Review Checks', () => {
         probe.stop = true;
         return { before: probe.before, frames: probe.frames, runs: probe.runs } as ProbeResult;
       });
+    const sheetsAreStill = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll('[role="dialog"]')).every(
+          (el) => !el.getAnimations().some((anim) => anim instanceof CSSTransition)
+        )
+      );
     const sheetIsGone = (id: number) =>
       page.evaluate((sheetId) => {
         const w = window as unknown as { __sheetIds: WeakMap<Element, number> };
@@ -3084,6 +3754,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
       await startProbe();
       await open();
       await page.waitForTimeout(900);
+      // On a slow run the browser has not drawn the opened sheet yet. A sheet that is still off the
+      // screen has nothing to slide out, so let it arrive before it closes.
+      await expect.poll(sheetsAreStill, { timeout: 10_000, message: `${label}: the sheet finishes its slide in` }).toBe(true);
       const opened = await stopProbe();
       const ids = Object.keys(opened.frames[opened.frames.length - 1] ?? {}).map(Number).filter((id) => !opened.before.includes(id));
       expect(ids.length, `${label}: a sheet opened`).toBeGreaterThan(0);
@@ -3525,6 +4198,16 @@ test.describe('Phase 8d Phone Review Checks', () => {
 
     // Reduced motion: the items appear in their place; they do not move.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // The app hears of the change a moment later. Until then the closed items rest small behind Snoopy.
+    await expect
+      .poll(
+        () =>
+          panel.locator('[data-snoopy-item]').evaluateAll((els) =>
+            els.map((el) => Math.round((el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth) * 100) / 100)
+          ),
+        { message: 'the app sees reduced motion (the closed items rest at full size)', timeout: 10_000 }
+      )
+      .toEqual([1, 1]);
     const reducedClosed = await restingBoxes();
     await snoopy.click();
     await expect(snoopy).toHaveAttribute('aria-expanded', 'true');
@@ -3659,6 +4342,211 @@ test.describe('Phase 8d Phone Review Checks', () => {
     await expect(line).toHaveText('');
     expect(await line.evaluate((el) => el.tagName), 'the empty slot is not a button').toBe('DIV');
     expect(await layoutBoxes(page), 'no lyrics: the same layout as with a line').toEqual(before);
+  });
+
+  /**
+   * PR-4: Lyrics at 390x844 with the 25-line PR-4 lyrics. Line 8 stays active for 180 s, so the list
+   * stands still while the check measures.
+   */
+  test('PR-4 Lyrics: centred lines with depth, tight spacing, readable lines @phone-review', async ({ page }) => {
+    test.setTimeout(240_000);
+    await loadMobile(page, undefined, routePr4Lyrics);
+    await openNowPlaying(page);
+    await panelOf(page).getByRole('button', { name: 'Toggle Lyrics' }).click();
+    await waitForLyricsOpen(page);
+    expect(
+      (await readLyricRows(page)).rows.filter((r) => r.isLine).length,
+      'Lyrics shows the PR-4 lyrics route'
+    ).toBe(PR4_LYRICS.synced.length);
+
+    await anchorLyrics(page, PR4_ANCHOR_LINE);
+    const rest = await readLyricRows(page);
+    const anchor = rest.rows.find((r) => r.index === PR4_ANCHOR_LINE)!;
+    expect(anchor.active, 'the anchor line is active').toBe(true);
+    expect(anchor.rowStarts.length, 'the anchor line has at most 4 rows').toBeLessThanOrEqual(4);
+    expectLyricsLayout(rest, '390x844', true);
+    expectLyricsDepth(rest, '390x844');
+    await expectActiveLineDrawnInFull(page, '390x844');
+
+    await expectInactiveLinesReadable(page, 'at rest', 'next');
+
+    // At the end of the lyrics, "Back to now" overlaps no line. The lines there are up to 16 away from
+    // the active line, and the browsing styles apply: every inactive line keeps 3:1 there too.
+    await browseLyricsToEnd(page);
+    const readEnd = () =>
+      page.evaluate(() => {
+        const root = document.querySelector('[aria-label="Lyrics"]')!;
+        const container = root.querySelector('.lyrics-container')!;
+        const button = Array.from(root.querySelectorAll('button')).find((b) => /Back to now/.test(b.textContent ?? ''));
+        if (!button) return null;
+        const wrap = button.parentElement!;
+        const rect = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        };
+        const c = container.getBoundingClientRect();
+        const lines = Array.from(container.firstElementChild!.children).filter((el) => el.querySelector(':scope > .lyric-word'));
+        const last = lines[lines.length - 1].getBoundingClientRect();
+        return {
+          shown: !wrap.hasAttribute('inert') && getComputedStyle(wrap).opacity === '1',
+          lastToMiddle: (last.top + last.bottom) / 2 - (c.top + c.height / 2),
+          button: rect(button),
+          lines: lines.map(rect),
+        };
+      });
+    await expect
+      .poll(async () => (await readEnd())?.shown, { message: '"Back to now" shows while browsing', timeout: 5_000 })
+      .toBe(true);
+    const end = (await readEnd())!;
+    expect(Math.abs(end.lastToMiddle), 'the list is at its end (the last line is in the middle)').toBeLessThanOrEqual(2);
+    expect
+      .soft(
+        end.lines.flatMap((line, i) => (rectsOverlap(end.button, line, 1) ? [`line ${i}`] : [])),
+        'at the end of the lyrics, "Back to now" overlaps no line'
+      )
+      .toEqual([]);
+    await expectInactiveLinesReadable(page, 'browsing at the end', 'all');
+    await stopBrowsingLyrics(page);
+
+    await expectForcedSpacingFits(page, '390x844');
+
+    // 8d task 4: under reduced motion the auto-scroll jumps. Rule 6: nothing else on a row animates.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect
+      .poll(
+        () =>
+          // The current line is always drawn at scale 1, so the line after it tells.
+          page.locator('.lyric-line-active ~ .lyric-line').first().evaluate((el) => {
+            const drawn = el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth;
+            return Math.round(drawn * 1000) / 1000;
+          }),
+        { message: 'the app sees reduced motion (the next line is drawn at scale 1)', timeout: 10_000 }
+      )
+      .toBeCloseTo(1, 2);
+    // A transition part counts when its property is not `none` and its duration is not 0.
+    expect
+      .soft(
+        (await readLyricRows(page)).rows.flatMap((r) => {
+          const durations = r.transitionDuration.split(',').map((d) => parseFloat(d));
+          return r.transitionProperty
+            .split(',')
+            .map((property, i) => ({ property: property.trim(), seconds: durations[i % durations.length] }))
+            .filter(({ property, seconds }) => property !== 'none' && seconds > 0)
+            .map(({ property, seconds }) => `${rowName(r)}: ${property} ${seconds}s`);
+        }),
+        'reduced motion: no row has a transition'
+      )
+      .toEqual([]);
+    const change = await page.evaluate(async (before) => {
+      const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+      const until = async (ok: () => boolean, ms: number) => {
+        const t0 = performance.now();
+        while (!ok() && performance.now() - t0 < ms) await frame();
+        return ok();
+      };
+      const container = document.querySelector<HTMLElement>('.lyrics-container')!;
+      const list = container.firstElementChild!;
+      const rows = Array.from(list.children);
+      const lines = rows.filter((el) => el.querySelector(':scope > .lyric-word'));
+      // Where a motion runs. The dots inside a dots row are outside PR-4 (spec R10); the row itself counts.
+      const where = (target: Element | null): string | null => {
+        if (!target) return null;
+        if (target === container) return 'the Lyrics list box';
+        if (target === list) return 'the list';
+        const row = rows.find((el) => el.contains(target));
+        if (!row) return target.tagName.toLowerCase();
+        const at = lines.indexOf(row);
+        if (at === -1) return row === target ? 'dots row' : null;
+        return row === target ? `line ${at}` : `a word of line ${at}`;
+      };
+      const scroll = new Set<string>();
+      const other = new Set<string>();
+      const note = (target: Element | null, property: string) => {
+        const at = where(target);
+        if (at) (property === 'transform' || property === 'translate' ? scroll : other).add(`${at}: ${property}`);
+      };
+      // A tap seeks to the line before. A seek moves the list at once anyway (data-instant), so the
+      // check watches the next change, which comes by playback 3 s later.
+      lines[before].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await until(() => lines[before].classList.contains('lyric-line-active'), 5000);
+      await new Promise((done) => setTimeout(done, 400));
+      // Every frame: do the drawn row tops change, and does an animation run (CSS, or script through
+      // the Web Animations API)? transitionrun also catches a CSS transition shorter than a frame.
+      const tops = () => rows.map((el) => Math.round(el.getBoundingClientRect().top * 10) / 10).join();
+      const nextTop = () => lines[before + 1].getBoundingClientRect().top;
+      const topBefore = nextTop();
+      const onRun = (e: TransitionEvent) => note(e.target as Element, e.propertyName);
+      container.addEventListener('transitionrun', onRun);
+      let last = tops();
+      let moveFrames = 0;
+      let activeAt = -1;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 8000 && (activeAt < 0 || performance.now() - activeAt < 500)) {
+        await frame();
+        const now = tops();
+        if (now !== last) moveFrames++;
+        last = now;
+        for (const a of container.getAnimations({ subtree: true })) {
+          if (a.playState !== 'running') continue;
+          const name =
+            'transitionProperty' in a
+              ? (a as CSSTransition).transitionProperty
+              : 'animationName' in a
+                ? `animation ${(a as CSSAnimation).animationName}`
+                : 'script animation';
+          note((a.effect as KeyframeEffect | null)?.target ?? null, name);
+        }
+        if (activeAt < 0 && lines[before + 1].classList.contains('lyric-line-active')) activeAt = performance.now();
+      }
+      container.removeEventListener('transitionrun', onRun);
+      return {
+        active: activeAt >= 0,
+        moved: Math.round(Math.abs(nextTop() - topBefore) * 10) / 10,
+        moveFrames,
+        scroll: [...scroll],
+        other: [...other],
+      };
+    }, PR4_ANCHOR_LINE - 1);
+    expect(change.active, 'the next line comes as the song plays').toBe(true);
+    expect.soft(change.moved, 'reduced motion: the list moves to the new line (px)').toBeGreaterThan(1);
+    expect
+      .soft(
+        [...(change.moveFrames > 1 ? [`the rows move in ${change.moveFrames} frames`] : []), ...change.scroll],
+        'reduced motion: the auto-scroll jumps (the rows move in one frame, no transform transition)'
+      )
+      .toEqual([]);
+    expect.soft(change.other, 'reduced motion: nothing else on a row animates (rule 6)').toEqual([]);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  });
+});
+
+/**
+ * PR-4 on desktop. Vipin, 21 Dec 2026: "whatever the ui changes that we are doing we have to implement
+ * for the desktop version as well". The Lyrics view of the docked panel gets the same layout rules at
+ * 1440, 1280 and 1024 wide. Contrast, "Back to now" and reduced motion don't depend on the width: the
+ * phone check covers them.
+ */
+test.describe('Phase 8d Desktop Checks', () => {
+  test('PR-4 Lyrics on desktop: centred lines with depth, tight spacing @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The docked Lyrics view: the desktop project');
+    test.setTimeout(240_000);
+    await loadMobile(page, { width: 1440, height: 900 }, routePr4Lyrics);
+    await page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Toggle Lyrics' }).click();
+    await waitForLyricsOpen(page);
+    for (const size of [
+      { width: 1440, height: 900 },
+      { width: 1280, height: 800 },
+      { width: 1024, height: 768 },
+    ]) {
+      const label = `${size.width}x${size.height}`;
+      await page.setViewportSize(size);
+      await anchorLyrics(page, PR4_ANCHOR_LINE);
+      const read = await readLyricRows(page);
+      expectLyricsLayout(read, label, false);
+      expectLyricsDepth(read, label);
+      await expectActiveLineDrawnInFull(page, label);
+      await expectForcedSpacingFits(page, label);
+    }
   });
 });
 
@@ -3812,9 +4700,14 @@ test.describe('Phase 8c.5 Phone Review Checks', () => {
             return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
           };
           const head = el.getBoundingClientRect();
-          return { screen: window.innerWidth, head: { top: head.top }, back: rect('[data-testid="detail-back"]'), more: rect('[data-testid="detail-more"]'), cover: rect('[data-testid="detail-cover"]') };
+          // The right side of the page is where the content column's scrollbar starts. Phones draw the
+          // scrollbar over the page (0px), but Playwright's WebKit gives it 8px of the width.
+          const column = el.closest('.mw-content-column')!;
+          const columnBox = column.getBoundingClientRect();
+          return { columnRight: columnBox.right, windowRight: window.innerWidth, screen: columnBox.left + column.clientWidth, head: { top: head.top }, back: rect('[data-testid="detail-back"]'), more: rect('[data-testid="detail-more"]'), cover: rect('[data-testid="detail-cover"]') };
         });
         expect(m.back && m.cover, `${at}: Back and the cover are there`).toBeTruthy();
+        expect(m.columnRight, `${at}: the content column fills the screen`).toBe(m.windowRight);
         expect(Math.min(m.back!.width, m.back!.height), `${at}: Back touch area`).toBeGreaterThanOrEqual(44);
         // The round surface is about 40px in a 44px touch area, 16px from the side of the screen.
         expect(Math.abs(m.back!.left - 14), `${at}: Back is ${m.back!.left}px from the left side`).toBeLessThanOrEqual(2);
@@ -3961,15 +4854,27 @@ test.describe('Phase 8c.5 Phone Review Checks', () => {
     // (A row that is fully out of view goes to the middle of the list. The case is a row that is partly cut off at the top.)
     await scrollTo(1400);
     await expect.poll(barState, { timeout: 5_000 }).toEqual(SHOWN);
-    const focusedRowTop = await contentCol.evaluate((el) => {
+    const focusRow = await contentCol.evaluate((el) => {
       const colTop = el.getBoundingClientRect().top;
       const rowButtons = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="mobile-list-row"] button.mw-row-main'));
       const row = rowButtons.find((b) => b.getBoundingClientRect().top > colTop)!;
-      // Cut off the first 10px of this row, then give it the focus.
+      // Cut off the first 10px of this row. The control after it takes the focus without a scroll.
       el.scrollTop += row.getBoundingClientRect().top - colTop + 10;
-      row.focus();
-      return row.getBoundingClientRect().top - colTop;
+      const controls = Array.from(el.querySelectorAll<HTMLElement>('button, a[href], input')).filter((c) => c.tabIndex >= 0 && !c.hasAttribute('disabled'));
+      controls[controls.indexOf(row) + 1].focus({ preventScroll: true });
+      return { index: rowButtons.indexOf(row), top: row.getBoundingClientRect().top - colTop };
     });
+    expect(focusRow.top, 'the row is partly cut off before it gets the focus').toBeLessThan(0);
+    // A real key press moves the focus back to the row. After a script focus() that follows a click,
+    // WebKit does not match :focus-visible, so that would not be keyboard focus.
+    await page.keyboard.press('Shift+Tab');
+    const readFocusedRow = () =>
+      contentCol.evaluate((el, index) => {
+        const row = el.querySelectorAll<HTMLElement>('[data-testid="mobile-list-row"] button.mw-row-main')[index];
+        return { focused: document.activeElement === row, top: row.getBoundingClientRect().top - el.getBoundingClientRect().top };
+      }, focusRow.index);
+    await expect.poll(async () => (await readFocusedRow()).focused, { message: 'Shift+Tab moves the focus to the row' }).toBe(true);
+    const focusedRowTop = (await readFocusedRow()).top;
     const barHeight = (await bar.boundingBox())!.height;
     expect(focusedRowTop, `the focused row starts ${focusedRowTop}px from the top, below the ${barHeight}px bar`).toBeGreaterThanOrEqual(barHeight);
 
@@ -4481,6 +5386,166 @@ test.describe('Round 3 Checks', () => {
 });
 
 /**
+ * PR-43 (Vipin, 23 Dec 2026): the round 4 look was only on the player, the Queue and the Playlists tab:
+ * "the revamped UI is not implemented in your top vibes, in the liked songs, ... listening profile, and in
+ * the ... daily birthday mix, because ... the buttons and the songs arrangement and the list is not updated
+ * to the newest UI, and this is the same case in multiple screens of phone itself".
+ * The checks read the drawn style (white edge, tilt, lip), not class names.
+ */
+test.describe('Round 4b Checks', () => {
+  /** A cover is a sticker: a white edge of 2px or more, and a small tilt. */
+  const rowsWithoutSticker = (col: Locator, rowSelector: string) =>
+    col.evaluate((root, selector) => {
+      const rows = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((r) => r.getBoundingClientRect().height > 0);
+      const isSticker = (el: Element) => {
+        const s = getComputedStyle(el);
+        return (
+          el.getBoundingClientRect().width >= 36 &&
+          s.borderTopColor === 'rgb(255, 255, 255)' &&
+          parseFloat(s.borderTopWidth) >= 2 &&
+          s.rotate !== 'none'
+        );
+      };
+      return {
+        rows: rows.length,
+        plain: rows.filter((r) => !Array.from(r.querySelectorAll('*')).some(isSticker)).map((r) => (r.textContent ?? '').slice(0, 40)),
+      };
+    }, rowSelector);
+
+  /** A primary button is a cushion sticker: a white edge and a darker lip under it. */
+  const isCushionSticker = (button: Locator) =>
+    button.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return s.borderTopColor === 'rgb(255, 255, 255)' && parseFloat(s.borderTopWidth) >= 2 && s.boxShadow !== 'none';
+    });
+
+  test('PR-43 phone screens share the round 4 look @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'desktop', 'The phone screens');
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const col = page.locator('.mw-content-column');
+    const fromMore = async (tile: RegExp) => {
+      await nav.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: tile }).first().click();
+      await expect(page.getByRole('dialog')).toBeHidden({ timeout: 10_000 });
+    };
+    const expectStickerRows = async (screen: string) => {
+      const row = col.locator('[data-testid="mobile-list-row"]').first();
+      await expect(row, `${screen}: a row shows`).toBeVisible({ timeout: 10_000 });
+      const look = await rowsWithoutSticker(col, '[data-testid="mobile-list-row"]');
+      expect(look.rows, `${screen}: rows found`).toBeGreaterThan(0);
+      expect(look.plain, `${screen}: rows with a plain cover`).toEqual([]);
+      // Phones: the rows lie on the page, without a box (PR-1).
+      const box = await row.evaluate((el) => {
+        for (let node = el.parentElement; node && !node.classList.contains('mw-content-column'); node = node.parentElement) {
+          const s = getComputedStyle(node);
+          if (parseFloat(s.borderTopWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor)) return node.className;
+        }
+        return null;
+      });
+      expect(box, `${screen}: a box around the rows`).toBeNull();
+    };
+
+    await expectStickerRows('Home');
+    expect(
+      await isCushionSticker(page.locator('[data-testid="mobile-mini-player"]').getByRole('button', { name: /^(Play|Pause)/i })),
+      'the mini player Play/Pause is a cushion sticker'
+    ).toBe(true);
+
+    await nav.getByRole('button', { name: 'Mix' }).click();
+    await expect(col.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Mix');
+    expect(await isCushionSticker(col.getByRole('button', { name: /Play mix/i })), 'Mix: Play mix is a cushion sticker').toBe(true);
+
+    await fromMore(/Frequencies/i);
+    await expect(col.getByText('Listening Profile')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Frequencies');
+    expect(await isCushionSticker(col.getByRole('button', { name: 'Play All' })), 'Frequencies: Play All is a cushion sticker').toBe(true);
+
+    await fromMore(/Library/i);
+    await expect(col.getByText('Liked Songs').first()).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Liked Songs');
+
+    await fromMore(/Recent Plays/i);
+    await expect(col.getByRole('heading', { name: 'Recently Played' })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Recent Plays');
+
+    await fromMore(/Vibes Genres/i);
+    const vibe = col.getByRole('button', { name: /Open vibe/i }).first();
+    await expect(vibe).toBeVisible({ timeout: 10_000 });
+    expect(await vibe.locator('[data-cushion]').count(), 'Vibes: the cover is a cushion, as on Home').toBeGreaterThan(0);
+    await vibe.click();
+    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Vibe page');
+
+    const search = page.getByPlaceholder(/Search/i).first();
+    await search.fill('Radiohead');
+    await search.press('Enter');
+    const artist = col.getByRole('button', { name: /Open artist Radiohead/i }).first();
+    await expect(artist).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Search');
+    await artist.click();
+    await expect(col.locator('[data-testid="detail-header"]')).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Artist page');
+
+    await nav.getByRole('button', { name: 'Playlists' }).click();
+    await col.locator('[data-playlist-row-id] button').first().click();
+    await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
+    await expectStickerRows('Playlist page');
+  });
+
+  test('PR-43 desktop screens share the round 4 look, and titles fit from 1024 wide @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The desktop screens');
+    const col = page.locator('.mw-content-column');
+    const nav = page.getByRole('navigation', { name: 'Main Navigation' });
+    await setupPhoneReviewRoutes(page);
+
+    for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await waitForHydration(page);
+      await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+
+      for (const [tab, ready] of [['Library', 'Liked Songs'], ['Mix', 'Top tracks'], ['Vibes', 'Your top vibes'], ['Frequencies', 'Top Tracks']] as const) {
+        const at = `${width}, ${tab}`;
+        await nav.getByRole('button', { name: tab, exact: true }).click();
+        await expect(col.getByRole('heading', { name: ready })).toBeVisible({ timeout: 10_000 });
+        if (tab !== 'Vibes') await expect(col.locator('.mw-row').first()).toBeVisible({ timeout: 10_000 });
+        // The mouse stays on the sidebar, so no row shows its hover state.
+        const active = nav.locator('[aria-current="page"]');
+        await expect(active, `${at}: one open page in the sidebar`).toHaveCount(1);
+        expect(await active.evaluate((el) => getComputedStyle(el).boxShadow), `${at}: the open page is a sticker (white inner edge)`).toMatch(/rgb\(255, 255, 255\)[^,]*inset/);
+
+        // A title is never cut to a few letters, and no button lies over it.
+        const headers = await col.evaluate((root) =>
+          Array.from(root.querySelectorAll<HTMLElement>('header')).filter((h) => h.querySelector('h1, h2, h3')).map((h) => {
+            const title = h.querySelector<HTMLElement>('h1, h2, h3')!;
+            const t = title.getBoundingClientRect();
+            const covered = Array.from(h.querySelectorAll('button')).some((b) => {
+              const r = b.getBoundingClientRect();
+              return r.left < t.right - 1 && r.right > t.left + 1 && r.top < t.bottom - 1 && r.bottom > t.top + 1;
+            });
+            return { title: title.textContent, cut: title.scrollWidth > title.clientWidth + 1, covered };
+          })
+        );
+        expect(headers.length, `${at}: section headers`).toBeGreaterThan(0);
+        expect(headers.filter((h) => h.cut || h.covered), `${at}: titles that are cut or covered`).toEqual([]);
+
+        if (tab === 'Vibes') continue;
+        const look = await rowsWithoutSticker(col, '.mw-row');
+        expect(look.plain, `${at}: rows with a plain cover`).toEqual([]);
+        const narrow = await col.evaluate((root) =>
+          Array.from(root.querySelectorAll<HTMLElement>('.mw-row .mw-row-main div[title]'))
+            .filter((t) => t.scrollWidth > t.clientWidth + 1 && t.clientWidth < 90)
+            .map((t) => `${t.title}: ${t.clientWidth}px`)
+        );
+        expect(narrow, `${at}: song titles with less than 90px`).toEqual([]);
+      }
+    }
+  });
+});
+
+/**
  * Phase 8e task 3: the launch overlay (PR-2, part 2). It shows only in the installed app
  * (display-mode: standalone), once for each start of the app.
  */
@@ -4511,7 +5576,7 @@ test.describe('Phase 8e Phone Review Checks', () => {
 
   /**
    * The overlay's state. Its timing is read from the animations themselves, and "at the start" is
-   * read with the fade-out set back to time 0, so no result depends on how fast the page loaded.
+   * read with every animation set back to time 0, so no result depends on how fast the page loaded.
    */
   const overlayState = (page: Page) =>
     page.evaluate(() => {
@@ -4526,9 +5591,10 @@ test.describe('Phase 8e Phone Review Checks', () => {
         Array.from(new Set(((a.effect as KeyframeEffect | null)?.getKeyframes() ?? []).flatMap((f) => Object.keys(f))))
           .filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k))
           .sort();
-      const own = el.getAnimations();
       const all = el.getAnimations({ subtree: true });
-      const endsAtMs = Math.max(0, ...all.map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0)));
+      // The record turns until the app is ready, so it has no end.
+      const ends = all.map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0)).filter(Number.isFinite);
+      const entersInMs = Math.max(0, ...ends);
       const showsNow = shows();
       // Set every animation back to its start, read, then put the times back.
       const times = all.map((a) => a.currentTime);
@@ -4543,9 +5609,8 @@ test.describe('Phase 8e Phone Review Checks', () => {
         fixed: s.position === 'fixed',
         background: s.backgroundColor,
         takesInput: s.pointerEvents !== 'none',
-        endsAtMs,
-        overlayAnimates: own.flatMap(animated),
-        imageAnimates: image ? image.getAnimations().flatMap(animated) : [],
+        entersInMs,
+        animates: Array.from(new Set(all.flatMap(animated))).sort(),
         imageHasSize: !!image && image.getBoundingClientRect().width > 0,
         // The first content is in the same document, under the overlay, and not inside it.
         contentUnderIt: !!document.querySelector('[data-testid="music-world"] main') && !el.contains(document.querySelector('[data-testid="music-world"]')),
@@ -4553,7 +5618,9 @@ test.describe('Phase 8e Phone Review Checks', () => {
       };
     });
 
-  test('PR-2 launch overlay: only in the installed app, gone in 1.2 s, content under it @phone-review', async ({ page, request }) => {
+  // Since the look of 24 Dec 2026 the overlay stays until the app is ready (Vipin: "yes, add all five looks and
+  // push the branch"). Before, it left after 0.85 s and an empty page showed until the app's code had loaded.
+  test('PR-2 launch overlay: only in the installed app, stays until the app is ready, content under it @phone-review', async ({ page, request }) => {
     const manifest = await (await request.get('/manifest.webmanifest')).json();
     const toRgb = (hex: string) => {
       const n = parseInt(hex.slice(1), 16);
@@ -4572,7 +5639,11 @@ test.describe('Phase 8e Phone Review Checks', () => {
 
     // In the installed app: the overlay shows from the first paint, over the first content.
     // The page's clock is held, so the script's own timer runs only when this check moves the clock.
+    // The app's code never comes here, so this also reads the latest moment at which the overlay leaves.
     await asInstalledApp(page);
+    const noCode = (route: import('@playwright/test').Route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.fallback();
+    await page.route('**/_next/**', noCode);
     await page.evaluate(() => sessionStorage.clear());
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 60_000));
@@ -4585,21 +5656,38 @@ test.describe('Phase 8e Phone Review Checks', () => {
     }, 'installed app').toEqual({ launch: '1', showsAtStart: true, fixed: true, takesInput: false, imageHasSize: true, contentUnderIt: true });
     expect(installed!.background, 'the overlay has the manifest background color').toBe(toRgb(manifest.background_color));
     expect(manifest.background_color.toLowerCase()).toBe(manifest.theme_color.toLowerCase());
-    // Only opacity and transform move. (The fade-out also ends with visibility: hidden, so the overlay is gone.)
-    expect(installed!.overlayAnimates.filter((p) => p !== 'visibility'), 'the overlay fades').toEqual(['opacity']);
-    expect(Array.from(new Set(installed!.imageAnimates)).filter((p) => p !== 'opacity'), 'the image moves with transform').toEqual(['transform']);
-    expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeGreaterThanOrEqual(600);
-    expect(installed!.endsAtMs, 'the animation is 0.6 to 0.9 s long').toBeLessThanOrEqual(900);
+    expect(installed!.animates, 'only opacity and transform move').toEqual(['opacity', 'transform']);
+    expect(installed!.entersInMs, 'everything is in its place within 0.8 s').toBeLessThanOrEqual(800);
 
-    // Gone 1.2 s after load, or sooner: also when the first paint came late and the fade is not at its end.
+    // Without the app's code: gone 5 s after load, or sooner.
     await page.waitForLoadState('load');
-    await page.clock.runFor(1200);
+    await page.clock.runFor(4400);
+    expect((await overlayState(page))!.launch, 'it waits for the app').toBe('1');
+    await page.clock.runFor(600);
     const afterLoad = await overlayState(page);
-    expect({ launch: afterLoad!.launch, showsNow: afterLoad!.showsNow, showsAtStart: afterLoad!.showsAtStart }, 'the overlay is gone 1.2 s after load')
+    expect({ launch: afterLoad!.launch, showsNow: afterLoad!.showsNow, showsAtStart: afterLoad!.showsAtStart }, 'the overlay is gone 5 s after load')
       .toEqual({ launch: null, showsNow: false, showsAtStart: false });
     await page.clock.resume();
-    // The app under it works.
+    await page.unroute('**/_next/**', noCode);
+
+    // A slow app: the overlay stays while the code is on its way, and leaves when the app is ready.
+    let sendCode = () => {};
+    const codeComes = new Promise<void>((resolve) => { sendCode = resolve; });
+    const lateCode = async (route: import('@playwright/test').Route) => {
+      if (route.request().resourceType() === 'script') await codeComes;
+      await route.fallback();
+    };
+    await page.route('**/_next/**', lateCode);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.waitForFunction(() => !!document.getElementById('mw-launch'));
+    await page.waitForTimeout(1500);
+    const waiting = await overlayState(page);
+    expect({ launch: waiting!.launch, showsNow: waiting!.showsNow }, 'it stays while the app loads').toEqual({ launch: '1', showsNow: true });
+    sendCode();
     await waitForHydration(page);
+    await expect(page.locator('html'), 'it leaves when the app is ready').not.toHaveAttribute('data-launch', /./, { timeout: 2_000 });
+    // The app under it works.
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
 
     // Once for each start: a reload in the same session shows no overlay.
@@ -4620,5 +5708,47 @@ test.describe('Phase 8e Phone Review Checks', () => {
     const reduced = await overlayState(page);
     expect({ showsNow: reduced!.showsNow, showsAtStart: reduced!.showsAtStart, animations: reduced!.animations }, 'reduced motion: nothing shows and nothing animates')
       .toEqual({ showsNow: false, showsAtStart: false, animations: 0 });
+  });
+});
+
+test.describe('Small app faults (23 Dec 2026)', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(!['iphone', 'pixel'].includes(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
+  });
+
+  test('PR-44 Escape right after the Lyrics tap closes Lyrics, not Now Playing @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const panel = page.locator('.mw-now-playing-panel');
+    await page.locator('[data-testid="mobile-mini-player"] button').first().click();
+    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
+
+    // The first time, the Lyrics code still loads when the key comes: one turn after the tap, in the page.
+    await panel.getByRole('button', { name: 'Toggle Lyrics' }).first().evaluate(async (button: HTMLElement) => {
+      button.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    // Longer than the time Lyrics needs to come in.
+    await page.waitForTimeout(1500);
+    await expect(page.locator('[aria-label="Lyrics"]'), 'Escape closes Lyrics').toHaveCount(0);
+    await expect(panel, 'Now Playing stays open').toHaveAttribute('data-sheet-state', 'open');
+
+    await page.keyboard.press('Escape');
+    await expect(panel, 'the next Escape closes Now Playing').toHaveAttribute('data-sheet-state', 'closed', { timeout: 15_000 });
+  });
+
+  test('PR-45 a tap on a bottom bar tab leaves no outline; the Tab key still shows one @phone-review', async ({ page }) => {
+    await loadMobile(page);
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    const tab = nav.getByRole('button', { name: 'Playlists' });
+    await tab.tap();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    // With the focus on the tab, any key press draws the keyboard outline.
+    await page.keyboard.press('Shift');
+    expect(await tab.evaluate((el) => el.matches(':focus-visible')), 'no keyboard outline after a tap').toBe(false);
+
+    await nav.getByRole('button', { name: 'Home' }).focus();
+    await page.keyboard.press('Tab');
+    expect(await tab.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'), 'the Tab key shows the outline').toBe(true);
   });
 });

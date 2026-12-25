@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { useIsBelowBreakpoint, type SheetBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import { useOverlayLayer } from "@/context/OverlayStackContext";
 import { CloseIcon } from "@/components/music/icons";
+import { CLOSE_BUTTON_DESK, CLOSE_BUTTON_TOUCH } from "./closeButton";
 import { trapTabWithinContainer } from "@/lib/focusTrap";
 
 import {
@@ -268,11 +269,7 @@ export function SheetLoadingShell({
                 type="button"
                 onClick={requestClose}
                 aria-label={closeButtonAriaLabel}
-                className={
-                  isDrawer
-                    ? "mw-btn w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shrink-0"
-                    : "mw-btn w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-white/80 border border-[var(--color-muted)] flex items-center justify-center text-[var(--color-dark)] shrink-0"
-                }
+                className={isDrawer ? CLOSE_BUTTON_TOUCH : CLOSE_BUTTON_DESK}
               >
                 <CloseIcon size={isDrawer ? 16 : 15} />
               </button>

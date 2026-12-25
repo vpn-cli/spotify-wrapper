@@ -134,7 +134,7 @@ export function useDelegatedRowGestures(): void {
         const threshold = Math.max(84, swipe.rowWidth / 3);
         if (!swipe.thresholdHit && clamped >= threshold) {
           swipe.thresholdHit = true;
-          haptic();
+          haptic("grip");
         }
         if (clamped > 8) {
           if (!swipe.row.dataset.swiping) {
@@ -176,7 +176,7 @@ export function useDelegatedRowGestures(): void {
       const timer = setTimeout(() => {
         longPress = null;
         suppressNextClick = true;
-        haptic();
+        haptic("grip");
         handlers.onLongPress?.();
       }, 500);
       longPress = { timer, startX, startY };

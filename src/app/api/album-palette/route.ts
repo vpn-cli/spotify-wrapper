@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Vibrant } from 'node-vibrant/node';
 import { generatePalette } from '@/lib/palette';
+import { isFromThisApp } from '@/lib/server/sameOrigin';
 import {
   FETCH_TIMEOUT_MS,
   MAX_IMAGE_BYTES,
@@ -57,6 +58,11 @@ async function fetchImage(first: URL, signal: AbortSignal): Promise<Buffer> {
 }
 
 export async function GET(request: Request) {
+  // Reading a picture costs the server time, so other websites cannot ask for it.
+  if (!isFromThisApp(request)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
   const { searchParams } = new URL(request.url);
   const url = searchParams.get('url');
 

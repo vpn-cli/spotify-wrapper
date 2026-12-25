@@ -62,6 +62,7 @@ vi.mock('@/lib/server/redis', () => {
 });
 
 import { cookies } from 'next/headers';
+import { fakeLogin } from '@/lib/server/__tests__/fakeLogin';
 import {
   reserveSpotifyRateLimit,
   getSpotifyApiLock,
@@ -404,6 +405,12 @@ describe('Spotify Mock Mode & MSW Integration', () => {
       expect(res.status).toBe(501);
     });
 
+    it('PUT /api/spotify/proxy/me/player/play is accepted, as Spotify does', async () => {
+      const req = new Request('http://localhost:3000/api/spotify/proxy/me/player/play', { method: 'PUT' });
+      const res = await PUT(req, { params: Promise.resolve({ path: ['me', 'player', 'play'] }) });
+      expect(res.status).toBe(204);
+    });
+
     it('unhandled Spotify request in mock mode returns 501 and never reaches the network', async () => {
       const res = await fetch(
         'https://api.spotify.com/v1/some-unhandled-endpoint',
@@ -481,9 +488,7 @@ describe('Spotify Mock Mode & MSW Integration', () => {
     });
 
     it('proxy executes lock, limiter, and cache paths while MSW fakes upstream fetch with fake user id', async () => {
-      vi.mocked(cookies).mockResolvedValue({
-        get: vi.fn().mockReturnValue({ value: 'dev-mock-access-token' }),
-      } as any);
+      vi.mocked(cookies).mockResolvedValue(fakeLogin('dev-mock-access-token'));
 
       expect(MOCK_USER_ID).toBe('mock-user');
 

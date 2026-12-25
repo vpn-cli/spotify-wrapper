@@ -1,0 +1,64 @@
+import { expect, test, type Page } from '@playwright/test';
+import { assertNoHorizontalOverflow, assertZeroSeriousCriticalAxe, waitForHydration } from './helpers/layout';
+import { setupMockE2ERoutes } from './helpers/mockRoutes';
+
+// The holiday looks (Vipin, 24 Dec 2026). The test server runs with NEXT_PUBLIC_SEASON=off; `?season=` shows a look.
+async function open(page: Page, season: string) {
+  await setupMockE2ERoutes(page);
+  await page.goto(`/?season=${season}`, { waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
+  await expect(page.getByText('Karma Police').first()).toBeVisible({ timeout: 15_000 });
+}
+
+test.describe('Holiday looks', () => {
+  test('Christmas: the scene is on Home, and the snow lets every tap through', async ({ page }, testInfo) => {
+    await open(page, 'christmas');
+    const card = page.getByTestId('season-card');
+    await expect(card.getByRole('heading', { name: 'Merry Christmas' })).toBeVisible();
+    await expect(card.getByText('New Year in 7 days')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Christmas');
+
+    const button = card.getByRole('button', { name: 'Let it snow' });
+    const box = (await button.boundingBox())!;
+    expect(box.height, 'the button is large enough for a finger').toBeGreaterThanOrEqual(44);
+    const title = (await card.getByRole('heading').boundingBox())!;
+    expect(title.x + title.width, 'the title does not touch the button').toBeLessThanOrEqual(box.x);
+
+    const isReduced = testInfo.project.name === 'iphone-reduced';
+    await expect(page.getByTestId('season-snow')).toHaveCount(isReduced ? 0 : 1);
+    await button.click();
+    if (testInfo.project.name !== 'desktop') {
+      await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Playlists' }).click();
+      await expect(page.getByRole('heading', { name: 'Your playlists' })).toBeVisible();
+    }
+  });
+
+  test('New Year’s Eve: the clock counts down, and the page passes the accessibility check', async ({ page }) => {
+    // The accessibility check waits until the page is still; without this it would wait for the snow to end.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, 'eve');
+    const clock = page.getByTestId('season-card').getByRole('timer');
+    await expect(clock).toContainText('05');
+    const before = await clock.textContent();
+    await expect.poll(() => clock.textContent(), { timeout: 4_000 }).not.toBe(before);
+    await assertNoHorizontalOverflow(page, 'New Year’s Eve');
+    await assertZeroSeriousCriticalAxe(page, 'New Year’s Eve');
+  });
+
+  test('Midnight: the last seconds, then the fireworks; a tap closes them', async ({ page }) => {
+    await open(page, 'midnight');
+    const show = page.getByTestId('midnight-show');
+    await expect(show).toBeVisible({ timeout: 15_000 });
+    await expect(show.getByText('Happy New Year')).toBeVisible({ timeout: 15_000 });
+    await assertNoHorizontalOverflow(page, 'midnight');
+    await show.click();
+    await expect(show).toBeHidden();
+    await expect(page.getByTestId('season-card').getByRole('button', { name: 'Fireworks' })).toBeVisible();
+  });
+
+  test('On the other days nothing of it is there', async ({ page }) => {
+    await open(page, 'off');
+    await expect(page.getByTestId('season-card')).toHaveCount(0);
+    await expect(page.getByTestId('season-snow')).toHaveCount(0);
+  });
+});

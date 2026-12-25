@@ -1,30 +1,26 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
 import { useState, useEffect } from "react";
 
-export function useRateLimitTimer(errors: any[] = []) {
-  const [rateLimitTimer, setRateLimitTimer] = useState<number | null>(null);
+type LimitError = { status?: number; retryAfter?: number } | null | undefined;
+
+/** The seconds until Spotify answers again, or null without a limit. A new limit starts a new count. */
+export function useRateLimitTimer(errors: unknown[] = []): number | null {
+  const limit = (errors as LimitError[]).find((error) => error?.status === 429 && error.retryAfter);
+  const [count, setCount] = useState<{ limit: LimitError; seconds: number } | null>(null);
 
   useEffect(() => {
-    if (rateLimitTimer !== null) return;
-    for (const err of errors) {
-      const apiErr = err as any;
-      if (apiErr?.status === 429 && apiErr?.retryAfter) {
-        setRateLimitTimer(apiErr.retryAfter);
-        break;
-      }
-    }
-  }, [errors, rateLimitTimer]);
-
-  useEffect(() => {
-    if (rateLimitTimer === null || rateLimitTimer <= 0) return;
+    if (!limit?.retryAfter) return;
+    // From the clock, because a page in the background gets few ticks.
+    const endsAt = Date.now() + limit.retryAfter * 1000;
     const interval = setInterval(() => {
-      setRateLimitTimer((prev) => (prev && prev > 0 ? prev - 1 : 0));
+      const seconds = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setCount({ limit, seconds });
+      if (seconds === 0) clearInterval(interval);
     }, 1000);
     return () => clearInterval(interval);
-  }, [rateLimitTimer]);
+  }, [limit]);
 
-  return rateLimitTimer;
+  if (!limit) return null;
+  return count && count.limit === limit ? count.seconds : limit.retryAfter ?? null;
 }

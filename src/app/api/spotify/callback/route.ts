@@ -1,26 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { LOGIN_COOKIES, setLoginCookies } from '@/lib/server/loginCookies';
 
 const SPOTIFY_CLIENT_ID = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || "";
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
-  const code = url.searchParams.get('code');
-  
-  if (!code) {
-    return NextResponse.json({ error: 'Missing code' }, { status: 400 });
-  }
-
-  const codeVerifier = request.cookies.get('spotify_code_verifier')?.value;
-
-  if (!codeVerifier) {
-    return NextResponse.json({ error: 'Missing code_verifier cookie' }, { status: 400 });
-  }
-
   const host = request.headers.get('host') || url.host;
   const protocol = request.headers.get('x-forwarded-proto')
     ? `${request.headers.get('x-forwarded-proto')}:`
     : url.protocol;
   const redirectUri = `${protocol}//${host}/api/spotify/callback`;
+
+  // A login that does not finish goes back to the app, which tells the listener what happened.
+  const backToApp = (outcome: 'cancelled' | 'error') => {
+    const res = NextResponse.redirect(`${protocol}//${host}/?spotify_auth=${outcome}`);
+    res.cookies.delete('spotify_code_verifier');
+    return res;
+  };
+
+  const code = url.searchParams.get('code');
+  const spotifyError = url.searchParams.get('error');
+  const codeVerifier = request.cookies.get('spotify_code_verifier')?.value;
+
+  if (spotifyError === 'access_denied') return backToApp('cancelled');
+  if (!code || !codeVerifier) {
+    console.error('Spotify login did not finish:', spotifyError ?? (code ? 'the verifier cookie is gone' : 'no code'));
+    return backToApp('error');
+  }
 
   const payload = {
     method: 'POST',
@@ -37,38 +43,19 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    const body = await fetch("https://accounts.spotify.com/api/token", payload);
+    const body = await fetch("https://accounts.spotify.com/api/token", { ...payload, signal: AbortSignal.timeout(10_000) });
     const response = await body.json();
 
     if (response.access_token) {
       // Create a response that redirects back to the main app
       const res = NextResponse.redirect(`${protocol}//${host}/?spotify_auth=success`);
       
-      // Set secure HttpOnly host-only cookies
-      res.cookies.set('spotify_access_token', response.access_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: response.expires_in,
+      setLoginCookies(res, {
+        accessToken: response.access_token,
+        expiresInSec: response.expires_in,
+        expiresAt: Date.now() + response.expires_in * 1000,
+        refreshToken: response.refresh_token,
       });
-
-      const expiresAt = Date.now() + (response.expires_in * 1000);
-      res.cookies.set('spotify_token_expires_at', String(expiresAt), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 30, // 30 days
-      });
-
-      if (response.refresh_token) {
-        res.cookies.set('spotify_refresh_token', response.refresh_token, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          path: '/',
-          maxAge: 60 * 60 * 24 * 30, // 30 days
-        });
-      }
-      
       res.cookies.delete('spotify_code_verifier');
 
       // Cleanup legacy domain-scoped cookies for existing visitors
@@ -77,13 +64,7 @@ export async function GET(request: NextRequest) {
         : url.hostname;
       if (legacyDomain) {
         const secureFlag = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-        const cookieNames = [
-          'spotify_access_token',
-          'spotify_token_expires_at',
-          'spotify_refresh_token',
-          'spotify_code_verifier',
-        ];
-        for (const name of cookieNames) {
+        for (const name of [...LOGIN_COOKIES, 'spotify_code_verifier']) {
           res.headers.append(
             'Set-Cookie',
             `${name}=; Path=/; Domain=${legacyDomain}; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly${secureFlag}`
@@ -94,11 +75,10 @@ export async function GET(request: NextRequest) {
       return res;
     } else {
       console.error("Spotify token exchange error:", response);
-      return NextResponse.redirect(`${protocol}//${host}/?spotify_auth=error`);
+      return backToApp('error');
     }
   } catch (error) {
     console.error("Token exchange failed:", error);
-    // TODO: Sentry.captureException(error)
-    return NextResponse.redirect(`${protocol}//${host}/?spotify_auth=error`);
+    return backToApp('error');
   }
 }

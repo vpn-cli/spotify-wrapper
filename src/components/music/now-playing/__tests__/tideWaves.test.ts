@@ -185,6 +185,23 @@ describe('tideWaves', () => {
     waves.destroy();
   });
 
+  it('draws nothing at the moment that the player starts to close, and the resting picture after it', () => {
+    const { canvas, pictures } = makeCanvas();
+    const waves = createTideWaves(canvas);
+    waves.set({ level: 0.87, playing: true, still: false });
+    vi.advanceTimersByTime(1000);
+    const count = pictures.length;
+
+    waves.set({ level: 0.15, playing: false, still: true, covered: true });
+    vi.advanceTimersByTime(500);
+    expect(pictures.length).toBe(count);
+    expect(canvas.dataset.state).toBe('still');
+
+    waves.set({ level: 0.15, playing: false, still: true, covered: undefined });
+    expect(pictures.length).toBe(count + 1);
+    waves.destroy();
+  });
+
   it('runs one tall wave for a like while the song is paused, then rests again', () => {
     const { canvas, pictures } = makeCanvas();
     const waves = createTideWaves(canvas);

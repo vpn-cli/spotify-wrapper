@@ -6,16 +6,19 @@ import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { pickImage } from "@/lib/spotify/images";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
-import { LikeButton } from "../LikeButton";
-import { MusicNoteIcon, PlayIcon, PauseIcon } from "../icons";
+import { SongLikeButton } from "../SongLikeButton";
+import { MusicNoteIcon } from "../icons";
+import { PlayPauseIcon } from "../motion/IconSwap";
+import { SongSwap } from "../motion/SongSwap";
 import { haptic } from "@/lib/haptics";
 
 export interface MobileMiniPlayerProps {
   onOpen: () => void;
   onPressStart?: () => void;
   togglePlay: () => Promise<void>;
-  isSaved: boolean;
-  toggleSaveTrack: () => Promise<void>;
+  /** Only for a view that already knows it. Without it, the star reads the song's own state. */
+  isSaved?: boolean;
+  toggleSaveTrack: (save: boolean) => Promise<void>;
   getPositionMs: () => number;
   coverRef?: React.RefObject<HTMLDivElement | null>;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
@@ -54,25 +57,31 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
     if (!el) return;
 
     if (!currentTrack || !duration || isFree) {
-      el.style.transition = "none";
       el.style.transform = "scaleX(0)";
       return;
     }
 
-    const sync = (disableTransition: boolean) => {
-      const target = hairlineFillRef.current;
-      if (!target) return;
-      const pos = getPositionMs();
-      const ratio = Math.max(0, Math.min(1, pos / duration));
-      target.style.transition = disableTransition ? "none" : "transform 300ms linear";
-      target.style.transform = `scaleX(${ratio})`;
+    // One step a second, about a pixel and a half. No glide: that would draw 13 more pictures each second.
+    const sync = () => {
+      const ratio = Math.max(0, Math.min(1, getPositionMs() / duration));
+      el.style.transform = `scaleX(${ratio})`;
+    };
+    let id: number | undefined;
+    const run = () => {
+      window.clearInterval(id);
+      // Nobody sees the line under Now Playing or on a hidden page. It is right again when it shows.
+      if (isChromeInert || document.hidden) return;
+      sync();
+      if (!isPaused) id = window.setInterval(sync, 1000);
     };
 
-    sync(true);
-    if (isPaused) return;
-    const id = window.setInterval(() => sync(false), 1000);
-    return () => window.clearInterval(id);
-  }, [currentTrack, duration, isPaused, isFree, getPositionMs]);
+    run();
+    document.addEventListener("visibilitychange", run);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", run);
+    };
+  }, [currentTrack, duration, isPaused, isFree, isChromeInert, getPositionMs]);
 
   const [imgError, setImgError] = useState(false);
 
@@ -95,7 +104,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
       aria-hidden={resolvedHidden ? true : undefined}
       className="lg:hidden shrink-0 px-2.5 pb-2 pt-1 bg-transparent z-(--z-chrome)"
     >
-      <div className="relative overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-white/95 backdrop-blur-md shadow-[0_6px_20px_rgba(32,35,63,0.12)] flex items-center gap-2 pr-2">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-white/95 shadow-[var(--shadow-mini-player)] flex items-center gap-2 pr-2">
         {/* Progress hairline */}
         {currentTrack && !isFree && (
           <div
@@ -124,27 +133,31 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
               isCoverHidden ? "opacity-0" : "opacity-100"
             }`}
           >
-            {coverUrl && !imgError ? (
-              <img
-                src={coverUrl}
-                alt=""
-                width={44}
-                height={44}
-                onError={() => setImgError(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <MusicNoteIcon size={20} className="text-[var(--color-vibrant)]" />
-            )}
+            <SongSwap songKey={currentTrack?.id} travel="cover" className="w-full h-full" contentClassName="flex items-center justify-center">
+              {coverUrl && !imgError ? (
+                <img
+                  src={coverUrl}
+                  alt=""
+                  width={44}
+                  height={44}
+                  onError={() => setImgError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <MusicNoteIcon size={20} className="text-[var(--color-vibrant)]" />
+              )}
+            </SongSwap>
           </div>
 
-          <div className="flex-1 min-w-0 flex flex-col justify-center">
-            <span className="font-pixel text-body font-semibold text-[var(--color-dark)] truncate leading-snug">
-              {currentTrack ? currentTrack.name : "No track loaded"}
-            </span>
-            <span className="font-pixel text-caption text-[var(--color-text-muted)] truncate leading-tight">
-              {artistNames}
-            </span>
+          <div className="flex-1 min-w-0 overflow-hidden">
+            <SongSwap songKey={currentTrack?.id} contentClassName="flex flex-col justify-center">
+              <span className="font-pixel text-body font-semibold text-[var(--color-dark)] truncate leading-snug">
+                {currentTrack ? currentTrack.name : "Nothing playing yet"}
+              </span>
+              <span className="font-pixel text-caption text-[var(--color-text-muted)] truncate leading-tight">
+                {artistNames}
+              </span>
+            </SongSwap>
             <span className="sr-only">, open Now Playing</span>
           </div>
         </button>
@@ -152,7 +165,8 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
         {/* Quick Controls */}
         <div className="flex items-center gap-1 shrink-0">
           {currentTrack && (
-            <LikeButton
+            <SongLikeButton
+              trackId={currentTrack.id}
               isSaved={isSaved}
               onToggle={toggleSaveTrack}
               disableSnoopyPop
@@ -166,18 +180,14 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
               if (!currentTrack) {
                 onOpen();
               } else {
-                haptic();
+                haptic("tap");
                 void togglePlay();
               }
             }}
             aria-label={isPaused ? "Play" : "Pause"}
-            className="mw-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center shadow-sm"
+            className="mw-btn mw-deck-play w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--color-vibrant)] text-[var(--on-vibrant)] flex items-center justify-center"
           >
-            {isPaused || !currentTrack ? (
-              <PlayIcon size={18} className="ml-0.5" />
-            ) : (
-              <PauseIcon size={18} />
-            )}
+            <PlayPauseIcon isPaused={isPaused || !currentTrack} size={18} />
           </button>
         </div>
       </div>

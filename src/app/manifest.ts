@@ -1,9 +1,11 @@
 import type { MetadataRoute } from 'next';
 
+const shortcutIcon = (name: string) => ({ src: `/icons/nav/${name}.png`, sizes: '144x144', type: 'image/png' });
+
 export default function manifest(): MetadataRoute.Manifest & { display_override?: string[] } {
   return {
-    name: 'Music World',
-    short_name: 'Music World',
+    name: 'punkrose',
+    short_name: 'punkrose',
     description: 'A cozy kawaii music player and memory scrapbook',
     id: '/',
     start_url: '/',
@@ -30,27 +32,12 @@ export default function manifest(): MetadataRoute.Manifest & { display_override?
         purpose: 'maskable',
       },
     ],
+    // A long press on the app icon shows these. Each address opens its screen by itself (hooks/navigationMemory.ts).
     shortcuts: [
-      {
-        name: 'Widget',
-        url: '/?view=widget',
-        icons: [
-          {
-            src: '/icons/app/icon-192.png',
-            sizes: '192x192',
-          },
-        ],
-      },
-      {
-        name: 'Full player',
-        url: '/',
-        icons: [
-          {
-            src: '/icons/app/icon-192.png',
-            sizes: '192x192',
-          },
-        ],
-      },
+      { name: 'Library', url: '/?screen=library', icons: [shortcutIcon('library')] },
+      { name: 'Mix', url: '/?screen=mix', icons: [shortcutIcon('mix')] },
+      { name: 'Memories', url: '/?screen=memories', icons: [shortcutIcon('memories')] },
+      { name: 'Widget', url: '/?view=widget', icons: [{ src: '/icons/app/icon-192.png', sizes: '192x192', type: 'image/png' }] },
     ],
   };
 }

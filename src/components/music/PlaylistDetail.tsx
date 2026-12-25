@@ -1,8 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { usePlaylist, usePlaylistItems } from '@/hooks/usePlaylist';
-import { normalizePlaylistItem } from '@/lib/spotify/library';
+import { getPlaylistMove, normalizePlaylistItems } from '@/lib/spotify/library';
 import { PlaylistHeader } from './PlaylistHeader';
+import { LoadError } from './LoadError';
 import { PlaylistTrackList } from './PlaylistTrackList';
+import { useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
+import { playlistPreview } from './detailPreview';
+import { Arrive, RowsLoading } from './pageMotion';
+import { useRateLimitTimer } from './hooks/useRateLimitTimer';
 
 interface PlaylistDetailProps {
   playlistId: string;
@@ -13,45 +18,31 @@ interface PlaylistDetailProps {
   onShufflePlay?: (uri: string, tracks?: any[]) => void;
   onAddToPlaylist?: (uri: string) => void;
   onRemoveFromPlaylist?: (uri: string) => void;
-  onReorder?: (startIndex: number, endIndex: number) => void;
+  onReorder?: (rangeStart: number, insertBefore: number) => void;
   onEdit?: () => void;
   onRemove?: () => void;
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
 }
 
 export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack, onAddToQueue, onShufflePlay, onAddToPlaylist, onRemoveFromPlaylist, onReorder, onEdit, onRemove, onAddMemory }: PlaylistDetailProps) {
-  const { data: playlist, isLoading: isLoadingPlaylist, isError: isPlaylistError, error: playlistError } = usePlaylist(playlistId);
-  const { data: itemsData, isLoading: isLoadingItems, isError: isItemsError, error: itemsError } = usePlaylistItems(playlistId);
+  const { data: loadedPlaylist, isLoading: isLoadingPlaylist, isError: isPlaylistError, error: playlistError } = usePlaylist(playlistId);
+  const { data: itemsData, isLoading: isLoadingItems, isError: isItemsError, error: itemsError, refetch: refetchItems, isRestError, refetchRest } = usePlaylistItems(playlistId);
 
-  const [rateLimitTimer, setRateLimitTimer] = useState<number | null>(null);
-  
-  useEffect(() => {
-    const pError = playlistError as any;
-    const iError = itemsError as any;
-    if (pError?.status === 429 && pError?.retryAfter && rateLimitTimer === null) {
-      setRateLimitTimer(pError.retryAfter);
-    } else if (iError?.status === 429 && iError?.retryAfter && rateLimitTimer === null) {
-      setRateLimitTimer(iError.retryAfter);
-    }
-  }, [playlistError, itemsError, rateLimitTimer]);
+  // The header shows at once with what the list of playlists knows: the name, the cover and the count.
+  const queryClient = useOptionalQueryClient();
+  const playlist = loadedPlaylist ?? (isLoadingPlaylist ? playlistPreview(queryClient, playlistId) : undefined);
 
-  useEffect(() => {
-    if (rateLimitTimer === null || rateLimitTimer <= 0) return;
-    const interval = setInterval(() => {
-      setRateLimitTimer(prev => (prev && prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [rateLimitTimer]);
+  const rateLimitTimer = useRateLimitTimer([playlistError, itemsError]);
 
   const resolvedTracks = React.useMemo(() => {
     if (itemsData?.items && itemsData.items.length > 0) {
       return itemsData.items;
     }
     if (playlist?.tracks?.items && Array.isArray(playlist.tracks.items) && playlist.tracks.items.length > 0) {
-      return playlist.tracks.items.map(normalizePlaylistItem).filter(Boolean);
+      return normalizePlaylistItems(playlist.tracks.items);
     }
     if (Array.isArray(playlist?.items) && playlist.items.length > 0) {
-      return playlist.items.map(normalizePlaylistItem).filter(Boolean);
+      return normalizePlaylistItems(playlist.items);
     }
     return [];
   }, [itemsData, playlist]);
@@ -63,18 +54,19 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
     playlist?.items?.total ??
     resolvedTracks.length;
 
-  if (isPlaylistError && (playlistError as any)?.status === 429) {
+  // Songs that are here already stay on screen: the wait is only for what is still missing.
+  if (!playlist && isPlaylistError && (playlistError as any)?.status === 429) {
     return (
       <div className="flex flex-col h-full items-center justify-center p-4">
         <div className="text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">
-          Rate limited by Spotify.<br/>Wait {rateLimitTimer || ((playlistError as any)?.retryAfter ?? 60)} seconds.
+          Rate limited by Spotify.<br/>Wait {rateLimitTimer ?? ((playlistError as any)?.retryAfter ?? 60)} seconds.
         </div>
-        <button onClick={onBack} className="mt-4 font-pixel text-meta font-bold text-[var(--color-dark)] bg-white border border-[var(--color-muted)] min-h-[32px] px-4 py-1.5 rounded-full hover:bg-[var(--color-light)] transition-all inline-flex items-center justify-center">Go Back</button>
+        <button onClick={onBack} className="mt-4 font-pixel text-meta font-bold text-[var(--color-dark)] mw-paper-btn min-h-[44px] px-5 py-1.5 rounded-full inline-flex items-center justify-center">Go Back</button>
       </div>
     );
   }
 
-  if (isLoadingPlaylist) {
+  if (isLoadingPlaylist && !playlist) {
     return (
       <div className="flex flex-col h-full items-center justify-center p-4">
         <div className="text-[var(--color-dark)] font-pixel text-caption font-medium animate-pulse">Loading playlist…</div>
@@ -86,7 +78,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
     return (
       <div className="flex flex-col h-full items-center justify-center p-4">
         <div className="text-[var(--color-dark)] font-pixel text-caption font-medium">Playlist not found</div>
-        <button onClick={onBack} className="mt-4 font-pixel text-meta font-bold text-[var(--color-dark)] bg-white border border-[var(--color-muted)] min-h-[32px] px-4 py-1.5 rounded-full hover:bg-[var(--color-light)] transition-all inline-flex items-center justify-center">Go Back</button>
+        <button onClick={onBack} className="mt-4 font-pixel text-meta font-bold text-[var(--color-dark)] mw-paper-btn min-h-[44px] px-5 py-1.5 rounded-full inline-flex items-center justify-center">Go Back</button>
       </div>
     );
   }
@@ -103,7 +95,9 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
     }
   };
 
+  const isLoadFailure = isItemsError && (itemsError as any)?.status !== 403 && resolvedTracks.length === 0;
   const isRestricted = 
+    !isLoadFailure &&
     !isLoadingPlaylist &&
     !isLoadingItems &&
     resolvedTracks.length === 0 &&
@@ -131,10 +125,12 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
         playDisabled={!playlist?.uri}
         shuffleDisabled={resolvedTracks.length === 0}
       />
-      {isItemsError && (itemsError as any)?.status === 429 ? (
+      {isItemsError && (itemsError as any)?.status === 429 && resolvedTracks.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-[var(--color-dark)] font-pixel text-caption font-bold text-center px-4">
-          Rate limited by Spotify.<br/>Wait {rateLimitTimer || ((itemsError as any)?.retryAfter ?? 60)} seconds.
+          Rate limited by Spotify.<br/>Wait {rateLimitTimer ?? ((itemsError as any)?.retryAfter ?? 60)} seconds.
         </div>
+      ) : isLoadFailure ? (
+        <LoadError what="the songs of this playlist" onRetry={() => void refetchItems()} />
       ) : isRestricted ? (
         <div className="flex-1 flex flex-col items-center justify-center font-pixel text-caption text-center px-4 gap-2 text-[var(--color-dark)]">
           <span className="font-bold text-body">Track list unavailable</span>
@@ -143,9 +139,14 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
           </span>
         </div>
       ) : (
+        <Arrive
+          ready={!(isLoadingItems && resolvedTracks.length === 0)}
+          ownId={playlistId}
+          skeleton={<div className="lg:px-4"><RowsLoading label="Loading songs" rows={8} /></div>}
+        >
         <PlaylistTrackList 
           tracks={resolvedTracks} 
-          isLoading={isLoadingItems && resolvedTracks.length === 0} 
+          isLoading={false} 
           onPlayTrack={(uri) => {
             const trackObj = resolvedTracks.find((t: any) => t.uri === uri);
             onPlayTrack(uri, playlist?.uri, trackObj, resolvedTracks);
@@ -153,10 +154,15 @@ export function PlaylistDetail({ playlistId, onBack, onPlayPlaylist, onPlayTrack
           onAddToQueue={(track) => onAddToQueue && onAddToQueue(track, playlist?.uri)}
           onAddToPlaylist={onAddToPlaylist}
           onRemoveFromPlaylist={onRemoveFromPlaylist}
-          onReorder={onReorder}
+          onReorder={onReorder ? (from, to) => {
+            const move = getPlaylistMove(resolvedTracks, from, to);
+            if (move) onReorder(move.rangeStart, move.insertBefore);
+          } : undefined}
           onAddMemory={onAddMemory ? (track) => onAddMemory(track, 'track') : undefined}
         />
+        </Arrive>
       )}
+      {isRestError && <LoadError what="the other songs of this playlist" onRetry={() => void refetchRest()} />}
     </div>
   );
 }

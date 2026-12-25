@@ -1,4 +1,5 @@
 import { proxyFetch } from '@/lib/spotifyClient';
+import { loadRestOfPages } from './pages';
 
 export async function getAlbum(id: string) {
   return await proxyFetch(`/albums/${id}`);
@@ -32,7 +33,15 @@ export async function getAlbumTracks(id: string, albumData?: any) {
   const data = await proxyFetch(`/albums/${id}/tracks?limit=50`);
   if (!data || !data.items) return null;
   
-  const items = data.items.map((item: any) => normalizeAlbumTrack(item, albumData)).filter(Boolean);
+  const rest = await loadRestOfPages({
+    startAt: data.items.length || data.total || 0,
+    total: data.total ?? 0,
+    loadPage: async (offset) => {
+      const page = await proxyFetch(`/albums/${id}/tracks?limit=50&offset=${offset}`);
+      return page?.items ? { items: page.items, count: page.items.length, total: page.total ?? data.total } : null;
+    },
+  });
+  const items = [...data.items, ...rest].map((item: any) => normalizeAlbumTrack(item, albumData)).filter(Boolean);
   return {
     ...data,
     items

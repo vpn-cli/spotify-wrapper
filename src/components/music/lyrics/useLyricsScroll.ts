@@ -107,6 +107,7 @@ export function useLyricsScroll({ activeLyricIndexRef, isSynced = true }: UseLyr
       setIsManualBrowsing(false);
     }
     manualOffsetRef.current = 0;
+    lyricsContainerRef.current?.removeAttribute('data-browsing');
 
     updateLyricsPosition(activeLyricIndexRef.current, false);
   }, [updateLyricsPosition, activeLyricIndexRef]);
@@ -168,7 +169,9 @@ export function useLyricsScroll({ activeLyricIndexRef, isSynced = true }: UseLyr
       return clampedTotalY - baseLyricsYRef.current;
     };
 
-    const applyDelta = (delta: number) => {
+    const applyDelta = (delta: number, by: 'wheel' | 'touch') => {
+      // Before the first move, so no line is still on its slow, staggered glide while the list follows.
+      container.setAttribute('data-browsing', by);
       const newManualOffset = getClampedOffset(delta);
       manualOffsetRef.current = newManualOffset;
       const totalY = baseLyricsYRef.current + newManualOffset;
@@ -188,7 +191,7 @@ export function useLyricsScroll({ activeLyricIndexRef, isSynced = true }: UseLyr
     const handleWheel = (e: WheelEvent) => {
       if (!lyricsLinesRef.current || lyricsLinesRef.current.length === 0) return;
       e.preventDefault(); // Non-passive! Page behind does not scroll
-      applyDelta(-e.deltaY);
+      applyDelta(-e.deltaY, 'wheel');
     };
 
     let touchStartY = 0;
@@ -205,15 +208,28 @@ export function useLyricsScroll({ activeLyricIndexRef, isSynced = true }: UseLyr
         const currentY = e.touches[0].clientY;
         const delta = currentY - touchStartY;
         touchStartY = currentY;
-        applyDelta(delta);
+        applyDelta(delta, 'touch');
       }
     };
 
+    // A line under the mouse gets sharp only while the mouse moves. A resting mouse must not leave one
+    // sharp line in the soft part of the list.
+    let pointingTimer: ReturnType<typeof setTimeout> | undefined;
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      container.setAttribute('data-pointing', 'true');
+      clearTimeout(pointingTimer);
+      pointingTimer = setTimeout(() => container.removeAttribute('data-pointing'), 1500);
+    };
+
+    container.addEventListener('pointermove', handlePointerMove, { passive: true });
     container.addEventListener('wheel', handleWheel, { passive: false });
     container.addEventListener('touchstart', handleTouchStart, { passive: true });
     container.addEventListener('touchmove', handleTouchMove, { passive: false });
 
     return () => {
+      clearTimeout(pointingTimer);
+      container.removeEventListener('pointermove', handlePointerMove);
       container.removeEventListener('wheel', handleWheel);
       container.removeEventListener('touchstart', handleTouchStart);
       container.removeEventListener('touchmove', handleTouchMove);

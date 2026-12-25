@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="top">#4B3251</color>
+    <color name="bottom">#50324F</color>
+    <color name="edge">#6B4A68</color>
+    <color name="ink">#FEF0F6</color>
+    <color name="ink2">#DCC3D3</color>
+    <color name="lip">#8A4A69</color>
+    <color name="button_edge">#F9F1F6</color>
+</resources>

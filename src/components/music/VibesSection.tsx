@@ -3,16 +3,18 @@ import { useTopTracks, useTopArtists } from '@/hooks/useSpotify';
 import { TrackList } from './TrackList';
 import { MediaRow } from './MediaRow';
 import { SectionHeader } from './SectionHeader';
-import { SegmentedControl } from './SegmentedControl';
+import { SegmentedControl, timeRangeIndex } from './SegmentedControl';
 import { pickImage } from '@/lib/spotify/images';
 import { ChevronLeftIcon, PlayIcon } from './icons';
 import { PlaylistCover } from './PlaylistCover';
+import { CushionCover } from './CushionShape';
 import { MorphArtwork } from './motion/MorphArtwork';
 import { formatCount } from '@/lib/plural';
 import { formatDuration } from '@/lib/duration';
 import { MobileDetailHeader } from './MobileDetailHeader';
 import { useIsBelowBreakpoint } from '@/hooks/useIsBelowBreakpoint';
-import { StaggerItem, useFirstMountStagger } from './motion/StaggerItem';
+import { rememberPreview } from './detailPreview';
+import { Arrive, arriveItem, arriveLines, CardsLoading, Swap, useArrival, useCameBack, useKept } from './pageMotion';
 import { makeMorphId, morphStore } from '@/lib/motion/morphStore';
 import { prefetchArtistDetail, useOptionalQueryClient } from '@/lib/motion/prefetchDetail';
 import { useButtonTapRecovery, useDelegatedTapRecovery } from '@/lib/motion/tapRecovery';
@@ -21,7 +23,7 @@ interface VibesSectionProps {
   selectedVibeId?: string | null;
   onOpenVibe?: (id: string, sourceElement?: HTMLElement | null) => void;
   onBackFromVibe?: () => void;
-  onPlayTrack: (uri: string, contextUri?: string, trackObj?: any) => void;
+  onPlayTrack: (uri: string, contextUri?: string, trackObj?: any, list?: any[]) => void;
   onPlayTracks: (uris: string[], tracks?: any[]) => void;
   onAddToQueue: (track: any, contextUri?: string) => void;
   onAddToPlaylist: (uri: string) => void;
@@ -62,10 +64,10 @@ export function VibesSection({
   const { consumeClick: consumeVibeClick } = useDelegatedTapRecovery<string>({
     containerRef: vibesGridRef,
     getKey: (target) => {
-      if (target?.closest('button')) return null;
-      const card = target?.closest<HTMLElement>('[data-vibe-card-id]');
-      const vid = card?.dataset.vibeCardId;
-      return card && vid ? { key: vid, element: card } : null;
+      // The Play button lies beside this one, so a tap on Play does not match.
+      const openButton = target?.closest<HTMLElement>('[data-vibe-card-id]');
+      const vid = openButton?.dataset.vibeCardId;
+      return openButton && vid ? { key: vid, element: openButton } : null;
     },
     onRecover: (vid, element) => {
       openVibeDetail(vid, element);
@@ -73,8 +75,12 @@ export function VibesSection({
   });
 
   // Use limit 50 to get a good dataset for deriving vibes
-  const { data: topTracks, isLoading: isTopTracksLoading, isError: isTopTracksError, error: topTracksError } = useTopTracks(timeRange, { enabled: true, limit: 50 });
-  const { data: topArtists, isLoading: isTopArtistsLoading, isError: isTopArtistsError, error: topArtistsError } = useTopArtists(timeRange, { enabled: true, limit: 50 });
+  const { data: loadedTracks, isLoading: isTopTracksLoading, isError: isTopTracksError, error: topTracksError } = useTopTracks(timeRange, { enabled: true, limit: 50 });
+  const { data: loadedArtists, isLoading: isTopArtistsLoading, isError: isTopArtistsError, error: topArtistsError } = useTopArtists(timeRange, { enabled: true, limit: 50 });
+  // The old vibes stay while the ones of a new time range load.
+  const shown = useKept(loadedTracks && loadedArtists ? { tracks: loadedTracks, artists: loadedArtists } : undefined, timeRange);
+  const topTracks = shown.value?.tracks;
+  const topArtists = shown.value?.artists;
 
   const vibeCategories = useMemo(() => {
     if (!topArtists || !topTracks) return [];
@@ -191,13 +197,16 @@ export function VibesSection({
   const selectedVibe = useMemo(() => {
     return vibeCategories.find(v => v.id === selectedVibeId) || null;
   }, [vibeCategories, selectedVibeId]);
-  const staggerVibesGrid = useFirstMountStagger(vibeCategories.length);
+  const ownId = selectedVibe?.id;
+  const cameBack = useCameBack(ownId);
+  const isArriving = useArrival(true, ownId);
+  const isArrivingCards = useArrival(vibeCategories.length > 0, ownId);
 
   const renderError = (error: any, label: string) => {
     if (error?.status === 429) {
       return (
         <div className="flex items-center justify-center h-16 text-[var(--color-dark)] font-pixel text-caption font-medium text-center px-4 mb-4 border border-[var(--color-dark)]/30 rounded-xl bg-[var(--color-dark)]/5">
-          {label} RATE LIMITED.<br/>WAIT {rateLimitTimer || (error?.retryAfter ?? 60)} SECONDS.
+          {label} RATE LIMITED.<br/>WAIT {rateLimitTimer ?? (error?.retryAfter ?? 60)} SECONDS.
         </div>
       );
     }
@@ -208,19 +217,13 @@ export function VibesSection({
     );
   };
 
-  const renderLoading = (label: string) => (
-    <div className="flex items-center justify-center h-16 text-[var(--color-dark)] font-pixel text-caption font-medium mb-4 animate-pulse">
-      Loading {label}…
-    </div>
-  );
-
   if (selectedVibe) {
     const selectedVibeCoverUrls = selectedVibe.tracks
       .map((t: any) => t.album?.images?.[0]?.url || t.album?.images?.[0])
       .filter(Boolean);
 
     return (
-      <div className="flex flex-col pb-6">
+      <div className={`flex flex-col pb-6 ${cameBack ? 'pg-return' : ''}`}>
         {isMobile ? (
           <MobileDetailHeader
             backLabel="Back to Vibes"
@@ -252,28 +255,28 @@ export function VibesSection({
                 ref={backVibeRef}
                 type="button"
                 onClick={handleBackVibeClick}
-                className="text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
+                className="pg-back text-meta text-[var(--color-dark)] hover:text-[var(--color-dark)] cursor-pointer font-pixel font-bold tracking-wide flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-dark)] rounded-lg min-h-[24px] px-2 py-1"
               >
                 <ChevronLeftIcon size={14} /> Back to Vibes
               </button>
             </div>
             
-            <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row items-center sm:items-start gap-6 shadow-sm">
+            <div className="mw-panel mb-6 shrink-0 flex flex-col sm:flex-row lg:max-xl:flex-col items-center sm:items-start gap-6 lg:max-xl:gap-4">
               <MorphArtwork
                 kind="vibe"
                 entityId={selectedVibe.id}
                 isTarget
-                className="w-40 h-40 rounded-xl overflow-hidden shadow-lg shrink-0 border border-[var(--color-muted)]"
+                className="mw-photo-print w-40 h-40 rounded-xl overflow-hidden shrink-0"
               >
                 <PlaylistCover images={selectedVibeCoverUrls} size={160} />
               </MorphArtwork>
 
-              <div className="flex-1 min-w-0 flex flex-col justify-center text-left w-full">
+              <div {...arriveLines(isArriving)} className="pg-lines flex-1 min-w-0 flex flex-col justify-center text-left w-full">
                 <span className="font-pixel text-caption font-bold tracking-wider text-[var(--color-text-muted)] uppercase mb-1">
                   VIBE
                 </span>
                 <h2
-                  className="font-pixel text-heading sm:text-display font-bold text-[var(--color-dark)] truncate mb-1.5"
+                  className="font-pixel text-heading sm:text-display lg:max-xl:text-heading font-bold text-[var(--color-dark)] line-clamp-2 break-words mb-1.5"
                   title={selectedVibe.label}
                 >
                   {selectedVibe.label}
@@ -286,6 +289,7 @@ export function VibesSection({
                 <div className="flex items-center justify-start gap-3 mt-4 flex-wrap">
                   <button 
                     type="button"
+                    data-haptic="tap"
                     onClick={() => selectedVibe.tracks.length > 0 && onPlayTracks(selectedVibe.tracks.map(t => t.uri), selectedVibe.tracks)}
                     disabled={selectedVibe.tracks.length === 0}
                     className="mw-btn-primary"
@@ -299,11 +303,12 @@ export function VibesSection({
           </>
         )}
 
+        <Arrive ready ownId={selectedVibe.id}>
         <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6">
           {selectedVibe.artists.length > 0 && (
             <section>
-              <h3 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] mb-[var(--mobile-section-header-gap)] lg:mb-3 px-1">Vibe Artists</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-2 lg:gap-y-2">
+              <SectionHeader title="Vibe Artists" headingTag="h3" tape titleClassName="text-[length:var(--text-mobile-lg)] lg:text-title" className="lg:!mb-3" />
+              <div className="mw-song-rows mw-paper-cards grid grid-cols-1 md:grid-cols-2 lg:max-xl:grid-cols-1 gap-x-3 lg:gap-y-3">
                 {selectedVibe.artists.map((artist, idx) => (
                   <MediaRow 
                     key={artist.id} 
@@ -317,7 +322,10 @@ export function VibesSection({
                     morphOrigin="vibe-detail"
                     morphIndex={idx}
                     onPointerDown={() => prefetchArtistDetail(queryClient, artist.id, pickImage(artist.images, 48))}
-                    onClick={(e) => onClickArtist(artist.id, e?.currentTarget)} 
+                    onClick={(e) => {
+                      rememberPreview('artist', artist);
+                      onClickArtist(artist.id, e?.currentTarget);
+                    }} 
                     actions={
                       onAddMemory ? (
                         <button
@@ -341,12 +349,12 @@ export function VibesSection({
 
           {selectedVibe.tracks.length > 0 && (
             <section>
-              <h3 className="font-pixel text-[length:var(--text-mobile-lg)] lg:text-title font-bold text-[var(--color-dark)] mb-[var(--mobile-section-header-gap)] lg:mb-3 px-1">Vibe Tracks</h3>
+              <SectionHeader title="Vibe Tracks" headingTag="h3" tape titleClassName="text-[length:var(--text-mobile-lg)] lg:text-title" className="lg:!mb-3" />
               <TrackList 
                 tracks={selectedVibe.tracks} 
                 onPlayTrack={(uri, contextUri, trackObj) => {
                   const track = trackObj || selectedVibe.tracks.find((t: any) => t.uri === uri);
-                  onPlayTrack(uri, contextUri, track);
+                  onPlayTrack(uri, contextUri, track, selectedVibe.tracks);
                 }} 
                 onAddToQueue={(trackOrUri) => {
                   const track = typeof trackOrUri === 'object' ? trackOrUri : selectedVibe.tracks.find((t: any) => t.uri === trackOrUri);
@@ -358,16 +366,19 @@ export function VibesSection({
             </section>
           )}
         </div>
+        </Arrive>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6 pb-6">
+    <div className={`flex flex-col gap-[var(--mobile-section-gap)] lg:gap-6 pb-6 ${cameBack ? 'pg-return' : ''}`}>
       <section className="flex flex-col">
         <SectionHeader
           title="Your top vibes"
-          sticker="r2c3"
+          tape
+          className={arriveItem(isArriving, 0).className}
+          sticker="vibes"
           subtitle="Based on your top artists' genres in the selected time range."
           actions={
             <SegmentedControl
@@ -380,12 +391,17 @@ export function VibesSection({
 
         {isTopArtistsError ? renderError(topArtistsError, 'DATA') :
          isTopTracksError ? renderError(topTracksError, 'DATA') :
-         (isTopArtistsLoading || isTopTracksLoading) ? renderLoading('vibes') :
+         !shown.value && (isTopArtistsLoading || isTopTracksLoading) ? (
+           <CardsLoading
+             label="Loading vibes"
+             className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:max-xl:grid-cols-2 gap-x-4 gap-y-5 pt-1"
+           />
+         ) :
          vibeCategories.length > 0 ? (
+           <Swap at={timeRangeIndex(shown.choice)} isBusy={shown.isOld}>
            <div
              ref={vibesGridRef}
-             className="grid gap-4"
-             style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}
+             className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:max-xl:grid-cols-2 gap-x-4 gap-y-5 pt-1"
            >
              {vibeCategories.map((vibe, idx) => {
                const artistCount = vibe.artists.length;
@@ -399,8 +415,9 @@ export function VibesSection({
                  .filter(Boolean);
 
                return (
-                   <StaggerItem key={vibe.id} index={idx} enabled={staggerVibesGrid}>
-                   <div
+                   <div key={vibe.id} data-testid="vibe-card" {...arriveItem(isArrivingCards, idx + 1, 'mw-card mw-sticker-card group select-none rounded-[var(--radius-card)] bg-transparent border-0 overflow-visible')}>
+                   <button
+                   type="button"
                    data-vibe-card-id={vibe.id}
                    onPointerDown={() => {
                      const vibeMorphId = makeMorphId('vibe', vibe.id, 'vibes-grid');
@@ -411,26 +428,18 @@ export function VibesSection({
                      openVibeDetail(vibe.id, e.currentTarget);
                    }}
                    data-cursor="music"
-                   className="mw-card p-3 flex flex-col items-start text-left cursor-pointer select-none group rounded-[1rem] overflow-hidden"
-                   style={{ backgroundColor: 'color-mix(in srgb, var(--color-vibrant) 8%, #ffffff)' }}
-                   role="button"
-                   tabIndex={0}
-                   onKeyDown={(e) => {
-                     if (e.key === 'Enter' || e.key === ' ') {
-                       e.preventDefault();
-                       openVibeDetail(vibe.id, e.currentTarget);
-                     }
-                   }}
+                   className="w-full h-full flex flex-col items-start text-left cursor-pointer select-none rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-dark)]"
                    aria-label={`Open vibe ${vibe.label}`}
                  >
-                   {/* Collage filling full width at 1/1 aspect ratio with 0.75rem radius */}
-                   <div className="relative w-full aspect-square rounded-xl overflow-hidden shrink-0">
+                   {/* The cover is a cushion sticker, as the playlist cards on Home (round 4b) */}
+                   <div className="mw-sticker-card-cover relative w-full aspect-square shrink-0">
                      <MorphArtwork
                        kind="vibe"
                        entityId={vibe.id}
                        morphId={makeMorphId('vibe', vibe.id, 'vibes-grid')}
                        className="w-full h-full"
                      >
+                       <CushionCover sticker className="bg-[var(--color-light)]">
                        {coverUrls.length >= 4 ? (
                          <div className="w-full h-full grid grid-cols-2 grid-rows-2">
                            {coverUrls.slice(0, 4).map((src: any, idx: number) => (
@@ -442,25 +451,12 @@ export function VibesSection({
                        ) : (
                          <div className="w-full h-full bg-[var(--color-muted)]/20 flex items-center justify-center text-[var(--color-dark)] font-bold text-caption">♪</div>
                        )}
+                       </CushionCover>
                      </MorphArtwork>
-
-                     {vibe.tracks.length > 0 && (
-                       <button
-                         type="button"
-                         onClick={(e) => {
-                           e.stopPropagation();
-                           onPlayTracks(vibe.tracks.map((t: any) => t.uri), vibe.tracks);
-                         }}
-                         className="mw-card-play absolute bottom-2 right-2"
-                         aria-label={`Play ${vibe.label} vibe`}
-                       >
-                         <PlayIcon size={18} className="text-white ml-0.5" />
-                       </button>
-                     )}
                    </div>
 
                    {/* Name & counts with 12px padding; name clamps to 2 lines */}
-                   <div className="pt-3 w-full flex flex-col">
+                   <div className="pt-2.5 px-1 w-full flex flex-col">
                      <span
                        className="font-pixel text-body font-bold text-[var(--color-dark)] mb-1 mw-card-title line-clamp-2 w-full"
                        style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
@@ -471,11 +467,28 @@ export function VibesSection({
                        {countLabel}
                      </span>
                    </div>
+                 </button>
+
+                 {/* Play lies over the cover, beside the Open button and not inside it. Its layer has the
+                     size and the hover lift of the cover. */}
+                 {vibe.tracks.length > 0 && (
+                   <div className="mw-sticker-card-cover absolute inset-x-0 top-0 aspect-square pointer-events-none">
+                     <button
+                       type="button"
+                       data-haptic="tap"
+                       onClick={() => onPlayTracks(vibe.tracks.map((t: any) => t.uri), vibe.tracks)}
+                       className="mw-card-play pointer-events-auto absolute bottom-4 right-4 lg:bottom-5 lg:right-5"
+                       aria-label={`Play ${vibe.label} vibe`}
+                     >
+                       <PlayIcon size={16} className="ml-0.5" />
+                     </button>
+                   </div>
+                 )}
                  </div>
-                   </StaggerItem>
                );
              })}
            </div>
+           </Swap>
          ) : (
            <div className="text-[var(--color-dark)] font-pixel text-caption font-medium px-1">No vibes found. Listen to more music!</div>
          )

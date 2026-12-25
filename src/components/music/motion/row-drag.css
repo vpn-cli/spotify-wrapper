@@ -1,0 +1,72 @@
+/* A song that is held and dragged to a new place in the queue (useRowDrag). The held row is a paper strip in
+   the hand: a white face, a 1px ring and a lower lip, as .mw-deck. A dashed place in the album tint shows
+   where it lands, and the other rows make room for it. Only transform, scale and rotate move.
+   The doubled attributes beat the press rules of the phone rows (globals.css, PR-40). */
+[data-row-drag] {
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-row-drag] > .mw-row {
+  transition: transform 200ms var(--ease-out);
+}
+[data-row-drag][data-row-drag] > .mw-row[data-lifted][data-lifted] {
+  position: relative;
+  z-index: 2;
+  content-visibility: visible;
+  cursor: grabbing;
+  opacity: 1;
+  background: var(--color-paper);
+  border-radius: var(--radius-thumb);
+  /* The paper goes 4px over the row on all sides, so the cover does not touch its edge. */
+  --paper-edge: 4px;
+  box-shadow:
+    0 0 0 var(--paper-edge) var(--color-paper),
+    0 0 0 calc(var(--paper-edge) + 1px) var(--color-muted),
+    0 4px 0 calc(var(--paper-edge) + 1px) var(--color-muted),
+    0 16px 22px 0 color-mix(in srgb, var(--color-dark) 24%, transparent);
+  scale: 1.025;
+  rotate: -1.1deg;
+  transition: scale var(--spring-pop), rotate var(--spring-pop);
+}
+/* The docked queue cuts off all that goes over its sides, so the strip stays a little inside. */
+.mw-queue-panel-container [data-row-drag][data-row-drag] > .mw-row[data-lifted][data-lifted] {
+  --paper-edge: 0px;
+  scale: 0.975;
+}
+.mw-queue-panel-container [data-row-drop][data-row-drag] > .mw-row[data-lifted][data-lifted],
+[data-row-drop][data-row-drag] > .mw-row[data-lifted][data-lifted] {
+  scale: 1;
+  rotate: none;
+  transition: scale 170ms var(--ease-out), rotate 170ms var(--ease-out);
+}
+
+.mw-drop-slot.mw-drop-slot {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  background: none;
+  pointer-events: none;
+  transition: transform 200ms var(--ease-out);
+}
+.mw-drop-slot::before {
+  content: "";
+  position: absolute;
+  inset: 4px 2px;
+  border: 2px dashed color-mix(in srgb, var(--color-vibrant) 60%, transparent);
+  border-radius: var(--radius-thumb);
+  background: color-mix(in srgb, var(--color-vibrant) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-row-drag] > .mw-row,
+  .mw-drop-slot.mw-drop-slot {
+    transition: none;
+  }
+  .mw-queue-panel-container [data-row-drag][data-row-drag] > .mw-row[data-lifted][data-lifted],
+  [data-row-drag][data-row-drag] > .mw-row[data-lifted][data-lifted] {
+    scale: 1;
+    rotate: none;
+    transition: none;
+  }
+}

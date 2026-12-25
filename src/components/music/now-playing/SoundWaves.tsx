@@ -11,6 +11,8 @@ export interface SoundWavesProps {
   isPaused: boolean;
   likeTrigger?: number;
   isPanelInactive?: boolean;
+  /** Lyrics lies over the whole panel. */
+  isCovered?: boolean;
 }
 
 export const SoundWaves = memo(function SoundWaves({
@@ -18,6 +20,7 @@ export const SoundWaves = memo(function SoundWaves({
   isPaused,
   likeTrigger = 0,
   isPanelInactive = false,
+  isCovered = false,
 }: SoundWavesProps) {
   const volume = usePlayerVolumeStore((s) => s.volume);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -147,8 +150,9 @@ export const SoundWaves = memo(function SoundWaves({
       level: waveLevel,
       playing: !isPaused && !isSuspended && !reducedMotion,
       still: isSuspended || reducedMotion,
+      covered: isCovered || undefined,
     });
-  }, [waveLevel, isPaused, isSuspended, reducedMotion]);
+  }, [waveLevel, isPaused, isSuspended, reducedMotion, isCovered]);
 
   useEffect(() => {
     if (isRippling) wavesRef.current?.pulse();

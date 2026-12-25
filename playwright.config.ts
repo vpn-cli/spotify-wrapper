@@ -60,6 +60,8 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       SPOTIFY_LIVE: '0',
+      // The holiday looks follow the date. The tests must see the same page every day.
+      NEXT_PUBLIC_SEASON: 'off',
       NEXT_DIST_DIR: '.next-e2e',
     },
   },

@@ -3,8 +3,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useToastStore } from "@/store/toastStore";
-import { reducedFade, spring } from "@/lib/motion/presets";
+import { popoverOut, reducedFade, spring } from "@/lib/motion/presets";
 import { useMobileBottomOffset } from "@/hooks/useMobileBottomBarHeight";
+import { MomentSticker } from "./MomentSticker";
 
 const AUTO_DISMISS_MS = 4000;
 
@@ -43,9 +44,9 @@ export function FeedbackToast() {
             key={toast.id}
             role="status"
             aria-live="polite"
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, transition: popoverOut }}
             transition={prefersReducedMotion ? reducedFade : spring.snappy}
             onPointerEnter={() => setIsPaused(true)}
             onPointerLeave={() => setIsPaused(false)}
@@ -71,7 +72,9 @@ export function FeedbackToast() {
             }}
             className="pointer-events-auto max-w-sm w-full lg:w-auto min-h-[44px] px-4 py-2 rounded-[var(--radius-pill)] bg-[var(--color-dark)] text-[var(--color-bg)] shadow-lg flex items-center justify-between gap-3 border border-white/15"
           >
-            <span className="font-pixel text-[length:var(--text-mobile-sm)] font-medium truncate">
+            {/* The message keeps its height: the sticker is larger than its box. */}
+            {toast.sticker && <MomentSticker moment={toast.sticker} size={36} className="-my-2 -ml-1 shrink-0" />}
+            <span className="font-pixel text-[length:var(--text-mobile-sm)] font-medium truncate mr-auto">
               {toast.message}
             </span>
             {toast.onUndo && (

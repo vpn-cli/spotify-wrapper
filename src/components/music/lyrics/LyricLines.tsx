@@ -11,6 +11,22 @@ export interface LyricLinesProps {
   onLineClick: (timeMs: number) => void;
 }
 
+/**
+ * Depth: the farther a line is from the current one, the smaller, softer and fainter it is.
+ * The current line is drawn at its real size (scale 1), so its letters stay sharp.
+ */
+const DEPTH = [
+  { scale: 1, opacity: 1, blur: 0 },
+  { scale: 0.93, opacity: 1, blur: 0.6 },
+  { scale: 0.91, opacity: 0.8, blur: 1.4 },
+  { scale: 0.89, opacity: 0.6, blur: 2.2 },
+  { scale: 0.87, opacity: 0.45, blur: 3 },
+  { scale: 0.86, opacity: 0.32, blur: 3.8 },
+];
+
+const MOVE_MS = 700;
+const SETTLE_MS = 280;
+
 export function LyricLines({
   lines,
   activeLyricIndex,
@@ -20,47 +36,23 @@ export function LyricLines({
   onLineClick,
 }: LyricLinesProps) {
   return (
-    <div className="flex flex-col gap-[3vh] sm:gap-[4vh] text-center w-full py-8">
+    // overflow-x-clip: a blur paints past the line's box. Clipped, it can't make the Lyrics box scroll sideways.
+    <div className="flex flex-col gap-4 lg:gap-5 w-full py-8 overflow-x-clip">
       {lines.map((line, i) => {
         const prevLine = lines[i - 1];
         const isLongGap = i > 0 && prevLine && line.timeMs - prevLine.timeMs > 8000;
         const isActive = i === activeLyricIndex;
-        const distance = activeLyricIndex === -1 ? 0 : Math.abs(i - activeLyricIndex);
-        const isNearby = distance <= 6;
-
-        let opacity = 0.25;
-        let blurPx = 3;
-        let scale = 1;
-
-        if (isActive) {
-          opacity = 1;
-          blurPx = 0;
-          scale = isReducedMotion ? 1 : 1.06;
-        } else if (activeLyricIndex === -1) {
-          opacity = 0.5;
-          blurPx = 0;
-          scale = 1;
-        } else if (distance === 1) {
-          opacity = 0.5;
-          blurPx = 1;
-          scale = 1;
-        } else if (distance === 2) {
-          opacity = 0.35;
-          blurPx = 2;
-          scale = 1;
-        } else if (isNearby) {
-          opacity = 0.25;
-          blurPx = 3;
-          scale = 1;
-        } else {
-          opacity = isManualBrowsing ? 0.25 : 0;
-          blurPx = 0;
-          scale = 1;
-        }
-
-        if (isManualBrowsing) {
-          blurPx = 0;
-        }
+        // Before the first line is sung, the first line is the nearest one.
+        const distance = Math.abs(i - Math.max(activeLyricIndex, 0));
+        // Every line is visible, so the lines that move with a transition must cover the screen.
+        const isNearby = distance <= 12;
+        const depth = DEPTH[Math.min(distance, DEPTH.length - 1)];
+        // Browsing by hand is for reading: every line is sharp and in full strength.
+        const isBlurred = !isManualBrowsing && depth.blur > 0;
+        const hasWords = !!line.words && line.words.length > 0;
+        // A line to come has the color of the words not sung yet, so nothing changes color when it
+        // becomes the current line. A sung line keeps its full color and fades by opacity.
+        const isUpcoming = !isActive && i > activeLyricIndex && hasWords;
 
         let delayMs = 0;
         if (!isReducedMotion && !isManualBrowsing && activeLyricIndex !== -1 && isNearby) {
@@ -70,18 +62,25 @@ export function LyricLines({
           }
         }
 
-        const durationMs = isReducedMotion || isManualBrowsing ? 0 : 600;
+        const durationMs = isReducedMotion || isManualBrowsing ? 0 : MOVE_MS;
+        // While browsing, the list follows the finger at once and only the depth settles.
+        const depthMs = isReducedMotion ? 0 : isManualBrowsing ? SETTLE_MS : MOVE_MS;
+        const tone = isActive
+          ? 'lyric-line-active'
+          : isUpcoming || isManualBrowsing
+          ? 'lyric-line-upcoming'
+          : 'lyric-line-sung';
 
         return (
           <React.Fragment key={i}>
             {isLongGap && (
               <div
-                className="flex justify-center items-center gap-3 py-6 select-none"
+                className="flex justify-center items-center gap-3 py-6 select-none w-full max-w-[640px] mx-auto"
                 style={{
                   transform: 'translateY(var(--lyrics-y, 0px))',
                   transitionProperty: isNearby ? 'transform' : 'none',
                   transitionDuration: isNearby ? `${durationMs}ms` : '0ms',
-                  transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  transitionTimingFunction: 'var(--ease-sheet)',
                   transitionDelay: isNearby ? `${delayMs}ms` : '0ms',
                 }}
               >
@@ -119,24 +118,26 @@ export function LyricLines({
                 lyricsLinesRef.current[i] = el;
               }}
               onClick={() => onLineClick(line.timeMs)}
-              className={`relative w-full max-w-[640px] mx-auto font-pixel font-bold text-center leading-relaxed origin-center cursor-pointer select-none hover:opacity-100 transition-opacity ${
-                isActive ? 'lyric-line-active' : ''
-              }`}
-              style={{
-                fontSize: 'clamp(1.5rem, 2.2vw, 2.25rem)',
-                transform: `translateY(var(--lyrics-y, 0px)) ${scale !== 1 ? `scale(${scale})` : ''}`,
-                opacity,
-                filter: isNearby && blurPx > 0 ? `blur(${blurPx}px)` : 'none',
-                transitionProperty: isNearby ? 'transform, opacity, filter' : 'none',
-                transitionDuration: isNearby ? `${durationMs}ms, ${durationMs}ms, 250ms` : '0ms',
-                transitionTimingFunction: isNearby
-                  ? 'cubic-bezier(0.22, 1, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1), ease'
-                  : undefined,
-                transitionDelay: isNearby ? `${delayMs}ms, ${delayMs}ms, 0ms` : undefined,
-                willChange: isNearby ? 'transform, opacity' : undefined,
-              }}
+              className={`lyric-line ${tone} relative w-full max-w-[640px] mx-auto font-pixel font-bold text-center leading-tight origin-center cursor-pointer select-none`}
+              style={
+                {
+                  fontSize: 'clamp(1.625rem, 2.4vw, 2.375rem)',
+                  // `translate`, not `transform`: the browser would shrink a transform's distance with the scale.
+                  translate: '0 var(--lyrics-y, 0px)',
+                  scale: isReducedMotion ? 1 : depth.scale,
+                  '--line-opacity': isManualBrowsing ? 1 : depth.opacity,
+                  '--line-filter': isBlurred ? `blur(${depth.blur}px)` : 'none',
+                  transitionProperty: isNearby ? 'translate, scale, opacity, filter' : 'none',
+                  transitionDuration: isNearby
+                    ? `${durationMs}ms, ${depthMs}ms, ${depthMs}ms, ${depthMs}ms`
+                    : '0ms',
+                  transitionTimingFunction: isNearby ? 'var(--ease-sheet)' : undefined,
+                  transitionDelay: isNearby ? `${delayMs}ms` : undefined,
+                  willChange: isNearby ? 'translate, scale' : undefined,
+                } as React.CSSProperties
+              }
             >
-              {line.words && line.words.length > 0 ? (
+              {hasWords && line.words ? (
                 line.words.map((word, wIdx, arr) => {
                   const wordDurationMs = word.endMs - word.startMs;
                   const wordDelayMs = word.startMs - line.timeMs;

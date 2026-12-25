@@ -11,9 +11,19 @@ import React, {
 } from 'react';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { formatTime } from '../playback/playbackHelpers';
+import { subscribeToClockJumps } from '../playback/playbackClock';
+import { haptic, playedHapticWithin } from '@/lib/haptics';
 import { StickerIcon } from '../StickerIcon';
 import { SNOOPY_STICKERS_ENABLED } from '../stickerConfig';
 import './now-playing.css';
+import '../motion/player-motion.css';
+
+const KEY_STEP_MS = 5_000;
+const KEY_PAGE_MS = 30_000;
+
+const SECOND_MS = 1000;
+/** The bar reaches the place of the next full second this long before it, and rests there. That is less than half a pixel. */
+const GLIDE_REST_MS = 200;
 
 /**
  * Distance from lowest non-transparent pixel in r5c2.png (129x160) to the bottom of the image:
@@ -39,11 +49,13 @@ export interface ProgressBarProps {
   onSeek: (positionMs: number) => void;
   onDragSeek: (newPosMs: number) => void;
   isActive?: boolean;
+  /** A picture behind the bar, placed from the touch box of the bar. */
+  scenery?: React.ReactNode;
 }
 
 export const ProgressBar = memo(
   forwardRef<ProgressBarHandle, ProgressBarProps>(function ProgressBar(
-    { getPositionMs, onSeek, onDragSeek, isActive = true },
+    { getPositionMs, onSeek, onDragSeek, isActive = true, scenery },
     ref
   ) {
     const duration = useSpotifyPlayerStore((s) => s.duration);
@@ -61,67 +73,79 @@ export const ProgressBar = memo(
     const isPausedRef = useRef(isPaused);
     const isDraggingRef = useRef(false);
     const [isDragging, setIsDragging] = useState(false);
-    const lastPositionMsRef = useRef(0);
+    /** 0 or 1 while the finger holds the thumb at that end of the bar. */
+    const heldEndRef = useRef<number | null>(null);
+    const hasMovedRef = useRef(false);
+    /** The place that the bar shows, or glides to. */
+    const shownMsRef = useRef(0);
+    /** Looks at the clock now and sets the next look. Empty while the bar is closed or covered. */
+    const wakeClockRef = useRef<() => void>(() => {});
     const lastTrackIdRef = useRef(currentTrackId);
 
-    // Render helper applying transform directly to fill and thumb
+    /** What a screen reader says: "0:46 of 4:21", not a number of milliseconds. */
+    const tellPosition = useCallback((positionMs: number) => {
+      const slider = progressBarRef.current;
+      if (!slider) return;
+      const durationMs = durationRef.current;
+      const position = Math.floor(durationMs > 0 ? Math.min(positionMs, durationMs) : positionMs);
+      slider.setAttribute('aria-valuenow', String(position));
+      if (durationMs > 0) slider.setAttribute('aria-valuetext', `${formatTime(position)} of ${formatTime(durationMs)}`);
+    }, []);
+
+    const showTime = useCallback((positionMs: number) => {
+      const label = positionLabelRef.current;
+      if (!label) return;
+      const durationMs = durationRef.current;
+      const ts = Math.floor((durationMs > 0 ? Math.min(positionMs, durationMs) : positionMs) / 1000);
+      const text = `${Math.floor(ts / 60)}:${(ts % 60).toString().padStart(2, '0')}`;
+      if (label.textContent !== text) label.textContent = text;
+    }, []);
+
+    /** Puts the fill and the thumb at a position: at once, or with a straight glide of `glideMs`. */
+    const placeBar = useCallback((positionMs: number, glideMs: number) => {
+      shownMsRef.current = positionMs;
+      const durationMs = durationRef.current;
+      const fill = progressBarFillRef.current;
+      const thumb = progressBarThumbRef.current;
+      if (!fill || !thumb) return;
+      const percent = durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0;
+      const transition = glideMs > 0 ? `transform ${glideMs}ms linear` : 'none';
+      fill.style.transition = transition;
+      thumb.style.transition = transition;
+      fill.style.transform = `scaleX(${percent})`;
+      thumb.style.transform = `translateX(${percent * 100 - 100}%)`;
+      if (glideMs <= 0) void fill.offsetHeight; // Force reflow so jump is committed immediately without transition
+    }, []);
+
+    /** A jump: a seek, a new song, a pause. The clock then goes on from there. */
     const renderProgress = useCallback(
-      (positionMs: number, disableTransition: boolean) => {
-        lastPositionMsRef.current = positionMs;
-
-        const durationMs = durationRef.current;
-        const clampedPos = durationMs > 0 ? Math.min(positionMs, durationMs) : positionMs;
-        if (positionLabelRef.current) {
-          const ts = Math.floor(clampedPos / 1000);
-          positionLabelRef.current.textContent = `${Math.floor(ts / 60)}:${(ts % 60).toString().padStart(2, '0')}`;
-        }
-
-        if (!durationMs || durationMs <= 0) {
-          return;
-        }
-
-        const percent = Math.max(0, Math.min(1, positionMs / durationMs));
-        const fill = progressBarFillRef.current;
-        const thumb = progressBarThumbRef.current;
-        if (!fill || !thumb) return;
-
-        if (disableTransition) {
-          fill.style.transition = 'none';
-          thumb.style.transition = 'none';
-          fill.style.transform = `scaleX(${percent})`;
-          thumb.style.transform = `translateX(${percent * 100 - 100}%)`;
-          void fill.offsetHeight; // Force reflow so jump is committed immediately without transition
-        } else {
-          fill.style.transition = 'transform 250ms linear';
-          thumb.style.transition = 'transform 250ms linear';
-          fill.style.transform = `scaleX(${percent})`;
-          thumb.style.transform = `translateX(${percent * 100 - 100}%)`;
-        }
+      (positionMs: number) => {
+        showTime(positionMs);
+        placeBar(positionMs, 0);
+        wakeClockRef.current();
       },
-      []
+      [showTime, placeBar]
     );
 
     // Sync duration changes from store without overwriting valid duration with 0/missing
     useEffect(() => {
       if (duration && duration > 0) {
         durationRef.current = duration;
-        renderProgress(getPositionMs(), true);
+        renderProgress(getPositionMs());
       }
     }, [duration, getPositionMs, renderProgress]);
 
     // Sync isPaused changes from store
     useEffect(() => {
       isPausedRef.current = isPaused;
-      if (isPaused) {
-        renderProgress(getPositionMs(), true);
-      }
+      renderProgress(getPositionMs());
     }, [isPaused, getPositionMs, renderProgress]);
 
     // Handle jumps on track changes
     useEffect(() => {
       if (currentTrackId && currentTrackId !== lastTrackIdRef.current) {
         lastTrackIdRef.current = currentTrackId;
-        renderProgress(getPositionMs(), true);
+        renderProgress(getPositionMs());
       }
     }, [currentTrackId, getPositionMs, renderProgress]);
 
@@ -129,7 +153,9 @@ export const ProgressBar = memo(
     useEffect(() => {
       const handleSync = () => {
         if (document.visibilityState === 'visible') {
-          renderProgress(getPositionMs(), true);
+          renderProgress(getPositionMs());
+        } else {
+          wakeClockRef.current(); // The page is hidden: the clock sees that and stops.
         }
       };
       document.addEventListener('visibilitychange', handleSync);
@@ -142,7 +168,7 @@ export const ProgressBar = memo(
 
     // Initial mount sync
     useEffect(() => {
-      renderProgress(getPositionMs(), true);
+      renderProgress(getPositionMs());
     }, [getPositionMs, renderProgress]);
 
     useImperativeHandle(
@@ -156,7 +182,7 @@ export const ProgressBar = memo(
             isPausedRef.current = paused;
           }
           const targetPos = typeof positionMs === 'number' ? positionMs : getPositionMs();
-          renderProgress(targetPos, true);
+          renderProgress(targetPos);
         },
         showPosition: (ms: number) => {
           const storeState = useSpotifyPlayerStore.getState();
@@ -164,10 +190,11 @@ export const ProgressBar = memo(
             durationRef.current = storeState.duration;
           }
           isPausedRef.current = storeState.isPaused;
-          renderProgress(ms, true);
+          renderProgress(ms);
+          tellPosition(ms);
         },
       }),
-      [getPositionMs, renderProgress]
+      [getPositionMs, renderProgress, tellPosition]
     );
 
     const updatePositionFromPointer = (clientX: number) => {
@@ -177,12 +204,13 @@ export const ProgressBar = memo(
       const percent = Math.max(0, Math.min(1, (clientX - bounds.left) / bounds.width));
       const newPos = percent * currentDuration;
 
+      const end = percent === 0 || percent === 1 ? percent : null;
+      if (hasMovedRef.current && end !== null && end !== heldEndRef.current) haptic('select');
+      heldEndRef.current = end;
+
       onDragSeek(newPos);
 
-      if (positionLabelRef.current) {
-        const ts = Math.floor(newPos / 1000);
-        positionLabelRef.current.textContent = `${Math.floor(ts / 60)}:${(ts % 60).toString().padStart(2, '0')}`;
-      }
+      showTime(newPos);
       if (progressBarFillRef.current && progressBarThumbRef.current) {
         progressBarFillRef.current.style.transition = 'none';
         progressBarThumbRef.current.style.transition = 'none';
@@ -196,7 +224,9 @@ export const ProgressBar = memo(
       const currentDuration = durationRef.current;
       if (!player || !currentDuration || currentDuration <= 0) return;
       isDraggingRef.current = true;
+      hasMovedRef.current = false;
       setIsDragging(true);
+      haptic('select');
       e.currentTarget.setPointerCapture?.(e.pointerId);
       updatePositionFromPointer(e.clientX);
     };
@@ -204,6 +234,7 @@ export const ProgressBar = memo(
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
       const currentDuration = durationRef.current;
       if (!isDraggingRef.current || !player || !currentDuration || currentDuration <= 0) return;
+      hasMovedRef.current = true;
       updatePositionFromPointer(e.clientX);
     };
 
@@ -214,65 +245,65 @@ export const ProgressBar = memo(
       setIsDragging(false);
       e.currentTarget.releasePointerCapture?.(e.pointerId);
       const percent = updatePositionFromPointer(e.clientX);
+      // A tap on the bar has had its feeling. A drag gets a second one where it lets go.
+      if (hasMovedRef.current && !playedHapticWithin(120)) haptic('select');
       if (percent !== undefined) {
-        const seekPos = percent * currentDuration;
-        lastPositionMsRef.current = seekPos;
-        onSeek(seekPos);
+        onSeek(percent * currentDuration);
       }
+      wakeClockRef.current();
     };
 
-    // Update numeric time label, and progress bar ~4 times a second in rAF loop
+    // The clock of the bar: one look each full second. It writes the time and starts the glide to the next second.
+    // Nothing runs while the song is paused, the finger holds the bar, the page is hidden or the bar is covered.
     useEffect(() => {
       if (!isActive) return;
 
-      let frameId: number;
-      let lastAriaUpdate = 0;
-      let lastProgressUpdate = 0;
+      let timer: number | undefined;
+      let lastMs = -1;
 
-      renderProgress(getPositionMs(), true);
-
-      const updateClock = () => {
-        if (!isPausedRef.current && !isDraggingRef.current) {
-          const currentPos = getPositionMs();
-
-          // Update numeric time label
-          const durationMs = durationRef.current;
-          const clampedPos = durationMs > 0 ? Math.min(currentPos, durationMs) : currentPos;
-          if (positionLabelRef.current) {
-            const ts = Math.floor(clampedPos / 1000);
-            positionLabelRef.current.textContent = `${Math.floor(ts / 60)}:${(ts % 60).toString().padStart(2, '0')}`;
-          }
-
-          const now = Date.now();
-          const diff = Math.abs(currentPos - lastPositionMsRef.current);
-
-          // For jumps (> 1s), apply new transform with transition disabled immediately
-          if (diff > 1000) {
-            renderProgress(currentPos, true);
-            lastProgressUpdate = now;
-          } else if (now - lastProgressUpdate >= 250) {
-            // Periodic update about four times a second (~250ms)
-            renderProgress(currentPos, false);
-            lastProgressUpdate = now;
-          }
-
-          if (now - lastAriaUpdate >= 1000) {
-            if (progressBarRef.current) {
-              progressBarRef.current.setAttribute('aria-valuenow', Math.floor(currentPos).toString());
-            }
-            lastAriaUpdate = now;
-          }
-        }
-
-        frameId = requestAnimationFrame(updateClock);
+      const look = () => {
+        window.clearTimeout(timer);
+        if (isPausedRef.current || isDraggingRef.current || document.hidden) return;
+        const positionMs = getPositionMs();
+        // The song is somewhere else than the bar: jump there, no glide across the bar.
+        if (Math.abs(positionMs - shownMsRef.current) > SECOND_MS) placeBar(positionMs, 0);
+        const untilNextMs = SECOND_MS - (positionMs % SECOND_MS);
+        showTime(positionMs);
+        tellPosition(positionMs);
+        if (untilNextMs > GLIDE_REST_MS) placeBar(positionMs + untilNextMs, Math.round(untilNextMs - GLIDE_REST_MS));
+        // At the end of a song the clock stands still, maybe 1 ms before a full second: no look each millisecond.
+        timer = window.setTimeout(look, positionMs === lastMs ? SECOND_MS : Math.ceil(untilNextMs));
+        lastMs = positionMs;
       };
 
-      frameId = requestAnimationFrame(updateClock);
-      return () => cancelAnimationFrame(frameId);
-    }, [isActive, getPositionMs, renderProgress]);
+      wakeClockRef.current = look;
+      renderProgress(getPositionMs());
+      const unsubscribe = subscribeToClockJumps(look);
+      return () => {
+        window.clearTimeout(timer);
+        unsubscribe();
+        wakeClockRef.current = () => {};
+      };
+    }, [isActive, getPositionMs, renderProgress, placeBar, showTime, tellPosition]);
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+      const durationMs = durationRef.current;
+      if (durationMs <= 0 || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      const now = getPositionMs();
+      const target = {
+        ArrowLeft: now - KEY_STEP_MS, ArrowDown: now - KEY_STEP_MS,
+        ArrowRight: now + KEY_STEP_MS, ArrowUp: now + KEY_STEP_MS,
+        PageDown: now - KEY_PAGE_MS, PageUp: now + KEY_PAGE_MS,
+        Home: 0, End: durationMs,
+      }[e.key];
+      if (target === undefined) return;
+      e.preventDefault();
+      // One second before the end, so the last key press does not jump into the next song.
+      onSeek(Math.min(Math.max(0, target), Math.max(0, durationMs - 1000)));
+    };
 
     return (
-      <div className="w-full flex flex-col gap-1 mt-4 group/slider">
+      <div className="mw-seek w-full flex flex-col gap-1 mt-2 lg:mt-4 group/slider" data-dragging={isDragging}>
         <div
           ref={progressBarRef}
           role="slider"
@@ -280,15 +311,18 @@ export const ProgressBar = memo(
           aria-valuenow={0}
           aria-valuemin={0}
           aria-valuemax={duration || durationRef.current || 0}
+          aria-disabled={currentTrackId ? undefined : true}
           tabIndex={0}
           data-cursor="grab"
           data-precision="true"
           className="w-full h-8 min-h-[32px] relative flex items-center cursor-pointer touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-vibrant)]"
+          onKeyDown={handleKeyDown}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         >
+          {scenery}
           <div className="progress-track absolute left-0 right-0 h-4 overflow-hidden rounded-full pointer-events-none scale-y-[0.6] group-hover/slider:scale-y-[0.85] transition-transform duration-300 ease-out origin-bottom bg-[var(--color-muted)]">
             <div
               ref={progressBarFillRef}
@@ -304,10 +338,10 @@ export const ProgressBar = memo(
               size={36}
               className={
                 SNOOPY_STICKERS_ENABLED
-                  ? `progress-handle-scooter absolute right-0 bottom-2 translate-x-1/2 origin-bottom z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
+                  ? `mw-seek-thumb progress-handle-scooter absolute right-0 bottom-2 translate-x-1/2 origin-bottom z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
                       isDragging ? 'scale-125' : ''
                     }`
-                  : `absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 origin-center z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
+                  : `mw-seek-thumb absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 origin-center z-10 drop-shadow-md group-hover/slider:scale-125 transition-transform duration-300 ease-out max-w-none ${
                       isDragging ? 'scale-125' : ''
                     }`
               }
@@ -327,8 +361,8 @@ export const ProgressBar = memo(
             />
           </div>
         </div>
-        <div className="flex justify-between w-full mt-1">
-          <span ref={positionLabelRef} className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">
+        <div className="flex justify-between w-full lg:mt-1">
+          <span ref={positionLabelRef} className="mw-seek-time font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">
             0:00
           </span>
           <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tabular-nums">

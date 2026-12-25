@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { daysToNewYear, nextNewYear, seasonAt } from '../season';
+
+const day = (month: number, date: number, hour = 12, year = 2026) => new Date(year, month - 1, date, hour);
+
+describe('seasonAt', () => {
+  it('starts Christmas on 23 December and ends it on 30 December', () => {
+    expect(seasonAt(day(12, 22, 23))).toBeNull();
+    expect(seasonAt(day(12, 23, 0))).toBe('christmas');
+    expect(seasonAt(day(12, 30, 23))).toBe('christmas');
+  });
+
+  it('is New Year’s Eve for one day, then New Year for two', () => {
+    expect(seasonAt(day(12, 31, 0))).toBe('eve');
+    expect(seasonAt(day(12, 31, 23))).toBe('eve');
+    expect(seasonAt(day(1, 1, 0))).toBe('newyear');
+    expect(seasonAt(day(1, 2, 23))).toBe('newyear');
+    expect(seasonAt(day(1, 3, 0))).toBeNull();
+  });
+
+  it('comes back each year and stays away on the other days', () => {
+    for (const year of [2026, 2027, 2031]) expect(seasonAt(day(12, 25, 9, year))).toBe('christmas');
+    for (let month = 1; month <= 11; month++) expect(seasonAt(day(month, 15))).toBeNull();
+  });
+});
+
+describe('the way to the New Year', () => {
+  it('counts whole days, also late in the evening', () => {
+    expect(daysToNewYear(day(12, 24, 0))).toBe(8);
+    expect(daysToNewYear(day(12, 24, 23))).toBe(8);
+    expect(daysToNewYear(day(12, 30, 23))).toBe(2);
+  });
+
+  it('ends at 00:00 on 1 January', () => {
+    expect(nextNewYear(day(12, 31, 23)).getTime()).toBe(new Date(2027, 0, 1, 0, 0, 0, 0).getTime());
+  });
+});
