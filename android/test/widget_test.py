@@ -134,6 +134,7 @@ picture("7-closed")
 
 shell("cmd uimode night yes")
 time.sleep(3)
+home()
 picture("8-dark")
 print(site())
 print(shell("dumpsys package fm.punkrose.widget.test | grep -A8 'requested permissions'"))

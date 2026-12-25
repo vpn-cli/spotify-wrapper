@@ -108,6 +108,7 @@ describe('the Android app', () => {
     render(<WidgetGuideSheet />);
     act(() => openWidgetGuide());
     expect((await screen.findByRole('link', { name: 'Download' })).getAttribute('href')).toBe('/widget/punkrose-widget.apk');
+    expect(existsSync('public/widget/punkrose-widget.apk')).toBe(true);
     expect(screen.queryByText(/Scriptable/)).toBeNull();
   });
 
