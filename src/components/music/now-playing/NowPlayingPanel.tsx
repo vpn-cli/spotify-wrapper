@@ -743,7 +743,9 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           markSheetMoving(true);
         }}
         onDragEnd={handleDragEnd}
-        style={isMobile ? { y: sheetY, opacity: sheetOpacity } : undefined}
+        // The column needs its own values. With no style, Motion leaves the last one of the closed phone player
+        // on the element (opacity 0), and a small window made large had an empty right column.
+        style={isMobile ? { y: sheetY, opacity: sheetOpacity } : { y: 0, opacity: 1 }}
         className={`mw-now-playing-panel outline-none shrink-0 bg-[var(--color-light)] flex-col fixed inset-0 z-(--z-player-sheet) flex w-full overflow-y-auto overscroll-contain custom-scrollbar pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:flex lg:visible lg:opacity-100 lg:pointer-events-auto lg:w-[400px] xl:w-[420px] 2xl:w-[440px] lg:border-l-2 lg:border-[var(--color-muted)] lg:overflow-visible lg:pt-0 lg:pb-0 ${
           !isInteractiveSheet ? 'pointer-events-none' : ''
         } ${
