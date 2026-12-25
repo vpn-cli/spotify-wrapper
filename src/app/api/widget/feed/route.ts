@@ -1,7 +1,10 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { memoryOfTheDay } from '../memoryOfTheDay';
 import { refuse } from '../person';
-import { personOfKey, readWidgetSong, secondsToWait } from '../store';
+import { inTime, personOfKey, readWidgetSong, secondsToWait } from '../store';
+
+/** The song does not wait longer than this for the memory. */
+const MEMORY_WAIT_MS = 2_000;
 
 /** What a widget shows, on the iPhone and on Android. Read only, for one person, with its key in `Authorization`. */
 export async function GET(request: Request) {
@@ -12,7 +15,10 @@ export async function GET(request: Request) {
     const wait = await secondsToWait('feed', userId);
     if (wait) return refuse(429, 'Too many calls', wait);
 
-    const [song, memory] = await Promise.all([readWidgetSong(userId), memoryOfTheDay(userId)]);
+    // A slow memory goes on after the answer. Then it is there at the next look.
+    const ofTheDay = memoryOfTheDay(userId);
+    after(() => ofTheDay);
+    const [song, memory] = await Promise.all([readWidgetSong(userId), inTime(ofTheDay, MEMORY_WAIT_MS).catch(() => null)]);
     const headers = { 'Cache-Control': 'no-store' };
     if (!song) return NextResponse.json({ v: 1, state: 'nothing', memory }, { headers });
     const { colour, isPlaying, ...shown } = song;

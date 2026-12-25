@@ -25,6 +25,8 @@ const KEY_LIFETIME_SEC = 180 * 24 * 60 * 60;
 const SONG_LIFETIME_SEC = 30 * 24 * 60 * 60;
 const MEMORY_LIFETIME_SEC = 60 * 60;
 const TIMEOUT_MS = 3_000;
+/** Without the limiter the call is allowed, so a phone does not wait long for it. */
+const LIMITER_TIMEOUT_MS = 1_000;
 
 // Mock mode has no Redis. The routes are separate modules in `next dev`, so the map stands on globalThis.
 const shared = globalThis as typeof globalThis & { __mwWidgetMock?: Map<string, unknown> };
@@ -32,11 +34,11 @@ const mockStore = () => (shared.__mwWidgetMock ??= new Map());
 
 export const canStoreWidgets = () => redis !== null || isSpotifyMockMode();
 
-/** The Redis client tries again for a long time. A widget has about 10 seconds. */
-function inTime<T>(work: Promise<T>): Promise<T> {
+/** The Redis client tries again for a long time. A widget has about 8 seconds for its whole call. */
+export function inTime<T>(work: Promise<T>, limitMs = TIMEOUT_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('The store of the widgets did not answer in time')), TIMEOUT_MS);
+    timer = setTimeout(() => reject(new Error(`No answer in ${limitMs} ms`)), limitMs);
   });
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
@@ -47,6 +49,11 @@ async function read<T>(key: string): Promise<T | null> {
 async function write(key: string, value: unknown, ex: number): Promise<void> {
   if (isSpotifyMockMode()) mockStore().set(key, value);
   else if (redis) await inTime(redis.set(key, value, { ex }));
+}
+/** Gives a key its whole life again. False when it is gone: unlike a new write, this can't bring it back. */
+async function renew(key: string, ex: number): Promise<boolean> {
+  if (isSpotifyMockMode()) return mockStore().has(key);
+  return redis ? (await inTime(redis.expire(key, ex))) === 1 : false;
 }
 async function remove(...keys: string[]): Promise<void> {
   if (isSpotifyMockMode()) keys.forEach((key) => mockStore().delete(key));
@@ -95,14 +102,20 @@ export async function saveWidgetSong(userId: string, song: WidgetSong): Promise<
   const person = await read<PersonKeys>(personPath(userId));
   if (!person) return false;
   await write(songPath(userId), song, SONG_LIFETIME_SEC);
-  await write(personPath(userId), person, KEY_LIFETIME_SEC);
-  for (const hash of hashesOf(person)) await write(keyPath(hash), { userId }, KEY_LIFETIME_SEC);
-  return true;
+  try {
+    const [isStillThere] = await Promise.all([personPath(userId), ...hashesOf(person).map(keyPath)].map((key) => renew(key, KEY_LIFETIME_SEC)));
+    if (isStillThere) return true;
+    await remove(songPath(userId)); // the widget was turned off in the meantime
+    return false;
+  } catch (error) {
+    console.warn('[Widget] The song is kept, but the key did not get a longer life:', error);
+    return true;
+  }
 }
 
 export const readTodaysMemory = (userId: string) => read<{ day: number; memory: WidgetMemory | null }>(memoryPath(userId));
-export const keepTodaysMemory = (userId: string, day: number, memory: WidgetMemory | null) =>
-  write(memoryPath(userId), { day, memory }, MEMORY_LIFETIME_SEC);
+export const keepTodaysMemory = (userId: string, day: number, memory: WidgetMemory | null, ex = MEMORY_LIFETIME_SEC) =>
+  write(memoryPath(userId), { day, memory }, ex);
 
 const LIMITS = {
   key: { windowSec: 600, person: 10, app: 100 },
@@ -123,6 +136,7 @@ export async function secondsToWait(kind: keyof typeof LIMITS, userId: string): 
         [`${path}${hashToken(userId)}`, `${path}app`],
         [now, windowSec * 1000, person, app, `${now}:${crypto.randomUUID()}`, windowSec + 5],
       ),
+      LIMITER_TIMEOUT_MS,
     );
     return allowed === 1 ? 0 : Math.max(1, Number(retryAfter) || 1);
   } catch (error) {

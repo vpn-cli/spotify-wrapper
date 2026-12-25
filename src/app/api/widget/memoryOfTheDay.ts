@@ -3,10 +3,13 @@ import { db, memories } from '@/db';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import memoriesFixture from '@/mocks/spotify/fixtures/memories.json';
 import { spotifyPicture } from './pictures';
-import { keepTodaysMemory, readTodaysMemory, type WidgetMemory } from './store';
+import { inTime, keepTodaysMemory, readTodaysMemory, type WidgetMemory } from './store';
 
 const DAY_MS = 86_400_000;
 const COVER_TIMEOUT_MS = 2_500;
+const DATABASE_TIMEOUT_MS = 6_000;
+/** After a fault of the database nobody asks it for this long, so that many phones can't pile up on it. */
+const REST_SEC = 5 * 60;
 
 export interface SavedMemory {
   spotifyUri: string;
@@ -40,6 +43,22 @@ async function coverOf(uri: string): Promise<string | null> {
   }
 }
 
+/** Null when the database does not answer. */
+async function savedMemories(userId: string): Promise<SavedMemory[] | null> {
+  try {
+    const rows = db
+      .select({ spotifyUri: memories.spotifyUri, note: memories.note, dateLabel: memories.dateLabel, createdAt: memories.createdAt })
+      .from(memories)
+      .where(eq(memories.spotifyUserId, userId))
+      .orderBy(desc(memories.createdAt))
+      .limit(500);
+    return await inTime(Promise.resolve(rows), DATABASE_TIMEOUT_MS);
+  } catch (error) {
+    console.warn('[Widget] The database did not answer:', error);
+    return null;
+  }
+}
+
 /** Null without memories, or when the database does not answer: the song still shows. */
 export async function memoryOfTheDay(userId: string, now = new Date()): Promise<WidgetMemory | null> {
   const day = Math.floor(now.getTime() / DAY_MS);
@@ -48,14 +67,11 @@ export async function memoryOfTheDay(userId: string, now = new Date()): Promise<
     if (kept?.day === day) return kept.memory;
 
     const isMock = isSpotifyMockMode();
-    const all: SavedMemory[] = isMock
-      ? memoriesFixture
-      : await db
-          .select({ spotifyUri: memories.spotifyUri, note: memories.note, dateLabel: memories.dateLabel, createdAt: memories.createdAt })
-          .from(memories)
-          .where(eq(memories.spotifyUserId, userId))
-          .orderBy(desc(memories.createdAt))
-          .limit(500);
+    const all = isMock ? memoriesFixture : await savedMemories(userId);
+    if (!all) {
+      await keepTodaysMemory(userId, day, null, REST_SEC);
+      return null;
+    }
     const picked = pickMemory(all, now);
     const memory = picked && {
       note: picked.note.slice(0, 300),

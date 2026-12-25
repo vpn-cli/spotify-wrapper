@@ -8,6 +8,7 @@ const redis = vi.hoisted(() => ({
     return 'OK';
   }),
   del: vi.fn(async (...keys: string[]) => keys.filter((key) => store.delete(key)).length),
+  expire: vi.fn(async (key: string, _seconds: number) => (store.has(key) ? 1 : 0)),
   eval: vi.fn(async () => [1, 0, 1, 1, '']),
 }));
 vi.mock('@/lib/server/spotifyAuthUser', () => ({ getAuthenticatedSpotifyUserId: vi.fn() }));
@@ -17,7 +18,9 @@ vi.mock('@/lib/server/redis', async () => ({
   keyPrefix: () => 'test:',
   SPOTIFY_RATE_LIMIT_LUA: 'lua',
 }));
-const rows = vi.hoisted(() => ({ all: [] as unknown[] }));
+const rows = vi.hoisted(() => ({ all: [] as unknown[] | Promise<unknown[]> }));
+const later = vi.hoisted(() => [] as Promise<unknown>[]);
+vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: (work: () => Promise<unknown>) => void later.push(work()) }));
 vi.mock('@/db', () => {
   const query = { from: () => query, where: () => query, orderBy: () => query, limit: async () => rows.all };
   return { memories: {}, db: { select: () => query } };
@@ -44,6 +47,7 @@ describe('the iPhone widget on the server', () => {
     vi.clearAllMocks();
     store.clear();
     rows.all = [];
+    later.length = 0;
     vi.stubEnv('SPOTIFY_LIVE', '1');
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ thumbnail_url: COVER })));
     vi.mocked(getAuthenticatedSpotifyUserId).mockResolvedValue({ ok: true, userId: 'vera' });
@@ -143,6 +147,57 @@ describe('the iPhone widget on the server', () => {
     rows.all = [];
     expect((await (await feed(key)).json()).memory.note).toBe('We walked home.');
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the song at once when the database hangs, and the memory comes with a later look', async () => {
+    let answer = (_rows: unknown[]) => {};
+    rows.all = new Promise((resolve) => { answer = resolve; });
+    const key = await newKey();
+    await sendSong(page('song', 'POST', song()));
+    const started = performance.now();
+    const shown = await (await feed(key)).json();
+    expect(performance.now() - started).toBeLessThan(3_000);
+    expect([shown.song.title, shown.memory]).toEqual(['Paper Boats', null]);
+    answer([{ spotifyUri: 'spotify:track:abc', note: 'We walked home.', dateLabel: null, createdAt: new Date('2025-11-02T08:00:00Z') }]);
+    await Promise.all(later);
+    expect((await (await feed(key)).json()).memory.note).toBe('We walked home.');
+  });
+
+  it('leaves a broken database alone for a while', async () => {
+    const ask = vi.fn(() => Promise.reject(new Error('down')));
+    Object.defineProperty(rows, 'all', { configurable: true, get: ask });
+    const key = await newKey();
+    for (let i = 0; i < 5; i++) expect((await feed(key)).status).toBe(200);
+    Object.defineProperty(rows, 'all', { configurable: true, writable: true, value: [] });
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the song when only the longer life of the key fails', async () => {
+    const key = await newKey();
+    redis.expire.mockRejectedValue(new Error('down'));
+    const set = redis.set.getMockImplementation()!;
+    redis.set.mockImplementation(async (path, value, options) => {
+      if (!path.includes(':song:')) throw new Error('down');
+      return set(path, value, options);
+    });
+    const answer = await sendSong(page('song', 'POST', song()));
+    redis.set.mockImplementation(set);
+    redis.expire.mockImplementation(async () => 1);
+    expect([answer.status, await answer.json()]).toEqual([200, { hasWidget: true }]);
+    expect((await (await feed(key)).json()).song.title).toBe('Paper Boats');
+  });
+
+  it('a song that comes while the widget is turned off does not bring the key back', async () => {
+    const key = await newKey();
+    const get = redis.get.getMockImplementation()!;
+    // The person turns the widget off between the first and the last step of the song.
+    redis.get.mockImplementationOnce(async (path) => {
+      const person = await get(path);
+      await DELETE(page('key', 'DELETE'));
+      return person;
+    });
+    await sendSong(page('song', 'POST', song()));
+    expect((await feed(key)).status).toBe(401);
   });
 
   it('answers 503 when the store fails, so the widget shows its last answer', async () => {
