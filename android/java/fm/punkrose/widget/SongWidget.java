@@ -17,7 +17,8 @@ import java.io.File;
 
 /** The widget: cover, song and one button. The button does what the button of a headset does. */
 public final class SongWidget extends AppWidgetProvider {
-    private static final String PRESS = "fm.punkrose.widget.PRESS";
+    private static final String PLAY = "fm.punkrose.widget.PLAY";
+    private static final String PAUSE = "fm.punkrose.widget.PAUSE";
     private static final long ANSWER_MS = 3_000;
     /** The page sends a pause or a new song after 3 seconds. */
     private static final long PAGE_SENDS_MS = 5_000;
@@ -42,33 +43,39 @@ public final class SongWidget extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (!PRESS.equals(intent.getAction())) {
+        boolean plays = PLAY.equals(intent.getAction());
+        if (!plays && !PAUSE.equals(intent.getAction())) {
             super.onReceive(context, intent);
             return;
         }
         PendingResult result = goAsync();
         new Thread(() -> {
             try {
-                press(context);
+                press(context, plays);
             } finally {
                 result.finish();
             }
         }).start();
     }
 
-    /** Play and Pause go to the app that made sound last, as from a headset. No permission is needed for that. */
-    private static void press(Context context) {
+    /**
+     * Play and Pause go to the app that made sound last, as from a headset. No permission is needed for that.
+     * The button does what its icon shows: the sound itself can go on for a moment after a pause.
+     */
+    private static void press(Context context, boolean plays) {
         AudioManager audio = context.getSystemService(AudioManager.class);
-        boolean wasPlaying = audio.isMusicActive();
-        draw(context, !wasPlaying);
-        int code = wasPlaying ? KeyEvent.KEYCODE_MEDIA_PAUSE : KeyEvent.KEYCODE_MEDIA_PLAY;
+        draw(context, plays);
+        int code = plays ? KeyEvent.KEYCODE_MEDIA_PLAY : KeyEvent.KEYCODE_MEDIA_PAUSE;
         audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
         audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
-        long end = SystemClock.elapsedRealtime() + ANSWER_MS;
-        while (audio.isMusicActive() == wasPlaying && SystemClock.elapsedRealtime() < end) SystemClock.sleep(150);
-        // No sound came: punkrose is closed. Then the button opens it.
-        kept(context).edit().putBoolean("isSilent", !wasPlaying && !audio.isMusicActive()).apply();
-        draw(context);
+        if (plays) {
+            long end = SystemClock.elapsedRealtime() + ANSWER_MS;
+            while (!audio.isMusicActive() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(150);
+            // No sound came: punkrose is closed. Then the button opens it.
+            boolean isSilent = !audio.isMusicActive();
+            kept(context).edit().putBoolean("isSilent", isSilent).apply();
+            if (isSilent) draw(context, false);
+        }
         SongJob.plan(context, PAGE_SENDS_MS);
     }
 
@@ -93,7 +100,7 @@ public final class SongWidget extends AppWidgetProvider {
 
         Intent toOpen = new Intent(context, isConnected ? OpenActivity.class : MainActivity.class);
         PendingIntent open = PendingIntent.getActivity(context, 0, toOpen, PendingIntent.FLAG_IMMUTABLE);
-        Intent toPress = new Intent(context, SongWidget.class).setAction(PRESS).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        Intent toPress = new Intent(context, SongWidget.class).setAction(isPlaying ? PAUSE : PLAY).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         views.setOnClickPendingIntent(R.id.card, open);
         views.setOnClickPendingIntent(R.id.button, opens ? open : PendingIntent.getBroadcast(context, 0, toPress, PendingIntent.FLAG_IMMUTABLE));
         AppWidgetManager.getInstance(context).updateAppWidget(new ComponentName(context, SongWidget.class), views);

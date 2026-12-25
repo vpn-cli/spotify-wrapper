@@ -48,6 +48,9 @@ def wait(what, look, seconds=30):
         time.sleep(1)
     print(f"BAD   {what}")
     picture(f"bad-{len(bad)}")
+    print("      players:", shell("dumpsys audio | grep -E 'AudioPlaybackConfiguration|usage=USAGE_MEDIA' | tail -4").strip())
+    print("      sessions:", shell("dumpsys media_session | grep -E 'package=|state=PlaybackState|Media button session' | head -8").strip())
+    print("      the page says:", site())
     print("      on the screen:", [n["text"] or n["content-desc"] for n in screen() if n["text"] or n["content-desc"]])
     bad.append(what)
 
@@ -124,9 +127,8 @@ picture("6-next-song")
 
 shell("am force-stop com.android.chrome")
 time.sleep(2)
-tap(find("^(Pause|Play)$"))
-time.sleep(5)
-tap(find("^Play$"))
+tap(find("^Pause$"))
+tap(wait("the button says Play once more", lambda: find("^Play$")))
 wait("with punkrose closed, the button becomes Open punkrose", lambda: find("^Open punkrose$"))
 picture("7-closed")
 
