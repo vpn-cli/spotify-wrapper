@@ -29,7 +29,9 @@ jobs:
       - name: The iPhone widget in Safari's and Chrome's engine
         run: node tools/widget-lab/check.mjs
       - run: npx next build
+        if: ${{ !cancelled() }}
         env:
           NEXT_DIST_DIR: .next-perf
       - name: Many widgets, and a store and a database that break
+        if: ${{ !cancelled() }}
         run: node tools/widget-load/load.mjs

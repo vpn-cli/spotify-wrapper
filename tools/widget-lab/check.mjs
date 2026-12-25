@@ -14,7 +14,8 @@ await new Promise((ready) => server.stdout.once('data', ready));
 let bad = 0;
 
 async function checkIn(name, engine) {
-  const browser = await engine.launch();
+  // Chrome on Linux rounds the width of each letter up. A phone does not.
+  const browser = await engine.launch(engine === chromium ? { args: ['--font-render-hinting=none'] } : {});
   try {
     const page = await browser.newPage({ viewport: { width: 860, height: 960 }, deviceScaleFactor: 2 });
     const check = (what, ok, seen) => { if (!ok) { bad++; console.log(`BAD  ${name}: ${what}`, JSON.stringify(seen)); } else total++; };
