@@ -18,6 +18,7 @@ key=$(new_key)
 song "Paper Boats" # with a widget, the server keeps it
 bash "$here/../iphone-widget/build.sh" "$PHONE" "$key" "$LAB/app" || { bad "the copy of Scriptable did not build"; return 1 2> /dev/null || exit 1; }
 
+calm
 finger menu
 for look in "0 small" "1 medium" "2 large"; do
   read -r SWIPES NAME <<< "$look"

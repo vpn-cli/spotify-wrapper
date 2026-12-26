@@ -1,8 +1,11 @@
 # The steps of our own guide "Install punkrose", in the real Safari.
 appId: com.apple.mobilesafari
 ---
-- openLink: { link: "${SITE}", browser: true }
-- extendedWaitUntil: { visible: "Continue Listening", timeout: 90000 }
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: { link: "${SITE}", browser: true }
+      - extendedWaitUntil: { visible: "Continue Listening", timeout: 60000 }
 - takeScreenshot: 1-safari
 - runFlow: # a tip that Safari shows once
     when: { visible: "View Bookmarks.*" }
