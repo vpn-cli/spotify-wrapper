@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
 import { waitForHydration, waitForSheetStill } from './helpers/layout';
+import { sameElsewhere } from './helpers/devices';
 
 async function loadMobileApp(page: Page) {
   await setupMockE2ERoutes(page);
@@ -230,6 +231,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
   });
 
   test('Pending states: CreatePlaylistModal cannot be dismissed while mutation is in flight', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only sheet check');
     await loadMobileApp(page);
 
@@ -270,6 +272,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
   });
 
   test('iOS zoom guard: all mobile text fields have computed fontSize >= 16px and CSS bottom offset is synced', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
 

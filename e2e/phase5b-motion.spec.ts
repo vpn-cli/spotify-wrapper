@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { restoreAmbientAnimations, setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 async function setupPhase5bRoutes(page: Page) {
   await setupMockE2ERoutes(page);
@@ -193,6 +194,7 @@ test.describe('Phase 5b: View Transitions, Morphs, Indicators & Stagger', () => 
   });
 
   test('navigation from Now Playing closes sheet and swaps artist detail underneath', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile sheet navigation verification');
     await loadMobileApp(page);
 

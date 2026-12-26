@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 /**
  * Vipin, 25 Dec 2026, on his phone: the connection went away and came back, the new song played, and the screen
@@ -82,6 +83,7 @@ const seeks = (page: Page) =>
   page.evaluate(() => (window as unknown as { lostNetwork: { seeks: number } }).lostNetwork.seeks);
 
 test('PR-46 after a lost network the screen shows the song that plays @phone-review', async ({ page }, testInfo) => {
+  sameElsewhere(testInfo, 'iphone-reduced');
   await openWithSilentPlayer(page);
   const player = testInfo.project.name === 'desktop'
     ? page.locator('.mw-now-playing-panel')

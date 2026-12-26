@@ -23,6 +23,7 @@ import {
   worstContrastOnRenderedBackground,
   type ContrastPart,
 } from './helpers/layout';
+import { sameElsewhere } from './helpers/devices';
 
 function makeTrack(idx: number, name?: string) {
   const num = idx + 1;
@@ -3013,7 +3014,8 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
     expect(await shape(removeBtn), 'album star = song star').toEqual(await shape(songStar));
   });
 
-  test('PR-36 fonts are self-hosted @phone-review', async ({ page }) => {
+  test('PR-36 fonts are self-hosted @phone-review', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
     // Google Fonts sent one of two CSS versions; with the second, bold Fredoka text was 2px narrower
     // and the Memories screenshot failed. The site now serves its own font files.
     const googleRequests: string[] = [];

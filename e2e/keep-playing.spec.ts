@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 /**
  * Spotify's player gives up on a weak network, and the music stops. Here a stand-in of the player does the same as
@@ -88,7 +89,8 @@ const lab = (page: Page, change: string, event: object) =>
     else it.say(change, event);
   }, [change, event] as const);
 
-test('a weak network stops the music: the page connects the player again, and the song goes on', async ({ page }) => {
+test('a weak network stops the music: the page connects the player again, and the song goes on', async ({ page }, testInfo) => {
+  sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
   const starts = await open(page);
   await lab(page, 'report', { position: 60_000 });
   await hear(page, 60_000, 5);
@@ -111,7 +113,8 @@ test('a weak network stops the music: the page connects the player again, and th
   await expect(page.getByText('The connection to Spotify is back.').first()).toBeVisible();
 });
 
-test('a call pauses the music: the page leaves it paused', async ({ page }) => {
+test('a call pauses the music: the page leaves it paused', async ({ page }, testInfo) => {
+  sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
   const starts = await open(page);
   await lab(page, 'report', { position: 60_000 });
   await hear(page, 60_000, 5);
@@ -124,7 +127,8 @@ test('a call pauses the music: the page leaves it paused', async ({ page }) => {
   await expect(page.getByText(/^Paused, but not with the button here/)).toBeVisible();
 });
 
-test('a single song ends, and the player tells nothing near its end: more music follows', async ({ page }) => {
+test('a single song ends, and the player tells nothing near its end: more music follows', async ({ page }, testInfo) => {
+  sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
   const starts = await open(page, [first]);
   let searches = 0;
   await page.route(/\/api\/spotify\/proxy\/search/, (route) => {

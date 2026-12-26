@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 async function loadMobileApp(page: Page) {
   await setupMockE2ERoutes(page);
@@ -155,6 +156,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
   });
 
   test('PR-37 mobile: a text selection does not take over the sheet drag @phone-review', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     // With a mouse, a press on selected text starts a native drag-and-drop. The browser then sends
     // drag events, not pointer events, so the sheet drag never ended and the sheet stayed stuck
@@ -348,6 +350,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
   });
 
   test('mobile: scrubbing ProgressBar and scrolling queue do not move the sheet', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
 
@@ -410,6 +413,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
   });
 
   test('mobile: track change while closed skips sleeve transition and shows new track on open', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
 

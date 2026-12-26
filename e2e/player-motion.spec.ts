@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 /** What the player answers with: the size of its record, the star, the change of song and the queue rows. */
 
@@ -45,6 +46,7 @@ const takePlayed = (page: Page, id: string) =>
 
 test.describe('Player motion', () => {
   test('phones: the record box is as wide as the controls bar, on short screens too', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(isDesktop(testInfo.project.name), 'the docked panel has its own size');
     await openPlayer(page, false);
     for (const [width, height] of [[360, 640], [360, 705], [390, 664], [390, 844]]) {
@@ -70,6 +72,7 @@ test.describe('Player motion', () => {
   });
 
   test('the star fills before Spotify answers, and empties when Spotify refuses', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     await openPlayer(page, isDesktop(testInfo.project.name));
     let answer: (status: number) => void = () => {};
     const status = new Promise<number>((resolve) => {
@@ -107,6 +110,7 @@ test.describe('Player motion', () => {
   });
 
   test('a like that finds no network stays, and goes out again by itself', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     await openPlayer(page, isDesktop(testInfo.project.name));
     let calls = 0;
     await page.route(/\/me\/library\?uris=/, async (route) => {

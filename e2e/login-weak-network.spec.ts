@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
 import { waitForHydration } from './helpers/layout';
+import { sameElsewhere } from './helpers/devices';
 
 test.describe('Weak network during initial login check', () => {
-  test('keeps showing home loading with reconnecting notice until session recovers', async ({ page }) => {
+  test('keeps showing home loading with reconnecting notice until session recovers', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
     await setupMockE2ERoutes(page);
     let sessionRequests = 0;
     await page.route('**/api/spotify/session*', async (route) => {
@@ -26,7 +28,8 @@ test.describe('Weak network during initial login check', () => {
     await expect(page.getByText('Reconnecting to Spotify…')).toHaveCount(0);
   });
 
-  test('shows the login screen once the server confirms there is no active session', async ({ page }) => {
+  test('shows the login screen once the server confirms there is no active session', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
     await setupMockE2ERoutes(page);
     let sessionRequests = 0;
     await page.route('**/api/spotify/session*', async (route) => {
