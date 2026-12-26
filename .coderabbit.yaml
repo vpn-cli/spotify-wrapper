@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit gives advice on pull requests into main. It blocks no merge and writes no code.
+# What it looks for is in REVIEW.md, together with the rules for Claude's /code-review.
+reviews:
+  profile: chill
+
+  # Only the findings and one folded overview.
+  high_level_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  assess_linked_issues: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
+  in_progress_fortune: false
+
+  path_filters:
+    - "!package-lock.json"
+    - "!drizzle/meta/**"
+    - "!**/*.png"
+    - "!**/*.webp"
+    - "!**/*.jpg"
+    - "!**/*.ico"
+    - "!**/*.ttf"
+    - "!**/*.woff2"
+
+  # It has write access to the repo, so everything that makes commits is off.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+
+  # The checks of this repo are in .github/workflows.
+  pre_merge_checks:
+    title:
+      mode: "off"
+    description:
+      mode: "off"
+    issue_assessment:
+      mode: "off"
+
+chat:
+  art: false
+  auto_reply: false
+
+issue_enrichment:
+  planning:
+    enabled: false
