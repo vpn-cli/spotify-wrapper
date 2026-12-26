@@ -38,6 +38,7 @@ struct NodeView: View {
       .foregroundStyle(paint(node.ink) ?? .primary)
       .lineLimit(node.lines)
       .minimumScaleFactor(node.smallest)
+      .multilineTextAlignment(node.side == "center" ? .center : node.side == "right" ? .trailing : .leading) // a Button would centre it
   }
 
   /** Scriptable takes 0 for "as big as it needs". */
