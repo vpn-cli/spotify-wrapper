@@ -3,6 +3,7 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { isInAndroidApp } from '../androidApp';
 import { useWidgetSong } from '../useWidgetSong';
 import { WidgetGuideSheet } from '../WidgetGuideSheet';
 import { WidgetRow } from '../WidgetRow';
@@ -10,6 +11,9 @@ import { makeAndroidLink, makeWidgetScript, openWidgetGuide, useWidgetSetup } fr
 
 const SCRIPT = readFileSync('public/widget/punkrose-widget.js', 'utf8');
 const KEY = 'k'.repeat(43);
+const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile';
+/** Chrome names the app that shows this site. */
+const openInTheApp = () => vi.spyOn(document, 'referrer', 'get').mockReturnValue('android-app://fm.punkrose.app/');
 const calls: { url: string; method: string; body?: unknown }[] = [];
 let hasWidget = true;
 let keyStatus = 200;
@@ -21,6 +25,7 @@ beforeEach(() => {
   calls.length = 0;
   hasWidget = true;
   keyStatus = 200;
+  window.sessionStorage.clear();
   useWidgetSetup.setState({ isGuideOpen: false, keysMade: 0 });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method ?? 'GET', body: init?.body && JSON.parse(String(init.body)) });
@@ -89,7 +94,7 @@ describe('the script for the iPhone', () => {
 
 describe('the Android app', () => {
   beforeEach(() => {
-    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile');
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(ANDROID);
   });
 
   it('gets its own key, for that one app only, and Chrome downloads the app when it is not there', async () => {
@@ -98,33 +103,60 @@ describe('the Android app', () => {
     const [address, extras] = link.split('#');
     expect(address).toBe('intent://connect');
     expect(extras.split(';')).toEqual([
-      'Intent', 'scheme=punkrose', 'package=fm.punkrose.widget.test', `S.key=${KEY}`,
-      `S.browser_fallback_url=${encodeURIComponent(`${window.location.origin}/widget/punkrose-widget.apk`)}`, 'end',
+      'Intent', 'scheme=punkrose', 'package=fm.punkrose.app', `S.key=${KEY}`,
+      `S.browser_fallback_url=${encodeURIComponent(`${window.location.origin}/widget/punkrose.apk`)}`, 'end',
     ]);
     expect(useWidgetSetup.getState().keysMade).toBe(1);
   });
 
   it('has the name and the address that the app itself has', () => {
     const manifest = readFileSync('android/AndroidManifest.xml', 'utf8');
-    expect(manifest).toContain('package="fm.punkrose.widget.test"');
+    expect(manifest).toContain('package="fm.punkrose.app"');
     expect(manifest).toContain('android:scheme="punkrose" android:host="connect"');
     expect(manifest).not.toContain('NOTIFICATION');
   });
 
-  it('has its own steps, with a download', async () => {
+  it('is one app: the site offers its download, and says to remove the two old ones', async () => {
     render(<WidgetGuideSheet />);
     act(() => openWidgetGuide());
-    expect((await screen.findByRole('link', { name: 'Download' })).getAttribute('href')).toBe('/widget/punkrose-widget.apk');
-    expect(existsSync('public/widget/punkrose-widget.apk')).toBe(true);
+    expect((await screen.findByRole('link', { name: 'Download' })).getAttribute('href')).toBe('/widget/punkrose.apk');
+    expect(existsSync('public/widget/punkrose.apk')).toBe(true);
+    expect(screen.getByText(/Remove the old punkrose icon and the old widget app/)).toBeTruthy();
     expect(screen.queryByText(/Scriptable/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add the widget' })).toBeNull();
+  });
+
+  it('adds the widget with one button, and asks for no second download', async () => {
+    openInTheApp();
+    render(<WidgetGuideSheet />);
+    act(() => openWidgetGuide());
+    expect(await screen.findByRole('button', { name: 'Add the widget' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Download' })).toBeNull();
+  });
+
+  it('is still known after a login, which goes through Spotify', () => {
+    const referrer = openInTheApp();
+    expect(isInAndroidApp()).toBe(true);
+    referrer.mockReturnValue('https://accounts.spotify.com/');
+    expect(isInAndroidApp()).toBe(true);
+    window.sessionStorage.clear();
+    expect(isInAndroidApp()).toBe(false);
   });
 
   it('says so when no key comes', async () => {
+    openInTheApp();
     keyStatus = 503;
     render(<WidgetGuideSheet />);
     act(() => openWidgetGuide());
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add the widget' }));
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('shows no address bar: the site names the app and the fingerprint of its key', () => {
+    const [{ relation, target }] = JSON.parse(readFileSync('public/.well-known/assetlinks.json', 'utf8'));
+    expect(relation).toContain('delegate_permission/common.handle_all_urls');
+    expect(target).toMatchObject({ namespace: 'android_app', package_name: 'fm.punkrose.app' });
+    expect(target.sha256_cert_fingerprints[0]).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   });
 });
 
@@ -133,8 +165,12 @@ it('the row has the name of the phone, and a computer has no row', () => {
   agent.mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0');
   const { container, rerender } = render(<WidgetRow onStart={() => {}} />);
   expect(container.textContent).toBe('');
-  agent.mockReturnValue('Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile');
+  // On Android the widget is in the app, so in a browser the install row stands alone.
+  agent.mockReturnValue(ANDROID);
   rerender(<WidgetRow onStart={() => {}} />);
+  expect(container.textContent).toBe('');
+  openInTheApp();
+  rerender(<WidgetRow key="in the app" onStart={() => {}} />);
   expect(screen.getByRole('button', { name: /Android widget/ })).toBeTruthy();
   agent.mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Version/27.0 Safari/604.1');
   const onStart = vi.fn();

@@ -2,13 +2,14 @@
 
 import React from "react";
 import { ArrowDownIcon } from "@/components/music/icons";
+import { isInAndroidApp } from "./androidApp";
 import { openWidgetGuide, widgetPhoneOf } from "./widgetSetup";
 import "./install.css";
 
-/** "iPhone widget" or "Android widget" in the phone's More drawer. */
+/** "iPhone widget" or "Android widget" in the phone's More drawer. On Android the widget comes with the app. */
 export function WidgetRow({ onStart }: { onStart: () => void }) {
   const phone = widgetPhoneOf(navigator.userAgent);
-  if (!phone) return null;
+  if (!phone || (phone === "android" && !isInAndroidApp())) return null;
   return (
     <button
       type="button"

@@ -3,7 +3,7 @@
 
 import React from "react";
 import { ArrowDownIcon } from "@/components/music/icons";
-import { installApp, useInstallState } from "./installStore";
+import { hasAndroidApp, installApp, useInstallState } from "./installStore";
 import "./install.css";
 
 export interface InstallRowProps {
@@ -28,7 +28,7 @@ export function InstallRow({ onStart }: InstallRowProps) {
       <img src="/icons/app/icon-192.png" alt="" width={40} height={40} className="mw-install-icon" />
       <span className="mw-setting-words">
         <span className="mw-setting-name">Install punkrose</span>
-        <span className="mw-setting-note">Its own icon, full screen</span>
+        <span className="mw-setting-note">{hasAndroidApp() ? "One app, with a Home Screen widget" : "Its own icon, full screen"}</span>
       </span>
       <span className="mw-install-badge mw-install-arrow" aria-hidden="true">
         <ArrowDownIcon size={16} />

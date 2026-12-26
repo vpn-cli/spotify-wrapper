@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { askWithLogin } from "@/lib/askWithLogin";
+import { ANDROID_APP, ANDROID_PACKAGE } from "./androidApp";
 
 /** The state of the widget steps. The key itself is never kept: it goes into the copied script or the Android app only. */
 interface WidgetSetup {
@@ -41,9 +42,6 @@ export async function makeWidgetScript(): Promise<string> {
   return ready;
 }
 
-/** The app from `android/`. It is a test version, so its name ends in `.test`. */
-export const ANDROID_APP = "/widget/punkrose-widget.apk";
-
 /**
  * Opens the Android app and gives it a new key of this person. The key is an extra for that one app, not a part
  * of an address. Without the app, Chrome goes to the fallback: a download, so the music on this page plays on.
@@ -52,7 +50,7 @@ export async function makeAndroidLink(): Promise<string> {
   const key = await newKey("android");
   countKey();
   const fallback = encodeURIComponent(window.location.origin + ANDROID_APP);
-  return `intent://connect#Intent;scheme=punkrose;package=fm.punkrose.widget.test;S.key=${key};S.browser_fallback_url=${fallback};end`;
+  return `intent://connect#Intent;scheme=punkrose;package=${ANDROID_PACKAGE};S.key=${key};S.browser_fallback_url=${fallback};end`;
 }
 
 export async function turnWidgetOff(): Promise<void> {

@@ -3,7 +3,8 @@
 import React from "react";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { haptic } from "@/lib/haptics";
-import { ANDROID_APP, closeWidgetGuide, copyWhenReady, makeAndroidLink, makeWidgetScript, turnWidgetOff, useWidgetSetup, widgetPhoneOf } from "./widgetSetup";
+import { ANDROID_APP, isInAndroidApp } from "./androidApp";
+import { closeWidgetGuide, copyWhenReady, makeAndroidLink, makeWidgetScript, turnWidgetOff, useWidgetSetup, widgetPhoneOf } from "./widgetSetup";
 import "./install.css";
 
 const SCRIPTABLE = "https://apps.apple.com/app/scriptable/id1405459188";
@@ -42,9 +43,9 @@ function CopyScript() {
 }
 
 type ConnectState = "ready" | "working" | "open" | "failed";
-const CONNECT_WORDS: Record<ConnectState, string> = { ready: "Connect", working: "One moment", open: "Open the app", failed: "Try again" };
+const CONNECT_WORDS: Record<ConnectState, string> = { ready: "Add the widget", working: "One moment", open: "Pick another look", failed: "Try again" };
 
-/** Opens the Android app with this person's key. */
+/** Gives the Android app this person's key. The app then shows its widgets, and one tap adds one. */
 function ConnectApp() {
   const [state, setState] = React.useState<ConnectState>("ready");
   // One key for as long as the steps are open: a second tap opens the app with the same one.
@@ -109,20 +110,33 @@ const IPHONE: Guide = {
     { text: "Hold the new widget, tap Edit Widget, and choose punkrose at Script." },
   ],
 };
-const ANDROID: Guide = {
-  title: "Android widget",
-  lead: "Your song and a play button on the Home Screen. This is a first test version.",
+const ANDROID_APP_GUIDE: Guide = {
+  title: "Install punkrose",
+  lead: "One app: punkrose in full screen, and its widgets for your Home Screen.",
   steps: [
     { text: "Download the app, open the file and install it.", note: "It comes from punkrose, not from the Play Store, so Android asks if you trust it. It needs no permissions.", more: <a href={ANDROID_APP} download className="mw-guide-copy-button">Download</a> },
-    { text: "Come back here and connect it.", note: "The app gets its own key for your song. It never sees your Spotify login.", more: <ConnectApp /> },
-    { text: "In the app, tap Add the widget." },
+    { text: "Open the new punkrose. If it asks, log in once more." },
+    { text: "For the widget, open More there and tap Android widget." },
+    { text: "Remove the old punkrose icon and the old widget app, if you have them." },
   ],
 };
+const ANDROID_WIDGET: Guide = {
+  title: "Android widget",
+  lead: "Your song, with Back, Pause and Next. The large one also brings a memory every day.",
+  steps: [
+    { text: "Pick the look you like. Android then asks to add it.", note: "The app gets its own key for your song. It never sees your Spotify login.", more: <ConnectApp /> },
+    { text: "Hold the widget and pull its edge to change its size.", note: "Each size has its own look." },
+  ],
+};
+function guideOfThisPhone(): Guide {
+  if (widgetPhoneOf(globalThis.navigator?.userAgent ?? "") !== "android") return IPHONE;
+  return isInAndroidApp() ? ANDROID_WIDGET : ANDROID_APP_GUIDE;
+}
 
 /** The steps for the widget of this phone. Mounted once; `openWidgetGuide()` opens it. */
 export function WidgetGuideSheet() {
   const isOpen = useWidgetSetup((s) => s.isGuideOpen);
-  const { title, lead, steps } = widgetPhoneOf(globalThis.navigator?.userAgent ?? "") === "android" ? ANDROID : IPHONE;
+  const { title, lead, steps } = guideOfThisPhone();
   return (
     <ResponsiveSheet
       open={isOpen}
