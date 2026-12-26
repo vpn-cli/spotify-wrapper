@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { QueueModal } from '../QueueModal';
-import { QueuePanel } from '../now-playing/QueuePanel';
+import { QueueStrip } from '../now-playing/QueueStrip';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
 let mockLiveQueueData: { queue: any[] } | null = null;
@@ -376,146 +376,6 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
     });
   });
 
-  describe('QueuePanel', () => {
-    it('with a queue of 5 and index 2: shows 2 rows numbered 1 and 2, and tab count 2', () => {
-      render(
-        <QueuePanel
-          onExpand={vi.fn()}
-          playQueueItem={vi.fn()}
-          playTrack={vi.fn()}
-          playContextTrack={vi.fn()}
-          handleAddToQueue={vi.fn()}
-          token="test-token"
-        />
-      );
-
-      expect(screen.getByText('Queue (2)')).toBeTruthy();
-      expect(screen.getByText('Song 3')).toBeTruthy();
-      expect(screen.getByText('Song 4')).toBeTruthy();
-      expect(screen.queryByText('Song 0')).toBeNull();
-      expect(screen.queryByText('Song 1')).toBeNull();
-      expect(screen.queryByText('Song 2')).toBeNull();
-
-      expect(screen.getByText('1')).toBeTruthy();
-      expect(screen.getByText('2')).toBeTruthy();
-    });
-
-    it('playing displayed row 2 calls playQueueItem with store index 4', () => {
-      const playMock = vi.fn().mockResolvedValue(undefined);
-
-      render(
-        <QueuePanel
-          onExpand={vi.fn()}
-          playQueueItem={playMock}
-          playTrack={vi.fn()}
-          playContextTrack={vi.fn()}
-          handleAddToQueue={vi.fn()}
-          token="test-token"
-        />
-      );
-
-      const song4Row = screen.getByText('Song 4').closest('.mw-row')!;
-      fireEvent.click(song4Row);
-
-      expect(playMock).toHaveBeenCalledWith(4);
-    });
-
-    it('removing displayed row 1 removes store index 3', () => {
-      render(
-        <QueuePanel
-          onExpand={vi.fn()}
-          playQueueItem={vi.fn()}
-          playTrack={vi.fn()}
-          playContextTrack={vi.fn()}
-          handleAddToQueue={vi.fn()}
-          token="test-token"
-        />
-      );
-
-      const removeButtons = screen.getAllByTitle('Remove from queue');
-      expect(removeButtons).toHaveLength(2);
-
-      fireEvent.click(removeButtons[0]);
-
-      const state = useSpotifyPlayerStore.getState();
-      expect(state.queue).toHaveLength(4);
-      expect(state.queue.map((q) => q.track.id)).toEqual(['t0', 't1', 't2', 't4']);
-      expect(state.queueIndex).toBe(2);
-    });
-
-    it('a drag within the upcoming rows maps to the right store indexes (e.g. 3 to 4)', () => {
-      const reorderSpy = vi.spyOn(useSpotifyPlayerStore.getState(), 'reorderQueue');
-
-      render(
-        <QueuePanel
-          onExpand={vi.fn()}
-          playQueueItem={vi.fn()}
-          playTrack={vi.fn()}
-          playContextTrack={vi.fn()}
-          handleAddToQueue={vi.fn()}
-          token="test-token"
-        />
-      );
-
-      dragOnePlaceDown('Song 3');
-
-      expect(reorderSpy).toHaveBeenCalledWith(3, 4);
-    });
-
-    it('shows the empty state when nothing is upcoming', () => {
-      useSpotifyPlayerStore.setState({
-        queueIndex: 4,
-        currentTrack: sampleTracks[4],
-      });
-
-      render(
-        <QueuePanel
-          onExpand={vi.fn()}
-          playQueueItem={vi.fn()}
-          playTrack={vi.fn()}
-          playContextTrack={vi.fn()}
-          handleAddToQueue={vi.fn()}
-          token="test-token"
-        />
-      );
-
-      expect(screen.getByText('QUEUE IS EMPTY')).toBeTruthy();
-      expect(screen.getByText('Queue (0)')).toBeTruthy();
-    });
-
-    it('has no HTML5 drag on touch devices', () => {
-      const origMatchMedia = window.matchMedia;
-      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: query.includes('hover: none') || query.includes('pointer: coarse'),
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }));
-
-      try {
-        render(
-          <QueuePanel
-            onExpand={vi.fn()}
-            playQueueItem={vi.fn()}
-            playTrack={vi.fn()}
-            playContextTrack={vi.fn()}
-            handleAddToQueue={vi.fn()}
-            token="test-token"
-          />
-        );
-
-        const song3Row = screen.getByText('Song 3').closest('.mw-row')!;
-        expect(song3Row.getAttribute('draggable')).not.toBe('true');
-      } finally {
-        window.matchMedia = origMatchMedia;
-      }
-    });
-  });
-
   describe('Move up and live queue guarantees', () => {
     it('move up is disabled on the first upcoming track to prevent moving above current song', () => {
       render(
@@ -566,22 +426,10 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(screen.getByText('Live Track 3')).toBeTruthy();
       unmount();
 
-      // In QueuePanel
-      render(
-        <QueuePanel
-          onExpand={vi.fn()}
-          playQueueItem={vi.fn()}
-          playTrack={vi.fn()}
-          playContextTrack={vi.fn()}
-          handleAddToQueue={vi.fn()}
-          token="test-token"
-        />
-      );
+      // The strip under the computer player
+      render(<QueueStrip onExpand={vi.fn()} />);
 
-      expect(screen.getByText('Queue (3)')).toBeTruthy();
-      expect(screen.getByText('Live Track 1')).toBeTruthy();
-      expect(screen.getByText('Live Track 2')).toBeTruthy();
-      expect(screen.getByText('Live Track 3')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Queue 3 songs' })).toBeTruthy();
     });
   });
 
@@ -617,7 +465,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(isQueueItem(queueItem)).toBe(true);
     });
 
-    it('QueueModal and QueuePanel render track title and artist instead of Unknown Track when tracks have track: true', () => {
+    it('QueueModal renders track title and artist instead of Unknown Track when tracks have track: true', () => {
       const mixTracks = [
         { id: 'm0', uri: 'spotify:track:m0', name: 'Mix Song 0', artists: [{ name: 'Artist A' }], track: true, duration_ms: 180000 },
         { id: 'm1', uri: 'spotify:track:m1', name: 'Mix Song 1', artists: [{ name: 'Artist B' }], track: true, duration_ms: 200000 },
@@ -629,7 +477,7 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
         currentTrack: mixTracks[0],
       });
 
-      const { unmount } = render(
+      render(
         <QueueModal
           isOpen={true}
           onClose={vi.fn()}
@@ -638,22 +486,6 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       );
 
       // Must display the real track name and artist, NOT "Unknown Track"
-      expect(screen.getByText('Mix Song 1')).toBeTruthy();
-      expect(screen.getByText('Artist B')).toBeTruthy();
-      expect(screen.queryByText('Unknown Track')).toBeNull();
-      unmount();
-
-      render(
-        <QueuePanel
-          onExpand={vi.fn()}
-          playQueueItem={vi.fn()}
-          playTrack={vi.fn()}
-          playContextTrack={vi.fn()}
-          handleAddToQueue={vi.fn()}
-          token="test-token"
-        />
-      );
-
       expect(screen.getByText('Mix Song 1')).toBeTruthy();
       expect(screen.getByText('Artist B')).toBeTruthy();
       expect(screen.queryByText('Unknown Track')).toBeNull();
@@ -692,40 +524,6 @@ describe('Up Next Queue Upcoming Display and Store Index Mapping', () => {
       expect(state.queue).toHaveLength(1);
       expect(state.queue[0].track.name).toBe('Live Track 2');
       // queueIndex was set to -1 on copy
-      expect(state.queueIndex).toBe(-1);
-    });
-
-    it('copying live queue in QueuePanel sets queueIndex to -1', () => {
-      useSpotifyPlayerStore.setState({
-        queue: [],
-        queueIndex: 2,
-        currentTrack: null,
-      });
-
-      mockLiveQueueData = {
-        queue: [
-          { id: 'live-1', name: 'Live Track 1', uri: 'spotify:track:live1', duration_ms: 100000 },
-          { id: 'live-2', name: 'Live Track 2', uri: 'spotify:track:live2', duration_ms: 110000 },
-        ],
-      };
-
-      render(
-        <QueuePanel
-          onExpand={vi.fn()}
-          playQueueItem={vi.fn()}
-          playTrack={vi.fn()}
-          playContextTrack={vi.fn()}
-          handleAddToQueue={vi.fn()}
-          token="test-token"
-        />
-      );
-
-      const removeButtons = screen.getAllByTitle('Remove from queue');
-      fireEvent.click(removeButtons[0]);
-
-      const state = useSpotifyPlayerStore.getState();
-      expect(state.queue).toHaveLength(1);
-      expect(state.queue[0].track.name).toBe('Live Track 2');
       expect(state.queueIndex).toBe(-1);
     });
 

@@ -688,8 +688,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
             toggleSaveTrack={toggleSaveTrack} getPositionMs={getPositionMs}
             onSeek={handleSeek} onDragSeek={handleDragSeek} token={token} togglePlay={togglePlay}
             prevTrack={prevTrack} nextTrack={nextTrack} toggleShuffle={toggleShuffle}
-            toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} playQueueItem={playQueueItem}
-            playTrack={playTrack} playContextTrack={playContextTrack} handleAddToQueue={handleAddToQueue}
+            toggleRepeat={toggleRepeat} onExpandQueue={handleExpandQueue} handleAddToQueue={handleAddToQueue}
             onAddToPlaylist={handleAddToPlaylist} onAddMemory={handleAddMemory}
             onOpenArtist={handleOpenArtistFromPlayer}
             onOpenAlbum={handleOpenAlbumFromPlayer}

@@ -67,9 +67,6 @@ export interface NowPlayingPanelProps {
   toggleShuffle: () => Promise<void>;
   toggleRepeat: () => Promise<void>;
   onExpandQueue: (tab: 'queue' | 'recent') => void;
-  playQueueItem: (index: number) => Promise<void>;
-  playTrack: (uri: string, contextUri?: string, trackObj?: unknown) => Promise<void>;
-  playContextTrack: (contextUri: string, trackUri: string) => Promise<void>;
   handleAddToQueue: (trackOrUri: unknown, contextUri?: string) => Promise<void>;
   onAddToPlaylist?: (uri: string) => void;
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
@@ -129,9 +126,6 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   toggleShuffle,
   toggleRepeat,
   onExpandQueue,
-  playQueueItem,
-  playTrack,
-  playContextTrack,
   handleAddToQueue,
   onAddToPlaylist,
   onAddMemory,

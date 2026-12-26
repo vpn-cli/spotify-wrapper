@@ -803,22 +803,6 @@
 .mw-np-door {
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-}
-.mw-np-door-count {
-  min-width: 22px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  line-height: 20px;
-  text-align: center;
-  background: var(--color-light);
-  color: var(--color-dark);
-}
-.mw-np-door-tall {
   gap: 10px;
   height: 58px;
   padding: 0 10px 0 8px;
@@ -845,8 +829,8 @@
 .mw-np-door-cover:not(:last-child) { rotate: 8deg; translate: 4px -1px; }
 .mw-np-door-covers[data-round] .mw-np-door-cover { border-radius: 50%; rotate: none; }
 @media (hover: hover) {
-  .mw-np-door-tall:hover .mw-np-door-cover:last-child { rotate: -9deg; translate: -2px -2px; }
-  .mw-np-door-tall:hover .mw-np-door-cover:not(:last-child) { rotate: 14deg; translate: 7px -2px; }
+  .mw-np-door:hover .mw-np-door-cover:last-child { rotate: -9deg; translate: -2px -2px; }
+  .mw-np-door:hover .mw-np-door-cover:not(:last-child) { rotate: 14deg; translate: 7px -2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mw-np-door-cover { transition: none; }

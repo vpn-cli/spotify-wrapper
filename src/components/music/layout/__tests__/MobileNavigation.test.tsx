@@ -302,9 +302,6 @@ describe("Mobile Navigation & Mini Player", () => {
           toggleShuffle={async () => {}}
           toggleRepeat={async () => {}}
           onExpandQueue={() => {}}
-          playQueueItem={async () => {}}
-          playTrack={async () => {}}
-          playContextTrack={async () => {}}
           handleAddToQueue={async () => {}}
           isMobileOpen={true}
           onMobileClose={onMobileClose}
