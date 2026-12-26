@@ -1,4 +1,5 @@
-# One tap on a button of the widget, on the Home Screen. BUTTON is the name that VoiceOver reads.
+# One tap on a button of the widget, on the Home Screen. BUTTON is the name that VoiceOver reads, POINT is where a person sees it.
+# The tester knows the names, but counts from the corner of the widget, so a tap by name hits the title, and that opens the app.
 appId: com.apple.springboard
 ---
 - pressKey: Home
@@ -6,4 +7,6 @@ appId: com.apple.springboard
 - pressKey: Home
 - waitForAnimationToEnd: { timeout: 5000 }
 - extendedWaitUntil: { visible: "${BUTTON}", timeout: 40000 }
-- tapOn: { text: "${BUTTON}", index: 0, retryTapIfNoChange: false } # a second tap would skip two songs
+- tapOn: { point: "${POINT}", retryTapIfNoChange: false } # a second tap would skip two songs
+- waitForAnimationToEnd: { timeout: 5000 }
+- assertNotVisible: "Run the script" # the app has opened: the tap was not on the button

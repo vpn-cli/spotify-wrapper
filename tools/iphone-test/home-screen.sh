@@ -14,17 +14,21 @@ drawn() {
   if grep -qF "$2" <<< "$note" && [ "$(jq -r .fault <<< "$note")" = "" ]; then echo "good  $4 ($(jq -r '"\(.seconds) s, \(.megabytes) MB"' <<< "$note"))"; else bad "$4: $note"; fi
 }
 
-# press <button> <family> <words> <what this proves>: one tap, one call to punkrose, and the widget shows the outcome.
+# Where the buttons are on the screen of an iPhone 17 Pro, for the widget at the top: its corner is at 26 x 90 points.
+SMALL_ROSE="40%,26%" BACK="54%,23%" NEXT="79%,23%" ARROW="74%,23%"
+refresh() { finger press-button BUTTON="Look for the song again" POINT="$ARROW"; }
+# press <button> <point> <family> <words> <what this proves>: one tap, one call to punkrose, and the widget shows the outcome.
 taps() { grep -c "a widget sends a tap" "$OUT/lab.log" || true; }
 press() {
   before=$(taps); : > "$DRAWN"
-  finger press-button BUTTON="$1"
-  drawn "$2" "$3" 45 "$4"
+  finger press-button BUTTON="$1" POINT="$2"
+  drawn "$3" "$4" 45 "$5"
   sent=$(($(taps) - before)); [ "$sent" = 1 ] && echo "good  one tap on $1 is one call" || bad "one tap on $1 sent $sent calls"
 }
 
 : > "$DRAWN"
 network good
+[ "$part" = home-buttons ] && export LASTS=7200000 # the Mac is slow, and the song must not end before the test
 song "Paper Boats"
 key=$(new_key)
 song "Paper Boats" # with a widget, the server keeps it
@@ -44,40 +48,40 @@ elif [ "$part" = home-buttons ]; then
   curl -s -m 60 -H "Authorization: Bearer $key" "$APP/api/widget/feed" | grep -q '"buttons":"on"' || bad "punkrose does not offer the buttons"
   finger add-widget SWIPES=0 NAME=small
   drawn small "Paper Boats" 40 "the small widget shows the song of punkrose"
-  press Pause small "Paper Boats" "the small widget pauses the music"
-  press Play small "Paper Boats" "the small widget plays it again"
+  press Pause "$SMALL_ROSE" small "Heard at" "the small widget pauses the music"
+  press Play "$SMALL_ROSE" small "Lake Day" "the small widget plays it again"
   picture buttons-small 4
   finger add-widget SWIPES=1 NAME=medium
   drawn medium "Paper Boats" 40 "the medium widget shows the same song"
-  press Next medium "Rain on the Glass" "next brings the next song"
+  press Next "$NEXT" medium "Rain on the Glass" "next brings the next song"
   picture buttons-next 4
-  press Back medium "Lantern Walk" "back brings the song before it"
+  press Back "$BACK" medium "Lantern Walk" "back brings the song before it"
   network cut
-  press Next medium "try again" "no network: the widget says so"
+  press Next "$NEXT" medium "try again" "no network: the widget says so"
   drawn medium "Lantern Walk" 5 "no network: the song stays"
   picture buttons-no-network 1
   network good
-  press Next medium "Rain on the Glass" "the network is back: next works again"
+  press Next "$NEXT" medium "Rain on the Glass" "the network is back: next works again"
 else
   finger add-widget SWIPES=2 NAME=large
   drawn large "Paper Boats" 40 "the large widget shows the song of punkrose"
   song "Tin Can Telephone" "#1f7f88"
-  finger press-refresh
+  refresh
   drawn large "Tin Can Telephone" 40 "the round arrow brings the next song"
   picture home-next-song 4
   network drip
   song "Never Arrives"
   : > "$DRAWN"
-  finger press-refresh
+  refresh
   drawn large "Tin Can Telephone" 45 "a network that only drips: the last song stays"
   network cut
   : > "$DRAWN"
-  finger press-refresh
+  refresh
   drawn large "Tin Can Telephone" 45 "no answer at all: the last song stays"
   picture home-no-network 4
   network good
   song "Back Again" "#7d5fb8"
-  finger press-refresh
+  refresh
   drawn large "Back Again" 40 "the network is back: the new song is there"
   xcrun simctl ui "$PHONE" appearance dark || true
   picture home-dark 6
