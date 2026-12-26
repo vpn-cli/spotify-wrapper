@@ -41,6 +41,10 @@ const newKey = async () => (await (await makeKey(page('key', 'POST'))).json()).k
 const feed = (key: string) => GET(new Request('https://music.example/api/widget/feed', { headers: { Authorization: `Bearer ${key}` } }));
 const song = (more: object = {}) => ({ id: '63OQ', title: 'Paper Boats', artist: 'Lake Day', cover: COVER, colour: '#1f7f88', durationMs: 240_000, positionMs: 60_000, isPlaying: true, ...more });
 
+/** A clock that jumps to the next timer by itself: a time limit runs out at once, and `performance` tells how long it was. */
+const jumpingClock = () =>
+  vi.useFakeTimers({ now: new Date('2026-12-24T10:00:00Z'), toFake: ['Date', 'setTimeout', 'clearTimeout', 'performance'] }).setTimerTickMode('nextTimerAsync');
+
 describe('the iPhone widget on the server', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-24T10:00:00Z'), toFake: ['Date'] });
@@ -154,6 +158,7 @@ describe('the iPhone widget on the server', () => {
     rows.all = new Promise((resolve) => { answer = resolve; });
     const key = await newKey();
     await sendSong(page('song', 'POST', song()));
+    jumpingClock();
     const started = performance.now();
     const shown = await (await feed(key)).json();
     expect(performance.now() - started).toBeLessThan(3_000);
@@ -202,6 +207,7 @@ describe('the iPhone widget on the server', () => {
 
   it('tells the page to try later when the login check hangs', async () => {
     vi.mocked(getAuthenticatedSpotifyUserId).mockReturnValueOnce(new Promise(() => {}));
+    jumpingClock();
     const started = performance.now();
     expect((await sendSong(page('song', 'POST', song()))).status).toBe(503);
     expect(performance.now() - started).toBeLessThan(8_000);
