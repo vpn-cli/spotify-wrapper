@@ -508,4 +508,50 @@ describe('SpotifyPlayerProvider', () => {
     expect(warnSpy).toHaveBeenCalled();
     expect(useSpotifyPlayerStore.getState().error).toBeNull();
   });
+
+  describe('the return to a page whose player lost its place', () => {
+    const phone = { device: { id: 'phone', name: 'Phone' }, is_playing: false, progress_ms: 0, item: {
+      id: 'p', uri: 'spotify:track:p', name: 'p', duration_ms: 200_000, artists: [{ name: 'A' }], album: { images: [{ url: 'c' }] },
+    } };
+
+    it.each([
+      ['gets ready at once when nothing plays anywhere', null, 1],
+      ['leaves a song on the phone alone, also a paused one', phone, 0],
+      ['leaves a song that plays on the phone alone', { ...phone, is_playing: true }, 0],
+    ])('%s', async (_name, there, takeovers) => {
+      const { getNeedsRecovery, clearNeedsRecovery } = await import('@/lib/spotifyRecovery');
+      const on: Record<string, Function[]> = {};
+      mockPlayerInstance.addListener.mockImplementation((event: string, cb: Function) => void (on[event] ??= []).push(cb));
+      mockPlayerInstance.getCurrentState.mockResolvedValue(null);
+      const transfers: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT' && url.endsWith('/me/player')) transfers.push(init.body as string);
+        else if (url.includes('/me/player?')) return there ? Response.json(there) : new Response(null, { status: 204 });
+        return new Response(null, { status: 204 });
+      }));
+      let marks: React.RefObject<boolean> | null = null;
+      const Reader = () => {
+        marks = useSpotifyPlayer().needsRecoveryRef;
+        return null;
+      };
+      try {
+        render(<SpotifyPlayerProvider><Reader /></SpotifyPlayerProvider>);
+        await act(async () => on.ready.forEach((cb) => cb({ device_id: 'here' })));
+        expect(transfers).toEqual([]); // The first play request names this device: that needs no transfer.
+        await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+        await vi.waitFor(() => expect(transfers).toHaveLength(takeovers));
+        if (takeovers) {
+          expect(JSON.parse(transfers[0])).toEqual({ device_ids: ['here'], play: false });
+          await vi.waitFor(() => expect(marks!.current).toBe(false));
+          expect(getNeedsRecovery()).toBe(false);
+        } else {
+          await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+          expect(transfers).toEqual([]);
+        }
+      } finally {
+        clearNeedsRecovery();
+        vi.unstubAllGlobals();
+      }
+    });
+  });
 });

@@ -1,9 +1,0 @@
-# The round arrow on the widget, on the Home Screen. VoiceOver reads the same name.
-appId: com.apple.springboard
----
-- pressKey: Home
-- waitForAnimationToEnd: { timeout: 5000 }
-- pressKey: Home
-- waitForAnimationToEnd: { timeout: 5000 }
-- extendedWaitUntil: { visible: "Look for the song again", timeout: 20000 }
-- tapOn: { text: "Look for the song again", index: 0 }

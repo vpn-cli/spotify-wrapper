@@ -1,0 +1,6 @@
+# Taps a button that has no words: X percent from the left, and DY percent below the words that wait-seen.yaml has just found.
+appId: com.apple.springboard
+---
+- evalScript: "${output.point = X + '%,' + (parseInt(output.point.split(',')[1]) + Number(DY)) + '%'}"
+- tapOn: { point: "${output.point}", retryTapIfNoChange: false }
+- waitForAnimationToEnd: { timeout: 5000 }

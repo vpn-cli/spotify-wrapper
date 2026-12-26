@@ -30,7 +30,7 @@ const LIMITER_TIMEOUT_MS = 1_000;
 
 // Mock mode has no Redis. The routes are separate modules in `next dev`, so the map stands on globalThis.
 const shared = globalThis as typeof globalThis & { __mwWidgetMock?: Map<string, unknown> };
-const mockStore = () => (shared.__mwWidgetMock ??= new Map());
+export const mockStore = () => (shared.__mwWidgetMock ??= new Map());
 
 export const canStoreWidgets = () => redis !== null || isSpotifyMockMode();
 
@@ -120,7 +120,9 @@ export const keepTodaysMemory = (userId: string, day: number, memory: WidgetMemo
 const LIMITS = {
   key: { windowSec: 600, person: 10, app: 100 },
   song: { windowSec: 60, person: 20, app: 300 },
+  look: { windowSec: 60, person: 20, app: 300 }, // the page asks whether the buttons work
   feed: { windowSec: 300, person: 30, app: 600 },
+  control: { windowSec: 60, person: 30, app: 300 },
 } as const;
 
 /** How many seconds the person must wait, or 0. The limiter of the Spotify proxy, with its own names. */

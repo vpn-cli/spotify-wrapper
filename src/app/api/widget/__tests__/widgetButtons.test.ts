@@ -1,0 +1,582 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const store = vi.hoisted(() => new Map<string, unknown>());
+const ttls = vi.hoisted(() => new Map<string, number>());
+const ops = vi.hoisted(() => [] as string[]);
+const lockState = vi.hoisted(() => ({ current: null as { locked: boolean; retryAfter: number } | null }));
+const rateLimit = vi.hoisted(() => ({ result: [1, 0, 1, 1, ''] as [number, number, number, number, string] }));
+
+const redis = vi.hoisted(() => ({
+  get: vi.fn(async (key: string) => store.get(key) ?? null),
+  set: vi.fn(async (key: string, value: unknown, options?: { ex?: number; nx?: boolean; px?: number }) => {
+    if (options?.nx && store.has(key)) return null;
+    store.set(key, structuredClone(value));
+    if (options?.ex !== undefined) ttls.set(key, options.ex);
+    ops.push(key);
+    return 'OK';
+  }),
+  del: vi.fn(async (...keys: string[]) => keys.filter((key) => store.delete(key)).length),
+  expire: vi.fn(async (key: string) => (store.has(key) ? 1 : 0)),
+  eval: vi.fn(async (script: string, keys: string[], args: (number | string)[]) => {
+    if (script.includes("redis.call('get'")) {
+      if (store.get(keys[0]) === args[0]) {
+        store.delete(keys[0]);
+        return 1;
+      }
+      return 0;
+    }
+    return rateLimit.result;
+  }),
+}));
+
+vi.mock('@/lib/server/spotifyAuthUser', () => ({ getAuthenticatedSpotifyUserId: vi.fn() }));
+vi.mock('@/lib/server/spotifyAuthServer', () => ({ refreshSpotifyToken: vi.fn() }));
+vi.mock('@/lib/server/redis', () => ({
+  redis,
+  hashToken: (value: string) => `hash(${[...value].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 1e9, 7)})`,
+  keyPrefix: () => 'test:',
+  SPOTIFY_RATE_LIMIT_LUA: 'lua',
+  getSpotifyApiLock: vi.fn(async () => lockState.current),
+  setSpotifyApiLock: vi.fn(async (retryAfter: number) => {
+    lockState.current = { locked: true, retryAfter };
+  }),
+}));
+vi.mock('next/server', async (load) => ({
+  ...(await load<typeof import('next/server')>()),
+  after: (work: () => Promise<unknown>) => {
+    void work();
+  },
+}));
+vi.mock('@/db', () => {
+  const query = { from: () => query, where: () => query, orderBy: () => query, limit: async () => [] };
+  return { memories: {}, db: { select: () => query } };
+});
+
+import { NextRequest } from 'next/server';
+import { getSpotifyApiLock, hashToken, setSpotifyApiLock } from '@/lib/server/redis';
+import { refreshSpotifyToken } from '@/lib/server/spotifyAuthServer';
+import { getAuthenticatedSpotifyUserId } from '@/lib/server/spotifyAuthUser';
+import { accessTokenFor, buttonsAreOffered, hasWidgetLogin, keepWidgetLogin, WIDGET_LOGIN_COOKIE, WIDGET_LOGIN_SCOPE } from '@/lib/server/widgetLogin';
+import { MOCK_WIDGET_SONGS } from '@/mocks/spotify/widgetPlayer';
+import { GET as spotifyCallback } from '@/app/api/spotify/callback/route';
+import { POST as control } from '../control/route';
+import { GET as feed } from '../feed/route';
+import { DELETE as deleteKey, GET as getKey, POST as makeKey } from '../key/route';
+import { GET as startWidgetLogin } from '../login/route';
+import { POST as sendSong } from '../song/route';
+import { mockStore } from '../store';
+
+const SECRET_KEY = 'k'.repeat(32);
+const COVER_640 = 'https://i.scdn.co/image/cover640';
+const COVER_300 = 'https://i.scdn.co/image/cover300';
+const COVER_64 = 'https://i.scdn.co/image/cover64';
+const HOME = { host: 'music.example', origin: 'https://music.example', 'sec-fetch-site': 'same-origin' };
+
+const refreshKey = (userId: string) => `test:widget:login:refresh:${hashToken(userId)}`;
+const accessKey = (userId: string) => `test:widget:login:access:${hashToken(userId)}`;
+const lockKey = (userId: string) => `test:widget:login:lock:${hashToken(userId)}`;
+
+const page = (path: string, method: string, body?: unknown) =>
+  new Request(`https://music.example/api/widget/${path}`, {
+    method,
+    headers: HOME,
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+const makeWidgetKey = async () => (await (await makeKey(page('key', 'POST'))).json()).key as string;
+const callFeed = (key: string) => feed(new Request('https://music.example/api/widget/feed', { headers: { Authorization: `Bearer ${key}` } }));
+const callControl = (key: string, body: unknown) =>
+  control(
+    new Request('https://music.example/api/widget/control', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}` },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+  );
+
+const pageSong = (more: Record<string, unknown> = {}) => ({
+  id: '63OQ',
+  title: 'Paper Boats',
+  artist: 'Lake Day',
+  cover: COVER_300,
+  colour: '#1f7f88',
+  durationMs: 240_000,
+  positionMs: 60_000,
+  isPlaying: true,
+  ...more,
+});
+
+const spotifyPlayer = (more: Record<string, unknown> = {}) => ({
+  is_playing: true,
+  progress_ms: 60_000,
+  currently_playing_type: 'track',
+  item: {
+    id: '63OQ',
+    type: 'track',
+    name: 'Paper Boats',
+    duration_ms: 240_000,
+    artists: [{ name: 'Lake Day' }],
+    album: {
+      images: [
+        { url: COVER_640, width: 640 },
+        { url: COVER_300, width: 300 },
+        { url: COVER_64, width: 64 },
+      ],
+    },
+  },
+  ...more,
+});
+
+const cookieHeader = (state: string, verifier = 'verifier-123') =>
+  `${WIDGET_LOGIN_COOKIE}=${Buffer.from(JSON.stringify({ state, verifier }), 'utf8').toString('base64url')}`;
+
+describe('widget buttons on the server', () => {
+  const mockFetch = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-24T10:00:00Z'), toFake: ['Date'] });
+    vi.clearAllMocks();
+    store.clear();
+    ttls.clear();
+    ops.length = 0;
+    mockStore().clear();
+    lockState.current = null;
+    rateLimit.result = [1, 0, 1, 1, ''];
+    vi.stubEnv('SPOTIFY_LIVE', '1');
+    vi.stubEnv('WIDGET_LOGIN_KEY', SECRET_KEY);
+    vi.stubEnv('NEXT_PUBLIC_SPOTIFY_CLIENT_ID', 'client-id-123');
+    vi.stubGlobal('fetch', mockFetch);
+    mockFetch.mockReset();
+    vi.mocked(getAuthenticatedSpotifyUserId).mockResolvedValue({ ok: true, userId: 'vera' });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('locks and opens a widget login, refuses another person, and removes tampered records', async () => {
+    expect(buttonsAreOffered()).toBe(true);
+    await keepWidgetLogin('vera', 'secret-refresh-token');
+    const saved = store.get(refreshKey('vera'));
+    expect(typeof saved).toBe('string');
+    expect(saved).not.toContain('secret-refresh-token');
+    expect(ttls.get(refreshKey('vera'))).toBe(180 * 24 * 60 * 60);
+    expect(await hasWidgetLogin('vera')).toBe(true);
+
+    // Copied under another person's key: AAD mismatch removes it.
+    store.set(refreshKey('alex'), saved);
+    expect(await hasWidgetLogin('alex')).toBe(false);
+    expect(store.has(refreshKey('alex'))).toBe(false);
+    expect(await hasWidgetLogin('vera')).toBe(true);
+
+    // Flipping one character breaks GCM verification and removes the record.
+    const text = saved as string;
+    const mid = Math.floor(text.length / 2);
+    const flipped = text.slice(0, mid) + (text[mid] === 'A' ? 'B' : 'A') + text.slice(mid + 1);
+    store.set(refreshKey('vera'), flipped);
+    expect(await accessTokenFor('vera')).toBeNull();
+    expect(store.has(refreshKey('vera'))).toBe(false);
+  });
+
+  it('renews once for two calls at the same time and saves the new refresh token first', async () => {
+    await keepWidgetLogin('vera', 'old-refresh');
+    ops.length = 0;
+    vi.mocked(refreshSpotifyToken).mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      return {
+        success: true,
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        expiresIn: 3600,
+        expiresAt: Date.now() + 3600_000,
+      };
+    });
+
+    const [first, second] = await Promise.all([accessTokenFor('vera'), accessTokenFor('vera')]);
+    expect([first, second]).toEqual(['new-access', 'new-access']);
+    expect(refreshSpotifyToken).toHaveBeenCalledTimes(1);
+    expect(refreshSpotifyToken).toHaveBeenCalledWith('old-refresh');
+
+    const refreshPos = ops.indexOf(refreshKey('vera'));
+    const accessPos = ops.indexOf(accessKey('vera'));
+    expect(refreshPos).toBeGreaterThan(-1);
+    expect(accessPos).toBeGreaterThan(refreshPos);
+    expect(ttls.get(refreshKey('vera'))).toBe(180 * 24 * 60 * 60);
+    expect(ttls.get(accessKey('vera'))).toBe(3510);
+    expect(store.has(lockKey('vera'))).toBe(false);
+
+    // Next call uses the kept access token without renewing again.
+    expect(await accessTokenFor('vera')).toBe('new-access');
+    expect(refreshSpotifyToken).toHaveBeenCalledTimes(1);
+
+    // Drop the access token and verify the NEW refresh token is used.
+    store.delete(accessKey('vera'));
+    vi.mocked(refreshSpotifyToken).mockResolvedValueOnce({
+      success: true,
+      accessToken: 'third-access',
+      refreshToken: 'third-refresh',
+      expiresIn: 3600,
+      expiresAt: Date.now() + 3600_000,
+    });
+    expect(await accessTokenFor('vera')).toBe('third-access');
+    expect(refreshSpotifyToken).toHaveBeenLastCalledWith('new-refresh');
+  });
+
+  it('forgets the login on invalid_grant and keeps it on other faults', async () => {
+    await keepWidgetLogin('vera', 'old-refresh');
+    vi.mocked(refreshSpotifyToken).mockResolvedValueOnce({
+      success: false,
+      status: 503,
+      isInvalidGrant: false,
+      errorText: 'temporary',
+      retryable: true,
+    });
+    await expect(accessTokenFor('vera')).rejects.toThrow();
+    expect(store.has(refreshKey('vera'))).toBe(true);
+
+    vi.mocked(refreshSpotifyToken).mockResolvedValueOnce({
+      success: false,
+      status: 400,
+      isInvalidGrant: true,
+      errorText: 'invalid_grant',
+      retryable: false,
+    });
+    expect(await accessTokenFor('vera')).toBeNull();
+    expect(store.has(refreshKey('vera'))).toBe(false);
+    expect(store.has(accessKey('vera'))).toBe(false);
+  });
+
+  it('keeps three people apart who press a button at the same moment', async () => {
+    const people = ['vera', 'alex', 'noor'];
+    const keys: string[] = [];
+    for (const person of people) {
+      vi.mocked(getAuthenticatedSpotifyUserId).mockResolvedValue({ ok: true, userId: person });
+      keys.push(await makeWidgetKey());
+      await sendSong(page('song', 'POST', pageSong({ title: `Song of ${person}` })));
+      await keepWidgetLogin(person, `refresh-${person}`);
+    }
+    vi.mocked(refreshSpotifyToken).mockImplementation(async (refreshToken) => ({
+      success: true,
+      accessToken: refreshToken.replace('refresh', 'access'),
+      refreshToken,
+      expiresIn: 3600,
+      expiresAt: Date.now() + 3600_000,
+    }));
+    const pressed: string[] = [];
+    mockFetch.mockImplementation(async (url, init) => {
+      const person = String((init?.headers as Record<string, string>).Authorization).replace('Bearer access-', '');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (init?.method === 'GET') return Response.json(spotifyPlayer({ item: { ...spotifyPlayer().item, name: `Song of ${person}` } }));
+      pressed.push(`${person} ${String(url).split('/').pop()}`);
+      return new Response(null, { status: 204 });
+    });
+
+    const answers = await Promise.all(keys.map((key, i) => callControl(key, { do: i === 1 ? 'play' : 'pause' })));
+
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
+    const titles = (await Promise.all(answers.map((answer) => answer.json()))).map((answer) => answer.song.title);
+    expect(titles).toEqual(people.map((person) => `Song of ${person}`));
+    expect(pressed.sort()).toEqual(['alex play', 'noor pause', 'vera pause']);
+  });
+
+  it('answers every status of control', async () => {
+    const key = await makeWidgetKey();
+    await sendSong(page('song', 'POST', pageSong()));
+
+    expect((await callControl('wrong', { do: 'pause' })).status).toBe(401);
+    for (const bad of ['no json', '{}', JSON.stringify({ do: 'rewind' }), JSON.stringify({ do: 'pause', pad: 'x'.repeat(210) })]) {
+      expect((await callControl(key, bad)).status).toBe(400);
+    }
+
+    rateLimit.result = [0, 17, 0, 0, 'user'];
+    const limited = await callControl(key, { do: 'pause' });
+    expect([limited.status, limited.headers.get('Retry-After')]).toEqual([429, '17']);
+    rateLimit.result = [1, 0, 1, 1, ''];
+
+    // No widget login yet.
+    const noLogin = await callControl(key, { do: 'pause' });
+    expect(noLogin.status).toBe(409);
+    expect((await noLogin.json()).needs).toBe('login');
+
+    await keepWidgetLogin('vera', 'refresh-1');
+    vi.mocked(refreshSpotifyToken).mockResolvedValue({
+      success: true,
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      expiresIn: 3600,
+      expiresAt: Date.now() + 3600_000,
+    });
+
+    // 404 -> needs player.
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const noPlayer = await callControl(key, { do: 'pause' });
+    expect(noPlayer.status).toBe(409);
+    expect((await noPlayer.json()).needs).toBe('player');
+
+    // 403 PREMIUM_REQUIRED -> needs premium.
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockResolvedValueOnce(Response.json({ error: { reason: 'PREMIUM_REQUIRED' } }, { status: 403 }));
+    const noPremium = await callControl(key, { do: 'pause' });
+    expect(noPremium.status).toBe(409);
+    expect((await noPremium.json()).needs).toBe('premium');
+
+    // Other 403 (already paused) counts as done and keeps the colour for the same song.
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockResolvedValueOnce(Response.json({ error: { reason: 'ALREADY_PAUSED' } }, { status: 403 }));
+    const paused = await callControl(key, { do: 'pause' });
+    expect(paused.status).toBe(200);
+    expect(paused.headers.get('Cache-Control')).toBe('no-store');
+    expect(await paused.json()).toMatchObject({ state: 'last', colour: '#1f7f88', buttons: 'on' });
+
+    // 401 on the command renews the access token once and retries.
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer({ is_playing: false })))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const played = await callControl(key, { do: 'play' });
+    expect(played.status).toBe(200);
+    expect(await played.json()).toMatchObject({ state: 'playing', buttons: 'on' });
+    expect(refreshSpotifyToken).toHaveBeenCalledTimes(2);
+
+    // 429 from Spotify sets the circuit breaker and returns Retry-After.
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '23' } }));
+    const throttled = await callControl(key, { do: 'next' });
+    expect([throttled.status, throttled.headers.get('Retry-After')]).toEqual([429, '23']);
+    expect(setSpotifyApiLock).toHaveBeenCalledWith(23);
+    lockState.current = null;
+
+    // 500 from Spotify -> 503.
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }));
+    expect((await callControl(key, { do: 'next' })).status).toBe(503);
+
+    // Next polls until the song id changes and resets colour for the new song.
+    const nextTrack = spotifyPlayer({
+      progress_ms: 1_000,
+      item: {
+        id: '99ZZ',
+        type: 'track',
+        name: 'Harbour Lights',
+        duration_ms: 200_000,
+        artists: [{ name: 'North Pier' }],
+        album: { images: [{ url: COVER_300, width: 300 }] },
+      },
+    });
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockResolvedValueOnce(Response.json(nextTrack));
+    const nextRes = await callControl(key, { do: 'next' });
+    expect(nextRes.status).toBe(200);
+    expect(await nextRes.json()).toMatchObject({
+      state: 'playing',
+      colour: null,
+      buttons: 'on',
+      song: { title: 'Harbour Lights', artist: 'North Pier', cover: COVER_300 },
+    });
+
+    // Back polls until position is near the start.
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer({ progress_ms: 90_000 })))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json(spotifyPlayer({ progress_ms: 500 })));
+    const backRes = await callControl(key, { do: 'back' });
+    expect(backRes.status).toBe(200);
+    expect(await backRes.json()).toMatchObject({ state: 'playing', buttons: 'on', song: { title: 'Paper Boats' } });
+    expect(getSpotifyApiLock).toHaveBeenCalled();
+  });
+
+  it('serves the feed with a live song, nothing playing, a slow Spotify, and without a login', async () => {
+    const key = await makeWidgetKey();
+    await sendSong(page('song', 'POST', pageSong()));
+
+    // Without a login: exactly today's answer, no Spotify call.
+    const withoutLogin = await (await callFeed(key)).json();
+    expect(withoutLogin).toMatchObject({ v: 1, state: 'playing', song: { title: 'Paper Boats' } });
+    expect(withoutLogin).not.toHaveProperty('buttons');
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    // With a login: reads Spotify live, picks the smallest image >= 150 px, keeps colour for the same song.
+    await keepWidgetLogin('vera', 'refresh-1');
+    vi.mocked(refreshSpotifyToken).mockResolvedValue({
+      success: true,
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      expiresIn: 3600,
+      expiresAt: Date.now() + 3600_000,
+    });
+    mockFetch.mockResolvedValueOnce(Response.json(spotifyPlayer({ progress_ms: 90_000 })));
+    const live = await (await callFeed(key)).json();
+    expect(live).toMatchObject({ v: 1, state: 'playing', colour: '#1f7f88', buttons: 'on', song: { cover: COVER_300 } });
+
+    // Spotify says nothing plays (204): kept song is shown as last.
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const stopped = await (await callFeed(key)).json();
+    expect(stopped).toMatchObject({ state: 'last', buttons: 'on', song: { title: 'Paper Boats' } });
+
+    // Slow Spotify (> 2.5 s): falls back to the kept song.
+    mockFetch.mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    const started = performance.now();
+    const slow = await (await callFeed(key)).json();
+    expect(performance.now() - started).toBeLessThan(3_500);
+    expect(slow).toMatchObject({ state: 'playing', buttons: 'on', song: { title: 'Paper Boats' } });
+  });
+
+  it('keeps the time at which a resting song was heard, and has no colour for a new one', async () => {
+    const key = await makeWidgetKey();
+    await sendSong(page('song', 'POST', pageSong({ isPlaying: false })));
+    await keepWidgetLogin('vera', 'refresh-1');
+    vi.mocked(refreshSpotifyToken).mockResolvedValue({ success: true, accessToken: 'access-1', refreshToken: 'refresh-2', expiresIn: 3600, expiresAt: Date.now() + 3600_000 });
+    vi.setSystemTime(new Date('2026-12-24T10:40:00Z'));
+    mockFetch.mockResolvedValueOnce(Response.json(spotifyPlayer({ is_playing: false })));
+    expect((await (await callFeed(key)).json()).song.heardAt).toBe('2026-12-24T10:00:00.000Z');
+
+    const other = spotifyPlayer();
+    mockFetch.mockResolvedValueOnce(Response.json({ ...other, item: { ...other.item, id: 'next1', name: 'Slow Swim' } }));
+    expect(await (await callFeed(key)).json()).toMatchObject({ state: 'playing', colour: null, song: { title: 'Slow Swim', heardAt: '2026-12-24T10:40:00.000Z' } });
+  });
+
+  it('checks key GET states and forgets the widget login on DELETE', async () => {
+    vi.stubEnv('WIDGET_LOGIN_KEY', '');
+    expect(await (await getKey(page('key', 'GET'))).json()).toEqual({ buttons: 'off' });
+
+    vi.stubEnv('WIDGET_LOGIN_KEY', SECRET_KEY);
+    expect(await (await getKey(page('key', 'GET'))).json()).toEqual({ buttons: 'ask' });
+
+    await makeWidgetKey();
+    await keepWidgetLogin('vera', 'refresh-1');
+    expect(await (await getKey(page('key', 'GET'))).json()).toEqual({ buttons: 'on' });
+
+    const del = await deleteKey(page('key', 'DELETE'));
+    expect(del.status).toBe(204);
+    expect(del.headers.get('Cache-Control')).toBe('no-store');
+    expect(store.size).toBe(0);
+    expect(await (await getKey(page('key', 'GET'))).json()).toEqual({ buttons: 'ask' });
+  });
+
+  it('runs the widget login start and callback without touching normal login cookies', async () => {
+    vi.stubEnv('WIDGET_LOGIN_KEY', '');
+    const offRes = await startWidgetLogin(page('login', 'GET'));
+    expect(offRes.headers.get('location')).toBe('https://music.example/?widget_login=error');
+
+    vi.stubEnv('WIDGET_LOGIN_KEY', SECRET_KEY);
+    // A person taps a link here, so also a refusal goes back to the page.
+    vi.mocked(getAuthenticatedSpotifyUserId).mockResolvedValueOnce({ ok: false, reason: 'unauthenticated' } as never);
+    expect((await startWidgetLogin(page('login', 'GET'))).headers.get('location')).toBe('https://music.example/?widget_login=error');
+
+    const startRes = await startWidgetLogin(page('login', 'GET'));
+    const location = new URL(startRes.headers.get('location') ?? '');
+    expect(location.origin).toBe('https://accounts.spotify.com');
+    expect(location.searchParams.get('scope')).toBe(WIDGET_LOGIN_SCOPE);
+    expect(location.searchParams.get('state')).toMatch(/^widget\./);
+    expect(location.searchParams.get('redirect_uri')).toBe('https://music.example/api/spotify/callback');
+    expect(location.searchParams.get('code_challenge_method')).toBe('S256');
+    const cookie = startRes.cookies.get(WIDGET_LOGIN_COOKIE);
+    expect(cookie).toMatchObject({ path: '/api/spotify/callback', httpOnly: true, sameSite: 'lax', maxAge: 600 });
+
+    // Wrong state: error, cookie cleared, no fetch.
+    const wrongState = await spotifyCallback(
+      new NextRequest('https://music.example/api/spotify/callback?code=abc&state=widget.wrong', {
+        headers: { host: 'music.example', cookie: cookieHeader('widget.right') },
+      }),
+    );
+    expect(wrongState.headers.get('location')).toBe('https://music.example/?widget_login=error');
+    expect(wrongState.headers.get('Cache-Control')).toBe('no-store');
+    expect(wrongState.cookies.get(WIDGET_LOGIN_COOKIE)?.maxAge).toBe(0);
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    // Cancelled: cancelled, no fetch.
+    const cancelled = await spotifyCallback(
+      new NextRequest('https://music.example/api/spotify/callback?error=access_denied&state=widget.right', {
+        headers: { host: 'music.example', cookie: cookieHeader('widget.right') },
+      }),
+    );
+    expect(cancelled.headers.get('location')).toBe('https://music.example/?widget_login=cancelled');
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    // Another account: other-account, nothing kept.
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ access_token: 'tok', refresh_token: 'ref', expires_in: 3600 }))
+      .mockResolvedValueOnce(Response.json({ id: 'someone-else' }));
+    const other = await spotifyCallback(
+      new NextRequest('https://music.example/api/spotify/callback?code=abc&state=widget.right', {
+        headers: { host: 'music.example', cookie: cookieHeader('widget.right') },
+      }),
+    );
+    expect(other.headers.get('location')).toBe('https://music.example/?widget_login=other-account');
+    expect(await hasWidgetLogin('vera')).toBe(false);
+
+    // Matching account: success, keeps widget login, leaves normal login cookies untouched.
+    mockFetch
+      .mockResolvedValueOnce(Response.json({ access_token: 'tok', refresh_token: 'ref', expires_in: 3600 }))
+      .mockResolvedValueOnce(Response.json({ id: 'vera' }));
+    const ok = await spotifyCallback(
+      new NextRequest('https://music.example/api/spotify/callback?code=abc&state=widget.right', {
+        headers: { host: 'music.example', cookie: cookieHeader('widget.right') },
+      }),
+    );
+    expect(ok.headers.get('location')).toBe('https://music.example/?widget_login=success');
+    const okCookies = ok.headers.getSetCookie().join('\n');
+    expect(okCookies).not.toContain('spotify_access_token');
+    expect(okCookies).not.toContain('spotify_refresh_token');
+    expect(okCookies).not.toContain('spotify_login_proof');
+    expect(okCookies).not.toContain('spotify_code_verifier');
+    expect(await hasWidgetLogin('vera')).toBe(true);
+
+    // Normal callback still works as before.
+    mockFetch.mockResolvedValueOnce(Response.json({ access_token: 'normal-tok', refresh_token: 'normal-ref', expires_in: 3600 }));
+    const normal = await spotifyCallback(
+      new NextRequest('https://music.example/api/spotify/callback?code=abc', {
+        headers: { host: 'music.example', cookie: 'spotify_code_verifier=norm-verifier' },
+      }),
+    );
+    expect(normal.headers.get('location')).toBe('https://music.example/?spotify_auth=success');
+    const normalCookies = normal.headers.getSetCookie();
+    expect(normalCookies.some((line) => line.startsWith('spotify_access_token=normal-tok;'))).toBe(true);
+    expect(normalCookies.some((line) => line.startsWith('spotify_refresh_token=normal-ref;'))).toBe(true);
+    expect(normalCookies.some((line) => line.startsWith('spotify_login_proof=') && !line.startsWith('spotify_login_proof=;'))).toBe(true);
+  });
+
+  it('cycles through the three invented songs in mock mode', async () => {
+    vi.stubEnv('SPOTIFY_LIVE', '');
+    vi.stubEnv('WIDGET_LOGIN_KEY', '');
+
+    expect(await (await getKey(page('key', 'GET'))).json()).toEqual({ buttons: 'ask' });
+    const key = await makeWidgetKey();
+    expect((await callControl(key, { do: 'next' })).status).toBe(409);
+
+    const loginRes = await startWidgetLogin(page('login', 'GET'));
+    expect(loginRes.headers.get('location')).toBe('https://music.example/?widget_login=success');
+    expect(await (await getKey(page('key', 'GET'))).json()).toEqual({ buttons: 'on' });
+
+    const first = await (await callControl(key, { do: 'next' })).json();
+    expect(first.song.title).toBe(MOCK_WIDGET_SONGS[1].title);
+    const second = await (await callControl(key, { do: 'next' })).json();
+    expect(second.song.title).toBe(MOCK_WIDGET_SONGS[2].title);
+    const wrapped = await (await callControl(key, { do: 'next' })).json();
+    expect(wrapped.song.title).toBe(MOCK_WIDGET_SONGS[0].title);
+    const back = await (await callControl(key, { do: 'back' })).json();
+    expect(back.song.title).toBe(MOCK_WIDGET_SONGS[2].title);
+
+    expect((await (await callControl(key, { do: 'pause' })).json()).state).toBe('last');
+    expect((await (await callControl(key, { do: 'play' })).json()).state).toBe('playing');
+
+    await deleteKey(page('key', 'DELETE'));
+    expect(await (await getKey(page('key', 'GET'))).json()).toEqual({ buttons: 'ask' });
+  });
+});

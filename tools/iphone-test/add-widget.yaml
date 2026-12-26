@@ -24,6 +24,7 @@ appId: com.apple.springboard
     times: ${SWIPES}
     commands:
       - swipe: { start: "85%,50%", end: "15%,50%" }
+      - waitForAnimationToEnd: { timeout: 5000 } # a busy Mac swallows a swipe that comes too early
 - takeScreenshot: choose-${NAME}
 - tapOn: ".*Add Widget.*"
 - waitForAnimationToEnd: { timeout: 5000 }

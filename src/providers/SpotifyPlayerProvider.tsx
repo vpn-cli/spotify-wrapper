@@ -11,6 +11,9 @@ import {
   subscribeRecoveryState,
   markNeedsRecovery,
   clearNeedsRecovery,
+  getNeedsRecovery,
+  makeReadyQuietly,
+  noteConnect,
 } from "@/lib/spotifyRecovery";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useToastStore } from "@/store/toastStore";
@@ -45,7 +48,7 @@ import {
   startFollowing,
   useOtherDevice,
 } from "@/components/music/playback/otherDevice";
-import { loadSpotifySDK, ownsNoLockScreen } from "./spotifySdkLoader";
+import { loadSpotifySDK, ownsNoLockScreen, preloadSpotifySDK } from "./spotifySdkLoader";
 import { useAccountTier } from "@/hooks/useAccountTier";
 
 declare global {
@@ -189,6 +192,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
         console.log(
           `[${new Date().toISOString()}] [Spotify Health Check] Proactively reconnecting player (no transfer) because not_ready fired or deviceId is null.`
         );
+        noteConnect();
         p.connect().catch((err: any) => {
           console.warn(
             `[${new Date().toISOString()}] [Spotify Health Check] player.connect() error:`,
@@ -267,11 +271,23 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
 
   // The song can play in the Spotify app or on a speaker. Spotify's player here says nothing about that.
   const canFollow = Boolean(token) && accountTier === "premium";
-  useEffect(() => (canFollow ? startFollowing() : undefined), [canFollow]);
+  // When nothing plays anywhere, a page that came back gets ready at once, and the first press on Play does not wait.
+  useEffect(() => {
+    if (!canFollow) return;
+    return startFollowing(() => {
+      void makeReadyQuietly().then((isReady) => {
+        if (isReady) needsRecoveryRef.current = false;
+      });
+    });
+  }, [canFollow]);
 
   // The login lasts an hour. It is new again before that, so the music never waits for it.
   const loginEndsAt = token ? sessionData?.expiresAt : undefined;
   useEffect(() => keepLoginFresh(loginEndsAt, isMusicWanted), [loginEndsAt]);
+
+  useEffect(() => {
+    if (token && accountTier === "unknown") preloadSpotifySDK();
+  }, [token, accountTier]);
 
   // Create player once when logged in with a Premium-capable session
   useEffect(() => {
@@ -337,6 +353,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
         notReadyFiredRef.current = false;
         useSpotifyPlayerStore.getState().setDeviceId(device_id);
         useSpotifyPlayerStore.getState().setIsReady(true);
+        if (getNeedsRecovery()) lookAgain(); // It came back after a sleep: get ready now, not at the next press.
         const initialVol = getPersistedVolume();
         if (typeof spotifyPlayer.setVolume === "function") {
           spotifyPlayer.setVolume(initialVol).catch((err: unknown) => {
@@ -480,6 +497,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
         disconnectSpotifyPlayer();
       });
 
+      noteConnect();
       spotifyPlayer.connect();
     };
 

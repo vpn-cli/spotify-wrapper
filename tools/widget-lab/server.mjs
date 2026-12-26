@@ -69,6 +69,18 @@ createServer(async (request, response) => {
       if (PIECES_MS[now]) return await sendSlowly(response, status, body, PIECES_MS[now]);
       return send(status, 'application/json', body);
     }
+    if (pathname === '/app/api/widget/control' && request.method === 'POST') {
+      const now = network;
+      let body = '';
+      for await (const part of request) body += part;
+      feed = null;
+      say('a widget sends a tap');
+      if (now === 'cut') return;
+      const answer = await fetch(`${app}/api/widget/control`, { method: 'POST', headers: { Authorization: request.headers.authorization ?? '', 'Content-Type': 'application/json' }, body });
+      const text = await answer.text();
+      if (PIECES_MS[now]) return await sendSlowly(response, answer.status, text, PIECES_MS[now]);
+      return send(answer.status, 'application/json', text);
+    }
     if (pathname === '/network' && request.method === 'POST') {
       let next = '';
       for await (const part of request) next += part;

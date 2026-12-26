@@ -1,18 +1,17 @@
-# punkrose from its icon, used with a finger: the player, the star with Snoopy, pause, and a visit to the Home Screen.
+# punkrose from its icon, used with a finger: the player, pause, and a visit to the Home Screen.
+# The eye finds the words on the picture, so it does not matter whether the tester can look into a web app.
 appId: com.apple.springboard
 ---
-- pressKey: Home
-- tapOn: "punkrose.*"
-- extendedWaitUntil: { visible: "Continue Listening", timeout: 60000 }
+- runFlow: open-icon.yaml
+- runFlow: { file: wait-seen.yaml, env: { TEXT: "Continue Listening" } }
 - takeScreenshot: 5-installed
-- tapOn: { point: "35%,85%" } # the small player
-- extendedWaitUntil: { visible: "Minimize Now Playing", timeout: 15000 }
+- runFlow: { file: wait-seen.yaml, env: { TEXT: "Playlists" } }
+- runFlow: { file: tap-beside.yaml, env: { X: "35", DY: "-10" } } # the small player
+- runFlow: { file: wait-seen.yaml, env: { TEXT: "Now Playing" } }
 - takeScreenshot: 6-player
-- tapOn: "(Save to|Remove from) Liked Songs"
-- takeScreenshot: 7-star
-- tapOn: { text: "Pause|Play", index: 0 }
-- takeScreenshot: 8-pause
-- pressKey: Home
-- tapOn: "punkrose.*"
-- assertVisible: "Minimize Now Playing"
-- takeScreenshot: 9-back-again
+- runFlow: { file: wait-seen.yaml, env: { TEXT: "Lyrics" } }
+- runFlow: { file: tap-beside.yaml, env: { X: "50", DY: "-10" } } # pause
+- takeScreenshot: 7-pause
+- runFlow: open-icon.yaml
+- runFlow: { file: wait-seen.yaml, env: { TEXT: "Now Playing" } }
+- takeScreenshot: 8-back-again

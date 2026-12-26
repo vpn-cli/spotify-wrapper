@@ -5,7 +5,7 @@ import WidgetKit
 struct Moment: TimelineEntry { let date: Date, drawn: Drawn }
 
 struct Provider: TimelineProvider {
-  private static let names: [WidgetFamily: String] = [
+  static let names: [WidgetFamily: String] = [
     .systemSmall: "small", .systemMedium: "medium", .systemLarge: "large",
     .accessoryCircular: "accessoryCircular", .accessoryRectangular: "accessoryRectangular", .accessoryInline: "accessoryInline",
   ]
@@ -40,7 +40,7 @@ struct Shown: View {
   let moment: Moment
   @Environment(\.widgetFamily) private var family
   var body: some View {
-    Face(drawn: moment.drawn, isInline: family == .accessoryInline)
+    Face(drawn: moment.drawn, isInline: family == .accessoryInline, family: Provider.names[family] ?? "large")
       .widgetURL(moment.drawn.sheet?.tree.url.flatMap(URL.init(string:)))
       .containerBackground(for: .widget) { moment.drawn.ground }
   }

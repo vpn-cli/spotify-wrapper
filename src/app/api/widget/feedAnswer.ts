@@ -1,0 +1,25 @@
+import { after, NextResponse } from 'next/server';
+import { memoryOfTheDay } from './memoryOfTheDay';
+import { inTime, type WidgetMemory, type WidgetSong } from './store';
+
+/** The song does not wait longer than this for the memory. */
+const MEMORY_WAIT_MS = 2_000;
+
+export const bearerKey = (request: Request) => /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
+
+/** Starts the memory lookup; a slow memory goes on after the answer so it is ready at the next look. */
+export function readFeedMemory(userId: string): Promise<WidgetMemory | null> {
+  const ofTheDay = memoryOfTheDay(userId);
+  after(() => ofTheDay);
+  return inTime(ofTheDay, MEMORY_WAIT_MS).catch(() => null);
+}
+
+/** The same answer for the feed and for a button. `buttons` is there only when they work: a widget without it has none. */
+export function feedResponse(song: WidgetSong | null, memory: WidgetMemory | null, hasButtons: boolean): NextResponse {
+  const headers = { 'Cache-Control': 'no-store' };
+  const buttons = hasButtons ? { buttons: 'on' } : {};
+  if (!song) return NextResponse.json({ v: 1, state: 'nothing', memory, ...buttons }, { headers });
+  const { colour, isPlaying, ...shown } = song;
+  const state = isPlaying && Date.parse(song.endsAt) > Date.now() ? 'playing' : 'last';
+  return NextResponse.json({ v: 1, state, colour, song: shown, memory, ...buttons }, { headers });
+}

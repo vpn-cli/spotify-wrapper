@@ -14,7 +14,7 @@ export const refuse = (status: number, error: string, retryAfter?: number) =>
   );
 
 /** The logged-in person behind a request from this app's own page, or the answer that refuses it. */
-export async function personOfPage(request: Request, kind: 'key' | 'song'): Promise<{ userId: string } | { refusal: NextResponse }> {
+export async function personOfPage(request: Request, kind: 'key' | 'song' | 'look'): Promise<{ userId: string } | { refusal: NextResponse }> {
   if (!isFromThisApp(request)) return { refusal: refuse(403, 'Forbidden: Origin mismatch') };
   if (isSpotifyMockMode()) return { userId: 'mock-user' };
   const auth = await inTime(getAuthenticatedSpotifyUserId(), LOGIN_TIMEOUT_MS).catch((error) => {

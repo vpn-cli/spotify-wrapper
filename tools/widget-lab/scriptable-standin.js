@@ -49,7 +49,15 @@
       return strict(this, 'DrawContext'); }
   }
 
-  const SYMBOLS = { 'arrow.clockwise': '<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400L19.500 9M19.600 3.800V9.200H14.200"/>', 'music.note': '<path d="M9 18V5.500l9-2V16"/><ellipse cx="6.500" cy="18" rx="2.700" ry="2.200" fill="currentColor"/><ellipse cx="15.500" cy="16" rx="2.700" ry="2.200" fill="currentColor"/>', 'moon.zzz': '<path d="M18 15.500A8 8 0 1 1 9.500 5a6.500 6.500 0 0 0 8.500 10.500Z" fill="currentColor"/><path d="M15 4h4.500L15 9.500h4.500" />' };
+  const SYMBOLS = {
+    'arrow.clockwise': '<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400L19.500 9M19.600 3.800V9.200H14.200"/>',
+    'music.note': '<path d="M9 18V5.500l9-2V16"/><ellipse cx="6.500" cy="18" rx="2.700" ry="2.200" fill="currentColor"/><ellipse cx="15.500" cy="16" rx="2.700" ry="2.200" fill="currentColor"/>',
+    'moon.zzz': '<path d="M18 15.500A8 8 0 1 1 9.500 5a6.500 6.500 0 0 0 8.500 10.500Z" fill="currentColor"/><path d="M15 4h4.500L15 9.500h4.500" />',
+    'play.fill': '<path d="M6.5 4.8L19.5 12 6.5 19.2Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+    'pause.fill': '<rect x="5.5" y="4.5" width="4.5" height="15" rx="1.4" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4.5" height="15" rx="1.4" fill="currentColor" stroke="none"/>',
+    'backward.fill': '<path d="M12 6.5L3.5 12 12 17.5Z M20.5 6.5L12 12 20.5 17.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
+    'forward.fill': '<path d="M3.5 6.5L12 12 3.5 17.5Z M12 6.5L20.5 12 12 17.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
+  };
   const SFSymbol = { named: (n) => { if (!SYMBOLS[n]) throw new Error('No picture for symbol ' + n); return strict({ applyFont() {}, image: Object.assign(new Img(null, 20, 20), { _symbol: SYMBOLS[n] }) }, 'SFSymbol'); } };
 
   // Widgets: a tree first, then HTML
@@ -62,7 +70,7 @@
       this.setPadding = (...a) => { need(a, 4, 'setPadding'); this._pad = a; };
       this.layoutVertically = () => (this._vertical = true); this.layoutHorizontally = () => (this._vertical = false);
       this.topAlignContent = () => (this._align = 'flex-start'); this.centerAlignContent = () => (this._align = 'center'); this.bottomAlignContent = () => (this._align = 'flex-end');
-      this.setAction = (title, o) => { if (!o || !o.id) throw new Error('setAction needs an id'); this._action = title; };
+      this.setAction = (title, o) => { if (!o || !o.id) throw new Error('setAction needs an id'); this._action = { title, id: o.id }; };
       for (const n of ['centerAlignImage', 'leftAlignImage', 'rightAlignImage', 'centerAlignText', 'leftAlignText', 'rightAlignText']) this[n] = () => (this._center = n.startsWith('center')); } }
   class ListWidget extends Element { constructor() { super('widget', 'ListWidget'); this._vertical = true; this._raw = this; for (const n of ['Small', 'Medium', 'Large', 'AccessoryCircular', 'AccessoryRectangular']) this['present' + n] = async () => void (ListWidget.shown = n); return strict(this, 'ListWidget'); } }
   const grows = (e, axis) => e._kind === 'spacer' ? false : e._kids.some((k) => (k._kind === 'spacer' ? k._length === null && (e._vertical ? 'y' : 'x') === axis : grows(k, axis)));
@@ -87,7 +95,7 @@
     if (parent) { const x = grows(e, 'x'); if (parent._vertical && x) s.alignSelf = 'stretch'; if (!parent._vertical) s.flex = e.size ? 'none' : x ? '1 1 0' : '0 1 auto'; }
     if (e.backgroundImage) { const b = document.createElement('canvas'), k = window.SCREEN_SCALE || 3, z = e.size; b.className = 'pic back'; b.width = z.width * k; b.height = z.height * k; const i = e.backgroundImage; const x = b.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i._src, 0, 0, b.width, b.height); b.style.cssText = `position:absolute;left:0;top:0;width:${z.width}px;height:${z.height}px`; n.append(b); }
     if (e.backgroundColor && e._kids.length === 1 && e._kids[0].size) n.classList.add('cush');
-    if (e._action) { n.setAttribute('role', 'button'); n.setAttribute('aria-label', e._action); }
+    if (e._action) { n.setAttribute('role', 'button'); n.setAttribute('aria-label', e._action.title); n.dataset.action = e._action.id; }
     if (e.url) n.dataset.url = e.url;
     for (const k of e._kids) { const c = html(k, mode, e); if (!c.style.position) c.style.position = 'relative'; n.append(c); }
     return n;
@@ -97,7 +105,7 @@
       const over = () => (one ? t.scrollWidth > t.clientWidth + 0.5 : t.scrollHeight > parseFloat(t.style.fontSize) * 1.2 * lines + 1); let k = 1; while (over() && k > min + 0.001) { k -= 0.02; t.style.fontSize = size * k + 'px'; }
       if (over()) { report.push(t.textContent); t.style.overflow = 'hidden'; if (one) t.style.textOverflow = 'ellipsis'; else Object.assign(t.style, { display: '-webkit-box', webkitBoxOrient: 'vertical', webkitLineClamp: lines }); } } return report; };
 
-  window.today = (time) => { const d = new Date(), [h, m] = time.split(':'); d.setHours(+h, +m, 0, 0); return d; };
+  window.today = (time) => { const d = new Date(), [h, m, s = 0] = time.split(':'); d.setHours(+h, +m, +s, 0); return d; };
   const store = new Map(), writtenAt = new Map(); let writes = 0, phoneTime = 0;
   const put = (p, v) => { store.set(p, v); writtenAt.set(p, phoneTime + ++writes); };
   /** The phone lost power while it wrote: covers that are no picture, and half an answer. */
@@ -115,32 +123,38 @@
    * time limit of Request, which counts only the silence, never ends it. `hurry`: how much faster this clock runs (with a real key: the real time).
    * Gives back the widget as HTML, what the script set, and how many seconds it took.
    */
-  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1 }) => {
+  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1, action = null, control = null, controlStatus = null }) => {
     // Snoopy stays on the phone after the first start, as in the real app.
     if (!keepFiles) for (const file of [...store.keys()]) if (picturesFail || !file.includes('-stickers-')) store.delete(file);
-    let widget = null, done = false; const asked = [], started = performance.now(), phone = new AbortController();
+    let widget = null, done = false; const asked = [], requests = [], started = performance.now(), phone = new AbortController();
     const seconds = (n) => new Promise((ready) => setTimeout(ready, (n * 1000) / hurry));
     class Timer { constructor() { this.timeInterval = 0; this.repeats = false; this.schedule = (call) => (this._t = setTimeout(call, this.timeInterval / hurry)); this.invalidate = () => clearTimeout(this._t); return strict(this, 'Timer'); } }
-    class Request { constructor(url) { this.url = url; this.response = {}; const go = async (what) => { asked.push(url + (this.headers ? ' ' + this.headers.Authorization : '')); if (offline) throw new Error('offline'); const takes = what === 'image' ? picturesTake : feedTakes; if (takes) await seconds(takes); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
+    class Request { constructor(url) { this.url = url; this.method = 'GET'; this.headers = {}; this.body = null; this.timeoutInterval = 60; this.response = {}; const go = async (what) => { asked.push(url + (this.headers?.Authorization ? ' ' + this.headers.Authorization : '')); if (what !== 'image') requests.push({ url, method: this.method || 'GET', body: this.body ?? null }); if (offline) throw new Error('offline'); const takes = what === 'image' ? picturesTake : feedTakes; if (takes) await seconds(takes); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
           if (what === 'image') { this.response.statusCode = 200; return load(url.includes('/stickers/') ? new URL(url).pathname : url.includes('/image/test-') ? '/stickers/snoopy-v1/r2c2.png' : url); }
           if (!this.headers || !this.headers.Authorization.startsWith('Bearer ')) throw new Error('No key was sent');
-          if (key === null) return JSON.stringify(feed);
+          if (key === null) {
+            if (new URL(url).pathname === '/api/widget/control') {
+              this.response.statusCode = controlStatus ?? status;
+              return JSON.stringify(typeof control === 'function' ? control(JSON.parse(this.body)) : (control ?? feed));
+            }
+            return JSON.stringify(feed);
+          }
           // The real server: server.mjs passes this call on to the app.
-          const answer = await fetch('/app' + new URL(url).pathname, { headers: this.headers, signal: phone.signal }); this.response.statusCode = answer.status; return answer.text(); };
+          const answer = await fetch('/app' + new URL(url).pathname, { method: this.method || 'GET', headers: this.headers, body: this.method === 'GET' ? undefined : this.body, signal: phone.signal }); this.response.statusCode = answer.status; return answer.text(); };
         this.loadImage = () => go('image'); this.loadString = () => go('text'); return strict(this, 'Request'); } }
     const config = strict({ widgetFamily: family, runsInApp: pick !== null, runsInWidget: pick === null }, 'config');
-    const args = strict({ widgetParameter: demo, widgetAction: null }, 'args');
+    const args = strict({ widgetParameter: demo, widgetAction: action }, 'args');
     const Script = strict({ setWidget: (w) => (widget = w._raw), complete: () => (done = true) }, 'Script');
     const NOW = (phoneTime = window.today(now).getTime()); class Clock extends Date { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } }
     class Menu { constructor() { const actions = []; this.addAction = (t) => actions.push(t); this.addCancelAction = () => {}; this.presentSheet = async () => pick; window.MENU = actions; return strict(this, 'Alert'); } }
     ListWidget.shown = null;
     const Device = strict({ screenSize: () => new Size(...screen) }, 'Device');
-    await window.runScript({ key: key ?? (feed || status !== 200 || offline ? 'test-key' : ''), noCard }, { ListWidget, DrawContext, Path, Rect, Point, Size, Color: ColorDoc, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date: Clock, Alert: Menu, Timer });
+    await window.runScript({ key: key ?? (keepFiles || feed || control || controlStatus || status !== 200 || offline ? 'test-key' : ''), noCard }, { ListWidget, DrawContext, Path, Rect, Point, Size, Color: ColorDoc, LinearGradient, Font, SFSymbol, FileManager, Request, DateFormatter, Script, config, args, Device, Date: Clock, Alert: Menu, Timer });
     phone.abort(); // iOS ends the script with its open calls. Without this, a lost network uses up the browser's six connections.
     const took = ((performance.now() - started) * hurry) / 1000;
     if (pick !== null) return { shown: ListWidget.shown, done, set: !!widget };
     if (!done || !widget) throw new Error('The script did not finish');
     const n = html(widget, mode); n.classList.add('widget', family); if (screen[1] < 700) n.classList.add('se'); if (screen[0] >= 428) n.classList.add('max'); if (widget.addAccessoryWidgetBackground) n.classList.add('round'); if (widget.backgroundStyle === 'transparent') { n.style.background = 'none'; }
-    return { node: n, asked, took, minutesToRefresh: Math.round((widget.refreshAfterDate - NOW) / 6e4), url: widget.url };
+    return { node: n, asked, requests, took, minutesToRefresh: Math.round((widget.refreshAfterDate - NOW) / 6e4), url: widget.url };
   };
 })();

@@ -70,35 +70,45 @@ window.FEED = {
 const CHOICES = {
   state: ['State', { playing: 'Playing', last: 'Last played', long: 'Long names', nothing: 'Nothing yet', login: 'Key taken back', offline: 'No internet', demo: 'Demo, no key', live: 'The real feed' }],
   family: ['Size', { small: 'Small', medium: 'Medium', large: 'Large', accessoryCircular: 'Lock, round', accessoryRectangular: 'Lock, wide', accessoryInline: 'Lock, line' }],
+  buttons: ['Buttons', { on: 'On', off: 'Off' }],
   mode: ['Look', { light: 'Light', dark: 'Dark' }],
   phone: ['iPhone', { normal: 'Normal', se: 'Small (SE)', max: 'Big (Pro Max)' }],
 };
 const SCREENS = { normal: [393, 852], se: [375, 667], max: [430, 932] };
-const start = { state: 'playing', family: 'medium', mode: 'light', phone: 'normal', ...Object.fromEntries(new URLSearchParams(location.search)) };
+const start = { state: 'playing', family: 'medium', buttons: 'on', mode: 'light', phone: 'normal', ...Object.fromEntries(new URLSearchParams(location.search)) };
 const form = document.getElementById('form'), said = document.getElementById('said'), phone = document.getElementById('phone');
 form.innerHTML = Object.entries(CHOICES).map(([name, [title, all]]) => `<fieldset><legend>${title}</legend><div class="choices">${Object.entries(all).map(([value, label]) => `<label><input type="radio" name="${name}" value="${value}" ${start[name] === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`).join('')
   + '<label id="keybox" hidden><b>Your widget key</b><input id="key" autocomplete="off" spellcheck="false" placeholder="Paste the key, or the whole script"></label>';
 
 /** What the script gets for each state. */
-window.optionsFor = ({ state, family, mode, phone }) => ({
-  family, mode, screen: SCREENS[phone], ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 5), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
-  ...({ login: { status: 401 }, offline: { offline: true }, demo: {}, live: {} }[state] ?? { feed: FEED[state] }),
+window.optionsFor = ({ state, family, buttons = 'on', mode, phone }) => ({
+  family, mode, screen: SCREENS[phone], ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 8), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
+  ...({ login: { status: 401 }, offline: { offline: true }, demo: {}, live: {} }[state] ?? { feed: { ...FEED[state], buttons } }),
 });
 let turn = 0;
-async function show(tapped) {
+async function show(tapped, keepFiles = false) {
   const mine = ++turn, now = Object.fromEntries(new FormData(form));
   document.getElementById('keybox').hidden = now.state !== 'live';
   said.className = ''; said.textContent = tapped ?? '';
   try {
-    const result = await window.renderWidget(window.optionsFor(now));
+    const result = await window.renderWidget({ ...window.optionsFor(now), keepFiles });
     if (mine !== turn) return;
     document.getElementById('place').replaceChildren(result.node); window.fitText(result.node);
     phone.className = `phone ${now.mode} ${now.phone} ${now.family.startsWith('accessory') ? 'locked' : ''} ${now.family === 'accessoryInline' ? 'line' : ''}`;
     const time = now.state === 'live' ? new Date().toTimeString().slice(0, 5) : '9:41';
     for (const place of phone.querySelectorAll('.time, .big')) place.textContent = time;
-    result.node.onclick = (event) => {
+    result.node.onclick = async (event) => {
       const button = event.target.closest('[role=button]'), linked = event.target.closest('[data-url]');
-      if (button) return void show(`${button.getAttribute('aria-label')}: the script ran again at ${new Date().toLocaleTimeString()}.`);
+      if (button) {
+        const label = button.getAttribute('aria-label'), id = button.dataset.action;
+        said.className = ''; said.textContent = `${label}...`;
+        try {
+          await window.renderWidget({ ...window.optionsFor(now), keepFiles: true, action: { id } });
+          if (mine !== turn) return;
+          await show(`${label}: the script ran again at ${new Date().toLocaleTimeString()}.`, true);
+        } catch (error) { said.className = 'fault'; said.textContent = `The script stopped: ${error.message}`; }
+        return;
+      }
       said.textContent = `This tap opens ${linked?.dataset.url ?? result.url}`;
     };
     said.textContent = `${tapped ? tapped + '\n' : ''}iOS may look again after ${result.minutesToRefresh} minutes.`;
@@ -109,11 +119,11 @@ form.addEventListener('input', () => show()); form.addEventListener('submit', (e
 /** Every size, state, look and iPhone: it draws, and nothing leaves the box where iOS would cut it. Gives back the faults. */
 window.checkAll = async () => {
   const found = [], place = document.createElement('div'); place.style.cssText = 'position:absolute;left:0;top:0'; document.body.append(place);
-  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const phone of Object.keys(SCREENS)) for (const mode of ['light', 'dark']) {
-    if (state === 'live') continue;
-    const where = `${family} ${state} ${phone} ${mode}`;
+  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const buttons of ['on', 'off']) for (const phone of Object.keys(SCREENS)) for (const mode of ['light', 'dark']) {
+    if (state === 'live' || (buttons === 'off' && !['playing', 'last', 'long'].includes(state))) continue;
+    const where = `${family} ${state} ${buttons} ${phone} ${mode}`;
     try {
-      const { node } = await window.renderWidget(window.optionsFor({ state, family, mode, phone })); place.replaceChildren(node);
+      const { node } = await window.renderWidget(window.optionsFor({ state, family, buttons, mode, phone })); place.replaceChildren(node);
       const cut = window.fitText(node); if (cut.length && state !== 'long') found.push(`${where}: words cut: ${cut}`);
       const box = node.getBoundingClientRect();
       for (const part of node.querySelectorAll('.txt, .pic, .sym')) { const p = part.getBoundingClientRect(); if (p.left < box.left - 1 || p.top < box.top - 1 || p.right > box.right + 1 || p.bottom > box.bottom + 1) found.push(`${where}: over the edge: ${part.textContent || part.className}`); }
@@ -167,14 +177,22 @@ async function startHome() {
     const key = localStorage.getItem('widget-key');
     if (!key) { words.textContent = 'Not connected yet: this page needs your widget key.'; return; }
     isDrawing = true;
-    const now = new Date().toTimeString().slice(0, 5), mode = new FormData(look).get('mode');
+    const now = new Date().toTimeString().slice(0, 8), mode = new FormData(look).get('mode');
     try {
       for (const place of page.querySelectorAll(isOnly ? '[aria-label="Home Screen"] [data-size]' : '[data-size]')) {
         const { node } = await window.renderWidget({ family: place.dataset.size, mode, key, now, keepFiles: true });
+        node.onclick = async (event) => {
+          const button = event.target.closest('[role=button]');
+          if (!button || isDrawing) return;
+          isDrawing = true;
+          try { await window.renderWidget({ family: place.dataset.size, mode, key, now: new Date().toTimeString().slice(0, 8), keepFiles: true, action: { id: button.dataset.action } }); }
+          finally { isDrawing = false; }
+          await drawAll();
+        };
         place.replaceChildren(node); window.fitText(node);
       }
       for (const phone of page.querySelectorAll('.phone')) phone.classList.toggle('dark', mode === 'dark');
-      for (const place of page.querySelectorAll('.time, .big')) place.textContent = now;
+      for (const place of page.querySelectorAll('.time, .big')) place.textContent = now.slice(0, 5);
       if (isReport) await fetch('/report', { method: 'POST', body: JSON.stringify({ shown: [...page.querySelectorAll('.txt')].map((t) => t.textContent) }) });
       words.textContent = `Connected to your punkrose. Looked at ${new Date().toLocaleTimeString()}, and again every 15 seconds. A real iPhone looks only now and then, about every 15 to 60 minutes.`;
     } catch (error) { words.textContent = `The script stopped: ${error.message}`; }

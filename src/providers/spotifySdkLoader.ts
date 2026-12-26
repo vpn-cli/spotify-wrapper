@@ -25,6 +25,13 @@ export function loadSpotifySDK(onReady: () => void): void {
   addScript(0);
 }
 
+/** Brings the script early, while the page still asks which account this is. It creates no player. */
+export function preloadSpotifySDK(): void {
+  if (window.Spotify || isSpotifyMockMode()) return;
+  window.onSpotifyWebPlaybackSDKReady ??= () => {}; // The script calls it as soon as it is there.
+  addScript(0);
+}
+
 const SDK_URL = 'https://sdk.scdn.co/spotify-player.js';
 /** The waits before a new try. The last one repeats, and a network that comes back ends the wait. */
 const RETRY_WAITS_MS = [2_000, 5_000, 15_000, 60_000];

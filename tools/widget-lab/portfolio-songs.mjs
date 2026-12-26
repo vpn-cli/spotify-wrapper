@@ -48,7 +48,15 @@ const route = new URL('../../src/app/api/spotify/proxy/[...path]/route.ts', impo
 const same = 'tracksFixture.slice(0, 3)', code = readFileSync(route, 'utf8');
 if (code.split(same).length !== 3) throw new Error('The sample answer for playlists changed');
 const own = '({ 1: [1, 0, 2], 2: [0, 3, 4], 3: [2, 6, 7] } as Record<string, number[]>)[/playlist_mock_([123])/.exec(pathString)?.[1] ?? 1].map((n) => tracksFixture[n])';
-writeFileSync(route, code.replaceAll(same, own));
+// The sample server refuses to save a song. Here it says yes, and writes a line that the iPhone test counts.
+const play = "if (request.method === 'PUT' && pathString === 'me/player/play') {";
+if (code.split(play).length !== 2) throw new Error('The sample answer for play changed');
+const save = `if (request.method !== 'GET' && pathString === 'me/library') {
+      console.info('[Spotify Proxy] Mock served:', pathString);
+      return new NextResponse(null, { status: 204 });
+    }
+    `;
+writeFileSync(route, code.replaceAll(same, own).replace(play, save + play));
 // Invented words for the Lyrics screen.
 const lines = ['Morning finds the window', 'and the kettle starts to sing', 'I was halfway out the door again', 'when the radio came in',
   'You said the light looks better', 'when we let it find its way', 'So we left the curtains open', 'and we let it stay', 'Stay a little longer',

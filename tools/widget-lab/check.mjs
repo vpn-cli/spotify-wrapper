@@ -1,6 +1,7 @@
 /*
  * Checks the widget script in Safari's engine and in Chrome's: node tools/widget-lab/check.mjs [picture folder]
  * LIVE=http://127.0.0.1:3203 also checks the way from the app to the widget (mock mode only: it makes a key).
+ * ENGINE=safari-engine (or chrome-engine) with its own PORT checks one engine, so that both can run at the same time.
  * This is not a test on an iPhone.
  */
 import { spawn } from 'node:child_process';
@@ -8,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from '@playwright/test';
 
-const PORT = 3211, lab = `http://127.0.0.1:${PORT}/`, live = process.env.LIVE, pictures = process.argv[2];
+const PORT = Number(process.env.PORT || 3211), lab = `http://127.0.0.1:${PORT}/`, live = process.env.LIVE, pictures = process.argv[2];
 const server = spawn(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'server.mjs')], { env: { ...process.env, PORT, APP_URL: live || 'http://127.0.0.1:9' }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((ready) => server.stdout.once('data', ready));
 let bad = 0;
@@ -26,9 +27,18 @@ async function checkIn(name, engine) {
     const run = (options) => page.evaluate(async (given) => {
       try {
         const result = await window.renderWidget({ family: 'medium', ...given, feed: typeof given.feed === 'string' ? FEED[given.feed] : given.feed });
+        let cut = [], over = [];
+        if (result.node) {
+          const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0'; box.append(result.node); document.body.append(box);
+          cut = window.fitText(result.node);
+          const rect = result.node.getBoundingClientRect();
+          for (const part of result.node.querySelectorAll('.txt, .pic, .sym')) { const p = part.getBoundingClientRect(); if (p.left < rect.left - 1 || p.top < rect.top - 1 || p.right > rect.right + 1 || p.bottom > rect.bottom + 1) over.push(part.textContent || part.className); }
+          box.remove();
+        }
         const text = result.node ? [...result.node.querySelectorAll('.txt')].map((t) => t.textContent).join(' | ') : '';
-        return { ...result, node: undefined, text, buttons: result.node?.querySelectorAll('[role=button]').length ?? 0 };
-      } catch (error) { return { text: `ERROR ${error.message}`, asked: [] }; }
+        const labels = result.node ? [...result.node.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label')) : [];
+        return { ...result, node: undefined, text, labels, cut, over, buttons: labels.length };
+      } catch (error) { return { text: `ERROR ${error.message}`, asked: [], requests: [], labels: [], cut: [], over: [] }; }
     }, options);
 
     let r = await run({ feed: 'playing' });
@@ -43,8 +53,64 @@ async function checkIn(name, engine) {
     r = await run({ feed: { v: 1, state: 'playing' } }); check('playing without a song', r.text.includes('What shall we play?'), r);
     r = await run({ feed: { v: 1, state: 'something new' } }); check('an unknown state', r.text.includes('What shall we play?'), r);
     r = await run({ demo: '', feed: null }); check('no key: the demo, and no call at all', r.text.includes('Street Lamp Radio') && r.asked.length === 0, r);
+    r = await run({ demo: 'demo playing', feed: null, action: { id: 'next' } }); check('demo tap: asks no server and switches nothing', r.text.includes('Street Lamp Radio') && r.buttons === 4 && r.requests.length === 0, r);
+    r = await run({ demo: 'demo last', feed: null }); check('demo last shows Play button', r.labels.includes('Play') && r.requests.length === 0, r);
     for (const [i, size] of ['Small', 'Medium', 'Large', 'AccessoryCircular', 'AccessoryRectangular'].entries()) { r = await run({ pick: i }); check(`the menu in Scriptable: ${size}`, r.shown === size && r.done && !r.set, r); }
     for (const family of ['accessoryCircular', 'accessoryRectangular', 'accessoryInline']) { r = await run({ family, feed: 'playing' }); check(`no memory on the Lock Screen: ${family}`, !/Golden|memory/i.test(r.text) && !r.text.startsWith('ERROR'), r); }
+
+    const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
+    const playingOn = { v: 1, state: 'playing', colour: '#f585b1', buttons: 'on', song: { title: 'Street Lamp Radio', artist: 'The Quiet Corner', cover: null, url: 'https://open.spotify.com/track/x', startedAt: at(9, 38), endsAt: at(9, 42), heardAt: at(9, 38) }, memory: null };
+    const lastOn = { ...playingOn, state: 'last' };
+    const nextSong = { ...playingOn, song: { ...playingOn.song, title: 'Next Song', artist: 'Other Band' } };
+    const refreshedSong = { ...playingOn, song: { ...playingOn.song, title: 'Refreshed Song' } };
+    r = await run({ feed: { ...playingOn, buttons: 'off' } }); check('buttons off: only refresh button', r.buttons === 1 && r.labels[0] === 'Look for the song again', r);
+    r = await run({ feed: playingOn }); check('buttons on (playing): 4 buttons', r.buttons === 4 && ['Look for the song again', 'Back', 'Pause', 'Next'].every((n) => r.labels.includes(n)), r);
+    r = await run({ feed: lastOn }); check('buttons on (last): Play button', r.buttons === 4 && r.labels.includes('Play'), r);
+    r = await run({ family: 'large', feed: playingOn }); check('buttons on (large): 4 buttons', r.buttons === 4, r);
+    r = await run({ family: 'small', feed: playingOn }); check('buttons on (small playing): Pause button', r.buttons === 1 && r.labels[0] === 'Pause', r);
+    r = await run({ family: 'small', feed: lastOn }); check('buttons on (small last): Play button', r.buttons === 1 && r.labels[0] === 'Play', r);
+    r = await run({ feed: { v: 1, state: 'nothing', buttons: 'on', memory: null } }); check('buttons on without a song: no music buttons', r.buttons === 1 && r.labels[0] === 'Look for the song again', r);
+    for (const family of ['accessoryCircular', 'accessoryRectangular', 'accessoryInline']) { r = await run({ family, feed: playingOn }); check(`Lock Screen unchanged with buttons on: ${family}`, r.buttons === 0, r); }
+
+    r = await run({ feed: playingOn });
+    r = await run({ action: { id: 'next' }, keepFiles: true, now: '9:41:00', control: nextSong });
+    check('a tap on next sends one POST with next and shows the new song', r.requests.length === 1 && r.requests[0].method === 'POST' && r.requests[0].url.endsWith('/api/widget/control') && r.requests[0].body === '{"do":"next"}' && r.text.includes('Next Song'), r);
+    r = await run({ keepFiles: true, now: '9:41:05', feed: playingOn });
+    check('drawing after tap uses new song without asking feed', r.requests.length === 0 && r.text.includes('Next Song'), r);
+    r = await run({ action: { id: 'refresh' }, keepFiles: true, now: '9:41:06', feed: refreshedSong });
+    check('round arrow always asks the feed', r.requests.length === 1 && r.requests[0].method === 'GET' && r.requests[0].url.endsWith('/api/widget/feed') && r.text.includes('Refreshed Song'), r);
+    r = await run({ action: { id: 'next' }, keepFiles: true, now: '9:41:00', control: nextSong });
+    r = await run({ keepFiles: true, now: '9:41:15', feed: refreshedSong });
+    check('after 12 seconds a normal drawing asks the feed again', r.requests.length === 1 && r.text.includes('Refreshed Song'), r);
+
+    await run({ feed: playingOn, now: '9:41:00' });
+    r = await run({ action: { id: 'next' }, keepFiles: true, now: '9:41:01', controlStatus: 409, control: { error: 'Open punkrose', needs: 'player' } });
+    check('409 player on tap keeps song and shows Open punkrose first', r.requests.length === 1 && r.text.includes('Street Lamp Radio') && r.text.includes('Open punkrose first'), r);
+    r = await run({ keepFiles: true, now: '9:41:02', feed: refreshedSong });
+    check('409 player in drawing after tap keeps song without feed call', r.requests.length === 0 && r.text.includes('Street Lamp Radio') && r.text.includes('Open punkrose first'), r);
+    r = await run({ keepFiles: true, now: '9:41:03', feed: playingOn });
+    check('409 player shows for the drawing after the tap only', r.requests.length === 1 && r.text.includes('Street Lamp Radio') && !r.text.includes('Open punkrose first'), r);
+    r = await run({ action: { id: 'next' }, keepFiles: true, now: '9:41:04', controlStatus: 409, control: { error: 'Premium', needs: 'premium' } });
+    r = await run({ keepFiles: true, now: '9:41:05' });
+    check('409 premium keeps song and shows Needs Spotify Premium', r.requests.length === 0 && r.text.includes('Street Lamp Radio') && r.text.includes('Needs Spotify Premium'), r);
+    for (const badRun of [{ controlStatus: 429, control: { error: 'Slow down' } }, { controlStatus: 503, control: { error: 'Down' } }, { offline: true }]) {
+      await run({ feed: playingOn, screen: [375, 667], now: '9:41:00' });
+      await run({ action: { id: 'next' }, keepFiles: true, screen: [375, 667], now: '9:41:01', ...badRun });
+      r = await run({ keepFiles: true, screen: [375, 667], now: '9:41:02' });
+      check('failed button keeps song and fits SE medium', r.requests.length === 0 && r.text.includes('Street Lamp Radio') && r.text.includes('No connection, try again') && r.cut.length === 0 && r.over.length === 0, r);
+    }
+    await run({ family: 'small', feed: playingOn, screen: [375, 667], now: '9:41:00' });
+    await run({ family: 'small', action: { id: 'pause' }, keepFiles: true, screen: [375, 667], now: '9:41:01', controlStatus: 503, control: {} });
+    r = await run({ family: 'small', keepFiles: true, screen: [375, 667], now: '9:41:02' });
+    check('failed button on SE small shows note and fits', r.text.includes('Street Lamp Radio') && r.text.includes('No connection, try again') && r.cut.length === 0 && r.over.length === 0, r);
+    await run({ feed: playingOn, now: '9:41:00' });
+    await run({ action: { id: 'next' }, keepFiles: true, now: '9:41:01', controlStatus: 409, control: { error: 'Login', needs: 'login' } });
+    r = await run({ keepFiles: true, now: '9:41:02' });
+    check('409 login keeps song and draws without buttons', r.requests.length === 0 && r.text.includes('Street Lamp Radio') && r.buttons === 1 && r.labels[0] === 'Look for the song again', r);
+    r = await run({ action: { id: 'next' }, keepFiles: true, now: '9:41:03', controlStatus: 401, control: { error: 'Bad key' } });
+    check('401 on tap shows Hello again', r.text.includes('Hello again'), r);
+    r = await run({ offline: true, keepFiles: true, now: '9:41:20' });
+    check('401 on tap forgets the old answer', r.text.includes('No connection'), r);
 
     const network = await page.evaluate(() => window.checkNetwork());
     check('a bad network and damaged files', network.length === 0, network);
@@ -53,12 +119,17 @@ async function checkIn(name, engine) {
     check('every size, state, look and iPhone fits', over.length === 0, over.slice(0, 12));
 
     // By hand, as a person does it.
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.waitForFunction(() => document.getElementById('said').textContent.includes('Next: the script ran again'));
+    check('a tap on Next runs the script again', true);
     await page.getByRole('button', { name: 'Look for the song again' }).click();
-    await page.waitForFunction(() => document.getElementById('said').textContent.includes('ran again'));
+    await page.waitForFunction(() => document.getElementById('said').textContent.includes('Look for the song again: the script ran again'));
     check('a tap on the round arrow runs the script again', true);
     if (live) {
       const say = (path, method, body) => fetch(`${live}/api/widget/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
       const { key } = await (await say('key', 'POST')).json();
+      // In mock mode this allows the buttons. It comes before the first look, because the lab keeps an answer for 12 seconds.
+      await fetch(`${live}/api/widget/login`, { redirect: 'manual' });
       const answer = await (await say('song', 'POST', { id: 'mock1', title: 'Paper Boats', artist: 'Lake Day', cover: null, colour: '#1f7f88', durationMs: 240000, positionMs: 60000, isPlaying: true })).json();
       check('the server keeps the song for a person with a widget', answer.hasWidget === true, answer);
       await page.locator('input[value=live]').check({ force: true });
@@ -66,6 +137,13 @@ async function checkIn(name, engine) {
       await page.waitForFunction(() => document.getElementById('place').textContent.includes('Paper Boats'), null, { timeout: 15000 });
       check('the real feed reaches the widget', true);
       if (pictures) await page.screenshot({ path: join(pictures, `live-${name}.png`) });
+      const shows = (words) => page.waitForFunction((given) => document.getElementById('place').textContent.includes(given), words, { timeout: 15000 });
+      const press = (button) => page.locator('#place').getByRole('button', { name: button }).click();
+      await press('Next'); await shows('Rain on the Glass');
+      await press('Back'); await shows('Lantern Walk');
+      await press('Pause'); await page.locator('#place').getByRole('button', { name: 'Play' }).waitFor({ timeout: 15000 });
+      await press('Play'); await page.locator('#place').getByRole('button', { name: 'Pause' }).waitFor({ timeout: 15000 });
+      check('back, pause, play and next reach punkrose, and the widget shows the outcome', true);
       await say('key', 'DELETE');
       await page.getByRole('button', { name: 'Look for the song again' }).click();
       await page.waitForFunction(() => document.getElementById('place').textContent.includes('Hello again'), null, { timeout: 15000 });
@@ -77,6 +155,6 @@ async function checkIn(name, engine) {
     console.log(`${name}: ${total} checks are good`);
   } finally { await browser.close(); }
 }
-try { for (const [name, engine] of [['safari-engine', webkit], ['chrome-engine', chromium]]) await checkIn(name, engine); } finally { server.kill(); }
+try { for (const [name, engine] of [['safari-engine', webkit], ['chrome-engine', chromium]]) if (!process.env.ENGINE || process.env.ENGINE === name) await checkIn(name, engine); } finally { server.kill(); }
 console.log(bad ? `${bad} bad` : 'all good');
 process.exit(bad ? 1 : 0);

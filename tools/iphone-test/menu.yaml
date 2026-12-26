@@ -1,10 +1,13 @@
 # Run in the app: the script shows its own menu.
 appId: fm.punkrose.scriptcopy
 ---
-- launchApp: { stopApp: true }
-- tapOn: "Run the script"
-- extendedWaitUntil: { visible: "Your key is in the script.", timeout: 30000 }
-- takeScreenshot: menu
-- tapOn: "Large"
-- extendedWaitUntil: { visible: "Today's memory", timeout: 15000 }
+- retry: # when the Mac needs more than 10 seconds for one answer, the widget says "No connection", as it should
+    maxRetries: 2
+    commands:
+      - launchApp: { stopApp: true }
+      - tapOn: "Run the script"
+      - extendedWaitUntil: { visible: "Your key is in the script.", timeout: 30000 }
+      - takeScreenshot: menu
+      - tapOn: "Large"
+      - extendedWaitUntil: { visible: "Today's memory", timeout: 15000 }
 - takeScreenshot: menu-large

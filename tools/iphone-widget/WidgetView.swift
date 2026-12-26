@@ -7,13 +7,18 @@ import WidgetKit
 struct RunAgain: AppIntent {
   static var title: LocalizedStringResource = "Run the script again"
   @Parameter(title: "Action") var id: String
+  @Parameter(title: "Family") var family: String
   init() {}
-  init(id: String) { self.id = id }
-  func perform() async throws -> some IntentResult { .result() }
+  init(id: String, family: String) { self.id = id; self.family = family }
+  func perform() async throws -> some IntentResult {
+    _ = await Host.run(family: family, action: id)
+    return .result()
+  }
 }
 
 struct NodeView: View {
   let node: Node, pictures: [Int: UIImage], isInVertical: Bool
+  var family: String = "large", onAction: ((String) -> Void)? = nil
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
@@ -58,7 +63,11 @@ struct NodeView: View {
   // ── Stacks ──
   @ViewBuilder private var stack: some View {
     if let action = node.action {
-      Button(intent: RunAgain(id: action.id)) { box }.buttonStyle(.plain).accessibilityLabel(action.title ?? "")
+      if let onAction {
+        Button { onAction(action.id) } label: { box }.buttonStyle(.plain).accessibilityLabel(action.title ?? "")
+      } else {
+        Button(intent: RunAgain(id: action.id, family: family)) { box }.buttonStyle(.plain).accessibilityLabel(action.title ?? "")
+      }
     } else if let url = node.url.flatMap(URL.init(string:)) {
       Link(destination: url) { box }
     } else { box }
@@ -77,7 +86,7 @@ struct NodeView: View {
     else { HStack(alignment: node.align == "center" ? .center : node.align == "bottom" ? .bottom : .top, spacing: node.spacing) { kids } }
   }
   private var kids: some View {
-    ForEach(Array(node.kids.enumerated()), id: \.offset) { NodeView(node: $0.element, pictures: pictures, isInVertical: node.isVertical) }
+    ForEach(Array(node.kids.enumerated()), id: \.offset) { NodeView(node: $0.element, pictures: pictures, isInVertical: node.isVertical, family: family, onAction: onAction) }
   }
   private struct Cut: ViewModifier {
     let shape: RoundedRectangle, isOn: Bool
@@ -88,11 +97,12 @@ struct NodeView: View {
 /** A whole widget. The colours behind it belong to iOS, so they stand apart. */
 struct Face: View {
   let drawn: Drawn, isInline: Bool
+  var family: String = "large", onAction: ((String) -> Void)? = nil
   var body: some View {
     if let fault = drawn.fault { Text(verbatim: fault).font(.caption2).foregroundStyle(.red) }
     else if let sheet = drawn.sheet {
       let p = sheet.tree.padding ?? [0, 0, 0, 0]
-      let kids = ForEach(Array(sheet.tree.kids.enumerated()), id: \.offset) { NodeView(node: $0.element, pictures: drawn.pictures, isInVertical: true) }
+      let kids = ForEach(Array(sheet.tree.kids.enumerated()), id: \.offset) { NodeView(node: $0.element, pictures: drawn.pictures, isInVertical: true, family: family, onAction: onAction) }
       if isInline {
         Label { Text(verbatim: sheet.tree.words.first ?? "") } icon: { if let name = sheet.tree.kids.compactMap(\.symbol).first { Image(systemName: name) } }
       } else {

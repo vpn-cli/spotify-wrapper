@@ -9,8 +9,10 @@ interface WidgetSetup {
   isGuideOpen: boolean;
   /** Counts the keys made on this page, so that the song goes to a new widget at once. */
   keysMade: number;
+  /** What happened at Spotify after "Allow the buttons". */
+  loginOutcome: string | null;
 }
-export const useWidgetSetup = create<WidgetSetup>(() => ({ isGuideOpen: false, keysMade: 0 }));
+export const useWidgetSetup = create<WidgetSetup>(() => ({ isGuideOpen: false, keysMade: 0, loginOutcome: null }));
 
 export const openWidgetGuide = () => useWidgetSetup.setState({ isGuideOpen: true });
 export const closeWidgetGuide = () => useWidgetSetup.setState({ isGuideOpen: false });
@@ -51,6 +53,30 @@ export async function makeAndroidLink(): Promise<string> {
   countKey();
   const fallback = encodeURIComponent(window.location.origin + ANDROID_APP);
   return `intent://connect#Intent;scheme=punkrose;package=${ANDROID_PACKAGE};S.key=${key};S.browser_fallback_url=${fallback};end`;
+}
+
+/** May the buttons of the widget control the music? `off`: this server does not offer it. */
+export type WidgetButtons = "off" | "ask" | "on";
+export async function readWidgetButtons(): Promise<WidgetButtons> {
+  const answer = await askWithLogin(() => fetch("/api/widget/key"));
+  const { buttons } = answer.ok ? ((await answer.json()) as { buttons?: string }) : {};
+  return buttons === "ask" || buttons === "on" ? buttons : "off";
+}
+
+/** Spotify asks the person once more. Then this page opens again, with the outcome in its address. */
+export function allowWidgetButtons(): void {
+  window.location.href = "/api/widget/login";
+}
+
+/** After `allowWidgetButtons`: opens the steps again, because the person left them for Spotify. */
+export function comeBackFromWidgetLogin(): void {
+  const url = new URL(window.location.href);
+  const loginOutcome = url.searchParams.get("widget_login");
+  if (!loginOutcome) return;
+  // Without this, the steps would open after every refresh.
+  url.searchParams.delete("widget_login");
+  window.history.replaceState(window.history.state, "", url.toString());
+  useWidgetSetup.setState({ isGuideOpen: true, loginOutcome });
 }
 
 export async function turnWidgetOff(): Promise<void> {
