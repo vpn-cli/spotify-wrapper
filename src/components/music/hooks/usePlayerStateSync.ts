@@ -218,7 +218,11 @@ export function usePlayerStateSync({
         const { getRelevantTracks } = await import("@/lib/spotify/player");
         const relevant = await getRelevantTracks(track, 10);
         // The listener can press a song during the search.
-        if (relevant.length === 0 || !isNewestPlay(ticket)) return;
+        if (!isNewestPlay(ticket)) return;
+        if (relevant.length === 0) {
+          noteFault(); // The search says "nothing" on a lost network too, so it is asked again.
+          return;
+        }
         const targetDevice = selectedDevice || deviceIdRef?.current || deviceId;
         const autoPayload = {
           uris: relevant.map((t: any) => t.uri),
