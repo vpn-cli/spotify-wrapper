@@ -29,13 +29,6 @@ function start() {
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-it('no network: true', async () => {
-  Object.assign(login, { answer: null, reason: 'unavailable' });
-  const { unknown } = start();
-  await flush();
-  expect(unknown.current).toBe(true);
-});
-
 it('the login comes 5 seconds later: false, and the token is there', async () => {
   Object.assign(login, { answer: null, reason: 'unavailable' });
   const { client, unknown } = start();

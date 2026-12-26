@@ -5,12 +5,6 @@ import { MemoryCard } from '../MemoryCard';
 import { getMemoryDecor, type MemoryDecor } from '../memoryDecor';
 import type { Memory } from '@/store/useMemoriesStore';
 
-// The phone card renders below lg.
-vi.mock('@/hooks/useIsBelowBreakpoint', () => ({
-  useIsBelowBreakpoint: () => true,
-  default: () => true,
-}));
-
 const memory: Memory = {
   id: 'mem-1',
   spotifyUri: 'spotify:track:t1',
