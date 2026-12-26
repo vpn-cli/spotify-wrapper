@@ -2,10 +2,16 @@
 # SWIPES: 0 is the small widget, 1 the wide one, 2 the large one.
 appId: com.apple.springboard
 ---
-- pressKey: Home
-- longPressOn: { point: "50%,66%" }
-- tapOn: { text: "Edit", retryTapIfNoChange: false } # a second tap would close the menu again
-- extendedWaitUntil: { visible: "Add Widget", timeout: 20000 }
+- retry:
+    maxRetries: 2
+    commands:
+      - pressKey: Home
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - pressKey: Home
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - longPressOn: { point: "50%,66%" }
+      - tapOn: { text: "Edit", retryTapIfNoChange: false } # a second tap would close the menu again
+      - extendedWaitUntil: { visible: "Add Widget", timeout: 20000 }
 - tapOn: { text: "Add Widget", retryTapIfNoChange: false }
 - extendedWaitUntil: { visible: ".*Search Widgets.*", timeout: 20000 }
 - tapOn: ".*Search Widgets.*"
@@ -20,4 +26,8 @@ appId: com.apple.springboard
       - swipe: { start: "85%,50%", end: "15%,50%" }
 - takeScreenshot: choose-${NAME}
 - tapOn: ".*Add Widget.*"
-- tapOn: "Done"
+- waitForAnimationToEnd: { timeout: 5000 }
+- runFlow: # iOS often leaves edit mode by itself after adding a widget
+    when: { visible: "Done" }
+    commands:
+      - tapOn: "Done"

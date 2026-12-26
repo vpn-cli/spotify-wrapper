@@ -22,6 +22,6 @@ finger() {
     bad "finger: $flow $*"; grep -vE "^\s+at |^$" "$log" | tail -25
     picture "bad-$faults-$flow" 0
     maestro --device "$PHONE" hierarchy > "$OUT/bad-$faults-$flow.json" 2>&1 || true
-    python3 "$here/names.py" "$OUT/bad-$faults-$flow.json"
+    python3 "$here/names.py" "$OUT/bad-$faults-$flow.json" || true
   fi
 }
