@@ -6,7 +6,7 @@ import { WidgetPlayer } from "./WidgetPlayer";
 
 /** The size of the card in its own small window. The browser remembers what the person makes of it. */
 const SIZE = { width: 440, height: 190 };
-const STYLES_WAIT_MS = 1500;
+const STYLES_WAIT_MS = 8000;
 
 interface FloatingWindows {
   requestWindow(options: { width: number; height: number }): Promise<Window>;
@@ -65,7 +65,8 @@ async function dress(target: Window) {
     page.head.append(copy);
     return arrived;
   });
-  // The card comes in with its styles on. They are in the browser's store, so this takes no time.
+  // The card waits for its styles: they are in the browser's store, so that takes no time. An empty window for a
+  // moment is better than a card without styles.
   await Promise.race([Promise.all(arrivals), new Promise((done) => setTimeout(done, STYLES_WAIT_MS))]);
 }
 
