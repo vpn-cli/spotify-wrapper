@@ -20,7 +20,7 @@ The rules for both reviewers are in [REVIEW.md](REVIEW.md). The settings of Code
 
 1. Before the push, run `/code-review high main...<branch>` and fix the real findings.
 2. Push the branch and open a pull request into `main`. Keep it under 100 files, because CodeRabbit reads only a limited number.
-3. CodeRabbit writes its findings on the pull request. If it does not start by itself, comment `@coderabbitai review`.
+3. Comment `@coderabbitai review` on the pull request. CodeRabbit does not start by itself in a repo with fewer than 10 stars. After more pushes, comment again.
 4. Check each finding in the code first. It is advice from a machine, not a request of Vipin's. Fix the real ones, and answer the others with one line that says why not.
 5. Merge when the checks are green and Vipin says yes.
 
