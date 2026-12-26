@@ -6,9 +6,10 @@
  * POST /network with good, weak, drip or cut: how the network between the phone and punkrose is from now on.
  * SCRIPT: another version of the widget script, to compare.
  * REPORT: a file for the result of http://127.0.0.1:3210/?report (the iPhone simulator on GitHub).
+ * DRAWN: a file for the notes of the widgets on the simulator's Home Screen (tools/iphone-widget). Their punkrose is http://127.0.0.1:3210/app
  */
 import { createServer } from 'node:http';
-import { readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -57,7 +58,7 @@ const say = (what) => process.env.REPORT && console.log(new Date().toISOString()
 createServer(async (request, response) => {
   const send = (status, type, body) => response.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }).end(body);
   try {
-    const { pathname } = new URL(request.url, 'http://lab');
+    const { pathname, search } = new URL(request.url, 'http://lab');
     if (pathname === '/script.js') return send(200, 'text/javascript', await script());
     if (pathname === '/app/api/widget/feed') {
       const now = network; // it may change while punkrose answers
@@ -81,7 +82,16 @@ createServer(async (request, response) => {
       say(`the page shows ${body.slice(0, 80)}`);
       return send(200, 'text/plain', 'Thanks');
     }
-    if (/^\/stickers\/[a-z0-9-]+\/[a-z0-9-]+\.(png|webp)$/.test(pathname)) return send(200, `image/${pathname.split('.')[1]}`, await readFile(join(root, 'public', pathname)));
+    if (pathname === '/drawn' && request.method === 'POST' && process.env.DRAWN) {
+      let note = '';
+      for await (const part of request) note += part;
+      await appendFile(process.env.DRAWN, `${note}\n`);
+      return send(200, 'text/plain', 'Thanks');
+    }
+    const sticker = /^(?:\/app)?(\/stickers\/[a-z0-9-]+\/[a-z0-9-]+\.(png|webp))$/.exec(pathname);
+    if (sticker) return send(200, `image/${sticker[2]}`, await readFile(join(root, 'public', sticker[1])));
+    // A tap on the widget opens its punkrose: that is the running app.
+    if (pathname === '/app' || pathname === '/app/') return response.writeHead(302, { Location: `${app}/${search}` }).end();
     const file = FILES[pathname];
     return file ? send(200, file[0], await readFile(file[1])) : send(404, 'text/plain', 'Not here');
   } catch (error) {

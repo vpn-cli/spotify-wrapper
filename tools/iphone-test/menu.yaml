@@ -1,0 +1,10 @@
+# Run in the app: the script shows its own menu.
+appId: fm.punkrose.scriptcopy
+---
+- launchApp: { stopApp: true }
+- tapOn: "Run the script"
+- extendedWaitUntil: { visible: "Your key is in the script.", timeout: 30000 }
+- takeScreenshot: ${OUT}/menu
+- tapOn: "Large"
+- extendedWaitUntil: { visible: "Today's memory", timeout: 15000 }
+- takeScreenshot: ${OUT}/menu-large

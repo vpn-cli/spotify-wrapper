@@ -1,0 +1,22 @@
+# The steps of our own guide "Install punkrose", in the real Safari.
+appId: com.apple.mobilesafari
+---
+- openLink: { link: "${SITE}", browser: true }
+- extendedWaitUntil: { visible: "Continue Listening", timeout: 90000 }
+- takeScreenshot: ${OUT}/1-safari
+- runFlow:
+    when: { notVisible: "Share" }
+    commands:
+      - tapOn: { text: "More|Page Menu|Page Settings", index: 0 }
+- takeScreenshot: ${OUT}/2-safari-menu
+- tapOn: "Share.*"
+- takeScreenshot: ${OUT}/3-share
+- runFlow:
+    when: { notVisible: "Add to Home Screen" }
+    commands:
+      - tapOn: { text: "View More|More", index: 0 }
+- scrollUntilVisible: { element: "Add to Home Screen", direction: DOWN, timeout: 15000 }
+- tapOn: "Add to Home Screen"
+- takeScreenshot: ${OUT}/4-add
+- assertVisible: "Open as Web App"
+- tapOn: "Add"

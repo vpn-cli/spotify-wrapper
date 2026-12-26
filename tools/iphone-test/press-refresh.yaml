@@ -1,0 +1,4 @@
+# The round arrow on the widget, on the Home Screen. VoiceOver reads the same name.
+appId: com.apple.springboard
+---
+- tapOn: { text: "Look for the song again", index: 0 }

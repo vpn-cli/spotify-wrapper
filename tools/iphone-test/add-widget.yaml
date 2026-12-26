@@ -1,0 +1,18 @@
+# As a person adds a widget: hold an empty place, Edit, Add Widget, search, choose the size, Add.
+# SWIPES: 0 is the small widget, 1 the wide one, 2 the large one.
+appId: com.apple.springboard
+---
+- pressKey: Home
+- longPressOn: { point: "50%,66%" }
+- tapOn: "Edit"
+- tapOn: "Add Widget"
+- tapOn: ".*Search Widgets.*"
+- inputText: "Script"
+- tapOn: { text: "Script Copy.*", index: 0 }
+- repeat:
+    times: ${SWIPES}
+    commands:
+      - swipe: { start: "85%,50%", end: "15%,50%" }
+- takeScreenshot: ${OUT}/choose-${NAME}
+- tapOn: ".*Add Widget.*"
+- tapOn: "Done"
