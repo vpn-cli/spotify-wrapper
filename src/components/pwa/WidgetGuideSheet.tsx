@@ -115,7 +115,7 @@ const ANDROID_APP_GUIDE: Guide = {
   title: "Install punkrose",
   lead: "One app: punkrose in full screen, and its widgets for your Home Screen.",
   steps: [
-    { text: "Download the app, open the file and install it.", note: "It comes from punkrose, not from the Play Store, so Android asks if you trust it. It needs no permissions.", more: <a href={ANDROID_APP} download className="mw-guide-copy-button">Download</a> },
+    { text: "Tap Download, then Download anyway. Open the file from Chrome's Downloads.", note: "It comes from punkrose, not from the Play Store. Android first asks you to allow installs from Chrome: turn that on, go back and tap Install. If Play Protect stops it, tap More details, then Install anyway.", more: <a href={ANDROID_APP} download className="mw-guide-copy-button">Download</a> },
     { text: "Open the new punkrose. If it asks, log in once more." },
     { text: "For the widget, open More there and tap Android widget." },
     { text: "Remove the old punkrose icon and the old widget app, if you have them." },
@@ -125,7 +125,7 @@ const ANDROID_WIDGET: Guide = {
   title: "Android widget",
   lead: "Your song, with Back, Pause and Next. The large one also brings a memory every day.",
   steps: [
-    { text: "Pick the look you like. Android then asks to add it.", note: "The app gets its own key for your song. It never sees your Spotify login.", more: <ConnectApp /> },
+    { text: "Tap Add the widget, then pick the look you like. Android then asks to add it.", note: "The app gets its own key for your song. It never sees your Spotify login.", more: <ConnectApp /> },
     { text: "Hold the widget and pull its edge to change its size.", note: "Each size has its own look." },
   ],
 };
