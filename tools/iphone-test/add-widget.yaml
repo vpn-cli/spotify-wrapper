@@ -13,6 +13,6 @@ appId: com.apple.springboard
     times: ${SWIPES}
     commands:
       - swipe: { start: "85%,50%", end: "15%,50%" }
-- takeScreenshot: ${OUT}/choose-${NAME}
+- takeScreenshot: choose-${NAME}
 - tapOn: ".*Add Widget.*"
 - tapOn: "Done"

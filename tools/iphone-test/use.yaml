@@ -4,15 +4,15 @@ appId: com.apple.springboard
 - pressKey: Home
 - tapOn: "punkrose.*"
 - extendedWaitUntil: { visible: "Continue Listening", timeout: 60000 }
-- takeScreenshot: ${OUT}/5-installed
+- takeScreenshot: 5-installed
 - tapOn: { point: "35%,85%" } # the small player
 - extendedWaitUntil: { visible: "Minimize Now Playing", timeout: 15000 }
-- takeScreenshot: ${OUT}/6-player
+- takeScreenshot: 6-player
 - tapOn: "(Save to|Remove from) Liked Songs"
-- takeScreenshot: ${OUT}/7-star
+- takeScreenshot: 7-star
 - tapOn: { text: "Pause|Play", index: 0 }
-- takeScreenshot: ${OUT}/8-pause
+- takeScreenshot: 8-pause
 - pressKey: Home
 - tapOn: "punkrose.*"
 - assertVisible: "Minimize Now Playing"
-- takeScreenshot: ${OUT}/9-back-again
+- takeScreenshot: 9-back-again
