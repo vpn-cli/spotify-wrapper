@@ -16,4 +16,17 @@ done
 finger install SITE="$APP/?season=off"
 picture installed 3
 finger use
+# The star must really save the song. When the Mac is stuck, it holds the finger down for up to a minute, and an iPhone
+# does not take that for a tap. So a tap counts only at normal speed (4 to 9 seconds with everything around it).
+saves() { grep -c 'Mock served: me/library$' "$OUT/app.log" || true; }
+star="no tap on the star at normal speed in 4 tries"
+for NAME in 1 2 3 4; do
+  calm; before=$(saves); finger star
+  took=$(find "$OUT/star-$NAME" -name commands.json -exec cat {} + | jq '[.[] | select(.command.tapOnPointV2Command) | .metadata.duration] | last // 0 | . / 1000 | floor' || true)
+  [ "$(saves)" -gt "$before" ] && { star=""; echo "good  one tap on the star saves the song (the tap took ${took:-0} s)"; break; }
+  [ "${took:-0}" -lt 15 ] && { star="the star did not save the song (the tap took ${took:-0} s)"; break; }
+  echo "      the Mac held the finger down for $took s, so this tap does not count"
+done
+unset NAME
+[ -z "$star" ] || bad "$star"
 echo "What the eye did read:"; tail -40 "$OUT/eye.log" | cut -c1-400

@@ -1,4 +1,4 @@
-# punkrose from its icon, used with a finger: the player, the star with Snoopy, pause, and a visit to the Home Screen.
+# punkrose from its icon, used with a finger: the player, pause, and a visit to the Home Screen.
 # The eye finds the words on the picture, so it does not matter whether the tester can look into a web app.
 appId: com.apple.springboard
 ---
@@ -9,12 +9,9 @@ appId: com.apple.springboard
 - runFlow: { file: tap-beside.yaml, env: { X: "35", DY: "-10" } } # the small player
 - runFlow: { file: wait-seen.yaml, env: { TEXT: "Now Playing" } }
 - takeScreenshot: 6-player
-- runFlow: { file: wait-seen.yaml, env: { TEXT: "Two Cats, One Moon" } }
-- runFlow: { file: tap-beside.yaml, env: { X: "78", DY: "1" } } # the star
-- takeScreenshot: 7-star
 - runFlow: { file: wait-seen.yaml, env: { TEXT: "Lyrics" } }
 - runFlow: { file: tap-beside.yaml, env: { X: "50", DY: "-10" } } # pause
-- takeScreenshot: 8-pause
+- takeScreenshot: 7-pause
 - runFlow: open-icon.yaml
 - runFlow: { file: wait-seen.yaml, env: { TEXT: "Now Playing" } }
-- takeScreenshot: 9-back-again
+- takeScreenshot: 8-back-again
