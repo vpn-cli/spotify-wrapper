@@ -45,6 +45,8 @@ jobs:
           node tools/widget-lab/portfolio-songs.mjs # so the pictures can go into a portfolio
           # Mock mode is off in every finished build, and stays off in the real code. Only this throwaway copy has it.
           sed -i "s/process.env.NODE_ENV === 'production'/false/" src/mocks/spotify/config.ts
+          # The invented songs do not fit every unit test. The job e2e checks the types of the real code.
+          sed -i 's/^const nextConfig: NextConfig = {/& typescript: { ignoreBuildErrors: true },/' next.config.ts
           npx next build
       - name: Does it answer, in mock mode?
         run: |
