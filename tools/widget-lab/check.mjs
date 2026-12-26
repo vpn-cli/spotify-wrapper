@@ -128,6 +128,8 @@ async function checkIn(name, engine) {
     if (live) {
       const say = (path, method, body) => fetch(`${live}/api/widget/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
       const { key } = await (await say('key', 'POST')).json();
+      // In mock mode this allows the buttons. It comes before the first look, because the lab keeps an answer for 12 seconds.
+      await fetch(`${live}/api/widget/login`, { redirect: 'manual' });
       const answer = await (await say('song', 'POST', { id: 'mock1', title: 'Paper Boats', artist: 'Lake Day', cover: null, colour: '#1f7f88', durationMs: 240000, positionMs: 60000, isPlaying: true })).json();
       check('the server keeps the song for a person with a widget', answer.hasWidget === true, answer);
       await page.locator('input[value=live]').check({ force: true });
@@ -135,10 +137,8 @@ async function checkIn(name, engine) {
       await page.waitForFunction(() => document.getElementById('place').textContent.includes('Paper Boats'), null, { timeout: 15000 });
       check('the real feed reaches the widget', true);
       if (pictures) await page.screenshot({ path: join(pictures, `live-${name}.png`) });
-      await fetch(`${live}/api/widget/login`, { redirect: 'manual' }); // in mock mode this allows the buttons
       const shows = (words) => page.waitForFunction((given) => document.getElementById('place').textContent.includes(given), words, { timeout: 15000 });
       const press = (button) => page.locator('#place').getByRole('button', { name: button }).click();
-      await press('Look for the song again');
       await press('Next'); await shows('Rain on the Glass');
       await press('Back'); await shows('Lantern Walk');
       await press('Pause'); await page.locator('#place').getByRole('button', { name: 'Play' }).waitFor({ timeout: 15000 });
