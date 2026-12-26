@@ -2,35 +2,44 @@ package fm.punkrose.widget;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import java.awt.Font;
 import java.io.File;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import javax.imageio.ImageIO;
 
 /** Draws the Android widget on a computer, with the painter of the app itself. See tools/widget-lab/android.mjs. */
 public final class Lab {
-    private record Shot(String name, float w, float h, boolean isDark) { }
+    /** `told`: the height that the launcher reports. Many give less than they say. */
+    private record Shot(String name, float w, float h, float told, boolean isDark) {
+        Shot(String name, float w, float h, boolean isDark) {
+            this(name, w, h, h, isDark);
+        }
+    }
 
     public static void main(String[] args) throws Exception {
         Path in = Path.of(args[0]), out = Path.of(args[1]);
         float density = Float.parseFloat(args[2]);
         Typeface bold = font(in, "fredoka_bold"), medium = font(in, "fredoka");
-        List<String> states = args[3].equals("all") ? List.of("playing", "paused", "opens", "nothing", "connect", "long", "teal", "yellow", "dim", "hindi") : List.of(args[3]);
+        List<String> states = args[3].equals("all") ? List.of("playing", "paused", "opens", "nothing", "connect", "long", "teal", "yellow", "dim", "hindi", "grey") : List.of(args[3]);
         for (String state : states) {
             News news = news(state, in);
             // All cores of the computer: a picture takes a third of a second.
             List.of(new Shot("4x4", 360, 384, false), new Shot("4x2", 360, 176, false), new Shot("2x2", 176, 188, false), new Shot("4x1", 360, 88, false),
                 new Shot("4x4", 360, 384, true), new Shot("4x2", 360, 176, true), new Shot("2x2", 176, 188, true), new Shot("4x1", 360, 88, true),
-                new Shot("4x2-pixel", 368, 226, false), new Shot("4x4-tall", 344, 470, false), new Shot("3x2", 270, 210, false), new Shot("2x1", 170, 96, false), new Shot("4x1-low", 330, 62, false), new Shot("wide", 620, 180, false), new Shot("2x2-tall", 160, 226, false)).parallelStream().forEach(shot -> {
-                Look look = new Look(news, shot.w, shot.h, density, shot.isDark, bold, medium, name -> bitmap(in, name));
+                new Shot("4x2-pixel", 368, 226, false), new Shot("4x4-tall", 344, 470, false), new Shot("3x2", 270, 210, false), new Shot("2x1", 170, 96, false), new Shot("4x1-low", 330, 62, false), new Shot("wide", 620, 180, false), new Shot("2x2-tall", 160, 226, false),
+                // A real phone: its launcher reports 72 dp more height than it gives.
+                new Shot("less", 260, 160, 232, false), new Shot("less", 260, 160, 232, true), new Shot("less-large", 260, 280, 352, false), new Shot("less-large", 260, 280, 352, true), new Shot("less-low", 260, 100, 172, false)).parallelStream().forEach(shot -> {
+                Sizes.Choice picked = Sizes.fit(shot.w, shot.h, shot.told);
+                Look look = new Look(picked.kind, news, picked.w, picked.h, density * picked.sharp, shot.isDark, bold, medium, name -> bitmap(in, name));
                 File file = out.resolve(state + "-" + shot.name + (shot.isDark ? "-dark" : "") + ".png").toFile();
                 try {
-                    ImageIO.write(whole(look, density).image, "png", file);
+                    ImageIO.write(whole(shot, look, picked, density).image, "png", file);
                 } catch (java.io.IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
@@ -38,13 +47,39 @@ public final class Lab {
         }
     }
 
-    /** The parts in their places, as the widget puts them. */
-    private static Bitmap whole(Look look, float density) {
-        Canvas canvas = new Canvas(look.paper);
-        put(canvas, look.button, look.buttonAt, density);
-        put(canvas, look.back, look.backAt, density);
-        put(canvas, look.next, look.nextAt, density);
-        return look.paper;
+    /** The card layers at the real size, and the chosen look with its parts in the middle. */
+    private static Bitmap whole(Shot shot, Look look, Sizes.Choice picked, float density) {
+        Bitmap made = Bitmap.createBitmap(Math.max(1, Math.round(shot.w * density)), Math.max(1, Math.round(shot.h * density)), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(made);
+        if (look.kind != Look.Kind.RECORD) {
+            canvas.save();
+            canvas.scale(density, density);
+            card(canvas, look.palette, shot.w, shot.h);
+            canvas.restore();
+        }
+        float dx = (shot.w - picked.w) / 2, dy = (shot.h - picked.h) / 2;
+        put(canvas, look.paper, new RectF(dx, dy, dx + picked.w, dy + picked.h), density);
+        put(canvas, look.button, shift(look.buttonAt, dx, dy), density);
+        put(canvas, look.back, shift(look.backAt, dx, dy), density);
+        put(canvas, look.next, shift(look.nextAt, dx, dy), density);
+        return made;
+    }
+
+    private static void card(Canvas canvas, Palette p, float w, float h) {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(p.paperLip);
+        canvas.drawRoundRect(7, 13, w - 7, h - 11, 30, 30, paint);
+        paint.setColor(p.cardEdge);
+        canvas.drawRoundRect(7, 9, w - 7, h - 15, 30, 30, paint);
+        paint.setColor(p.light);
+        canvas.drawRoundRect(10, 12, w - 10, h - 18, 27, 27, paint);
+        paint.setColor(0xFF000000);
+        paint.setShader(new LinearGradient(0, 12, 0, h - 18, p.paper, p.paper & 0xFFFFFF, Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(10, 12, w - 10, h - 18, 27, 27, paint);
+    }
+
+    private static RectF shift(RectF at, float dx, float dy) {
+        return at == null ? null : new RectF(at.left + dx, at.top + dy, at.right + dx, at.bottom + dy);
     }
 
     private static void put(Canvas canvas, Bitmap part, RectF at, float density) {
@@ -75,6 +110,7 @@ public final class Lab {
             case "yellow" -> news.colour = 0xFFF2C84B;
             case "dim" -> { news.colour = 0xFF7D5FB8; news.cover = null; news.memoryCover = null; }
             case "hindi" -> { news.title = "तुम ही हो 💛 Tum Hi Ho"; news.words = "अरिजीत सिंह"; }
+            case "grey" -> news.colour = 0xFF8A8A8A;
             case "nothing" -> { news.memory = "Save a moment with a song, and it comes back here."; news.memoryDate = null; news.memoryCover = null; }
             default -> { }
         }

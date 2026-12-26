@@ -21,31 +21,37 @@ final class Look {
     private static final float PLAYER_W = 360, PLAYER_H = 176, MEMORY_H = 384, STRIP_H = 88, RECORD_W = 176, RECORD_H = 188;
 
     final Kind kind;
+    final Palette palette;
     Bitmap paper, button, back, next;
     /** Where the parts are, in dp. Null when the widget does not have it. */
     RectF buttonAt, backAt, nextAt;
 
     private final News news;
     private final Stickers stickers;
-    private final Palette palette;
     private final Typeface bold, medium;
     private final float scale, density;
     private float left, top;
     private Painter paint;
 
-    static Kind kindFor(float w, float h) {
-        return h < 125 ? Kind.STRIP : w < 250 ? Kind.RECORD : h < 300 ? Kind.PLAYER : Kind.MEMORY;
+    /** The height where the drawing is as wide as a place of `w` dp. */
+    static float wholeHeight(Kind kind, float w) {
+        return switch (kind) {
+            case PLAYER -> w * PLAYER_H / PLAYER_W;
+            case MEMORY -> w * MEMORY_H / PLAYER_W;
+            case RECORD -> w * RECORD_H / RECORD_W;
+            case STRIP -> STRIP_H;
+        };
     }
 
     /** w and h in dp. `density` is the pixels in one dp. */
-    Look(News news, float w, float h, float density, boolean isDark, Typeface bold, Typeface medium, Stickers stickers) {
+    Look(Kind kind, News news, float w, float h, float density, boolean isDark, Typeface bold, Typeface medium, Stickers stickers) {
+        this.kind = kind;
         this.news = news;
         this.stickers = stickers;
         this.bold = bold;
         this.medium = medium;
         this.density = density;
         palette = new Palette(news.colour, isDark);
-        kind = kindFor(w, h);
         scale = switch (kind) {
             case STRIP -> Math.min(1.25f, h / STRIP_H);
             case RECORD -> Math.min(w / RECORD_W, h / RECORD_H);
@@ -60,13 +66,9 @@ final class Look {
         switch (kind) {
             case STRIP -> strip(wide, high);
             case RECORD -> record(wide, high);
-            case PLAYER -> {
-                paint.card(7, 9, wide - 14, high - 24, 30);
-                player(wide, (high - PLAYER_H) / 2, high - PLAYER_H);
-            }
+            case PLAYER -> player(wide, (high - PLAYER_H) / 2, high - PLAYER_H);
             case MEMORY -> {
                 float more = high - MEMORY_H;
-                paint.card(7, 9, wide - 14, high - 22, 32);
                 player(wide, 4 + more * .3f, more * .4f);
                 paint.dashes(28, 187 + more * .5f, wide - 56);
                 memory(wide, more * .75f);
@@ -176,9 +178,9 @@ final class Look {
     // ── 4 x 1: the same player on one line ───────────────
     private void strip(float wide, float high) {
         float down = (high - STRIP_H) / 2;
-        paint.card(7, 9 + down, wide - 14, 66, 26);
         move(0, down);
-        boolean hasNext = news.hasSong && !news.opens && wide > 240;
+        // The name of the song is worth more than the Next button.
+        boolean hasNext = news.hasSong && !news.opens && wide > 300;
         float buttonX = hasNext ? wide - 114 : wide - 68;
         if (news.hasSong) {
             paint.record(news.isPlaying ? 69 : 62, 42, 28, 20);

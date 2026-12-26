@@ -26,8 +26,6 @@ import java.util.Map;
 final class Board {
     /** Android takes pictures of 1.5 screens for one widget, and no more. The buttons need a part of it. */
     private static final double SCREENS = 1.5 * 0.88;
-    /** The picture for the phone turned on its side. It is seldom seen. */
-    private static final float OTHER_WAY = 0.55f;
 
     private final Context context;
     private final News news;
@@ -110,66 +108,80 @@ final class Board {
     }
 
     private RemoteViews views(List<SizeF> sizes) {
-        DisplayMetrics screen = context.getResources().getDisplayMetrics();
-        boolean isUpright = screen.heightPixels >= screen.widthPixels;
-        SizeF main = sizes.get(0);
-        for (SizeF size : sizes) if (isUpright == size.getWidth() < main.getWidth()) main = size;
-
-        double pixels = 0;
+        float width = sizes.get(0).getWidth(), told = 0;
         for (SizeF size : sizes) {
-            float density = screen.density * (size == main ? 1 : OTHER_WAY);
-            pixels += 2.0 * size.getWidth() * size.getHeight() * density * density; // light and dark
+            width = Math.min(width, size.getWidth());
+            told = Math.max(told, size.getHeight());
         }
+        boolean picks = Build.VERSION.SDK_INT >= 31; // Android itself, by the real size
+        List<Sizes.Choice> choices = picks ? Sizes.forMap(width, told) : List.of(Sizes.one(width, told));
+
+        DisplayMetrics screen = context.getResources().getDisplayMetrics();
+        double pixels = 0;
+        for (Sizes.Choice choice : choices) pixels += 2.0 * choice.w * choice.h * Math.pow(screen.density * choice.sharp, 2); // light and dark
         float fits = (float) Math.min(1, Math.sqrt(SCREENS * screen.widthPixels * screen.heightPixels / pixels));
 
+        if (!picks) return both(choices.get(0), screen.density * fits, screen.density);
         Map<SizeF, RemoteViews> all = new HashMap<>();
-        for (SizeF size : sizes) all.put(size, both(size, screen.density * fits * (size == main ? 1 : OTHER_WAY), screen.density));
-        if (all.size() == 1) return all.get(main);
-        if (Build.VERSION.SDK_INT >= 31) return new RemoteViews(all);
-        SizeF upright = sizes.get(0), onItsSide = sizes.get(1);
-        return new RemoteViews(all.get(onItsSide), all.get(upright));
+        // The width says less than it is: a place that is a little narrower than reported still gets the right height.
+        for (Sizes.Choice choice : choices) all.put(new SizeF(choice.w * 0.6f, choice.h), both(choice, screen.density * fits * choice.sharp, screen.density));
+        return new RemoteViews(all);
     }
 
     // ── One widget ───────────────────────────────────────
     /** The launcher shows one of the two: res/values(-night)/styles.xml. So the widget follows the phone at once. */
-    private RemoteViews both(SizeF size, float sharp, float density) {
+    private RemoteViews both(Sizes.Choice choice, float sharp, float density) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget);
         views.removeAllViews(R.id.day);
-        views.addView(R.id.day, one(size, sharp, density, false));
+        views.addView(R.id.day, one(choice, sharp, density, false));
         views.removeAllViews(R.id.night);
-        views.addView(R.id.night, one(size, sharp, density, true));
+        views.addView(R.id.night, one(choice, sharp, density, true));
         return views;
     }
 
-    private RemoteViews one(SizeF size, float sharp, float density, boolean isDark) {
-        Look look = new Look(news, size.getWidth(), size.getHeight(), sharp, isDark, bold, medium, this::sticker);
+    private RemoteViews one(Sizes.Choice choice, float sharp, float density, boolean isDark) {
+        Look look = new Look(choice.kind, news, choice.w, choice.h, sharp, isDark, bold, medium, this::sticker);
+        int dpi = Math.max(1, Math.round(160 * sharp));
+        look.paper.setDensity(dpi);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_side);
         boolean isConnected = SongWidget.kept(context).contains("key");
         PendingIntent open = PendingIntent.getActivity(context, isConnected ? 0 : 1,
             new Intent(context, isConnected ? OpenActivity.class : WidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
 
+        if (look.kind == Look.Kind.RECORD) {
+            views.setViewVisibility(R.id.card, View.GONE);
+        } else {
+            views.setInt(R.id.card_lip, "setColorFilter", look.palette.paperLip);
+            views.setInt(R.id.card_edge, "setColorFilter", look.palette.cardEdge);
+            views.setInt(R.id.card_face, "setColorFilter", look.palette.light);
+            views.setInt(R.id.card_light, "setColorFilter", look.palette.paper);
+        }
+
         String said = news.words.isEmpty() ? news.title : context.getString(R.string.said_song, news.title, news.words);
         if (look.kind == Look.Kind.MEMORY) said = context.getString(R.string.said_memory, said, news.memoryTitle, news.memory, news.memoryDate == null ? "" : news.memoryDate);
         views.setImageViewBitmap(R.id.paper, look.paper);
         views.setContentDescription(R.id.paper, said);
+        views.setOnClickPendingIntent(R.id.side, open);
         views.setOnClickPendingIntent(R.id.paper, open);
 
         boolean opens = !news.hasSong || news.opens;
-        part(views, R.id.button_box, R.id.button, look.button, look.buttonAt, size, density,
+        part(views, R.id.button_box, R.id.button, look.button, look.buttonAt, choice, dpi, density,
             opens ? open : tap(news.isPlaying ? SongWidget.PAUSE : SongWidget.PLAY), opens ? R.string.open : news.isPlaying ? R.string.pause : R.string.play);
-        part(views, R.id.back_box, R.id.back, look.back, look.backAt, size, density, tap(SongWidget.BACK), R.string.back);
-        part(views, R.id.next_box, R.id.next, look.next, look.nextAt, size, density, tap(SongWidget.NEXT), R.string.next);
+        part(views, R.id.back_box, R.id.back, look.back, look.backAt, choice, dpi, density, tap(SongWidget.BACK), R.string.back);
+        part(views, R.id.next_box, R.id.next, look.next, look.nextAt, choice, dpi, density, tap(SongWidget.NEXT), R.string.next);
         return views;
     }
 
-    /** A widget has no free places. The box around the part fills the widget, and its padding pushes the part to its place. */
-    private void part(RemoteViews views, int box, int part, Bitmap picture, RectF at, SizeF size, float density, PendingIntent onTap, int name) {
+    /** A widget has no free places. The box around the part fills the look, and its padding pushes the part to its place. */
+    private void part(RemoteViews views, int box, int part, Bitmap picture, RectF at, Sizes.Choice choice, int dpi, float density, PendingIntent onTap, int name) {
         if (picture == null) {
-            views.setViewVisibility(box, View.GONE);
+            // INVISIBLE keeps all three match_parent boxes so FrameLayout ("block") re-measures them to the look size.
+            views.setViewVisibility(box, View.INVISIBLE);
             return;
         }
+        picture.setDensity(dpi);
         views.setViewPadding(box, Math.round(at.left * density), Math.round(at.top * density),
-            Math.round((size.getWidth() - at.right) * density), Math.round((size.getHeight() - at.bottom) * density));
+            Math.round((choice.w - at.right) * density), Math.round((choice.h - at.bottom) * density));
         views.setImageViewBitmap(part, picture);
         views.setContentDescription(part, context.getString(name));
         views.setOnClickPendingIntent(part, onTap);
