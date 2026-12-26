@@ -72,6 +72,9 @@ export function getLastSessionFailureReason(): SpotifySessionFailureReason {
   return lastSessionFailureReason;
 }
 
+/** Longer than the server needs at most: an answer with a new login must not get lost. */
+const SESSION_TIMEOUT_MS = 20_000;
+
 async function fetchSessionPayload(silent = false): Promise<SpotifySessionPayload | null> {
   const maxAttempts = 2;
   const retryDelayMs = 600;
@@ -79,7 +82,9 @@ async function fetchSessionPayload(silent = false): Promise<SpotifySessionPayloa
     try {
       const res = await fetch('/api/spotify/session', {
         credentials: 'include',
-        cache: 'no-store'
+        cache: 'no-store',
+        // Without an end, one lost answer holds back every other request for the login, in all open pages.
+        signal: AbortSignal.timeout(SESSION_TIMEOUT_MS),
       });
       if (!res.ok) {
         if (res.status === 401) {
