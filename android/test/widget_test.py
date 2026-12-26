@@ -57,6 +57,7 @@ def wait(what, look, seconds=30, must=False):
     print("      on the screen:", [n["text"] or n["content-desc"] for n in screen() if n["text"] or n["content-desc"]])
     bad.append(what)
     if must:
+        print(shell("logcat -d | grep -iE 'widget|AddItem|launcher' | grep -v 'I/chatty' | tail -30"))
         raise SystemExit("All later steps need this one.")
 
 
@@ -75,8 +76,10 @@ def picture(name):
 def home():
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
-    # Android may put the widget on the second page.
-    if not find(f"{SONG}|{NEXT_SONG}"):
+    # Android may put the widget on the second page, and that can take it a moment.
+    for _ in range(3):
+        if find(f"{SONG}|{NEXT_SONG}"):
+            return
         shell("input swipe 950 1200 130 1200 200")
         time.sleep(1.5)
 
@@ -95,8 +98,11 @@ def after(what, look, seconds):
 def add(look):
     """A tap on one of the looks in the app, and yes to Android."""
     tap(wait(f"the app offers '{look}'", lambda: find(f"^{look}$")))
-    tap(wait("Android asks to add it", lambda: find("(?i)^add to home screen$|^add automatically$|^add$")))
-    time.sleep(2)
+    yes = wait("Android asks to add it", lambda: find("(?i)^add to home screen$|^add automatically$|^add$"))
+    picture(f"asks-{look.split()[0].lower()}")
+    print("      the answer is at", yes and yes["bounds"])
+    tap(yes)
+    time.sleep(3)
 
 
 # Chrome without its welcome pages. Without the last flag it asks the site for /.well-known/assetlinks.json, which needs https.
@@ -197,6 +203,17 @@ opened = site()["opened"]
 tap(find("^Open punkrose$"))
 wait("the arrow opens punkrose", lambda: site()["opened"] > opened, 60)
 picture("11-opened-again")
+
+# The same with the icon, and then Back leaves punkrose.
+home()
+shell("am force-stop com.android.chrome")
+time.sleep(3)
+opened = site()["opened"]
+start()
+wait("after Chrome was closed, the icon opens punkrose again", lambda: site()["opened"] > opened, 60)
+wait("punkrose is on the screen", lambda: find("^Start music$"))
+shell("input keyevent KEYCODE_BACK")
+wait("one Back leaves punkrose", lambda: not find("^Start music$") and find("^Chrome$"))
 
 print(site())
 print(shell(f"dumpsys package {APP} | grep -A8 'requested permissions'"))
