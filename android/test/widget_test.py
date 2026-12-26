@@ -98,7 +98,8 @@ def after(what, look, seconds):
 def add(look):
     """A tap on one of the looks in the app, and yes to Android."""
     tap(wait(f"the app offers '{look}'", lambda: find(f"^{look}$")))
-    yes = wait("Android asks to add it", lambda: find("(?i)^add to home screen$|^add automatically$|^add$"))
+    # On an older Android "Add to Home screen" is only the title, and the button says "Add automatically".
+    yes = wait("Android asks to add it", lambda: find("(?i)^add automatically$") or find("(?i)^add to home screen$|^add$"))
     picture(f"asks-{look.split()[0].lower()}")
     print("      the answer is at", yes and yes["bounds"])
     tap(yes)
