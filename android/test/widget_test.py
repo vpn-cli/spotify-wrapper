@@ -1,12 +1,15 @@
 """
-The widget on a real Android Home Screen, with Chrome as the player: python3 android/test/widget_test.py app.apk pictures/
-It connects, adds the widget, opens the page from it, and presses Play and Pause on it.
+punkrose for Android on a real Android, with Chrome in it: python3 android/test/widget_test.py app.apk pictures/
+It opens the app, connects and adds the widgets, and presses their buttons on the Home Screen.
 """
 import json, os, re, subprocess, sys, time
 import urllib.request
 import xml.etree.ElementTree as ET
 
 apk, pictures = sys.argv[1], sys.argv[2]
+APP = "fm.punkrose.app"
+ANDROID = int(subprocess.run(["adb", "shell", "getprop", "ro.build.version.sdk"], capture_output=True, text=True).stdout)
+SONG, NEXT_SONG = "^Street Lamp Radio, The Quiet Corner", "^Paper Boats, Lake Day"
 os.makedirs(pictures, exist_ok=True)
 bad = []
 
@@ -71,73 +74,129 @@ def home():
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
     # Android may put the widget on the second page.
-    if not find("^(Play|Pause|Open punkrose)$"):
+    if not find(f"{SONG}|{NEXT_SONG}"):
         shell("input swipe 950 1200 130 1200 200")
         time.sleep(1.5)
 
 
-# Chrome without its welcome pages.
-shell("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line")
+def start():
+    """As a tap on the icon does it."""
+    shell(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/fm.punkrose.widget.MainActivity")
+
+
+def after(what, look, seconds):
+    begin = time.time()
+    if wait(what, look, seconds):
+        print(f"      after {time.time() - begin:.0f} s")
+
+
+def add(look):
+    """A tap on one of the looks in the app, and yes to Android."""
+    tap(wait(f"the app offers '{look}'", lambda: find(f"^{look}$")))
+    tap(wait("Android asks to add it", lambda: find("(?i)^add to home screen$|^add automatically$|^add$")))
+    time.sleep(2)
+
+
+# Chrome without its welcome pages. Without the last flag it asks the site for /.well-known/assetlinks.json, which needs https.
+flags = "chrome --disable-fre --no-default-browser-check --no-first-run --disable-digital-asset-link-verification-for-url=http://10.0.2.2:8000"
+shell(f"echo '{flags}' > /data/local/tmp/chrome-command-line")
 shell("am set-debug-app --persistent com.android.chrome")
 shell("pm grant com.android.chrome android.permission.POST_NOTIFICATIONS")
+print("Android", ANDROID, shell("dumpsys package com.android.chrome | grep versionName | head -1").strip())
 adb("install", "-r", apk)
 
-shell("am start -n fm.punkrose.widget.test/fm.punkrose.widget.MainActivity")
-wait("the app says that it is not connected", lambda: find("^Connect it to punkrose$"))
-picture("1-app-not-connected")
+# ── The app is punkrose itself ──
+start()
+wait("the app opens punkrose", lambda: find("^Start music$"), 90)
+time.sleep(3)
+picture("1-app")
+print("      the page was opened from:", site()["from"])
+bar = [n["resource-id"] for n in screen() if re.search(r"url_bar|title_url|/toolbar$|security_button", n["resource-id"])]
+print("good  punkrose has the whole screen" if not bar else f"note  Chrome shows its bar here: {bar}")
 
-shell("am start -a android.intent.action.VIEW -d http://10.0.2.2:8000/ com.android.chrome")
-tap(wait("the page opens in Chrome", lambda: find("^Connect$"), 60))
+# ── One tap connects, one tap adds ──
+tap(find("^Add the widget$"))
 answer = find("^(Continue|Open|OPEN)$")
 if answer:
     tap(answer)
-wait("Connect in the page opens the app with the key", lambda: find("^Put it on your Home Screen$"))
-picture("2-app-connected")
-
-tap(find("^Add the widget$"))
-tap(wait("Android asks to add the widget", lambda: find("(?i)^add to home screen$|^add automatically$|^add$")))
-time.sleep(2)
+wait("Add the widget in punkrose shows the looks", lambda: find("^Pick your widget$"))
+picture("2-looks")
+add("Player and memory")
 home()
-wait("the widget shows the song of the feed", lambda: find("^Street Lamp Radio$") and find("^The Quiet Corner$"), 60)
+wait("the widget shows the song and the memory", lambda: find(SONG + ".*Today's memory: Golden hour walk"), 60)
 picture("3-widget")
 
+# ── The widget brings punkrose back as it was ──
 opened = site()["opened"]
-tap(find("^Street Lamp Radio$"))
-wait("a tap on the widget opens the page", lambda: site()["opened"] > opened or find("^Start music$"))
-tap(wait("the page is there", lambda: find("^Start music$")))
+tap(find("^Song before$"))
+tap(find("^Play$"))
+wait("without music yet, Play becomes an arrow or starts it", lambda: find("^(Open punkrose|Pause)$"))
+start()
+time.sleep(2)
+tap(wait("punkrose is still open", lambda: find("^Start music$")))
+print("good  it did not load again" if site()["opened"] == opened else f"BAD   punkrose loaded again: {site()['opened']}")
+if site()["opened"] != opened:
+    bad.append("punkrose loaded again")
 wait("the music plays", lambda: site()["paused"] is False)
-time.sleep(6)
 home()
-wait("the button says Pause while music plays", lambda: find("^Pause$"), 90)
+after("a moment after leaving punkrose, the button says Pause", lambda: find("^Pause$"), 40)
 picture("4-playing")
 
 tap(find("^Pause$"))
-wait("Pause on the widget stops the music in Chrome", lambda: site()["paused"] is True)
+wait("Pause on the widget stops the music", lambda: site()["paused"] is True)
 wait("the button says Play", lambda: find("^Play$"))
 picture("5-paused")
 tap(find("^Play$"))
 wait("Play on the widget starts it again", lambda: site()["paused"] is False)
-wait("the button says Pause again", lambda: find("^Pause$"))
-
-site("/next")
-start = time.time()
-if wait("the next song comes by itself", lambda: find("^Paper Boats$"), 100):
-    print(f"      after {time.time() - start:.0f} s")
+time.sleep(6)
+wait("the button still says Pause", lambda: find("^Pause$"))
+tap(find("^Next song$"))
+after("Next on the widget brings the next song", lambda: find(NEXT_SONG), 40)
 picture("6-next-song")
 
-shell("am force-stop com.android.chrome")
-time.sleep(2)
-tap(find("^Pause$"))
-tap(wait("the button says Play once more", lambda: find("^Play$")))
-wait("with punkrose closed, the button becomes Open punkrose", lambda: find("^Open punkrose$"))
-picture("7-closed")
-
+# ── The other looks ──
+shell(f"am start -n {APP}/fm.punkrose.widget.WidgetActivity")
+wait("the app says that all is set", lambda: find("^All set$"))
+picture("7-all-set")
+add("Little record")
+shell(f"am start -n {APP}/fm.punkrose.widget.WidgetActivity")
+add("Player")
+home()
+time.sleep(3)
+picture("8-three-widgets")
 shell("cmd uimode night yes")
+time.sleep(4)
+picture("9-dark")
+shell("cmd uimode night no")
+time.sleep(4)
+
+# ── The sound of another app is not ours ──
+home()
+tap(find("^Pause$"))
+wait("the music stops", lambda: site()["paused"] is True)
+time.sleep(4)
+shell("am start -a android.intent.action.VIEW -d http://10.0.2.2:8000/other com.android.chrome")
+tap(wait("another page opens", lambda: find("^Play a video$"), 40))
 time.sleep(3)
 home()
-picture("8-dark")
+tap(find("^Play$"))
+wait("while another app plays, the widget never says Pause", lambda: find("^Open punkrose$") and not find("^Pause$"), 40)
+picture("10-another-app-plays")
+
+# ── punkrose is closed ──
+shell("am force-stop com.android.chrome")
+time.sleep(3)
+home()
+if find("^Play$"):
+    tap(find("^Play$"))
+wait("with punkrose closed, the button is an arrow", lambda: find("^Open punkrose$"))
+opened = site()["opened"]
+tap(find("^Open punkrose$"))
+wait("the arrow opens punkrose", lambda: site()["opened"] > opened, 60)
+picture("11-opened-again")
+
 print(site())
-print(shell("dumpsys package fm.punkrose.widget.test | grep -A8 'requested permissions'"))
+print(shell(f"dumpsys package {APP} | grep -A8 'requested permissions'"))
 crashes = [line for line in adb("logcat", "-d", "-b", "crash").splitlines() if "punkrose" in line]
 if crashes:
     bad.append("a crash")

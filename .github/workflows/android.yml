@@ -1,5 +1,6 @@
-# The Android widget app (android/): builds the install file, and tries it on an emulator with Chrome.
-# The phone gets the file from public/widget/. A person puts it there after a look at the pictures.
+# punkrose for Android (android/): builds the install file, and tries it on two emulators with Chrome.
+# The phones get the file from public/widget/. A person signs it with the real key and puts it there, after a look at
+# the pictures. The key is not on GitHub: this repository is public.
 name: android
 
 on:
@@ -16,24 +17,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  widget:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Build
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: |
-          bash android/build.sh out/punkrose-widget.apk
+          UNSIGNED=1 bash android/build.sh out/punkrose-unsigned.apk
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" out/
           bash android/build.sh out/emulator.apk http://10.0.2.2:8000
       - uses: actions/upload-artifact@v7
         with:
-          name: punkrose-widget
-          path: out/punkrose-widget.apk
+          name: punkrose
+          path: out
+
+  phone:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # New widgets came with 31, so 30 takes the other way through the code.
+        api: [35, 30]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: punkrose
+          path: out
       - name: Start the emulator
         env:
-          IMAGE: system-images;android-35;google_apis;x86_64
+          IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
           # avdmanager and the emulator look in different places without this.
           ANDROID_AVD_HOME: ${{ github.workspace }}/avd
         run: |
@@ -53,14 +71,14 @@ jobs:
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
-      - name: Try the widget
+      - name: Try the app
         run: |
           python3 android/test/site.py 8000 &
           python3 android/test/widget_test.py out/emulator.apk out/pictures
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.api }}
           path: |
             out/pictures
             emulator.log
