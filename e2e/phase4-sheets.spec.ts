@@ -459,15 +459,11 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.locator('.mw-content-column').getByRole('button', { name: /My Favorites/i }).first().click();
     await expect(page.getByRole('button', { name: 'Back to playlists' })).toBeVisible({ timeout: 10_000 });
 
-    if (testInfo.project.name !== 'desktop') {
-      await page.getByRole('button', { name: 'Playlist actions' }).click();
-    }
+    await page.getByRole('button', { name: 'Playlist actions' }).click();
     await page.getByRole('button', { name: 'Edit Playlist' }).click();
     const editDialog = page.getByRole('dialog', { name: 'EDIT PLAYLIST' });
     await expect(editDialog).toBeVisible();
-    if (testInfo.project.name !== 'desktop') {
-      await page.waitForTimeout(300);
-    }
+    await page.waitForTimeout(300);
     await expect.poll(() =>
       page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
     ).toBe(true);
@@ -476,15 +472,11 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.keyboard.press('Escape');
     await expect(editDialog).toBeHidden({ timeout: 5_000 });
 
-    if (testInfo.project.name !== 'desktop') {
-      await page.getByRole('button', { name: 'Playlist actions' }).click();
-    }
+    await page.getByRole('button', { name: 'Playlist actions' }).click();
     await page.getByRole('button', { name: 'Delete Playlist' }).click();
     const removeDialog = page.getByRole('dialog', { name: 'REMOVE PLAYLIST?' });
     await expect(removeDialog).toBeVisible();
-    if (testInfo.project.name !== 'desktop') {
-      await page.waitForTimeout(300);
-    }
+    await page.waitForTimeout(300);
     await expect.poll(() =>
       page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
     ).toBe(true);
@@ -872,6 +864,8 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     type Run = { prop: string; duration: number; from: string; to: string };
     type Held = { scale: string; runs: Run[]; background: string; restingBackground: string };
     const unscaled = /^(none|1)$/;
+    // Under reduced motion the scale never changes: a few reads are enough, and `runs` keeps every start of a shrink.
+    let reads = 20;
     /**
      * Holds the mouse down on the button and returns the `scale` transitions it started and its scale while
      * held. The scale is read again for up to 2 s until it changes: Docker draws the desktop page at about
@@ -918,7 +912,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
         restingBackground,
       });
       let held = await read();
-      for (let tries = 0; tries < 20 && unscaled.test(held.scale); tries++) {
+      for (let tries = 0; tries < reads && unscaled.test(held.scale); tries++) {
         await page.waitForTimeout(100);
         held = await read();
       }
@@ -993,6 +987,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       if (reduced) {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.waitForTimeout(300);
+        reads = 3;
       }
       if (project === 'pixel') {
         // The phone press-ins that were missing: a bottom bar tab, a row and the detail page's Back text.

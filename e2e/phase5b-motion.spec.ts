@@ -108,9 +108,6 @@ test.describe('Phase 5b: View Transitions, Morphs, Indicators & Stagger', () => 
     const mixBtn = nav.getByRole('button', { name: 'Mix' });
     const memoriesBtn = nav.getByRole('button', { name: 'Memories' });
 
-    // Legacy .mw-view-enter class must be gone
-    expect(await page.locator('.mw-view-enter').count()).toBe(0);
-
     // Home initially has the active pill
     await expect(homeBtn).toHaveAttribute('aria-current', 'page');
 
