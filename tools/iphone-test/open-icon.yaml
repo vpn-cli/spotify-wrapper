@@ -1,0 +1,12 @@
+# Home, and then punkrose from its icon. iOS puts a new icon on the last page, and Home goes to the first one.
+appId: com.apple.springboard
+---
+- pressKey: Home
+- waitForAnimationToEnd: { timeout: 5000 }
+- repeat:
+    times: 3
+    while: { notVisible: "punkrose" }
+    commands:
+      - swipe: { start: "85%,65%", end: "15%,65%" }
+      - waitForAnimationToEnd: { timeout: 5000 }
+- tapOn: "punkrose"

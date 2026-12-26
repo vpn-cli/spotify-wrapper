@@ -67,7 +67,7 @@ jobs:
     needs: pages
     name: iPhone simulator (${{ matrix.part }})
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     # At the same time, each on its own Mac: one after the other they need more than 35 minutes.
     strategy:
       fail-fast: false
