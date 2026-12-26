@@ -456,3 +456,25 @@ export async function missingInk(
     { shotB64: shot.b64, referenceB64: reference.b64, emptyB64: empty.b64 }
   );
 }
+
+/**
+ * A sheet slides up for 400 ms, and on a slow machine it starts late. Before it stands still, a tap can land on the
+ * row above, and a box measured mid-way gets fractional edges (PR-15: 47.99994 < 48).
+ */
+export async function waitForSheetStill(sheet: Locator): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        sheet.evaluate(async (el) => {
+          const before = el.getBoundingClientRect().y;
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return (
+            !el.hasAttribute('data-starting-style') &&
+            el.getAnimations().every((a) => a.playState !== 'running') &&
+            el.getBoundingClientRect().y === before
+          );
+        }),
+      { message: 'the sheet still slides', timeout: 5_000 }
+    )
+    .toBe(true);
+}
