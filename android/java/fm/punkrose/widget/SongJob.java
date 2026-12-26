@@ -137,7 +137,11 @@ public final class SongJob extends JobService {
             // The page did not tell yet what the button of the widget did a moment ago.
             boolean isOld = heardAt < pressedAt && System.currentTimeMillis() < pressedAt + BUTTON_WINS_MS;
             if (!isOld) {
-                edit.putBoolean("isPlaying", "playing".equals(feed.optString("state"))).putLong("heardAt", heardAt)
+                boolean isPlaying = "playing".equals(feed.optString("state"));
+                // A pause that the button did not make. The time is of this phone, as the server's clock can be ahead of it.
+                boolean isNews = kept.getBoolean("isPlaying", false) || heardAt > kept.getLong("heardAt", 0) + SongWidget.CHROME_LETS_GO_MS;
+                if (!isPlaying && isNews) edit.putLong("pausedAt", System.currentTimeMillis());
+                edit.putBoolean("isPlaying", isPlaying).putLong("heardAt", heardAt)
                     .putLong("startedAt", time(song, "startedAt")).putLong("endsAt", time(song, "endsAt"));
             }
             keepPicture(kept, edit, "cover", song.isNull("cover") ? null : song.getString("cover"), SongWidget.coverFile(context));

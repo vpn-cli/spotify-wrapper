@@ -24,7 +24,7 @@ public class SongWidget extends AppWidgetProvider {
     /** The next song can start a moment after the end of this one. */
     private static final long BETWEEN_SONGS_MS = 15_000;
     /** After a pause Chrome holds its sound open for 10 seconds more. That is not the sound of another app. */
-    private static final long CHROME_LETS_GO_MS = 13_000;
+    static final long CHROME_LETS_GO_MS = 13_000;
 
     static SharedPreferences kept(Context context) {
         return context.getSharedPreferences("widget", Context.MODE_PRIVATE);
@@ -56,7 +56,7 @@ public class SongWidget extends AppWidgetProvider {
 
     /** Play would go to that app, and not to punkrose. */
     static boolean isOtherAppPlaying(Context context) {
-        long pausedAt = kept(context).getLong("heardAt", 0), now = System.currentTimeMillis();
+        long pausedAt = kept(context).getLong("pausedAt", 0), now = System.currentTimeMillis();
         boolean isOurRest = now >= pausedAt && now < pausedAt + CHROME_LETS_GO_MS;
         return hasSound(context) && !isPlaying(context) && !isOurRest;
     }
@@ -144,6 +144,7 @@ public class SongWidget extends AppWidgetProvider {
         SharedPreferences kept = kept(context);
         long now = System.currentTimeMillis(), startedAt = kept.getLong("startedAt", now), endsAt = kept.getLong("endsAt", now);
         SharedPreferences.Editor edit = kept.edit().putBoolean("isPlaying", isPlaying).putLong("heardAt", now).putLong("pressedAt", now);
+        if (!isPlaying) edit.putLong("pausedAt", now);
         if (isPlaying) {
             long pause = Math.max(0, now - kept.getLong("heardAt", now));
             edit.putLong("startedAt", startedAt + pause).putLong("endsAt", endsAt + pause);
