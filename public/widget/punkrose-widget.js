@@ -425,10 +425,35 @@ function cushion(parent, p, width, height, album) {
   } else top.backgroundColor = p.paper;
   return { button: lip, inside: top };
 }
+/** A button as a rose, cut out of paper like the stickers. The pink one has the colour of the album, the other one is white. */
+function rose(parent, p, name, size, album) {
+  const flower = parent.addStack();
+  flower.size = new Size(size + 4, size + 7);
+  flower.backgroundImage = draw(size + 4, size + 7, (c) => {
+    const m = size / 2 + 2, r = size / 2, ink = mix(p.base, "#000000", 0.36);
+    const petals = (y, radius, color) => {
+      for (let i = 0; i < 6; i++) dot(c, m + Math.cos(((i + 0.5) * Math.PI) / 3) * radius * 0.6, y + Math.sin(((i + 0.5) * Math.PI) / 3) * radius * 0.6, radius * 0.4, color);
+      dot(c, m, y, radius * 0.74, color);
+    };
+    for (const grow of [1.6, 0.8]) petals(m + 3.6, r + grow - 0.6, hue("#1d1026", 0.05));
+    petals(m + 3, r, hue(mix(p.base, album ? ink : "#ffffff", album ? 0.6 : 0.42)));
+    if (!album) petals(m, r + 0.7, hue(mix(p.base, "#ffffff", 0.42)));
+    petals(m, r, Color.white());
+    if (!album) return;
+    petals(m, r - 2.2, hue(p.base));
+    dot(c, m, m, r * 0.62, hue(mix(p.base, "#ffffff", 0.76)));
+  });
+  flower.setPadding(0, 0, 3, 0);
+  flower.centerAlignContent();
+  symbol(flower, name, size * 0.38, hue(album ? p.on : mix(p.base, "#000000", 0.36)));
+  return flower;
+}
 function refreshButton(parent, p, news, size, withTime) {
-  const { button, inside } = cushion(parent, p, withTime ? 78 : size, size, !withTime);
-  symbol(inside, "arrow.clockwise", withTime ? 12 : 13, withTime ? p.ink : hue(p.on));
-  if (withTime) say(inside, clock(news.checkedAt), 12.5, "semi", p.ink);
+  const button = parent.addStack();
+  button.centerAlignContent();
+  button.spacing = 4;
+  rose(button, p, "arrow.clockwise", withTime ? size : size - 1, !withTime);
+  if (withTime) say(button, clock(news.checkedAt), 12.5, "semi", p.ink2);
   button.setAction("Look for the song again", { id: "refresh" }); // the script runs again, and reads the feed
 }
 
@@ -563,10 +588,9 @@ function songPart(parent, news, p) {
   words.addSpacer(12);
   const buttons = words.addStack();
   buttons.spacing = 8;
-  const open = cushion(buttons, p, 62, 29, true);
-  say(open.inside, "Open", 13, "bold", hue(p.on));
-  open.button.url = SITE;
-  refreshButton(buttons, p, news, 29, true);
+  buttons.centerAlignContent();
+  rose(buttons, p, "music.note", 42, true).url = SITE;
+  refreshButton(buttons, p, news, 32, true);
   row.addSpacer();
 }
 function emptyPart(parent, news, p) {
@@ -591,7 +615,8 @@ function emptyPart(parent, news, p) {
     say(go.inside, news.state === "login" ? "Open punkrose" : "Mix", 13, "bold", hue(p.on));
     go.button.url = news.state === "login" ? SITE : `${SITE}/?screen=mix`;
   }
-  if (news.state !== "login") refreshButton(buttons, p, news, 29, true);
+  buttons.centerAlignContent();
+  if (news.state !== "login") refreshButton(buttons, p, news, 32, true);
   row.addSpacer();
 }
 function medium(news, p) {
