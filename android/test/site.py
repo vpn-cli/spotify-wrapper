@@ -7,7 +7,7 @@ KEY = "k" * 43
 SONGS = [("Street Lamp Radio", "The Quiet Corner", (109, 95, 179), "#f585b1"), ("Paper Boats", "Lake Day", (90, 160, 220), "#1f7f88")]
 MEMORY = {"note": "Golden hour walk around the lake.", "dateLabel": "Nov 2025", "cover": "http://10.0.2.2:8000/cover1.png"}
 SONG_MS = 180_000
-seen = {"song": 0, "paused": None, "at": 40_000, "since": None, "feeds": 0, "refused": 0, "opened": 0, "from": None}
+seen = {"song": 0, "paused": None, "at": 40_000, "since": None, "stopped": None, "feeds": 0, "refused": 0, "opened": 0, "from": None}
 
 
 def now():
@@ -66,6 +66,8 @@ class Site(BaseHTTPRequestHandler):
             seen.update(at=seen["at"] + (now() - seen["since"]).total_seconds() * 1000, since=None)
         elif not paused and not seen["since"]:
             seen["since"] = now()
+        if paused and not seen["paused"]:
+            seen["stopped"] = now()
         seen["paused"] = paused
 
     def feed(self):
@@ -74,7 +76,7 @@ class Site(BaseHTTPRequestHandler):
         clock = lambda time: time.isoformat(timespec="milliseconds").replace("+00:00", "Z")
         if seen["since"] and (now() - seen["since"]).total_seconds() * 1000 + seen["at"] > SONG_MS - 20_000:
             seen.update(at=0, since=now())  # it starts again
-        heard = seen["since"] or now()
+        heard = seen["since"] or seen["stopped"] or now()
         started = heard - timedelta(milliseconds=seen["at"])
         song = {"title": title, "artist": artist, "cover": f"http://10.0.2.2:8000/cover{seen['song']}.png", "url": "https://open.spotify.com/track/1",
                 "startedAt": clock(started), "endsAt": clock(started + timedelta(milliseconds=SONG_MS)), "heardAt": clock(heard)}
