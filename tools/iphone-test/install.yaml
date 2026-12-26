@@ -15,12 +15,18 @@ appId: com.apple.mobilesafari
 - takeScreenshot: 2-safari-menu
 - tapOn: "Share.*"
 - takeScreenshot: 3-share
-- runFlow:
-    when: { notVisible: "Add to Home Screen" }
+- runFlow: { file: tap-seen.yaml, env: { TEXT: "View More" } }
+- takeScreenshot: 3b-more
+- runScript: { file: look.js, env: { TEXT: "Add to Home Screen" } }
+- repeat: # it can be below the edge of the sheet
+    times: 4
+    while: { true: "${output.point == ''}" }
     commands:
-      - tapOn: { text: "View More|More", index: 0 }
-- scrollUntilVisible: { element: "Add to Home Screen", direction: DOWN, timeout: 15000 }
-- tapOn: "Add to Home Screen"
+      - swipe: { start: "50%,80%", end: "50%,50%" }
+      - runScript: { file: look.js, env: { TEXT: "Add to Home Screen" } }
+- runFlow: { file: tap-seen.yaml, env: { TEXT: "Add to Home Screen" } }
+- runScript: { file: look.js, env: { TEXT: "Open as Web App" } }
 - takeScreenshot: 4-add
-- assertVisible: "Open as Web App"
-- tapOn: "Add"
+- assertTrue: "${output.point != ''}"
+- runFlow: { file: tap-seen.yaml, env: { TEXT: "Add" } }
+- waitForAnimationToEnd: { timeout: 10000 }
