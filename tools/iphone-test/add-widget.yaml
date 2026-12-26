@@ -4,11 +4,16 @@ appId: com.apple.springboard
 ---
 - pressKey: Home
 - longPressOn: { point: "50%,66%" }
-- tapOn: "Edit"
-- tapOn: "Add Widget"
+- tapOn: { text: "Edit", retryTapIfNoChange: false } # a second tap would close the menu again
+- extendedWaitUntil: { visible: "Add Widget", timeout: 20000 }
+- tapOn: { text: "Add Widget", retryTapIfNoChange: false }
+- extendedWaitUntil: { visible: ".*Search Widgets.*", timeout: 20000 }
 - tapOn: ".*Search Widgets.*"
 - inputText: "Script"
-- tapOn: { text: "Script Copy.*", index: 0 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- tapOn: { point: "40%,29%" } # the first row: the tester cannot see the rows of this list
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: gallery-${NAME}
 - repeat:
     times: ${SWIPES}
     commands:
