@@ -145,18 +145,6 @@ final class Painter {
     }
 
     // ── Paper ────────────────────────────────────────────
-    void card(float x, float y, float w, float h, float radius) {
-        rounded(x + 1, y + 7, w - 2, h - 2, radius, blurred(p.isDark ? 0xFF000000 : p.shadow, p.isDark ? .6f : .34f, 8));
-        rounded(x, y + 4, w, h, radius, fill(p.paperLip));
-        if (p.ring != 0) rounded(x - 1, y - 1, w + 2, h + 2, radius + 1, fill(p.ring));
-        rounded(x, y, w, h, radius, fill(p.cardEdge));
-        float slant = h * .2f;
-        rounded(x + 3, y + 3, w - 6, h - 6, radius - 3, fill(new LinearGradient(x + w / 2 - slant / 2, y, x + w / 2 + slant / 2, y + h,
-            new int[] {p.paper, p.bg, p.light}, new float[] {0, .46f, 1}, Shader.TileMode.CLAMP)));
-        rounded(x + 3, y + 3, w - 6, h - 6, radius - 3, fill(grainShader()));
-        rounded(x + 3.5f, y + 3.5f, w - 7, h - 7, radius - 3.5f, stroke(p.isDark ? 0x14FFFFFF : Palette.alpha(p.base, .16f), 1));
-    }
-
     /** A piece of tape with teeth at both ends. x and y are its middle. */
     void tape(float x, float y, float w, float h, float turn) {
         canvas.save();
@@ -252,32 +240,42 @@ final class Painter {
             new int[] {none, none, one, none, none, two, none, none}, new float[] {0, .07f, .13f, .2f, .57f, .635f, .7f, 1})));
     }
 
-    // ── Buttons ──────────────────────────────────────────
-    /** The strip of paper that the buttons lie on. */
-    void deck(float x, float y, float w, float h) {
-        rounded(x + 2, y + 8, w - 4, h - 4, h / 2, blurred(p.shadow, .3f, 8));
-        rounded(x, y + 3, w, h, h / 2, fill(p.paperLip));
-        rounded(x - 1, y - 1, w + 2, h + 2, h / 2 + 1, fill(p.muted));
-        rounded(x, y, w, h, h / 2, fill(down(y, h, p.paper, Palette.mix(p.base, p.paper, .07f))));
+    // ── Buttons: roses, cut out of paper like the stickers ──
+    private void petals(float cx, float cy, float r, Paint with) {
+        for (int i = 0; i < 6; i++) {
+            double at = (i + .5) * Math.PI / 3;
+            canvas.drawCircle(cx + (float) Math.cos(at) * r * .6f, cy + (float) Math.sin(at) * r * .6f, r * .4f, with);
+        }
+        canvas.drawCircle(cx, cy, r * .74f, with);
     }
 
-    /** What stays when a finger presses the round button: its lip and its shadow. */
-    void buttonBed(float x, float y, float size) {
-        rounded(x, y + 6, size, size, size / 2, blurred(p.isDark ? 0xFF000000 : p.shadow, .45f, 6));
-        rounded(x, y + 4, size, size, size / 2, fill(p.lip));
+    /** What stays when a finger presses a rose: its lip and its shadow. `isAlbum`: the large one, in the colour of the album. */
+    void roseBed(float x, float y, float size, boolean isAlbum) {
+        float r = size / 2;
+        petals(x + r, y + r + 5.5f, r, blurred(p.isDark ? 0xFF000000 : p.shadow, .1f, 6));
+        petals(x + r, y + r + (isAlbum ? 4 : 3), r, fill(isAlbum ? p.lip : p.isDark ? p.paperLip : p.muted));
     }
 
     /** The part that goes down with the finger. */
-    void buttonFace(float x, float y, float size, int icon) {
+    void rose(float x, float y, float size, int icon, boolean isAlbum, int ink) {
         float r = size / 2, cx = x + r, cy = y + r;
-        if (!p.isDark) canvas.drawCircle(cx, cy, r + 1, fill(p.withWhite(.4f)));
-        canvas.drawCircle(cx, cy, r, fill(p.edge));
-        canvas.drawCircle(cx, cy, r - 3, fill(new RadialGradient(cx, y, size * 1.02f,
-            new int[] {p.withWhite(.74f), p.base, Palette.mix(p.base, 0xFF000000, .9f)}, new float[] {0, .58f, 1}, Shader.TileMode.CLAMP)));
+        if (isAlbum) {
+            petals(cx, cy, r, fill(p.edge));
+            petals(cx, cy, r - 2.6f, fill(new RadialGradient(cx, cy, r, new int[] {p.withWhite(.62f), p.withWhite(.8f), p.base}, new float[] {0, .5f, 1}, Shader.TileMode.CLAMP)));
+            Paint vein = stroke(Palette.alpha(p.lip, .4f), 1.1f);
+            for (int i = 0; i < 6; i++) {
+                float dx = (float) Math.cos(i * Math.PI / 3) * r, dy = (float) Math.sin(i * Math.PI / 3) * r;
+                canvas.drawLine(cx + dx * .62f, cy + dy * .62f, cx + dx * .76f, cy + dy * .76f, vein);
+            }
+        } else {
+            petals(cx, cy, r + .8f, fill(p.isDark ? Palette.mix(p.base, 0xFF7A6A82, .4f) : p.muted));
+            petals(cx, cy, r, fill(p.isDark ? Palette.mix(p.base, 0xFF4A3C55, .34f) : p.paper));
+        }
+        float side = size * (isAlbum ? .42f : .46f);
         canvas.save();
-        canvas.translate(cx - size * .23f, cy - size * .23f);
-        canvas.scale(size * .46f / 24, size * .46f / 24);
-        icon(icon, p.on);
+        canvas.translate(cx - side / 2, cy - side / 2);
+        canvas.scale(side / 24, side / 24);
+        icon(icon, ink);
         canvas.restore();
     }
 

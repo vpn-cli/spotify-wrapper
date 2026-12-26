@@ -103,21 +103,25 @@ final class Look {
         return made;
     }
 
+    /** x and y are the middle of a rose. The place for the finger is larger than the rose. */
     private void button(float x, float y, float size) {
-        paint.buttonBed(x, y, size);
-        buttonAt = place(x - 2, y - 2, size + 4, size + 4);
-        button = part(size + 4, size + 4, painter -> painter.buttonFace(2, 2, size, icon()));
+        float left = x - size / 2, top = y - size / 2, room = 3;
+        paint.roseBed(left, top, size, true);
+        buttonAt = place(left - room, top - room, size + 2 * room, size + 2 * room);
+        button = part(size + 2 * room, size + 2 * room, painter -> painter.rose(room, room, size, icon(), true, palette.on));
     }
 
-    /** x and y are the middle. The place for the finger is larger than the icon. */
-    private void smallButton(boolean isNext, float x, float y, float w, float h) {
+    private void smallButton(boolean isNext, float x, float y, float size) {
+        float left = x - size / 2, top = y - size / 2, room = 6;
+        int icon = isNext ? Painter.NEXT : Painter.BACK;
+        paint.roseBed(left, top, size, false);
         if (news.opens) {
             // Nobody listens now. A tap there opens punkrose, as a tap on the paper does.
-            smallIcon(paint, isNext, x, y, Palette.mix(palette.ink, palette.paper, .3f));
+            paint.rose(left, top, size, icon, false, Palette.mix(palette.ink, palette.paper, .3f));
             return;
         }
-        RectF at = place(x - w / 2, y - h / 2, w, h);
-        Bitmap made = part(w, h, painter -> smallIcon(painter, isNext, w / 2, h / 2, palette.ink));
+        RectF at = place(left - room, top - room, size + 2 * room, size + 2 * room);
+        Bitmap made = part(size + 2 * room, size + 2 * room, painter -> painter.rose(room, room, size, icon, false, palette.ink));
         if (isNext) {
             next = made;
             nextAt = at;
@@ -125,14 +129,6 @@ final class Look {
             back = made;
             backAt = at;
         }
-    }
-
-    private static void smallIcon(Painter painter, boolean isNext, float x, float y, int colour) {
-        painter.canvas.save();
-        painter.canvas.translate(x - 9, y - 9);
-        painter.canvas.scale(18 / 24f, 18 / 24f);
-        painter.icon(isNext ? Painter.NEXT : Painter.BACK, colour);
-        painter.canvas.restore();
     }
 
     // ── 4 x 2: the paper player ──────────────────────────
@@ -157,10 +153,10 @@ final class Look {
         float at = Math.max(4, Math.min(w - 10, w * news.done));
         if (on) paint.sticker(stickers.get("scooter"), col + at - 14, 62.5f, 27);
         else paint.sticker(stickers.get("sitting"), col + at - 15, 60, 29);
-        paint.deck(col, 109, w, 38);
-        smallButton(false, col + w * .16f, 128, w * .32f, 42);
-        smallButton(true, col + w * .84f, 128, w * .32f, 42);
-        button(col + w / 2 - 24.5f, 103, 49);
+        float middle = col + w / 2, apart = Math.min(w / 2 - 21, 84);
+        smallButton(false, middle - apart, 129, 38);
+        button(middle, 126.5f, 56);
+        smallButton(true, middle + apart, 129, 38);
         move(0, -up);
     }
 
@@ -172,7 +168,7 @@ final class Look {
         paint.tape(70, 13, 56, 16, -5);
         paint.line(news.title, col, 48, w, paint.letters(true, 19, palette.ink));
         paint.lines(news.words, col, 69, w, 17.5f, 2, paint.letters(false, 14, palette.ink2));
-        button(wide - 72, 101, 47);
+        button(wide - 48.5f, 123.5f, 54);
     }
 
     // ── 4 x 1: the same player on one line ───────────────
@@ -194,11 +190,8 @@ final class Look {
             paint.line(news.title, from, 38, w, paint.letters(true, 16, palette.ink));
             paint.line(news.words, from, 55, w, paint.letters(false, 13, palette.ink2));
         }
-        button(buttonX, 18, 44);
-        if (hasNext) {
-            paint.deck(wide - 60, 21, 38, 38);
-            smallButton(true, wide - 41, 40, 42, 46);
-        }
+        button(buttonX + 22, 39, 51);
+        if (hasNext) smallButton(true, wide - 41, 40, 38);
         move(0, -down);
     }
 
@@ -217,7 +210,7 @@ final class Look {
         paint.arm(126, 25, 33, news.hasSong && on ? 25 : -4);
         if (news.hasSong && !on) paint.sticker(stickers.get("sleeping"), 36, 1, 74);
         paint.label(news.title, 66.5f, 163, 127, 23, -2, 12);
-        button(123, 124, 47);
+        button(146.5f, 146.5f, 54);
         move(-(wide - RECORD_W) / 2, -(high - RECORD_H) / 2);
     }
 
