@@ -799,8 +799,61 @@
     display: none;
   }
 }
+/* Queue and Recent under the computer player: two paper doors to the large Queue view. */
+.mw-np-door {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+}
+.mw-np-door-count {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  line-height: 20px;
+  text-align: center;
+  background: var(--color-light);
+  color: var(--color-dark);
+}
+.mw-np-door-tall {
+  gap: 10px;
+  height: 58px;
+  padding: 0 10px 0 8px;
+  border-radius: 18px;
+}
+.mw-np-door-covers {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+.mw-np-door-cover {
+  position: absolute;
+  inset: 3px;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--color-paper);
+  border-radius: 10px;
+  background: var(--color-light);
+  box-shadow: 0 0 0 1px var(--color-muted), 0 2px 0 0 var(--color-muted);
+  transition: rotate var(--spring-playful), translate var(--spring-playful);
+}
+.mw-np-door-cover:last-child { rotate: -5deg; }
+.mw-np-door-cover:not(:last-child) { rotate: 8deg; translate: 4px -1px; }
+.mw-np-door-covers[data-round] .mw-np-door-cover { border-radius: 50%; rotate: none; }
+@media (hover: hover) {
+  .mw-np-door-tall:hover .mw-np-door-cover:last-child { rotate: -9deg; translate: -2px -2px; }
+  .mw-np-door-tall:hover .mw-np-door-cover:not(:last-child) { rotate: 14deg; translate: 7px -2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-np-door-cover { transition: none; }
+}
+
 /* Computers: on a low screen the record box gets lower too, so the controls and the strip under it stay on the
-   screen. 466px is the height of all the other parts: from 844px up the box is square. Room that is left over goes
+   screen. 492px is the height of all the other parts: from 870px up the box is square. Room that is left over goes
    in equal parts between the rows, up to 220px, so the parts stay together on a very high screen. */
 @media (min-width: 1024px) {
   .mw-np-column {
@@ -813,7 +866,7 @@
   }
   .mw-np-stage {
     container-type: size;
-    max-height: max(150px, calc(100svh - 466px));
+    max-height: max(148px, calc(100svh - var(--np-rest, 492px)));
   }
   .mw-np-turntable {
     width: min(100cqw, 108cqh);

@@ -796,15 +796,18 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     <IconSwap isSecond={showLyrics} first={<QuoteIcon size={12} />} second={<ChevronDownIcon size={12} />} /> Lyrics
                   </button>
                 )}
-                <button
-                  onClick={() => onExpandQueue('queue')}
-                  className="font-pixel text-caption sm:text-meta min-h-[44px] lg:min-h-[32px] min-w-[44px] lg:min-w-[32px] px-3 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 font-bold text-[var(--color-dark)] mw-btn mw-paper-btn mw-paper-hot mw-frame-press"
-                  title="Open Queue"
-                  aria-label="Open Queue"
-                >
-                  <MusicNoteIcon size={12} />
-                  <span>Queue</span>
-                </button>
+                {/* Phones only: on computers Queue is under the player (Vipin, 27 Dec 2026). */}
+                {isMobile && (
+                  <button
+                    onClick={() => onExpandQueue('queue')}
+                    className="font-pixel text-caption sm:text-meta min-h-[44px] min-w-[44px] px-3 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 font-bold text-[var(--color-dark)] mw-btn mw-paper-btn mw-paper-hot mw-frame-press"
+                    title="Open Queue"
+                    aria-label="Open Queue"
+                  >
+                    <MusicNoteIcon size={12} />
+                    <span>Queue</span>
+                  </button>
+                )}
               </div>
             </div>
           </m.div>
