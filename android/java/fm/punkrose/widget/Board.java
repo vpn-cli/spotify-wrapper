@@ -36,9 +36,7 @@ final class Board {
 
     static void draw(Context context) {
         boolean isPlaying = SongWidget.isPlaying(context);
-        // Another app makes sound now, and Play would go to that app.
-        boolean isTaken = !isPlaying && SongWidget.hasSound(context);
-        draw(context, isPlaying, isTaken || (!isPlaying && SongWidget.kept(context).getBoolean("isSilent", false)));
+        draw(context, isPlaying, SongWidget.isOtherAppPlaying(context) || (!isPlaying && SongWidget.kept(context).getBoolean("isSilent", false)));
     }
 
     /** One at a time: a button and a new song can come together. */

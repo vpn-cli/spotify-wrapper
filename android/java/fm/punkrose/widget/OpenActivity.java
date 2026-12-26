@@ -10,6 +10,7 @@ public final class OpenActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         SongJob.watch(this);
+        MainActivity.wants();
         // The same call as from the icon: Android then shows the app that is open, and does not start a second one.
         startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .setClass(this, MainActivity.class)

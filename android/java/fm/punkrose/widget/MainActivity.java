@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -20,21 +21,40 @@ public final class MainActivity extends Activity implements ServiceConnection {
     /** Chrome answers in a moment. If it does not, an ordinary tab is better than nothing. */
     private static final long WAIT_MS = 4_000;
     private static final String WAS_OPENED = "wasOpened";
+    private static final long ASKED_JUST_NOW_MS = 5_000;
+    private static long askedAt = -ASKED_JUST_NOW_MS;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Chrome chrome;
     private String browser;
-    private boolean isBound, wasOpened;
+    private boolean isBound, wasOpened, isChromeGone;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         // punkrose is open already, below this new page, or it was open before Android cleaned up.
-        if (!isTaskRoot() || (state != null && state.getBoolean(WAS_OPENED))) {
+        if (!isTaskRoot() || (state != null && state.getBoolean(WAS_OPENED) && !isAsked())) {
             finish();
             return;
         }
         SongJob.watch(this);
+        begin();
+    }
+
+    /** The person tapped the widget: when only this empty page is left of punkrose, it opens punkrose again. */
+    static void wants() {
+        askedAt = SystemClock.elapsedRealtime();
+    }
+
+    private static boolean isAsked() {
+        boolean isNow = SystemClock.elapsedRealtime() - askedAt < ASKED_JUST_NOW_MS;
+        askedAt = -ASKED_JUST_NOW_MS;
+        return isNow;
+    }
+
+    private void begin() {
+        wasOpened = isChromeGone = false;
+        if (isBound) unbindService(this);
         Context app = getApplicationContext();
         chrome = new Chrome(() -> SongJob.lookNow(app));
         browser = Chrome.find(getPackageManager());
@@ -45,6 +65,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
 
     @Override
     public void onServiceConnected(ComponentName name, IBinder service) {
+        isChromeGone = false;
         if (wasOpened) return;
         try {
             if (chrome.greet(service)) open(chrome.open(browser, address(), getColor(R.color.page_top)));
@@ -57,7 +78,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
-        // Chrome was closed. The next start connects again.
+        isChromeGone = true;
     }
 
     private static Uri address() {
@@ -79,11 +100,12 @@ public final class MainActivity extends Activity implements ServiceConnection {
         }
     }
 
-    /** The person closed punkrose, and only this empty page is left. */
+    /** Only this empty page is left. The person closed punkrose, or Chrome was closed and the person comes back. */
     @Override
     protected void onRestart() {
         super.onRestart();
-        if (wasOpened) finish();
+        if (isAsked() || isChromeGone) begin();
+        else if (wasOpened) finish();
     }
 
     @Override
