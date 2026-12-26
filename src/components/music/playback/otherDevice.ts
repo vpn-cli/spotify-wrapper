@@ -66,6 +66,7 @@ let settledAt = 0;
 let idleRound = 0;
 let looksAfterPress: number[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
+let whenNothingPlays: (() => void) | undefined;
 const listeners = new Set<(song: FollowedSong) => void>();
 
 export function subscribeToFollowedSong(listener: (song: FollowedSong) => void): () => void {
@@ -193,6 +194,7 @@ export async function lookAtSpotify(): Promise<void> {
     } else if (!playback) {
       useOtherDevice.setState({ device: null });
       if (!useSpotifyPlayerStore.getState().isPaused) showPaused();
+      whenNothingPlays?.();
     } else if (isThisPage(playback.device?.id)) {
       useOtherDevice.setState({ device: null });
     }
@@ -242,8 +244,10 @@ export function rememberOwnDevice(deviceId: string): void {
   }
 }
 
-export function startFollowing(): () => void {
+/** `onNothingPlays` runs when Spotify says that no device has a song, so this page can get ready without a harm. */
+export function startFollowing(onNothingPlays?: () => void): () => void {
   isFollowing = true;
+  whenNothingPlays = onNothingPlays;
   startedAt = Date.now();
   try {
     oldOwnDevice = localStorage.getItem(OWN_DEVICE_KEY);
@@ -253,6 +257,7 @@ export function startFollowing(): () => void {
   lookAgain();
   return () => {
     isFollowing = false;
+    whenNothingPlays = undefined;
     isOwnActive = false;
     isOwnLost = false;
     ownPlayingAt = -Infinity;
