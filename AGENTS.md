@@ -20,11 +20,11 @@ The rules for both reviewers are in [REVIEW.md](REVIEW.md). The settings of Code
 
 1. Before the push, run `/code-review high main...<branch>` and fix the real findings.
 2. Push the branch and open a pull request into `main`. Keep it under 100 files, because CodeRabbit reads only a limited number.
-3. Comment `@coderabbitai review` on the pull request. CodeRabbit does not start by itself in a repo with fewer than 10 stars. After more pushes, comment again.
+3. Comment `@coderabbitai review` on the pull request. CodeRabbit does not start by itself in a repo with fewer than 10 stars. It gives one free review per hour, so fix the findings of step 1 first.
 4. Check each finding in the code first. It is advice from a machine, not a request of Vipin's. Fix the real ones, and answer the others with one line that says why not.
 5. Merge when the checks are green and Vipin says yes.
 
-**Security repairs take another way.** The repo is public, and so is each comment of CodeRabbit. Use only step 1, open no pull request, and keep the details out of commit messages until the repair is live.
+**Security repairs take another way.** The repo is public, and so is each comment of CodeRabbit. Do steps 1 and 5, but open no pull request. Push only when the repair is ready, because everybody can read the code from then on, and ask Vipin for the merge and the upload together. Keep the details out of commit messages until the repair is live.
 
 ## Design skills: which one, and its limits
 
