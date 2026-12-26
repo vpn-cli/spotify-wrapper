@@ -1637,7 +1637,7 @@ test.describe('Phase 8b Phone Review Checks', () => {
 
   // The list of songs is the app's own: Spotify's queue can't be changed afterwards, so nothing is sent there.
   test('PR-undo-queue the song is in Up Next at once, and gone after Undo @phone-review', async ({ page }) => {
-    await loadMobile(page);
+    await loadMobile(page, undefined, (p) => p.clock.install());
     let queuePostCount = 0;
     await page.route('**/api/spotify/proxy/me/player/queue*', async (route) => {
       if (route.request().method() === 'POST') {
@@ -1660,7 +1660,15 @@ test.describe('Phase 8b Phone Review Checks', () => {
 
     await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
     await expect.poll(async () => (await upNext()).filter((song) => song === name).length, { message: 'Undo takes it out again' }).toBe(before);
-    expect(queuePostCount, 'nothing goes to the queue of Spotify').toBe(0);
+    // Longer than the message stays: a song that is sent late counts too.
+    await page.clock.runFor(4_500);
+    expect(queuePostCount, 'nothing goes to the queue of Spotify after Undo').toBe(0);
+
+    // Without Undo the song stays in Up Next, and still nothing is sent.
+    await firstRow.getByRole('button', { name: 'Add to queue', exact: true }).click();
+    await expect.poll(async () => (await upNext()).at(-1), { message: 'the song is the last one of Up Next again' }).toBe(name);
+    await page.clock.runFor(4_500);
+    expect(queuePostCount, 'nothing goes to the queue of Spotify without Undo').toBe(0);
   });
 
   test('PR-longpress long press menu @phone-review', async ({ page }) => {
