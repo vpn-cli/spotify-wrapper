@@ -32,6 +32,22 @@ export {
 
 type SleevePhase = 'idle' | 'slide-in' | 'slide-out';
 
+const LIKE_STICKER_SRC = '/stickers/snoopy-v1/r2c1.png';
+/** A Snoopy that comes later than this after the tap has nothing to do with it any more. */
+const LIKE_STICKER_WAIT_MS = 6000;
+/** Kept, so the browser does not ask for the picture again at each like. */
+let likeSticker: HTMLImageElement | null = null;
+
+/** Snoopy's picture, from the moment the record is on the screen: at the tap it is too late for a slow network. */
+function loadLikeSticker(): HTMLImageElement {
+  // A picture that failed is complete too, but it has no width.
+  if (!likeSticker || (likeSticker.complete && likeSticker.naturalWidth === 0)) {
+    likeSticker = new Image();
+    likeSticker.src = LIKE_STICKER_SRC;
+  }
+  return likeSticker;
+}
+
 export const VinylRecord = memo(function VinylRecord({
   currentTrack,
   isPaused,
@@ -46,7 +62,8 @@ export const VinylRecord = memo(function VinylRecord({
   const [displayTrack, setDisplayTrack] = useState(currentTrack);
   const [sleevePhase, setSleevePhase] = useState<SleevePhase>('idle');
   const [currentTrackChangeSticker, setCurrentTrackChangeSticker] = useState<string | null>(null);
-  const [isLikeReacting, setIsLikeReacting] = useState(false);
+  /** The ride that Snoopy is on, or 0. Each start has its own number. */
+  const [likeRide, setLikeRide] = useState(0);
   const [isDocHidden, setIsDocHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -58,6 +75,8 @@ export const VinylRecord = memo(function VinylRecord({
   const isMidAnimationRef = useRef(false);
   const sleeveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const likeTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const likeRideRef = useRef(0);
+  const forgetLateStickerRef = useRef<() => void>(() => {});
   const prevLikeTriggerRef = useRef(likeTrigger);
   const discRef = useRef<HTMLImageElement | null>(null);
   const spinRef = useRef<Animation | null>(null);
@@ -178,9 +197,12 @@ export const VinylRecord = memo(function VinylRecord({
   useEffect(() => {
     if (isPanelInactive) {
       if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
-      setIsLikeReacting(false);
+      forgetLateStickerRef.current();
+      setLikeRide(0);
+    } else if (!reducedMotion) {
+      loadLikeSticker();
     }
-  }, [isPanelInactive]);
+  }, [isPanelInactive, reducedMotion]);
 
   // Clean up timers on unmount
   useEffect(() => {
@@ -189,6 +211,7 @@ export const VinylRecord = memo(function VinylRecord({
   return () => {
       if (sleeveTimerRef.current) clearTimeout(sleeveTimerRef.current);
       if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
+      forgetLateStickerRef.current();
     };
   }, []);
 
@@ -197,11 +220,21 @@ export const VinylRecord = memo(function VinylRecord({
     if (likeTrigger > 0 && likeTrigger !== prevLikeTriggerRef.current) {
       prevLikeTriggerRef.current = likeTrigger;
       if (!reducedMotion && !isDocHidden && !isPanelInactive) {
-        setIsLikeReacting(true);
-        if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
-        likeTimerRef.current = setTimeout(() => {
-          setIsLikeReacting(false);
-        }, LIKE_REACTION_DURATION_MS);
+        const likedAt = Date.now();
+        const ride = () => {
+          if (Date.now() - likedAt > LIKE_STICKER_WAIT_MS) return;
+          setLikeRide(++likeRideRef.current);
+          if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
+          likeTimerRef.current = setTimeout(() => setLikeRide(0), LIKE_REACTION_DURATION_MS);
+        };
+        ride();
+        // Until the picture is there nobody sees that ride, so it starts again with the picture.
+        const sticker = loadLikeSticker();
+        forgetLateStickerRef.current();
+        if (!sticker.complete) {
+          sticker.addEventListener('load', ride, { once: true });
+          forgetLateStickerRef.current = () => sticker.removeEventListener('load', ride);
+        }
       }
     }
   }, [likeTrigger, reducedMotion, isDocHidden, isPanelInactive]);
@@ -485,9 +518,9 @@ export const VinylRecord = memo(function VinylRecord({
         </div>
 
         {/* Like reaction sticker (r2c1: 56px, standing on center label rim) */}
-        {SNOOPY_STICKERS_ENABLED && isLikeReacting && !reducedMotion && (
+        {SNOOPY_STICKERS_ENABLED && likeRide > 0 && !reducedMotion && (
           <div
-            key={likeTrigger}
+            key={likeRide}
             aria-hidden="true"
             className="vinyl-orbit-rotator"
             style={
@@ -498,7 +531,7 @@ export const VinylRecord = memo(function VinylRecord({
           >
             <div className="vinyl-sticker-hop">
               <img
-                src="/stickers/snoopy-v1/r2c1.png"
+                src={LIKE_STICKER_SRC}
                 alt=""
                 width={56}
                 height={56}
