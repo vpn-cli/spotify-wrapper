@@ -63,6 +63,7 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_7 > /dev/null
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          sleep 5
           for _ in $(seq 90); do
             pgrep -f 'qemu-system|emulator -avd' > /dev/null || { cat emulator.log; exit 1; }
             [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
