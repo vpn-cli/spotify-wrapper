@@ -10,8 +10,8 @@ appId: com.apple.mobilesafari
 - runFlow: # a tip that Safari shows once
     when: { visible: "View Bookmarks.*" }
     commands:
-      - tapOn: { point: "90.7%,71%" }
-- tapOn: { point: "85.6%,93.4%" } # Safari's three dots. punkrose has a button "More" too.
+      - tapOn: { point: "91%,71%" }
+- tapOn: { point: "86%,93%" } # Safari's three dots. punkrose has a button "More" too.
 - takeScreenshot: 2-safari-menu
 - tapOn: "Share.*"
 - takeScreenshot: 3-share
