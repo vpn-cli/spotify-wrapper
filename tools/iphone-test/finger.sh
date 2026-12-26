@@ -10,7 +10,8 @@ calm() {
   for _ in $(seq 40); do
     load=$(sysctl -n vm.loadavg | awk '{ print int($2) }'); [ "$load" -lt 6 ] && break; sleep 6
   done
-  echo "      the load of the Mac: $(sysctl -n vm.loadavg)"
+  echo "      the load of the Mac: $(sysctl -n vm.loadavg), $(sysctl -n vm.swapusage)"
+  ps -Aro %cpu,rss,comm | head -9 | sed 's/^/        /' || true
 }
 bad() { faults=$((faults + 1)); echo "BAD   $1"; }
 # finger <flow> [NAME=value]...
