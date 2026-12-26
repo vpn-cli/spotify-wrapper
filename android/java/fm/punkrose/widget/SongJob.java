@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.os.PowerManager;
 import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -24,7 +25,7 @@ import org.json.JSONObject;
 
 /**
  * Asks punkrose which song plays: when the person leaves punkrose, after a button, about every 45 seconds while the
- * song plays, and soon after its end. Without sound it stops, and Android starts it again each half hour
+ * song plays and the screen is on, and soon after its end. Without sound it stops, and Android starts it again each half hour
  * (res/xml/*_widget.xml).
  */
 public final class SongJob extends JobService {
@@ -68,15 +69,25 @@ public final class SongJob extends JobService {
                 .build());
     }
 
+    /** Nobody sees the widget while the screen is off. Then the battery pays only for a new song. */
+    private static boolean canRest(Context context) {
+        SharedPreferences kept = SongWidget.kept(context);
+        long now = System.currentTimeMillis();
+        return !context.getSystemService(PowerManager.class).isInteractive() && SongWidget.isPlaying(context)
+            && now < kept.getLong("endsAt", 0) && now > kept.getLong("soonUntil", 0);
+    }
+
     @Override
     public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
-            try {
-                ask(this);
-            } catch (IOException | JSONException | RuntimeException e) {
-                Log.w("punkrose", "No answer. The widget keeps its last song.", e);
+            if (!canRest(this)) {
+                try {
+                    ask(this);
+                } catch (IOException | JSONException | RuntimeException e) {
+                    Log.w("punkrose", "No answer. The widget keeps its last song.", e);
+                }
+                Board.draw(this);
             }
-            Board.draw(this);
             // First the end of this job: a new plan with the same number would stop it.
             jobFinished(params, false);
             planNext(this);

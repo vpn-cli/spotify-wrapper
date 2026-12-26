@@ -104,6 +104,7 @@ shell("am set-debug-app --persistent com.android.chrome")
 shell("pm grant com.android.chrome android.permission.POST_NOTIFICATIONS")
 print("Android", ANDROID, shell("dumpsys package com.android.chrome | grep versionName | head -1").strip())
 adb("install", "-r", apk)
+shell("svc power stayon true")
 
 # ── The app is punkrose itself ──
 start()
