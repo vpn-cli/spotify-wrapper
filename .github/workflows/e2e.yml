@@ -7,7 +7,9 @@ on:
   push:
     # Work branches too: the browser tests run here, not in Docker on the PC (Vipin, 23 Dec 2026).
     # A pull request shows the results of its last push, so it needs no second run of the same commit.
-    branches: ['feat/**', 'fix/**']
+    # Every branch name counts: the rule on `main` waits for these checks. `main` itself runs them after a merge,
+    # because a branch that is behind `main` has not seen the newest code.
+    branches: ['**']
 
 permissions:
   contents: read
