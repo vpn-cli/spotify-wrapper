@@ -58,6 +58,16 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Snoopy must be there when he is needed, not after a question to the server. A new picture shows a day later.
+      {
+        source: '/stickers/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=2592000',
+          },
+        ],
+      },
       {
         source: '/slideshow/:path*',
         headers: [
