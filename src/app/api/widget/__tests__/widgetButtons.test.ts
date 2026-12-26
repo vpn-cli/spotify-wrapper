@@ -248,6 +248,39 @@ describe('widget buttons on the server', () => {
     expect(store.has(accessKey('vera'))).toBe(false);
   });
 
+  it('keeps three people apart who press a button at the same moment', async () => {
+    const people = ['vera', 'alex', 'noor'];
+    const keys: string[] = [];
+    for (const person of people) {
+      vi.mocked(getAuthenticatedSpotifyUserId).mockResolvedValue({ ok: true, userId: person });
+      keys.push(await makeWidgetKey());
+      await sendSong(page('song', 'POST', pageSong({ title: `Song of ${person}` })));
+      await keepWidgetLogin(person, `refresh-${person}`);
+    }
+    vi.mocked(refreshSpotifyToken).mockImplementation(async (refreshToken) => ({
+      success: true,
+      accessToken: refreshToken.replace('refresh', 'access'),
+      refreshToken,
+      expiresIn: 3600,
+      expiresAt: Date.now() + 3600_000,
+    }));
+    const pressed: string[] = [];
+    mockFetch.mockImplementation(async (url, init) => {
+      const person = String((init?.headers as Record<string, string>).Authorization).replace('Bearer access-', '');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (init?.method === 'GET') return Response.json(spotifyPlayer({ item: { ...spotifyPlayer().item, name: `Song of ${person}` } }));
+      pressed.push(`${person} ${String(url).split('/').pop()}`);
+      return new Response(null, { status: 204 });
+    });
+
+    const answers = await Promise.all(keys.map((key, i) => callControl(key, { do: i === 1 ? 'play' : 'pause' })));
+
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
+    const titles = (await Promise.all(answers.map((answer) => answer.json()))).map((answer) => answer.song.title);
+    expect(titles).toEqual(people.map((person) => `Song of ${person}`));
+    expect(pressed.sort()).toEqual(['alex play', 'noor pause', 'vera pause']);
+  });
+
   it('answers every status of control', async () => {
     const key = await makeWidgetKey();
     await sendSong(page('song', 'POST', pageSong()));
