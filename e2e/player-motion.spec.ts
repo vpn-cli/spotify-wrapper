@@ -146,7 +146,7 @@ test.describe('Player motion', () => {
   test('a song that leaves the Queue slides out, and the others close the gap', async ({ page }, testInfo) => {
     await openPlayer(page, isDesktop(testInfo.project.name));
     if (isDesktop(testInfo.project.name)) {
-      await panel(page).getByRole('button', { name: 'Open Queue' }).click();
+      await page.getByTestId('np-queue-strip').getByRole('button', { name: /^Queue/ }).click();
     } else {
       await panel(page).getByRole('button', { name: 'Queue menu' }).click();
       await page.getByRole('menuitem', { name: 'Queue' }).click();
