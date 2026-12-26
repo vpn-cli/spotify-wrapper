@@ -9,6 +9,7 @@ import { sameElsewhere } from './helpers/devices';
  */
 async function openWithSilentPlayer(page: Page) {
   await setupMockE2ERoutes(page);
+  await page.clock.install();
   await page.addInitScript(() => {
     const song = (n: number, name: string, duration_ms: number) => ({
       id: `track_mock_${n}`, name, uri: `spotify:track:track_mock_${n}`, duration_ms,
@@ -99,7 +100,7 @@ test('PR-46 after a lost network the screen shows the song that plays @phone-rev
   await expect(player.getByRole('button', { name: 'Pause' }).first(), 'and it is not paused').toBeVisible();
   // The new song then plays on without another seek: each one is a tiny jump in the sound.
   const count = await seeks(page);
-  await page.waitForTimeout(3_000);
+  await page.clock.runFor(3_000);
   expect(await seeks(page)).toBe(count);
   expect(count).toBeLessThanOrEqual(2);
 });

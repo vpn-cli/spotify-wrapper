@@ -48,10 +48,17 @@ test.describe('Holiday looks', () => {
   });
 
   test('Midnight: the last seconds, then the fireworks; a tap closes them', async ({ page }) => {
+    await page.clock.install();
     await open(page, 'midnight');
     const show = page.getByTestId('midnight-show');
-    await expect(show).toBeVisible({ timeout: 15_000 });
-    await expect(show.getByText('Happy New Year')).toBeVisible({ timeout: 15_000 });
+    const secondsUntil = (shown: () => Promise<boolean>) =>
+      expect.poll(async () => {
+        if (await shown()) return true;
+        await page.clock.runFor(1_000);
+        return shown();
+      }, { timeout: 15_000, intervals: [50] }).toBe(true);
+    await secondsUntil(() => show.isVisible());
+    await secondsUntil(() => show.getByText('Happy New Year').isVisible());
     await assertNoHorizontalOverflow(page, 'midnight');
     await show.click();
     await expect(show).toBeHidden();
