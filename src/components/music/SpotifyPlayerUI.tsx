@@ -10,6 +10,7 @@ import {
   useBirthdayMix,
   useRecentlyPlayed,
 } from "@/hooks/useSpotify";
+import { useIsLoginUnknown } from "@/hooks/useIsLoginUnknown";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
 import { MusicModalsHost, preloadMusicModals } from "./MusicModalsHost";
 import { usePlaylistMutations } from "@/hooks/usePlaylistMutations";
@@ -276,6 +277,7 @@ export default SpotifyPlayerUI;
 function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayerUIProps) {
   const { registerCloseWatcher } = useOverlayActions();
   const { data: sessionData, isPending: isSessionPending, isError: sessionError } = useSpotifySession();
+  const isLoginUnknown = useIsLoginUnknown();
   const token = sessionData?.accessToken || null;
 
   const {
@@ -531,9 +533,9 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
 
       <div className="relative z-(--z-content) flex flex-col h-full w-full flex-1 min-h-0">
         <PlayerOverlays
-          isReconnecting={isReconnecting} recoveryError={recoveryError}
+          isReconnecting={isReconnecting || isLoginUnknown} recoveryError={recoveryError}
           onDismissRecoveryError={handleDismissRecoveryError} isSessionExpired={isSessionExpired}
-          isSessionPending={Boolean(isSessionPending)} token={token}
+          isSessionPending={Boolean(isSessionPending || isLoginUnknown)} token={token}
           onGoHome={onGoHome}
         />
 

@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { usePlaylists, useBirthdayMix, useRecentlyPlayed, useSpotifySession } from "@/hooks/useSpotify";
+import { useIsLoginUnknown } from "@/hooks/useIsLoginUnknown";
 import { useLikedTracks } from "@/hooks/useLikedTracks";
 import { PlayIcon, ChevronRightIcon, MusicNoteIcon } from "../icons";
 import { HeroSlideshow } from "./HeroSlideshow";
@@ -122,7 +123,9 @@ export const HomeTab = React.memo(function HomeTab({
 
   // Liked songs stand in only when nothing was played, so the two answers must be in.
   // Before the login is known nothing has been asked for yet: that is waiting too, not an empty list.
-  const { isPending: isLoginPending } = useSpotifySession();
+  const { isPending: isSessionPending } = useSpotifySession();
+  const isLoginUnknown = useIsLoginUnknown();
+  const isLoginPending = isSessionPending || isLoginUnknown;
   const isWaitingForSongs = homeRecentOrLiked.length === 0 && Boolean(isLoginPending || isLoadingRecent || isLoadingLiked);
   const cameBack = useCameBack();
   const isArrivingTitles = useArrival(true);
