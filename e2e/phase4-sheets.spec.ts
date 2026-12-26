@@ -826,7 +826,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     const dialogs: { label: string; open: () => Promise<void>; before?: () => Promise<void> }[] = [
       {
         label: 'Queue',
-        open: () => page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Open Queue' }).click(),
+        open: () => page.getByTestId('np-queue-strip').getByRole('button', { name: /^Queue/ }).click(),
       },
       {
         label: 'Edit Playlist',
@@ -961,7 +961,8 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     };
     const withQueue = async (fn: (queue: Locator) => Promise<void>) => {
       await openNowPlaying();
-      await np.getByRole('button', { name: 'Open Queue' }).click();
+      // The button at the top is only on phones (Vipin, 27 Dec 2026).
+      await (project === 'desktop' ? page.getByTestId('np-queue-strip').getByRole('button', { name: /^Queue/ }) : np.getByRole('button', { name: 'Open Queue' })).click();
       const queue = page.getByRole('dialog', { name: /Queue/i });
       await expect(queue).toBeVisible();
       await page.waitForTimeout(700);
