@@ -178,8 +178,13 @@ after("Next on the widget brings the next song", lambda: find(NEXT_SONG), 40)
 picture("6-next-song")
 
 # ── The other looks ──
-shell(f"am start -n {APP}/fm.punkrose.widget.WidgetActivity")
-wait("the app says that all is set", lambda: find("^All set$"))
+# By the button in punkrose, as a person does it for a second widget.
+start()
+tap(wait("punkrose has the button for one more widget", lambda: find("^Add the widget$")))
+answer = find("^(Continue|Open|OPEN)$")
+if answer:
+    tap(answer)
+wait("with a widget already there, the looks open again", lambda: find("^All set$") and find("^Little record$"))
 picture("7-all-set")
 add("Little record")
 shell(f"am start -n {APP}/fm.punkrose.widget.WidgetActivity")
