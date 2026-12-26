@@ -52,6 +52,7 @@ def wait(what, look, seconds=30, must=False):
     print(f"BAD   {what}")
     picture(f"bad-{len(bad)}")
     print("      players:", shell("dumpsys audio | grep -E 'AudioPlaybackConfiguration|usage=USAGE_MEDIA' | tail -4").strip())
+    print("      Chrome:", shell("pidof com.android.chrome").strip() or "is not there", shell("logcat -d -b events | grep -E 'am_kill|am_proc_died' | grep chrome | tail -3").strip())
     print("      sessions:", shell("dumpsys media_session | grep -E 'package=|state=PlaybackState|Media button session' | head -8").strip())
     print("      the page says:", site())
     print("      on the screen:", [n["text"] or n["content-desc"] for n in screen() if n["text"] or n["content-desc"]])
@@ -66,6 +67,11 @@ def tap(node):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node["bounds"]))
         shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
         time.sleep(1)
+
+
+def sounds():
+    """Is there music on the phone, by Android's own list? Chrome keeps its player for 10 seconds after a pause."""
+    return any("state:started" in line and "USAGE_MEDIA" in line for line in shell("dumpsys audio | grep 'AudioPlaybackConfiguration piid'").splitlines())
 
 
 def picture(name):
@@ -188,8 +194,11 @@ time.sleep(4)
 
 # ── The sound of another app is not ours ──
 home()
+wait("the phone still makes sound", sounds)
 tap(find("^Pause$"))
-wait("the music stops", lambda: site()["paused"] is True)
+# The page tells its site too, but an old Chrome can stop the page in the background before that.
+wait("the music stops", lambda: site()["paused"] is True or not sounds())
+print("      the page told it:", site()["paused"])
 time.sleep(6)
 shell("am start -a android.intent.action.VIEW -d http://10.0.2.2:8000/other com.android.chrome")
 tap(wait("another page opens", lambda: find("^Play a video$"), 40))
