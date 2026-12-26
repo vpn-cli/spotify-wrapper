@@ -40,7 +40,7 @@ try {
   }
   for (const font of ['fredoka', 'fredoka_bold']) copyFileSync(join(root, `android/res/font/${font}.ttf`), join(work, 'in', `${font}.ttf`));
 
-  const app = ['News', 'Palette', 'Painter', 'Look'].map((name) => join(root, `android/java/fm/punkrose/widget/${name}.java`));
+  const app = ['News', 'Palette', 'Painter', 'Look', 'Sizes'].map((name) => join(root, `android/java/fm/punkrose/widget/${name}.java`));
   execFileSync('javac', ['-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', join(work, 'classes'), ...app, ...files(join(root, 'tools/widget-lab/android'))], { stdio: 'inherit' });
   execFileSync('java', ['-Djava.awt.headless=true', '-cp', join(work, 'classes'), 'fm.punkrose.widget.Lab', join(work, 'in'), out, density, isForTheApp ? 'playing' : 'all'], { stdio: 'inherit' });
   if (isForTheApp) {
