@@ -17,6 +17,9 @@ const openInTheApp = () => vi.spyOn(document, 'referrer', 'get').mockReturnValue
 const calls: { url: string; method: string; body?: unknown }[] = [];
 let hasWidget = true;
 let keyStatus = 200;
+/** What the server says about the buttons on the widget. */
+let buttons: string | undefined;
+let buttonsAsked = 0;
 /** What the song meets, one for each call: a status, or no network. After the last one all is well. */
 let trouble: (number | 'offline' | 'hangs')[] = [];
 
@@ -25,9 +28,15 @@ beforeEach(() => {
   calls.length = 0;
   hasWidget = true;
   keyStatus = 200;
+  buttons = undefined;
+  buttonsAsked = 0;
   window.sessionStorage.clear();
   useWidgetSetup.setState({ isGuideOpen: false, keysMade: 0 });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/widget/key' && !init?.method) {
+      buttonsAsked++;
+      return Response.json({ buttons });
+    }
     calls.push({ url, method: init?.method ?? 'GET', body: init?.body && JSON.parse(String(init.body)) });
     if (url.endsWith('.js')) return new Response(SCRIPT);
     if (url.startsWith('/api/widget/key')) return init?.method === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ key: KEY }, { status: keyStatus });
@@ -286,4 +295,47 @@ it('every Snoopy that the widget asks for is a file of punkrose', () => {
   const files = [...script.matchAll(/"(snoopy[a-z0-9-]*\/[^"]+)"/g)].map((match) => match[1]);
   expect(files).toHaveLength(5);
   expect(files.filter((file) => !existsSync(`public/stickers/${file}`))).toEqual([]);
+});
+
+describe('the buttons on the iPhone widget', () => {
+  const steps = () => screen.getAllByRole('listitem').map((step) => step.textContent);
+
+  it('are a step before the script, when the server offers them', async () => {
+    onIphone(vi.fn());
+    buttons = 'ask';
+    render(<WidgetGuideSheet />);
+    act(() => openWidgetGuide());
+    expect(await screen.findByRole('button', { name: 'Allow the buttons' })).toBeTruthy();
+    expect(steps()[1]).toContain('Let the buttons on the widget work.');
+    expect(steps()[2]).toContain('Copy your script.');
+  });
+
+  it('are not named when the server does not offer them', async () => {
+    onIphone(vi.fn());
+    render(<WidgetGuideSheet />);
+    act(() => openWidgetGuide());
+    await vi.waitFor(() => expect(buttonsAsked).toBe(1));
+    expect(steps()).toHaveLength(6);
+    expect(screen.queryByText(/buttons/)).toBeNull();
+  });
+
+  it('open the steps again after Spotify, say what happened, and only once', async () => {
+    onIphone(vi.fn());
+    buttons = 'ask';
+    window.history.replaceState(null, '', '/?widget_login=other-account&screen=mix');
+    render(<WidgetGuideSheet />);
+    expect(await screen.findByText(/another Spotify account/)).toBeTruthy();
+    expect(window.location.search).toBe('?screen=mix');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('say that they work after a yes', async () => {
+    onIphone(vi.fn());
+    buttons = 'on';
+    window.history.replaceState(null, '', '/?widget_login=success');
+    render(<WidgetGuideSheet />);
+    expect(await screen.findByText('The buttons on the widget work.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Allow the buttons' })).toBeNull();
+    window.history.replaceState(null, '', '/');
+  });
 });

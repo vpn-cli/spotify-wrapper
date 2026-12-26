@@ -53,6 +53,27 @@ export async function makeAndroidLink(): Promise<string> {
   return `intent://connect#Intent;scheme=punkrose;package=${ANDROID_PACKAGE};S.key=${key};S.browser_fallback_url=${fallback};end`;
 }
 
+/** May the buttons of the widget control the music? `off`: this server does not offer it. */
+export type WidgetButtons = "off" | "ask" | "on";
+export async function readWidgetButtons(): Promise<WidgetButtons> {
+  const answer = await askWithLogin(() => fetch("/api/widget/key"));
+  const { buttons } = answer.ok ? ((await answer.json()) as { buttons?: string }) : {};
+  return buttons === "ask" || buttons === "on" ? buttons : "off";
+}
+
+/** Spotify asks the person once more. Then this page opens again, with the outcome in its address. */
+export const allowWidgetButtons = () => window.location.assign("/api/widget/login");
+
+/** The outcome of `allowWidgetButtons`, once: without this it would come back after every refresh. */
+export function takeWidgetLoginOutcome(): string | null {
+  const url = new URL(window.location.href);
+  const outcome = url.searchParams.get("widget_login");
+  if (!outcome) return null;
+  url.searchParams.delete("widget_login");
+  window.history.replaceState(window.history.state, "", url.toString());
+  return outcome;
+}
+
 export async function turnWidgetOff(): Promise<void> {
   const answer = await askWithLogin(() => fetch("/api/widget/key", { method: "DELETE" }));
   if (!answer.ok) throw new Error(`The key was not taken back: ${answer.status}`);

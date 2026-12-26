@@ -4,7 +4,7 @@ import React from "react";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { haptic } from "@/lib/haptics";
 import { ANDROID_APP, isInAndroidApp } from "./androidApp";
-import { closeWidgetGuide, copyWhenReady, makeAndroidLink, makeWidgetScript, turnWidgetOff, useWidgetSetup, widgetPhoneOf } from "./widgetSetup";
+import { allowWidgetButtons, closeWidgetGuide, copyWhenReady, makeAndroidLink, makeWidgetScript, openWidgetGuide, readWidgetButtons, takeWidgetLoginOutcome, turnWidgetOff, useWidgetSetup, widgetPhoneOf, type WidgetButtons } from "./widgetSetup";
 import "./install.css";
 
 const SCRIPTABLE = "https://apps.apple.com/app/scriptable/id1405459188";
@@ -68,6 +68,41 @@ function ConnectApp() {
       <span key={state} className="mw-guide-copy-word" aria-live="polite">{CONNECT_WORDS[state]}</span>
     </button>
   );
+}
+
+const ALLOW_NOTES: Record<string, string> = {
+  cancelled: "You said no at Spotify. Tap the button to try again.",
+  "other-account": "That was another Spotify account. Pick the one that you use in punkrose.",
+  error: "That didn't work. Please try again.",
+};
+
+/** The step for Back, Pause and Next on the widget: its own small Spotify login. Null when this server has no such login. */
+function useButtonsStep(isWanted: boolean): Guide["steps"][number] | null {
+  const [buttons, setButtons] = React.useState<WidgetButtons>("off");
+  const [outcome, setOutcome] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const came = takeWidgetLoginOutcome();
+    if (!came) return;
+    setOutcome(came);
+    openWidgetGuide(); // the person left these steps for Spotify, and comes back to them
+  }, []);
+  React.useEffect(() => {
+    if (!isWanted) return;
+    let isOver = false;
+    readWidgetButtons().then((now) => !isOver && setButtons(now), () => {});
+    return () => {
+      isOver = true;
+    };
+  }, [isWanted]);
+
+  if (buttons === "off") return null;
+  if (buttons === "on") return { text: "The buttons on the widget work.", note: "Back, Pause and Next need music in punkrose or in the Spotify app." };
+  return {
+    text: "Let the buttons on the widget work.",
+    note: ALLOW_NOTES[outcome ?? ""] ?? "Spotify asks you once more. This second login can only see and control what plays. punkrose keeps it locked, and turning the widget off deletes it.",
+    more: <button type="button" onClick={allowWidgetButtons} className="mw-guide-copy-button">Allow the buttons</button>,
+  };
 }
 
 function TurnOff() {
@@ -137,7 +172,11 @@ function guideOfThisPhone(): Guide {
 /** The steps for the widget of this phone. Mounted once; `openWidgetGuide()` opens it. */
 export function WidgetGuideSheet() {
   const isOpen = useWidgetSetup((s) => s.isGuideOpen);
-  const { title, lead, steps } = guideOfThisPhone();
+  const guide = guideOfThisPhone();
+  const { title, lead } = guide;
+  const buttonsStep = useButtonsStep(isOpen && guide === IPHONE);
+  // Before the script: Spotify opens in this tab, and a copied script would wait.
+  const steps = buttonsStep ? [guide.steps[0], buttonsStep, ...guide.steps.slice(1)] : guide.steps;
   return (
     <ResponsiveSheet
       open={isOpen}
