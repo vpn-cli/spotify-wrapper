@@ -8,6 +8,8 @@ import {
   clearNeedsRecovery,
   markNotReady,
   transferPlaybackWithRetry,
+  makeReadyQuietly,
+  noteConnect,
   USER_RECOVERY_ERROR_MESSAGE,
 } from '../spotifyRecovery';
 
@@ -313,4 +315,115 @@ describe('spotifyRecovery', () => {
     expect(errorLogged).toBe(USER_RECOVERY_ERROR_MESSAGE);
     vi.useRealTimers();
   }, 15000);
+
+  describe('ready before the first press', () => {
+    let on: Record<string, ((value: any) => void)[]>;
+    let bars: boolean[];
+    let errors: (string | null)[];
+    let stop: () => void;
+    const emit = (event: string, value: any) => [...(on[event] ?? [])].forEach((cb) => cb(value));
+    const sent = () => vi.mocked(global.fetch).mock.calls.length;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      on = {};
+      bars = [];
+      errors = [];
+      mockPlayer = {
+        connect: vi.fn().mockResolvedValue(true),
+        disconnect: vi.fn(),
+        addListener: vi.fn((event: string, cb: any) => void (on[event] ??= []).push(cb)),
+        removeListener: vi.fn((event: string, cb: any) => void (on[event] = (on[event] ?? []).filter((fn) => fn !== cb))),
+      };
+      registerPlayerForRecovery(mockPlayer, deviceIdRef);
+      stop = subscribeRecoveryState({
+        onReconnectingChange: (value) => bars.push(value),
+        onErrorChange: (value) => errors.push(value),
+      });
+    });
+    afterEach(() => {
+      stop();
+      clearNeedsRecovery();
+      vi.useRealTimers();
+    });
+
+    it('a press while the page still connects waits for that and does not start again', async () => {
+      noteConnect();
+      await vi.advanceTimersByTimeAsync(300);
+      const press = recoverPlaybackDevice();
+      await vi.advanceTimersByTimeAsync(400);
+      emit('ready', { device_id: 'first' });
+      await expect(press).resolves.toBe('first');
+      expect(mockPlayer.disconnect).not.toHaveBeenCalled();
+      expect(mockPlayer.connect).not.toHaveBeenCalled();
+      expect(sent()).toBe(0);
+      expect(bars).not.toContain(true);
+    });
+
+    it('a connect that is stuck does not hold the press: a new one starts, with the bar', async () => {
+      noteConnect();
+      const press = recoverPlaybackDevice();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(bars).toEqual([true]);
+      expect(mockPlayer.disconnect).toHaveBeenCalledTimes(1);
+      emit('ready', { device_id: 'second' });
+      await vi.advanceTimersByTimeAsync(600);
+      await expect(press).resolves.toBe('second');
+      expect(bars.at(-1)).toBe(false);
+    });
+
+    it('a song that stands still on another device comes here, also when the page still connects', async () => {
+      noteConnect();
+      markNeedsRecovery();
+      const press = recoverPlaybackDevice();
+      emit('ready', { device_id: 'first' });
+      await vi.advanceTimersByTimeAsync(600);
+      await expect(press).resolves.toBe('first');
+      expect(sent()).toBe(1);
+    });
+
+    it('the report of the player ends the wait after a transfer', async () => {
+      deviceIdRef.current = 'here';
+      let isDone = false;
+      const press = recoverPlaybackDevice().then(() => { isDone = true; });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(isDone).toBe(false);
+      emit('player_state_changed', null);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(isDone).toBe(false);
+      emit('player_state_changed', { paused: true });
+      await press;
+      expect(isDone).toBe(true);
+    });
+
+    it('gets ready without a press, a bar or an error, and at most once a minute', async () => {
+      deviceIdRef.current = 'here';
+      await expect(makeReadyQuietly()).resolves.toBe(false); // Nothing asks for it.
+      markNeedsRecovery();
+      const quiet = makeReadyQuietly();
+      await vi.advanceTimersByTimeAsync(600);
+      await expect(quiet).resolves.toBe(true);
+      expect(JSON.parse(vi.mocked(global.fetch).mock.calls[0][1]!.body as string)).toEqual({ device_ids: ['here'], play: false });
+      expect(getNeedsRecovery()).toBe(false);
+      markNeedsRecovery();
+      await expect(makeReadyQuietly()).resolves.toBe(false);
+      expect(sent()).toBe(1);
+      expect([...bars, ...errors]).toEqual([]);
+    });
+
+    it('a press after a quiet try that failed tries it itself', async () => {
+      deviceIdRef.current = 'here';
+      markNeedsRecovery();
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(new Response(null, { status: 500 }))
+        .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      const quiet = makeReadyQuietly();
+      const press = recoverPlaybackDevice();
+      await vi.advanceTimersByTimeAsync(700);
+      await expect(quiet).resolves.toBe(false);
+      await expect(press).resolves.toBe('here');
+      expect(sent()).toBe(2);
+      expect(errors).not.toContain(USER_RECOVERY_ERROR_MESSAGE);
+    });
+  });
 });
