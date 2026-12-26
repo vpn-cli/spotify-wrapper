@@ -22,6 +22,7 @@ saves() { grep -c 'Mock served: me/library$' "$OUT/app.log" || true; }
 star="no tap on the star at normal speed in 4 tries"
 for NAME in 1 2 3 4; do
   calm; before=$(saves); finger star
+  for _ in $(seq 15); do [ "$(saves)" -gt "$before" ] && break; sleep 1; done
   took=$(find "$OUT/star-$NAME" -name commands.json -exec cat {} + | jq '[.[] | select(.command.tapOnPointV2Command) | .metadata.duration] | last // 0 | . / 1000 | floor' || true)
   [ "$(saves)" -gt "$before" ] && { star=""; echo "good  one tap on the star saves the song (the tap took ${took:-0} s)"; break; }
   [ "${took:-0}" -lt 15 ] && { star="the star did not save the song (the tap took ${took:-0} s)"; break; }
