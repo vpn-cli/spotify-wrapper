@@ -81,7 +81,7 @@ const hear = async (page: Page, fromMs: number, seconds: number) => {
     await page.clock.runFor(500);
   }
 };
-const lab = (page: Page, change: string, event?: object) =>
+const lab = (page: Page, change: string, event: object) =>
   page.evaluate(([change, event]) => {
     const it = (window as unknown as LabWindow).lab;
     if (change === 'report') it.report(event);
