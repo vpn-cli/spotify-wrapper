@@ -87,6 +87,43 @@ test.describe('Player motion', () => {
     await expect(page.getByRole('status').filter({ hasText: "Couldn't" })).toBeVisible();
   });
 
+  // Vipin, 26 Dec 2026, on a phone in battery saver: "the snoopy never appeared even though i unliked and liked it again".
+  test('a like brings Snoopy to the record at once, on a slow phone too', async ({ page }, testInfo) => {
+    test.skip(isReduced(testInfo.project.name), 'he stays away under reduced motion');
+    await openPlayer(page, isDesktop(testInfo.project.name));
+    const star = panel(page).getByRole('button', { name: /(Save to|Remove from) Liked Songs/ }).first();
+    if ((await star.getAttribute('aria-label'))?.startsWith('Remove')) await star.click();
+    await expect(star).toHaveAttribute('aria-label', 'Save to Liked Songs');
+    // No other sticker of an earlier tap.
+    const snoopy = panel(page).locator('.vinyl-orbit-rotator img');
+    await expect(snoopy).toHaveCount(0, { timeout: 6_000 });
+    if (testInfo.project.name === 'pixel') {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    }
+    await star.click();
+    await expect(snoopy).toBeVisible({ timeout: 1_500 });
+    expect(await snoopy.evaluate((img: HTMLImageElement) => img.naturalWidth), 'his picture is there').toBeGreaterThan(0);
+  });
+
+  test('a like that finds no network stays, and goes out again by itself', async ({ page }, testInfo) => {
+    await openPlayer(page, isDesktop(testInfo.project.name));
+    let calls = 0;
+    await page.route(/\/me\/library\?uris=/, async (route) => {
+      calls += 1;
+      if (calls === 1) await route.abort('internetdisconnected');
+      else await route.fulfill({ status: 200, json: {} });
+    });
+    const star = panel(page).getByRole('button', { name: /(Save to|Remove from) Liked Songs/ }).first();
+    const before = (await star.getAttribute('aria-label')) ?? '';
+    const after = before.startsWith('Save') ? 'Remove from Liked Songs' : 'Save to Liked Songs';
+    await star.click();
+    await expect(star).toHaveAttribute('aria-label', after);
+    await expect.poll(() => calls, { timeout: 8_000 }).toBe(2);
+    await expect(star).toHaveAttribute('aria-label', after);
+    await expect(page.getByRole('status').filter({ hasText: "Couldn't" })).toHaveCount(0);
+  });
+
   test('a skip moves the old song out to the left', async ({ page }, testInfo) => {
     await openPlayer(page, isDesktop(testInfo.project.name));
     const title = panel(page).locator('.mw-np-song h3').first();
