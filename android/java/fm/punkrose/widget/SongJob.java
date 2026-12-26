@@ -7,15 +7,10 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.BitmapShader;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Shader;
-import android.media.AudioManager;
 import android.util.Log;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -28,17 +23,40 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Asks punkrose which song plays. While there is sound it asks about every 45 seconds, and soon after the end of
- * the song. Without sound it stops, and Android starts it again each half hour (res/xml/song_widget.xml).
+ * Asks punkrose which song plays: when the person leaves punkrose, after a button, about every 45 seconds while the
+ * song plays, and soon after its end. Without sound it stops, and Android starts it again each half hour
+ * (res/xml/*_widget.xml).
  */
 public final class SongJob extends JobService {
     private static final int ID = 1;
     private static final long STEP_MS = 45_000;
-    private static final long SHORTEST_MS = 10_000;
-    /** The page sends the next song 3 seconds after it starts. */
+    /** While another app plays, only a look now and then: the person can change to punkrose. */
+    private static final long SLOW_STEP_MS = 120_000;
+    private static final long SHORTEST_MS = 5_000;
+    /** The page sends the next song 3 seconds after it starts, and a pause as well. */
+    private static final long PAGE_SENDS_MS = 4_000;
     private static final long AFTER_SONG_MS = 6_000;
-    private static final int COVER_PX = 300;
+    private static final long BUTTON_WINS_MS = 20_000;
+    private static final long WATCH_MS = 20 * 60_000;
+    private static final long FIRST_LOOK_MS = 15_000;
     private static final int MAX_BYTES = 4_000_000;
+
+    /** punkrose opens: a song can start in the next minutes, so the job goes on without sound for a while. */
+    static void watch(Context context) {
+        SongWidget.kept(context).edit().putBoolean("isSilent", false).putLong("watchUntil", System.currentTimeMillis() + WATCH_MS).apply();
+        plan(context, FIRST_LOOK_MS);
+    }
+
+    /** The person leaves punkrose, maybe to look at the widget. The last tap there can still be on its way. */
+    static void lookNow(Context context) {
+        SongWidget.kept(context).edit().putLong("soonUntil", System.currentTimeMillis() + PAGE_SENDS_MS).apply();
+        plan(context, 0);
+    }
+
+    static void lookSoon(Context context) {
+        SongWidget.kept(context).edit().putLong("soonUntil", System.currentTimeMillis() + 2 * PAGE_SENDS_MS).apply();
+        plan(context, PAGE_SENDS_MS);
+    }
 
     static void plan(Context context, long delayMs) {
         if (!SongWidget.isPlaced(context) || !SongWidget.kept(context).contains("key")) return;
@@ -58,7 +76,7 @@ public final class SongJob extends JobService {
             } catch (IOException | JSONException | RuntimeException e) {
                 Log.w("punkrose", "No answer. The widget keeps its last song.", e);
             }
-            SongWidget.draw(this);
+            Board.draw(this);
             // First the end of this job: a new plan with the same number would stop it.
             jobFinished(params, false);
             planNext(this);
@@ -74,11 +92,13 @@ public final class SongJob extends JobService {
     private static void planNext(Context context) {
         SharedPreferences kept = SongWidget.kept(context);
         long now = System.currentTimeMillis();
-        boolean hasSound = context.getSystemService(AudioManager.class).isMusicActive();
-        if (hasSound) kept.edit().putBoolean("isSilent", false).apply();
-        if (!hasSound && now > kept.getLong("watchUntil", 0)) return;
+        boolean hasSound = SongWidget.hasSound(context), isPlaying = SongWidget.isPlaying(context), isSoon = now < kept.getLong("soonUntil", 0);
+        if (isPlaying) kept.edit().putBoolean("isSilent", false).apply();
+        if (!hasSound && !isSoon && now > kept.getLong("watchUntil", 0)) return;
+        long step = isSoon ? SHORTEST_MS : hasSound && !isPlaying ? SLOW_STEP_MS : STEP_MS;
         long left = kept.getLong("endsAt", 0) - now;
-        plan(context, Math.max(SHORTEST_MS, left > 0 ? Math.min(STEP_MS, left + AFTER_SONG_MS) : STEP_MS));
+        if (isPlaying) step = Math.min(step, Math.max(0, left) + AFTER_SONG_MS);
+        plan(context, Math.max(SHORTEST_MS, step));
     }
 
     private static void ask(Context context) throws IOException, JSONException {
@@ -92,28 +112,60 @@ public final class SongJob extends JobService {
             // Turned off in punkrose, or connected again with a new key.
             kept.edit().clear().apply();
             SongWidget.coverFile(context).delete();
+            SongWidget.memoryFile(context).delete();
             return;
         }
         if (status != 200) throw new IOException("The feed answered " + status);
-        JSONObject song = new JSONObject(new String(read(call), StandardCharsets.UTF_8)).optJSONObject("song");
-        if (song == null) return;
-        String cover = song.isNull("cover") ? null : song.getString("cover");
-        SharedPreferences.Editor edit = kept.edit()
-            .putString("title", song.getString("title"))
-            .putString("artist", song.optString("artist"))
-            .putLong("endsAt", Instant.parse(song.getString("endsAt")).toEpochMilli());
-        if (cover == null) {
-            edit.remove("cover");
-        } else if (!cover.equals(kept.getString("cover", null))) {
-            try {
-                keepCover(context, read(connect(cover)));
-                edit.putString("cover", cover);
-            } catch (IOException e) {
-                Log.w("punkrose", "No cover", e);
-                edit.remove("cover");
+        JSONObject feed = new JSONObject(new String(read(call), StandardCharsets.UTF_8));
+        SharedPreferences.Editor edit = kept.edit();
+        JSONObject song = feed.optJSONObject("song"), memory = feed.optJSONObject("memory");
+        if (song != null) {
+            edit.putString("title", song.getString("title")).putString("artist", song.optString("artist"))
+                .putInt("colour", colour(feed.isNull("colour") ? "" : feed.optString("colour")));
+            long pressedAt = kept.getLong("pressedAt", 0), heardAt = time(song, "heardAt");
+            // The page did not tell yet what the button of the widget did a moment ago.
+            boolean isOld = heardAt < pressedAt && System.currentTimeMillis() < pressedAt + BUTTON_WINS_MS;
+            if (!isOld) {
+                edit.putBoolean("isPlaying", "playing".equals(feed.optString("state"))).putLong("heardAt", heardAt)
+                    .putLong("startedAt", time(song, "startedAt")).putLong("endsAt", time(song, "endsAt"));
             }
+            keepPicture(kept, edit, "cover", song.isNull("cover") ? null : song.getString("cover"), SongWidget.coverFile(context));
+        }
+        if (memory != null) {
+            edit.putString("memory", memory.getString("note")).putString("memoryDate", memory.optString("dateLabel"));
+            keepPicture(kept, edit, "memoryCover", memory.isNull("cover") ? null : memory.getString("cover"), SongWidget.memoryFile(context));
         }
         edit.apply();
+    }
+
+    private static long time(JSONObject song, String name) throws JSONException {
+        return Instant.parse(song.getString(name)).toEpochMilli();
+    }
+
+    private static int colour(String hex) {
+        return hex.matches("#[0-9a-fA-F]{6}") ? Color.parseColor(hex) : Palette.PINK;
+    }
+
+    /** A picture is loaded once. Without it the widget paints its own. */
+    private static void keepPicture(SharedPreferences kept, SharedPreferences.Editor edit, String name, String address, File file) {
+        if (address != null && address.equals(kept.getString(name, null)) && file.exists()) return;
+        edit.remove(name);
+        if (address == null) return;
+        File made = new File(file.getPath() + ".new");
+        try {
+            byte[] bytes = read(connect(address));
+            BitmapFactory.Options look = new BitmapFactory.Options();
+            look.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.length, look);
+            if (look.outWidth < 1 || look.outWidth > 2_000 || look.outHeight > 2_000) throw new IOException("Not a cover");
+            try (FileOutputStream out = new FileOutputStream(made)) {
+                out.write(bytes);
+            }
+            if (!made.renameTo(file)) throw new IOException("The picture was not kept");
+            edit.putString(name, address);
+        } catch (IOException e) {
+            Log.w("punkrose", "No picture", e);
+        }
     }
 
     private static HttpURLConnection connect(String address) throws IOException {
@@ -127,7 +179,7 @@ public final class SongJob extends JobService {
 
     private static byte[] read(HttpURLConnection call) throws IOException {
         try (InputStream in = call.getInputStream()) {
-            java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
             byte[] part = new byte[16_384];
             for (int n; (n = in.read(part)) > 0; ) {
                 all.write(part, 0, n);
@@ -137,27 +189,5 @@ public final class SongJob extends JobService {
         } finally {
             call.disconnect();
         }
-    }
-
-    /** The whole cover with the white paper edge of punkrose. */
-    private static void keepCover(Context context, byte[] bytes) throws IOException {
-        Bitmap picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-        if (picture == null) throw new IOException("Not a picture");
-        float edge = COVER_PX * 0.045f;
-        float size = COVER_PX - 2 * edge;
-        Bitmap sticker = Bitmap.createBitmap(COVER_PX, COVER_PX, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(sticker);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        paint.setColor(Color.WHITE);
-        canvas.drawRoundRect(0, 0, COVER_PX, COVER_PX, COVER_PX * 0.2f, COVER_PX * 0.2f, paint);
-        Bitmap scaled = Bitmap.createScaledBitmap(picture, Math.round(size), Math.round(size), true);
-        paint.setShader(new BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        canvas.translate(edge, edge);
-        canvas.drawRoundRect(0, 0, size, size, COVER_PX * 0.16f, COVER_PX * 0.16f, paint);
-        File made = new File(context.getFilesDir(), "cover.new");
-        try (FileOutputStream out = new FileOutputStream(made)) {
-            sticker.compress(Bitmap.CompressFormat.PNG, 100, out);
-        }
-        if (!made.renameTo(SongWidget.coverFile(context))) throw new IOException("The cover was not kept");
     }
 }

@@ -1,21 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">punkrose widget</string>
-    <string name="widget_name">punkrose</string>
-    <string name="widget_words">Your song, with a play button</string>
+    <string name="app_name">punkrose</string>
+    <string name="widget_player">Player</string>
+    <string name="widget_player_words">Your song, with Back, Pause and Next</string>
+    <string name="widget_memory">Player and memory</string>
+    <string name="widget_memory_words">Your song, and a memory every day</string>
+    <string name="widget_record">Little record</string>
+    <string name="widget_record_words">Your song on a tiny record player</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
+    <string name="next">Next song</string>
+    <string name="back">Song before</string>
     <string name="open">Open punkrose</string>
-    <string name="add">Add the widget</string>
-    <string name="connect_title">Not connected yet</string>
-    <string name="connect_words">Tap to see how</string>
+    <string name="connect_title">Almost there</string>
+    <string name="connect_words">Tap to connect me to your music</string>
     <string name="empty_title">What shall we play?</string>
     <string name="empty_words">Your next song shows up here</string>
-    <string name="step_connect">Connect it to punkrose</string>
-    <string name="step_connect_words">In punkrose, open More, then Android widget, and tap Connect.</string>
-    <string name="step_add">Put it on your Home Screen</string>
-    <string name="step_add_words">Tap Add the widget. Or hold an empty place on your Home Screen, tap Widgets, and look for punkrose.</string>
+    <string name="memory_title">Today\'s memory</string>
+    <string name="memory_empty">Save a moment with a song, and it comes back here.</string>
+    <!-- For TalkBack: song, artist. Then the widget with the memory: song, heading, memory, date. -->
+    <string name="said_song">%1$s, %2$s</string>
+    <string name="said_memory">%1$s. %2$s: %3$s %4$s</string>
+    <string name="step_connect">Connect the widget</string>
+    <string name="step_connect_words">In punkrose, open More, tap Android widget, then Add the widget.</string>
+    <string name="step_add">Pick your widget</string>
+    <string name="step_add_words">Tap the one you like. You can change its size later.</string>
+    <string name="step_add_by_hand">Hold an empty place on your Home Screen, tap Widgets, and look for punkrose.</string>
     <string name="step_done">All set</string>
-    <string name="step_done_words">Play a song in punkrose. It shows up on the widget in less than a minute.</string>
-    <string name="no_browser">No browser found to open punkrose</string>
+    <string name="step_done_words">Play a song in punkrose, and it shows up on the widget. Tap here for another one.</string>
+    <string name="connected">The widget is connected</string>
+    <string name="no_browser">punkrose needs Chrome. Please install it first.</string>
+    <!-- Tells Android which site belongs to this app. The site says the same in /.well-known/assetlinks.json. -->
+    <string name="site_statement" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://punkrose.vercel.app\"}}]</string>
 </resources>

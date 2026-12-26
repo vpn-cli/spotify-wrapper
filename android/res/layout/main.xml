@@ -3,16 +3,23 @@
     android:fillViewport="true" android:fitsSystemWindows="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center_horizontal|center_vertical" android:orientation="vertical" android:padding="28dp">
-        <ImageView android:layout_width="112dp" android:layout_height="112dp" android:importantForAccessibility="no" android:src="@drawable/app_icon" />
-        <TextView android:id="@+id/heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp"
-            android:accessibilityHeading="true" android:gravity="center" android:textColor="@color/ink" android:textSize="24sp" android:textStyle="bold" />
-        <TextView android:id="@+id/words" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp"
-            android:gravity="center" android:lineSpacingMultiplier="1.15" android:maxWidth="340dp" android:textColor="@color/ink2" android:textSize="16sp" />
-        <Button android:id="@+id/add" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="28dp"
-            android:background="@drawable/pill" android:paddingBottom="4dp" android:stateListAnimator="@null" android:text="@string/add"
-            android:textAllCaps="false" android:textColor="@color/on" android:textSize="17sp" android:textStyle="bold" />
-        <Button android:id="@+id/open" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="12dp"
-            android:background="@drawable/pill_paper" android:paddingBottom="4dp" android:stateListAnimator="@null" android:text="@string/open"
-            android:textAllCaps="false" android:textColor="@color/ink" android:textSize="17sp" android:textStyle="bold" />
+        <ImageView android:id="@+id/friend" android:layout_width="112dp" android:layout_height="112dp" android:layout_marginBottom="24dp"
+            android:importantForAccessibility="no" android:src="@drawable/app_icon" />
+        <TextView android:id="@+id/heading" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:accessibilityHeading="true" android:fontFamily="@font/fredoka_bold" android:gravity="center" android:textColor="@color/ink" android:textSize="26sp" />
+        <TextView android:id="@+id/words" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:fontFamily="@font/fredoka" android:gravity="center" android:lineSpacingMultiplier="1.1" android:maxWidth="340dp" android:textColor="@color/ink2" android:textSize="17sp" />
+        <LinearLayout android:id="@+id/looks" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp"
+            android:gravity="center_horizontal" android:orientation="vertical">
+            <ImageButton android:id="@+id/add_memory" style="@style/Look" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:contentDescription="@string/widget_memory" android:maxWidth="270dp" android:src="@drawable/preview_memory" />
+            <ImageButton android:id="@+id/add_player" style="@style/Look" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                android:contentDescription="@string/widget_player" android:maxWidth="270dp" android:src="@drawable/preview_player" />
+            <ImageButton android:id="@+id/add_record" style="@style/Look" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                android:contentDescription="@string/widget_record" android:maxWidth="132dp" android:src="@drawable/preview_record" />
+        </LinearLayout>
+        <Button android:id="@+id/open" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="28dp"
+            android:background="@drawable/pill" android:fontFamily="@font/fredoka_bold" android:paddingBottom="4dp" android:stateListAnimator="@null" android:text="@string/open"
+            android:textAllCaps="false" android:textColor="@color/on" android:textSize="18sp" />
     </LinearLayout>
 </ScrollView>

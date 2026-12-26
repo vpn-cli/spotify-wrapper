@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Look.java draws the pictures, and Board.java puts them in their places. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+    <ImageView android:id="@+id/paper" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    <FrameLayout android:id="@+id/back_box" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+        <ImageView android:id="@+id/back" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:stateListAnimator="@animator/press" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/next_box" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+        <ImageView android:id="@+id/next" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:stateListAnimator="@animator/press" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/button_box" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+        <ImageView android:id="@+id/button" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:stateListAnimator="@animator/press" />
+    </FrameLayout>
+</FrameLayout>

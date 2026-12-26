@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permission here asks the person anything. Notification access is left out on purpose: Google Play Protect
-     blocks the install of an app from a website that has it. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fm.punkrose.widget.test">
+<!-- punkrose for Android: the site in full screen, and its widgets. No permission here asks the person anything.
+     Notification access is left out on purpose: Google Play Protect blocks the install of an app from a website that has it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fm.punkrose.app">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <queries>
-        <!-- To find punkrose as an installed web app, and a browser. -->
-        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <!-- To find Chrome, or another browser. -->
+        <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>
     <application
@@ -14,12 +14,16 @@
         android:icon="@mipmap/icon"
         android:label="@string/app_name"
         android:theme="@style/App">
-        <activity android:name="fm.punkrose.widget.MainActivity" android:exported="true" android:launchMode="singleTask">
+        <meta-data android:name="asset_statements" android:resource="@string/site_statement" />
+        <activity android:name="fm.punkrose.widget.MainActivity" android:exported="true" android:theme="@style/Start">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Connect" in punkrose opens this, with the key as an extra. -->
+        </activity>
+        <!-- "Add the widget" in punkrose opens this, with the key as an extra. It has a task of its own, so punkrose stays as it is. -->
+        <activity android:name="fm.punkrose.widget.WidgetActivity" android:exported="true" android:excludeFromRecents="true"
+            android:launchMode="singleTask" android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -29,9 +33,17 @@
         </activity>
         <activity android:name="fm.punkrose.widget.OpenActivity" android:exported="false" android:excludeFromRecents="true"
             android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay" />
-        <receiver android:name="fm.punkrose.widget.SongWidget" android:exported="false" android:label="@string/widget_name">
+        <receiver android:name="fm.punkrose.widget.MemoryWidget" android:exported="false" android:label="@string/widget_memory">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/song_widget" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/memory_widget" />
+        </receiver>
+        <receiver android:name="fm.punkrose.widget.SongWidget" android:exported="false" android:label="@string/widget_player">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget" />
+        </receiver>
+        <receiver android:name="fm.punkrose.widget.RecordWidget" android:exported="false" android:label="@string/widget_record">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/record_widget" />
         </receiver>
         <service android:name="fm.punkrose.widget.SongJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>

@@ -7,4 +7,20 @@
         <item name="android:textColorPrimary">@color/ink</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <style name="Look" parent="@android:style/Widget.Material.ImageButton">
+        <item name="android:adjustViewBounds">true</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+    <!-- Which of the two pictures of a widget shows. -->
+    <style name="Day"><item name="android:visibility">visible</item></style>
+    <style name="Night"><item name="android:visibility">gone</item></style>
+    <!-- The moment before Chrome shows punkrose. -->
+    <style name="Start" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/start</item>
+        <item name="android:statusBarColor">@color/page_top</item>
+        <item name="android:navigationBarColor">@color/page_top</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
 </resources>
