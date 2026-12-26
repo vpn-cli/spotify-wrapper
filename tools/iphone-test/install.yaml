@@ -11,7 +11,11 @@ appId: com.apple.mobilesafari
     when: { visible: "View Bookmarks.*" }
     commands:
       - tapOn: { point: "91%,71%" }
-- tapOn: { point: "86%,93%" } # Safari's three dots. punkrose has a button "More" too.
+- retry: # a busy Mac can swallow the tap
+    maxRetries: 3
+    commands:
+      - tapOn: { point: "86%,93%", retryTapIfNoChange: false } # Safari's three dots. punkrose has a button "More" too.
+      - extendedWaitUntil: { visible: "Share.*", timeout: 20000 }
 - takeScreenshot: 2-safari-menu
 - tapOn: "Share.*"
 - takeScreenshot: 3-share
