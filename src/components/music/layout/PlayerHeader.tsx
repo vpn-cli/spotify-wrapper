@@ -4,6 +4,7 @@ import React from "react";
 import { ChevronLeftIcon, SearchIcon, CloseIcon, MusicNoteIcon } from "../icons";
 import { InstallAppButton } from "./InstallAppButton";
 import { useMusicView } from "../hooks/useMusicView";
+import { canFloat, closeFloatingPlayer, openFloatingPlayer, useFloatingWindow } from "../widget/floatingPlayer";
 import { StickerIcon } from "../StickerIcon";
 import { HEADER_TITLE } from "../textConfig";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
@@ -35,6 +36,8 @@ export const PlayerHeader = React.memo(function PlayerHeader({
   const resolvedInert = isInert || isChromeInert;
   const resolvedHidden = isInert || isChromeHidden;
   const [isStandalone, setIsStandalone] = React.useState(false);
+  const isFloating = Boolean(useFloatingWindow());
+  const [canFloatHere, setCanFloatHere] = React.useState(false);
   // 0 = at rest. Each tap adds 1; odd and even taps use two animation names, so a repeat tap starts again.
   const [kittyTaps, setKittyTaps] = React.useState(0);
 
@@ -47,6 +50,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
       );
     };
     check();
+    setCanFloatHere(canFloat());
     query.addEventListener("change", check);
     return () => query.removeEventListener("change", check);
   }, []);
@@ -129,14 +133,18 @@ export const PlayerHeader = React.memo(function PlayerHeader({
         )}
       </div>
       <div className="flex items-center gap-2 sm:gap-4 text-[var(--color-dark)] font-bold text-title shrink-0">
-        {isStandalone && (
+        {(isStandalone || (canFloatHere && !isMobile)) && (
           <button
-            onClick={switchToWidget}
-            className="mw-btn kitty-pill-bounce px-2.5 py-1 min-h-[44px] sm:min-h-[28px] mw-paper-btn rounded-full flex items-center gap-1.5 font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wider uppercase group cursor-pointer"
-            title="Switch to compact widget view"
-            aria-label="Switch to compact widget view"
+            // A small window that stays over all other programs. Where the browser has none, the app itself gets small.
+            onClick={canFloatHere ? (isFloating ? closeFloatingPlayer : openFloatingPlayer) : switchToWidget}
+            aria-pressed={canFloatHere ? isFloating : undefined}
+            className={`mw-btn kitty-pill-bounce px-2.5 py-1 min-h-[44px] sm:min-h-[28px] mw-paper-btn rounded-full flex items-center gap-1.5 font-pixel text-caption font-bold tracking-wider uppercase group cursor-pointer ${
+              isFloating ? "mw-paper-on" : "text-[var(--color-dark)]"
+            }`}
+            title={canFloatHere ? "Small player on top of your other windows" : "Switch to compact widget view"}
+            aria-label={canFloatHere ? "Widget: a small player on top of your other windows" : "Switch to compact widget view"}
           >
-            <span className="group-hover:text-[var(--color-vibrant)] transition-colors">Widget</span>
+            <span className={isFloating ? "" : "group-hover:text-[var(--color-vibrant)] transition-colors"}>Widget</span>
           </button>
         )}
         <InstallAppButton />

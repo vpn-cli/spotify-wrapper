@@ -8,6 +8,7 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import SpotifyPlayerUI from "./SpotifyPlayerUI";
 import { useMusicView } from "./hooks/useMusicView";
 import { WidgetPlayer } from "./widget/WidgetPlayer";
+import { FloatingPlayerHost } from "./widget/floatingPlayer";
 import { useMusicWorldMemories } from "./hooks/useMusicWorldMemories";
 import { MusicNoteIcon } from "./icons";
 import { useSeason } from "@/lib/season";
@@ -156,6 +157,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
         ref={pageRef}
         className="mw-world-main relative z-(--z-content) w-full h-full overflow-hidden"
       >
+        <FloatingPlayerHost />
         <SpotifyPlayerUI
           onAmbientPausedChange={setIsAmbientPaused}
           onGoHome={onGoHome ? handleGoHome : undefined}

@@ -30,8 +30,14 @@ const noop = () => {};
  * card in the small window of a PC (440 x 210), a tall one on a phone. The record behind the cover is out
  * while the song plays and goes back into its sleeve on a pause.
  */
-export function WidgetPlayer() {
-  const { expandToFull } = useMusicView();
+export function WidgetPlayer({ floating }: { /** The small window over all programs (floatingPlayer.tsx). */ floating?: Window }) {
+  const { expandToFull: showFull } = useMusicView();
+  const expandToFull = floating
+    ? () => {
+        floating.close();
+        window.focus();
+      }
+    : showFull;
   const { data: sessionData } = useSpotifySession();
   const token = sessionData?.accessToken || null;
 
@@ -46,13 +52,13 @@ export function WidgetPlayer() {
 
   // The installed app on a PC: its window takes the size of the card.
   useEffect(() => {
-    if (!isStandaloneMode()) return;
+    if (floating || !isStandaloneMode()) return;
     try {
       window.resizeTo(440, 210);
     } catch {
       // Not allowed: the card stands in the middle of the window
     }
-  }, []);
+  }, [floating]);
 
   const handleToggleLike = useCallback(async (save: boolean) => {
     if (!token || !currentTrack?.id) return;
@@ -89,7 +95,7 @@ export function WidgetPlayer() {
 
   return (
     <div className="mw-widget-page selection:bg-[var(--color-muted)]/40">
-      <PaletteBackground currentTrack={currentTrack} />
+      {!floating && <PaletteBackground currentTrack={currentTrack} />}
       <CushionClipDefs />
       <div aria-hidden="true" className="mw-widget-dots absolute inset-0" />
 

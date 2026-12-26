@@ -263,7 +263,9 @@ export const ProgressBar = memo(
 
       const look = () => {
         window.clearTimeout(timer);
-        if (isPausedRef.current || isDraggingRef.current || document.hidden) return;
+        // Its own page: the floating player is still there when the window of punkrose is minimized.
+        const page = progressBarRef.current?.ownerDocument ?? document;
+        if (isPausedRef.current || isDraggingRef.current || page.hidden) return;
         const positionMs = getPositionMs();
         // The song is somewhere else than the bar: jump there, no glide across the bar.
         if (Math.abs(positionMs - shownMsRef.current) > SECOND_MS) placeBar(positionMs, 0);
