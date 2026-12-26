@@ -28,8 +28,8 @@ def png(colour, size=300):
 SOUND = wav()
 # As in punkrose, the song goes to the server a moment after a change, and the page answers the media keys.
 PAGE = """<!doctype html><title>Test punkrose</title><meta name=viewport content="width=device-width"><meta name=theme-color content="#FAEDF2">
-<body style="background:#FAEDF2"><h1>Test punkrose</h1><button id=p style="font-size:40px">Start music</button>
-<a id=c style="font-size:40px" href="intent://connect#Intent;scheme=punkrose;package=fm.punkrose.app;S.key=%s;end">Add the widget</a>
+<body style="background:#FAEDF2"><h1>Test punkrose</h1><button id=p style="font-size:40px;display:block">Start music</button>
+<a id=c style="font-size:40px;display:block;margin-top:40px" href="intent://connect#Intent;scheme=punkrose;package=fm.punkrose.app;S.key=%s;end">Add the widget</a>
 <audio id=a loop src=/sound.wav></audio><script>
 const s = navigator.mediaSession, tell = (more = '') => fetch('/told?paused=' + a.paused + more), late = () => setTimeout(tell, 1500);
 fetch('/told?paused=true&from=' + encodeURIComponent(document.referrer));

@@ -41,7 +41,7 @@ def find(pattern):
     return next((n for n in screen() if re.search(pattern, n["text"]) or re.search(pattern, n["content-desc"])), None)
 
 
-def wait(what, look, seconds=30):
+def wait(what, look, seconds=30, must=False):
     end = time.time() + seconds
     while time.time() < end:
         found = look()
@@ -56,6 +56,8 @@ def wait(what, look, seconds=30):
     print("      the page says:", site())
     print("      on the screen:", [n["text"] or n["content-desc"] for n in screen() if n["text"] or n["content-desc"]])
     bad.append(what)
+    if must:
+        raise SystemExit("All later steps need this one.")
 
 
 def tap(node):
@@ -108,7 +110,7 @@ shell("svc power stayon true")
 
 # ── The app is punkrose itself ──
 start()
-wait("the app opens punkrose", lambda: find("^Start music$"), 90)
+wait("the app opens punkrose", lambda: find("^Start music$"), 90, must=True)
 time.sleep(3)
 picture("1-app")
 print("      the page was opened from:", site()["from"])
@@ -120,11 +122,11 @@ tap(find("^Add the widget$"))
 answer = find("^(Continue|Open|OPEN)$")
 if answer:
     tap(answer)
-wait("Add the widget in punkrose shows the looks", lambda: find("^Pick your widget$"))
+wait("Add the widget in punkrose shows the looks", lambda: find("^Pick your widget$"), must=True)
 picture("2-looks")
 add("Player and memory")
 home()
-wait("the widget shows the song and the memory", lambda: find(SONG + ".*Today's memory: Golden hour walk"), 60)
+wait("the widget shows the song and the memory", lambda: find(SONG + ".*Today's memory: Golden hour walk"), 60, must=True)
 picture("3-widget")
 
 # ── The widget brings punkrose back as it was ──
