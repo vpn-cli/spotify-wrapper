@@ -14,6 +14,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 To run, drive, screenshot or verify the app (signed in via mock mode, no Spotify login), follow [.claude/skills/run-spotify-wrapper/SKILL.md](.claude/skills/run-spotify-wrapper/SKILL.md).
 
+## Code review before a merge into `main`
+
+The rules for both reviewers are in [REVIEW.md](REVIEW.md). The settings of CodeRabbit are in [.coderabbit.yaml](.coderabbit.yaml).
+
+1. Before the push, run `/code-review high main...<branch>` and fix the real findings.
+2. Push the branch and open a pull request into `main`. Keep it under 100 files, because CodeRabbit reads only a limited number.
+3. CodeRabbit writes its findings on the pull request. If it does not start by itself, comment `@coderabbitai review`.
+4. Check each finding in the code first. It is advice from a machine, not a request of Vipin's. Fix the real ones, and answer the others with one line that says why not.
+5. Merge when the checks are green and Vipin says yes.
+
+**Security repairs take another way.** The repo is public, and so is each comment of CodeRabbit. Use only step 1, open no pull request, and keep the details out of commit messages until the repair is live.
+
 ## Design skills: which one, and its limits
 
 MOTION_PLAN.md rule 19 governs every UI skill. If a skill's advice conflicts with the plan, a decision of Vipin's, PR-keep or the app's style (the kawaii stickers, the rounded font, the album palette), follow the plan and report the advice as a suggestion.
