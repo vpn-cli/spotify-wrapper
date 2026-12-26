@@ -29,7 +29,8 @@ import {
   runPlayRequest,
   takePlayTicket,
 } from "./queueOrder";
-import { seekSharedClock } from "./playbackClock";
+import { noteFault } from "./keepPlaying";
+import { seekSharedClock, updateSharedPlaybackState } from "./playbackClock";
 import { seekOnOther, setOtherPaused, skipOnOther, useOtherDevice } from "./otherDevice";
 
 /** The other device did not take the press. The next look at Spotify shows what plays there. */
@@ -73,17 +74,37 @@ export async function ensurePlaybackDevice(fallbackUri?: string): Promise<string
   return targetDevice || "";
 }
 
+/** A start without a person, after a fault: from this place in the song, without a sound and without a message. */
+export interface AutomaticStart {
+  positionMs: number;
+}
+
+/** The song is on screen already, so only its time changes. A new song shows from its start. */
+function showStart(track: any, automatic?: AutomaticStart): (() => boolean) | null {
+  if (!track) return null;
+  if (!automatic || useSpotifyPlayerStore.getState().currentTrack?.uri !== track.uri) return showTappedSong(track);
+  updateSharedPlaybackState(automatic.positionMs, true, track.duration_ms);
+  return () => true;
+}
+
+function sayNotPlayed(automatic?: AutomaticStart): void {
+  if (automatic) return;
+  haptic("warning");
+  useToastStore.getState().showToast({ message: "Couldn't play that song" });
+}
+
 export async function playTrackGlobal(
   uri: string,
   contextUri?: string,
-  trackObj?: any
+  trackObj?: any,
+  automatic?: AutomaticStart
 ): Promise<void> {
-  sfx.select();
+  if (!automatic) sfx.select();
   const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(uri);
   if (targetDevice === null || !isNewestPlay(ticket)) return;
 
-  const goBack = trackObj ? showTappedSong(trackObj) : null;
+  const goBack = showStart(trackObj, automatic);
   try {
     let url = "/me/player/play";
     if (targetDevice) url += `?device_id=${targetDevice}`;
@@ -95,6 +116,7 @@ export async function playTrackGlobal(
       body.uris = [uri];
       body.offset = { position: 0 };
     }
+    if (automatic) body.position_ms = Math.round(automatic.positionMs);
     if (PLAYBACK_DEBUG) {
       console.debug("[PLAYBACK_DEBUG] playTrackGlobal request:", {
         clickedUri: uri,
@@ -114,8 +136,8 @@ export async function playTrackGlobal(
     if (!isNewestPlay(ticket)) return;
     console.error("[playTrackGlobal] Error playing track:", e);
     if (goBack && !goBack()) return;
-    haptic('warning');
-    useToastStore.getState().showToast({ message: "Couldn't play that song" });
+    noteFault();
+    sayNotPlayed(automatic);
   }
 }
 
@@ -140,28 +162,31 @@ export async function setSpotifyShuffle(on: boolean): Promise<void> {
   }
 }
 
-export async function playQueueItemGlobal(index: number): Promise<void> {
+export async function playQueueItemGlobal(index: number, automatic?: AutomaticStart): Promise<void> {
   const store = useSpotifyPlayerStore.getState();
   const queue = store.queue;
   if (index < 0 || index >= queue.length) return;
   const item = queue[index];
   if (!item) return;
 
-  sfx.select();
+  if (!automatic) sfx.select();
   const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(item.track?.uri);
   if (targetDevice === null || !isNewestPlay(ticket)) return;
 
   const before = { queueIndex: store.queueIndex, orderChanged: store.orderChanged };
   store.setQueueIndex(index);
-  const goBack = item.track ? showTappedSong(item.track) : null;
+  const goBack = showStart(item.track, automatic);
 
   // A playlist or album that plays in its own order goes to Spotify by name: it then has no length limit.
   // Every other list goes as songs, in the order that the app shows.
   const contextUri = store.queueContextUri;
   const useContext = isValidContextUri(contextUri) && item.contextUri === contextUri && !store.orderChanged;
   const list = buildUriRequest(queue, index);
-  const body = useContext ? { context_uri: contextUri, offset: { uri: item.track?.uri } } : list;
+  const body = {
+    ...(useContext ? { context_uri: contextUri, offset: { uri: item.track?.uri } } : list),
+    ...(automatic ? { position_ms: Math.round(automatic.positionMs) } : {}),
+  };
   if (!useContext && list.uris.length === 0) return;
 
   let url = "/me/player/play";
@@ -192,8 +217,8 @@ export async function playQueueItemGlobal(index: number): Promise<void> {
     const now = useSpotifyPlayerStore.getState();
     if (now.queue === queue && now.queueIndex === index) now.setQueueIndex(before.queueIndex);
     if (before.orderChanged) now.setOrderChanged(true);
-    haptic('warning');
-    useToastStore.getState().showToast({ message: "Couldn't play that song" });
+    noteFault();
+    sayNotPlayed(automatic);
   }
 }
 

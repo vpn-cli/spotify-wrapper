@@ -20,7 +20,13 @@ import {
   shouldIgnoreIncomingTrack,
   setDeferredApplyCallback,
 } from "../playback/playbackHelpers";
-import { nextTrackGlobal, playQueueItemGlobal, setSpotifyShuffle } from "../playback/globalPlaybackActions";
+import {
+  nextTrackGlobal,
+  playQueueItemGlobal,
+  playTrackGlobal,
+  setSpotifyShuffle,
+} from "../playback/globalPlaybackActions";
+import { hasHeardTheEnd, isAtEnd, noteFault, setGoOn, type HeardSong } from "../playback/keepPlaying";
 import { computeNextQueueIndex } from "../playback/playbackHelpers";
 import {
   getSpotifyShuffle,
@@ -230,6 +236,7 @@ export function usePlayerStateSync({
         setQueueIndex(0);
       } catch (e) {
         console.error("Autoplay error:", e);
+        noteFault();
       } finally {
         setTimeout(() => {
           isAutoplayingRef.current = false;
@@ -250,6 +257,26 @@ export function usePlayerStateSync({
       void playQueueItemGlobal(nextIndex);
     }
   }, [playSimilarSongs]);
+
+  /** The network stopped the music, and it is back. */
+  const goOn = useCallback(
+    async (song: HeardSong) => {
+      const { queue, queueIndex, repeatMode, currentTrack: shown } = useSpotifyPlayerStore.getState();
+      const index = locateInQueue(queue, { uri: song.uri }, queueIndex);
+      if (isAtEnd(song)) {
+        const nextIndex = computeNextQueueIndex(repeatMode, queue.length, index === -1 ? queueIndex : index);
+        return nextIndex === null ? playSimilarSongs(shown) : playQueueItemGlobal(nextIndex, { positionMs: 0 });
+      }
+      if (index !== -1) return playQueueItemGlobal(index, { positionMs: song.positionMs });
+      if (shown?.uri === song.uri) return playTrackGlobal(song.uri, undefined, shown, { positionMs: song.positionMs });
+      await playerRef.current?.resume?.();
+    },
+    [playSimilarSongs]
+  );
+  useEffect(() => {
+    setGoOn(goOn);
+    return () => setGoOn(null);
+  }, [goOn]);
 
   const planTakeover = useCallback(() => {
     if (takeoverTimerRef.current) {
@@ -443,10 +470,11 @@ export function usePlayerStateSync({
 
       // Continuous playback: if playback legitimately ended (track was playing and reached end)
       const didReachEnd =
-        hasActuallyPlayedRef.current &&
-        state.duration > 0 &&
-        (prevPositionRef.current >= state.duration - 3000 ||
-          (state.position === 0 && prevPositionRef.current >= state.duration * 0.85));
+        hasHeardTheEnd(lastActiveTrackUriRef.current) ||
+        (hasActuallyPlayedRef.current &&
+          state.duration > 0 &&
+          (prevPositionRef.current >= state.duration - 3000 ||
+            (state.position === 0 && prevPositionRef.current >= state.duration * 0.85)));
 
       if (!state.paused && state.position < state.duration - 3000) userPausedRef.current = false;
       const isEnded =
