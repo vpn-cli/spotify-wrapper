@@ -9,8 +9,10 @@ interface WidgetSetup {
   isGuideOpen: boolean;
   /** Counts the keys made on this page, so that the song goes to a new widget at once. */
   keysMade: number;
+  /** What happened at Spotify after "Allow the buttons". */
+  loginOutcome: string | null;
 }
-export const useWidgetSetup = create<WidgetSetup>(() => ({ isGuideOpen: false, keysMade: 0 }));
+export const useWidgetSetup = create<WidgetSetup>(() => ({ isGuideOpen: false, keysMade: 0, loginOutcome: null }));
 
 export const openWidgetGuide = () => useWidgetSetup.setState({ isGuideOpen: true });
 export const closeWidgetGuide = () => useWidgetSetup.setState({ isGuideOpen: false });
@@ -62,16 +64,19 @@ export async function readWidgetButtons(): Promise<WidgetButtons> {
 }
 
 /** Spotify asks the person once more. Then this page opens again, with the outcome in its address. */
-export const allowWidgetButtons = () => window.location.assign("/api/widget/login");
+export function allowWidgetButtons(): void {
+  window.location.href = "/api/widget/login";
+}
 
-/** The outcome of `allowWidgetButtons`, once: without this it would come back after every refresh. */
-export function takeWidgetLoginOutcome(): string | null {
+/** After `allowWidgetButtons`: opens the steps again, because the person left them for Spotify. */
+export function comeBackFromWidgetLogin(): void {
   const url = new URL(window.location.href);
-  const outcome = url.searchParams.get("widget_login");
-  if (!outcome) return null;
+  const loginOutcome = url.searchParams.get("widget_login");
+  if (!loginOutcome) return;
+  // Without this, the steps would open after every refresh.
   url.searchParams.delete("widget_login");
   window.history.replaceState(window.history.state, "", url.toString());
-  return outcome;
+  useWidgetSetup.setState({ isGuideOpen: true, loginOutcome });
 }
 
 export async function turnWidgetOff(): Promise<void> {

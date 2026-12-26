@@ -4,7 +4,7 @@ import React from "react";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { haptic } from "@/lib/haptics";
 import { ANDROID_APP, isInAndroidApp } from "./androidApp";
-import { allowWidgetButtons, closeWidgetGuide, copyWhenReady, makeAndroidLink, makeWidgetScript, openWidgetGuide, readWidgetButtons, takeWidgetLoginOutcome, turnWidgetOff, useWidgetSetup, widgetPhoneOf, type WidgetButtons } from "./widgetSetup";
+import { allowWidgetButtons, closeWidgetGuide, comeBackFromWidgetLogin, copyWhenReady, makeAndroidLink, makeWidgetScript, readWidgetButtons, turnWidgetOff, useWidgetSetup, widgetPhoneOf, type WidgetButtons } from "./widgetSetup";
 import "./install.css";
 
 const SCRIPTABLE = "https://apps.apple.com/app/scriptable/id1405459188";
@@ -79,14 +79,9 @@ const ALLOW_NOTES: Record<string, string> = {
 /** The step for Back, Pause and Next on the widget: its own small Spotify login. Null when this server has no such login. */
 function useButtonsStep(isWanted: boolean): Guide["steps"][number] | null {
   const [buttons, setButtons] = React.useState<WidgetButtons>("off");
-  const [outcome, setOutcome] = React.useState<string | null>(null);
+  const outcome = useWidgetSetup((s) => s.loginOutcome);
 
-  React.useEffect(() => {
-    const came = takeWidgetLoginOutcome();
-    if (!came) return;
-    setOutcome(came);
-    openWidgetGuide(); // the person left these steps for Spotify, and comes back to them
-  }, []);
+  React.useEffect(comeBackFromWidgetLogin, []);
   React.useEffect(() => {
     if (!isWanted) return;
     let isOver = false;
