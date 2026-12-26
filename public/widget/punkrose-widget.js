@@ -23,7 +23,7 @@ const INK = "#4a1f31";
 const KEEP_FOR_DAYS = 7;
 const COVERS_KEPT = 20;
 // iOS gives a widget about 30 seconds. After these times it is drawn with what is there.
-const FEED_SECONDS = 10, PICTURES_SECONDS = 7;
+const FEED_SECONDS = 10, CONTROL_SECONDS = 15, PICTURES_SECONDS = 7;
 // iPhones have three groups of widget sizes: a small widget is 148, 155 to 159, or 170 points wide.
 const screen = Device.screenSize();
 const TALL = Math.max(screen.width, screen.height), WIDE = Math.min(screen.width, screen.height);
@@ -301,12 +301,17 @@ function fit(c, image, x, y, w, h) {
 }
 
 // ── The feed ─────────────────────────────────────────────
+// A tap runs the script twice: once with the name of the button, and once to draw. Both files carry the outcome over.
+const CONTROL_ACTIONS = ["back", "play", "pause", "next"], TAP_MS = 12000;
+const answerFile = () => disk.joinPath(folder, "last-answer.json");
+const tapFile = () => disk.joinPath(folder, "tap-note.json");
 function demo(state) {
   const minutes = (n) => new Date(Date.now() + n * 60000).toISOString();
   if (state === "nothing" || state === "login") return { state };
   return {
     state,
     colour: PINK,
+    buttons: "on",
     song: {
       title: "Street Lamp Radio", artist: "The Quiet Corner", cover: "demo:radio", url: "https://open.spotify.com",
       startedAt: minutes(-2), endsAt: minutes(2), heardAt: minutes(-150),
@@ -314,8 +319,83 @@ function demo(state) {
     memory: { note: "Golden hour walk around the lake.", dateLabel: "Nov 2025", cover: "demo:lake" },
   };
 }
-async function readFeed(key) {
-  const file = disk.joinPath(folder, "last-answer.json");
+function readLast() {
+  const file = answerFile();
+  return onDisk(() => {
+    if (!disk.fileExists(file)) return null;
+    const data = JSON.parse(disk.readString(file));
+    return { ...data, checkedAt: data.tappedAt ? new Date(data.tappedAt) : disk.modificationDate(file) };
+  });
+}
+/** The tap changed nothing: the song stays, with a word about it. */
+function keepSong(note, extra) {
+  const last = readLast();
+  if (last && last.song && !EMPTY[last.state]) {
+    const { checkedAt, ...saved } = last;
+    onDisk(() => {
+      if (extra && extra.buttons) disk.writeString(answerFile(), JSON.stringify({ ...saved, buttons: extra.buttons }));
+      disk.writeString(tapFile(), JSON.stringify({ at: Date.now(), ...(note ? { note } : {}), ...extra }));
+    });
+    return { ...last, ...(extra || {}), ...(note ? { note } : {}) };
+  }
+  const state = (extra && extra.state) || (extra ? "nothing" : "offline");
+  onDisk(() => disk.writeString(tapFile(), JSON.stringify({ at: Date.now(), state, ...(note ? { note } : {}) })));
+  return { state };
+}
+/** One try only, so that "next" never happens twice. */
+async function sendControl(key, action) {
+  const file = answerFile(), noteFile = tapFile();
+  try {
+    const request = new Request(`${SITE}/api/widget/control`);
+    request.method = "POST";
+    request.headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" };
+    request.body = JSON.stringify({ do: action });
+    request.timeoutInterval = CONTROL_SECONDS;
+    const text = await inTime(request.loadString(), CONTROL_SECONDS);
+    const code = request.response.statusCode;
+    if (code === 401) {
+      onDisk(() => {
+        if (disk.fileExists(file)) disk.remove(file);
+        disk.writeString(noteFile, JSON.stringify({ at: Date.now(), state: "login" }));
+      });
+      return { state: "login" };
+    }
+    if (code === 409) {
+      const why = onDisk(() => JSON.parse(text));
+      if (why && why.needs === "login") return keepSong(null, { buttons: "off" });
+      if (why && why.needs === "player") return keepSong("Open punkrose first");
+      if (why && why.needs === "premium") return keepSong("Needs Spotify Premium");
+      return keepSong("No connection, try again");
+    }
+    if (code !== 200) return keepSong("No connection, try again");
+    const answer = JSON.parse(text);
+    onDisk(() => {
+      if (disk.fileExists(noteFile)) disk.remove(noteFile);
+      disk.writeString(file, JSON.stringify({ ...answer, tappedAt: Date.now() }));
+    });
+    return { ...answer, checkedAt: new Date() };
+  } catch (error) {
+    return keepSong("No connection, try again");
+  }
+}
+/** `isTap`: the round arrow. It always asks the server, and the drawing after it does not ask again. */
+async function readFeed(key, isTap) {
+  const file = answerFile(), noteFile = tapFile();
+  if (!isTap) {
+    if (disk.fileExists(noteFile)) {
+      const tap = onDisk(() => JSON.parse(disk.readString(noteFile)));
+      onDisk(() => disk.remove(noteFile));
+      if (tap && Date.now() >= tap.at && Date.now() - tap.at < TAP_MS) {
+        if (tap.state) return { state: tap.state };
+        const last = readLast();
+        if (last && last.song && !EMPTY[last.state]) {
+          return { ...last, ...(tap.buttons ? { buttons: tap.buttons } : {}), ...(tap.note ? { note: tap.note } : {}) };
+        }
+      }
+    }
+    const last = readLast();
+    if (last && last.tappedAt && Date.now() >= last.tappedAt && Date.now() - last.tappedAt < TAP_MS) return last;
+  } else onDisk(() => { if (disk.fileExists(noteFile)) disk.remove(noteFile); });
   try {
     const request = new Request(`${SITE}/api/widget/feed`);
     request.headers = { Authorization: `Bearer ${key}`, Accept: "application/json" };
@@ -327,18 +407,24 @@ async function readFeed(key) {
     }
     if (request.response.statusCode !== 200) throw new Error("no answer");
     const answer = JSON.parse(text);
-    onDisk(() => disk.writeString(file, text));
+    onDisk(() => disk.writeString(file, isTap ? JSON.stringify({ ...answer, tappedAt: Date.now() }) : text));
     return { ...answer, checkedAt: new Date() };
   } catch (error) {
     // No connection: show the last answer again, with the time at which it was true.
-    const last = onDisk(() => (disk.fileExists(file) ? { ...JSON.parse(disk.readString(file)), checkedAt: disk.modificationDate(file) } : null));
-    return last && Date.now() - last.checkedAt.getTime() <= KEEP_FOR_DAYS * 864e5 ? last : { state: "offline" };
+    const last = readLast(), isYoung = last && Date.now() - last.checkedAt.getTime() <= KEEP_FOR_DAYS * 864e5;
+    if (isTap) return keepSong(null, isYoung ? {} : { state: "offline" }); // the drawing after it does not wait again
+    return isYoung ? last : { state: "offline" };
   }
 }
 async function getNews() {
   const parameter = (args.widgetParameter || "").trim().toLowerCase();
   const wantsDemo = parameter.startsWith("demo") || !KEY;
-  const news = wantsDemo ? demo(parameter.replace("demo", "").trim() || "playing") : await readFeed(KEY);
+  const action = args.widgetAction ? args.widgetAction.id : null;
+  const news = wantsDemo
+    ? demo(parameter.replace("demo", "").trim() || "playing")
+    : CONTROL_ACTIONS.includes(action)
+      ? await sendControl(KEY, action)
+      : await readFeed(KEY, action === "refresh");
   news.checkedAt = news.checkedAt || new Date();
   news.colour = /^#[0-9a-f]{6}$/i.test(news.colour || "") ? news.colour : PINK;
   if (!EMPTY[news.state] && !news.song) news.state = "nothing";
@@ -553,6 +639,7 @@ function card(p) {
 }
 function small(news, p) {
   const w = card(p), empty = EMPTY[news.state];
+  const hasButtons = news.buttons === "on" && (news.state === "playing" || news.state === "last");
   w.setPadding(12, 13, 11, 13);
   littleRecord(w, p, news);
   w.addSpacer();
@@ -563,14 +650,18 @@ function small(news, p) {
   const words = row.addStack();
   words.layoutVertically();
   if (empty) say(words, empty.title, size, "bold", p.ink, 2);
-  const below = !empty ? (news.state === "playing" ? news.song.artist : when(news)) : news.state === "login" ? "Tap to get a key" : "";
-  if (below) say(words, below, 11.5, "medium", p.ink2);
+  const below = !empty ? (news.note || (news.state === "playing" ? news.song.artist : when(news))) : news.state === "login" ? "Tap to get a key" : "";
+  if (below) say(words, below, 11.5, "medium", p.ink2, news.note ? 2 : 1);
   row.addSpacer(6);
   row.addSpacer();
-  if (news.state !== "login") refreshButton(row, p, news, 27, false);
+  if (hasButtons) {
+    const on = news.state === "playing";
+    rose(row, p, on ? "pause.fill" : "play.fill", 26, true).setAction(on ? "Pause" : "Play", { id: on ? "pause" : "play" });
+  } else if (news.state !== "login") refreshButton(row, p, news, 27, false);
   return w;
 }
 function songPart(parent, news, p) {
+  const hasButtons = news.buttons === "on" && (news.state === "playing" || news.state === "last");
   const row = parent.addStack();
   row.centerAlignContent();
   const cover = row.addStack();
@@ -584,13 +675,30 @@ function songPart(parent, news, p) {
   words.addSpacer(2);
   say(words, news.song.artist, 13, "medium", p.ink2);
   words.addSpacer(2);
-  say(words, when(news), 12, "medium", p.ink2);
+  const line = news.note || when(news);
+  if (hasButtons) {
+    const refresh = words.addStack();
+    refresh.centerAlignContent();
+    refresh.spacing = 4;
+    say(refresh, line, 12, "medium", p.ink2);
+    symbol(refresh, "arrow.clockwise", 10, p.ink2);
+    refresh.setAction("Look for the song again", { id: "refresh" });
+  } else {
+    say(words, line, 12, "medium", p.ink2);
+  }
   words.addSpacer(12);
   const buttons = words.addStack();
   buttons.spacing = 8;
   buttons.centerAlignContent();
-  rose(buttons, p, "music.note", 42, true).url = SITE;
-  refreshButton(buttons, p, news, 32, true);
+  if (hasButtons) {
+    const on = news.state === "playing";
+    rose(buttons, p, "backward.fill", 32, false).setAction("Back", { id: "back" });
+    rose(buttons, p, on ? "pause.fill" : "play.fill", 42, true).setAction(on ? "Pause" : "Play", { id: on ? "pause" : "play" });
+    rose(buttons, p, "forward.fill", 32, false).setAction("Next", { id: "next" });
+  } else {
+    rose(buttons, p, "music.note", 42, true).url = SITE;
+    refreshButton(buttons, p, news, 32, true);
+  }
   row.addSpacer();
 }
 function emptyPart(parent, news, p) {
