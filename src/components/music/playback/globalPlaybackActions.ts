@@ -8,6 +8,7 @@ import {
   recoverPlaybackDevice,
   getNeedsRecovery,
   clearNeedsRecovery,
+  markNeedsRecovery,
 } from "@/lib/spotifyRecovery";
 import {
   computeNextQueueIndex,
@@ -29,6 +30,13 @@ import {
   takePlayTicket,
 } from "./queueOrder";
 import { seekSharedClock } from "./playbackClock";
+import { seekOnOther, setOtherPaused, skipOnOther, useOtherDevice } from "./otherDevice";
+
+/** The other device did not take the press. The next look at Spotify shows what plays there. */
+function sayNotTaken(message: string): void {
+  haptic("warning");
+  useToastStore.getState().showToast({ message });
+}
 
 export async function ensurePlaybackDevice(fallbackUri?: string): Promise<string | null> {
   const store = useSpotifyPlayerStore.getState();
@@ -215,6 +223,17 @@ export async function togglePlayGlobal(): Promise<void> {
   sfx.select();
   const store = useSpotifyPlayerStore.getState();
   const currentTrack = store.currentTrack;
+  const { device: other } = useOtherDevice.getState();
+  if (other && !store.isPaused) {
+    if (!(await setOtherPaused(true))) sayNotTaken("Couldn't pause the song");
+    return;
+  }
+  if (other) {
+    // Now, inside the tap: a phone lets this page make sound later only then.
+    void store.player?.activateElement?.()?.catch?.(() => {});
+    if (other.hasPlayed && (await setOtherPaused(false))) return;
+    markNeedsRecovery(); // Brings the song here first, at the same place. Then the player below has it.
+  }
   const targetDevice = await ensurePlaybackDevice(currentTrack?.uri);
   if (targetDevice === null) return;
 
@@ -240,11 +259,21 @@ export async function togglePlayGlobal(): Promise<void> {
 
 /** Pauses the music without a sound, for the sleep timer. */
 export async function pauseGlobal(): Promise<void> {
+  if (useOtherDevice.getState().device) {
+    await setOtherPaused(true);
+    return;
+  }
   pausedByPerson.current = true;
   await useSpotifyPlayerStore.getState().player?.pause?.();
 }
 
+async function skipThere(direction: "next" | "previous"): Promise<void> {
+  sfx.select();
+  if (!(await skipOnOther(direction))) sayNotTaken("Couldn't change the song");
+}
+
 export function nextTrackGlobal(): void {
+  if (useOtherDevice.getState().device) return void skipThere("next");
   const store = useSpotifyPlayerStore.getState();
   const activePlayer = store.player;
   if (!activePlayer) return;
@@ -266,6 +295,7 @@ export function nextTrackGlobal(): void {
 }
 
 export function prevTrackGlobal(): void {
+  if (useOtherDevice.getState().device) return void skipThere("previous");
   const store = useSpotifyPlayerStore.getState();
   const activePlayer = store.player;
   if (!activePlayer) return;
@@ -287,6 +317,11 @@ export function prevTrackGlobal(): void {
 }
 
 export function seekGlobal(positionMs: number): void {
+  if (useOtherDevice.getState().device) {
+    seekSharedClock(positionMs);
+    void seekOnOther(positionMs);
+    return;
+  }
   const player = useSpotifyPlayerStore.getState().player;
   if (player && typeof player.seek === "function") {
     void hasSdkLoadedTrack(player).then((loaded) => {
