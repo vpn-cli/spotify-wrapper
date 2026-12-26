@@ -799,23 +799,26 @@
     display: none;
   }
 }
-/* Computers: on a low screen the record box gets lower too, so the controls and the queue under it stay on the
-   screen. 522px is the height of all the other parts with one row of the queue: at 900px the box is square. */
+/* Computers: on a low screen the record box gets lower too, so the controls and the strip under it stay on the
+   screen. 466px is the height of all the other parts: from 844px up the box is square. Room that is left over goes
+   in equal parts between the rows, up to 220px, so the parts stay together on a very high screen. */
 @media (min-width: 1024px) {
+  .mw-np-column {
+    flex: 1 0 auto;
+    max-height: 968px;
+  }
+  .mw-np-track {
+    flex: 1 0 auto;
+    justify-content: space-evenly;
+  }
   .mw-np-stage {
     container-type: size;
-    max-height: max(150px, calc(100svh - 522px));
+    max-height: max(150px, calc(100svh - 466px));
   }
   .mw-np-turntable {
     width: min(100cqw, 108cqh);
     height: min(100cqw, 108cqh);
     flex: none;
-  }
-}
-/* Under this height the empty queue would show only the top of Snoopy's head. The tab says "Queue (0)" already. */
-@media (min-width: 1024px) and (max-height: 974.98px) {
-  .mw-queue-empty {
-    display: none;
   }
 }
 /* Tablets: the column has 20px of padding on every side. */

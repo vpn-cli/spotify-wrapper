@@ -34,7 +34,7 @@ import './rest.css';
 import { ProgressBar, ProgressBarHandle } from './ProgressBar';
 import { PlaybackControls } from './PlaybackControls';
 import { VolumeButton } from './VolumeButton';
-import { QueuePanel } from './QueuePanel';
+import { QueueStrip } from './QueueStrip';
 import { NowPlayingLyricLine } from './NowPlayingLyricLine';
 import { NextSongTicket } from './NextSongTicket';
 import { SnoopyMenu } from './SnoopyMenu';
@@ -997,19 +997,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           </div>
         </div>
 
-        {/* Queue Panel: the desktop side panel only. On phones the Queue opens from the top bar and from Snoopy's menu (PR-11). */}
-        {!isMobile && (
-          <div className="flex flex-col flex-1 min-h-0">
-            <QueuePanel
-              onExpand={onExpandQueue}
-              playQueueItem={playQueueItem}
-              playTrack={playTrack}
-              playContextTrack={playContextTrack}
-              handleAddToQueue={handleAddToQueue}
-              token={token}
-            />
-          </div>
-        )}
+        {/* Queue and Recent: computers only. On phones the Queue opens from the top bar and from Snoopy's menu (PR-11). */}
+        {!isMobile && <QueueStrip onExpand={onExpandQueue} />}
       </m.div>
 
       {isMobile &&
