@@ -377,7 +377,7 @@ function when(news) {
 }
 const EMPTY = {
   nothing: { title: "What shall we play?", text: "Your next song shows up here." },
-  login: { title: "Hello again", text: "Get a new widget key in punkrose, then paste it in the script." },
+  login: { title: "Hello again", text: "In punkrose, open More, then iPhone widget. Copy the script and paste it over the old one." },
   offline: { title: "No connection", text: "I look again in a while." },
 };
 
