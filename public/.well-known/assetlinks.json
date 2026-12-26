@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "fm.punkrose.app",
+      "sha256_cert_fingerprints": ["6E:70:9E:D0:83:C3:3E:EF:B1:13:FA:EE:48:FA:10:8B:BD:0F:AA:FD:E3:02:6E:E7:C4:85:CC:19:CD:CE:3E:7D"]
+    }
+  }
+]
