@@ -20,7 +20,8 @@ public final class Lab {
         Path in = Path.of(args[0]), out = Path.of(args[1]);
         float density = Float.parseFloat(args[2]);
         Typeface bold = font(in, "fredoka_bold"), medium = font(in, "fredoka");
-        for (String state : List.of("playing", "paused", "opens", "nothing", "connect", "long", "teal", "yellow", "dim", "hindi")) {
+        List<String> states = args[3].equals("all") ? List.of("playing", "paused", "opens", "nothing", "connect", "long", "teal", "yellow", "dim", "hindi") : List.of(args[3]);
+        for (String state : states) {
             News news = news(state, in);
             // All cores of the computer: a picture takes a third of a second.
             List.of(new Shot("4x4", 360, 384, false), new Shot("4x2", 360, 176, false), new Shot("2x2", 176, 188, false), new Shot("4x1", 360, 88, false),
