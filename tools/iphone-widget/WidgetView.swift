@@ -40,14 +40,17 @@ struct NodeView: View {
       .minimumScaleFactor(node.smallest)
   }
 
+  /** Scriptable takes 0 for "as big as it needs". */
+  private func room(_ side: Double?) -> CGFloat? { side.flatMap { $0 > 0 ? CGFloat($0) : nil } }
+
   @ViewBuilder private var picture: some View {
     if node.side == "center" { HStack(spacing: 0) { Spacer(minLength: 0); onePicture; Spacer(minLength: 0) } } else { onePicture }
   }
   @ViewBuilder private var onePicture: some View {
     if let name = node.symbol, let symbol = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(font: .systemFont(ofSize: node.symbolSize ?? 17, weight: .bold))) {
-      Image(uiImage: symbol).renderingMode(.template).resizable().aspectRatio(contentMode: .fit).frame(width: node.width, height: node.height).foregroundStyle(paint(node.ink) ?? .primary)
+      Image(uiImage: symbol).renderingMode(.template).resizable().aspectRatio(contentMode: .fit).frame(width: room(node.width), height: room(node.height)).foregroundStyle(paint(node.ink) ?? .primary)
     } else if let id = node.image, let image = pictures[id] {
-      Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).frame(width: node.width, height: node.height)
+      Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).frame(width: room(node.width), height: room(node.height))
     }
   }
 
@@ -63,7 +66,7 @@ struct NodeView: View {
     let p = node.padding ?? [0, 0, 0, 0], round = RoundedRectangle(cornerRadius: node.corner, style: .circular)
     return row
       .padding(EdgeInsets(top: p[0], leading: p[1], bottom: p[2], trailing: p[3]))
-      .frame(width: node.width.flatMap { $0 > 0 ? $0 : nil }, height: node.height.flatMap { $0 > 0 ? $0 : nil })
+      .frame(width: room(node.width), height: room(node.height))
       .background { Ground(node: node, pictures: pictures) }
       .modifier(Cut(shape: round, isOn: node.corner > 0))
       .overlay { if node.edge > 0 { round.strokeBorder(paint(node.edgeColour) ?? .black, lineWidth: node.edge) } }
