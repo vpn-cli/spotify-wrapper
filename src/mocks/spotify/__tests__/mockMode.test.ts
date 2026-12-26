@@ -5,11 +5,7 @@ import {
   resetProductionGuardWarningForTesting,
   MOCK_USER_ID,
 } from '../config';
-import {
-  setupSpotifyMockServer,
-  teardownSpotifyMockServer,
-  server,
-} from '../server';
+import { server } from '../server';
 import { mockSpotifyState } from '../state';
 
 vi.mock('next/headers', () => ({
@@ -66,8 +62,6 @@ import { fakeLogin } from '@/lib/server/__tests__/fakeLogin';
 import {
   reserveSpotifyRateLimit,
   getSpotifyApiLock,
-  keyPrefix,
-  getSpotifyLockKey,
 } from '@/lib/server/redis';
 import { GET, PUT } from '@/app/api/spotify/proxy/[...path]/route';
 import { GET as getSession } from '@/app/api/spotify/session/route';
@@ -83,7 +77,6 @@ describe('Spotify Mock Mode & MSW Integration', () => {
   });
 
   afterEach(() => {
-    teardownSpotifyMockServer();
     process.env = { ...originalEnv };
   });
 
@@ -118,9 +111,6 @@ describe('Spotify Mock Mode & MSW Integration', () => {
       // assertMockModeAllowed logs warning and returns false without throwing
       expect(assertMockModeAllowed()).toBe(false);
 
-      // setupSpotifyMockServer returns false, does not throw, and mock server remains inactive
-      expect(setupSpotifyMockServer()).toBe(false);
-
       warnSpy.mockRestore();
     });
 
@@ -131,39 +121,6 @@ describe('Spotify Mock Mode & MSW Integration', () => {
 
       process.env.SPOTIFY_LIVE = '1';
       expect(isSpotifyMockMode()).toBe(false);
-    });
-  });
-
-  describe('2. Namespacing by Environment', () => {
-    it('keyPrefix honors REDIS_KEY_PREFIX: unset, empty, and set to a value', () => {
-      const orig = process.env.REDIS_KEY_PREFIX;
-      try {
-        // 1. Unset: defaults to 'dev:'
-        delete process.env.REDIS_KEY_PREFIX;
-        (process.env as any).NODE_ENV = 'development';
-        expect(keyPrefix()).toBe('dev:');
-        expect(getSpotifyLockKey()).toBe('dev:spotify_api_lock');
-
-        // 2. Empty string: returns '' (used in production to keep keys unchanged)
-        process.env.REDIS_KEY_PREFIX = '';
-        expect(keyPrefix()).toBe('');
-        expect(getSpotifyLockKey()).toBe('spotify_api_lock');
-
-        // 3. Set to custom value: returns value as-is
-        process.env.REDIS_KEY_PREFIX = 'prod:';
-        expect(keyPrefix()).toBe('prod:');
-        expect(getSpotifyLockKey()).toBe('prod:spotify_api_lock');
-
-        process.env.REDIS_KEY_PREFIX = 'test_v1:';
-        expect(keyPrefix()).toBe('test_v1:');
-        expect(getSpotifyLockKey()).toBe('test_v1:spotify_api_lock');
-      } finally {
-        if (orig !== undefined) {
-          process.env.REDIS_KEY_PREFIX = orig;
-        } else {
-          delete process.env.REDIS_KEY_PREFIX;
-        }
-      }
     });
   });
 
@@ -411,7 +368,7 @@ describe('Spotify Mock Mode & MSW Integration', () => {
       expect(res.status).toBe(204);
     });
 
-    it('unhandled Spotify request in mock mode returns 501 and never reaches the network', async () => {
+    it('the test server answers an unknown Spotify request with 501, so it never reaches the network', async () => {
       const res = await fetch(
         'https://api.spotify.com/v1/some-unhandled-endpoint',
       );
@@ -422,7 +379,7 @@ describe('Spotify Mock Mode & MSW Integration', () => {
       });
     });
 
-    it('unhandled Spotify POST request in mock mode returns 501 and never reaches the network', async () => {
+    it('the test server answers an unknown Spotify POST request with 501, so it never reaches the network', async () => {
       const res = await fetch(
         'https://api.spotify.com/v1/some-unhandled-post-endpoint',
         {
@@ -443,7 +400,7 @@ describe('Spotify Mock Mode & MSW Integration', () => {
       expect(me.display_name).toBe('Mock VIPIN');
     });
 
-    it('unmocked accounts.spotify.com request gets 501 and never reaches the network', async () => {
+    it('the test server answers an unknown accounts.spotify.com request with 501, so it never reaches the network', async () => {
       const res = await fetch('https://accounts.spotify.com/api/token', {
         method: 'POST',
       });

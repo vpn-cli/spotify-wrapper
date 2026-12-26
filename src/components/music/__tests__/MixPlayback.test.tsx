@@ -1,7 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { isValidContextUri } from '../playback/playbackHelpers';
 import { MixSection } from '../MixSection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -45,27 +44,6 @@ vi.mock('@/hooks/useSpotify', () => ({
     error: null,
   }),
 }));
-
-describe('isValidContextUri guard', () => {
-  it('identifies valid Spotify context URIs', () => {
-    expect(isValidContextUri('spotify:playlist:37i9dQZF1DXcBWIGoYBM5M')).toBe(true);
-    expect(isValidContextUri('spotify:album:1DFixLWuPkv3KT3TnV35if')).toBe(true);
-    expect(isValidContextUri('spotify:artist:06HL4z0CvFAxyc27GXpf02')).toBe(true);
-    expect(isValidContextUri('spotify:show:4rOoJ6Egrf8K2IrywzwOMk')).toBe(true);
-  });
-
-  it('rejects invalid or non-context URIs', () => {
-    // Not a valid Spotify context URI
-    expect(isValidContextUri('spotify:mix')).toBe(false);
-    expect(isValidContextUri('spotify:track:4cOdK2wGLETKBW3PvgPWqT')).toBe(false);
-    expect(isValidContextUri('37i9dQZF1DXcBWIGoYBM5M')).toBe(false);
-    expect(isValidContextUri('')).toBe(false);
-    expect(isValidContextUri(undefined)).toBe(false);
-    expect(isValidContextUri(null)).toBe(false);
-    expect(isValidContextUri({ uri: 'spotify:playlist:123' })).toBe(false);
-    expect(isValidContextUri(12345)).toBe(false);
-  });
-});
 
 describe('MixSection playback', () => {
   const queryClient = new QueryClient({

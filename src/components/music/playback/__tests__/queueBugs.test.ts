@@ -14,13 +14,6 @@ vi.mock('@/lib/spotifyRecovery', () => ({
   recoverPlaybackDevice: vi.fn().mockResolvedValue('test_device_123'),
   getNeedsRecovery: vi.fn().mockReturnValue(false),
   clearNeedsRecovery: vi.fn(),
-  setNeedsRecovery: vi.fn(),
-}));
-
-vi.mock('@/lib/sfx', () => ({
-  sfx: {
-    select: vi.fn(),
-  },
 }));
 
 vi.mock('@/hooks/useSpotify', () => ({
