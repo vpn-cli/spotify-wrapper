@@ -135,6 +135,15 @@ async function checkIn(name, engine) {
       await page.waitForFunction(() => document.getElementById('place').textContent.includes('Paper Boats'), null, { timeout: 15000 });
       check('the real feed reaches the widget', true);
       if (pictures) await page.screenshot({ path: join(pictures, `live-${name}.png`) });
+      await fetch(`${live}/api/widget/login`, { redirect: 'manual' }); // in mock mode this allows the buttons
+      const shows = (words) => page.waitForFunction((given) => document.getElementById('place').textContent.includes(given), words, { timeout: 15000 });
+      const press = (button) => page.locator('#place').getByRole('button', { name: button }).click();
+      await press('Look for the song again');
+      await press('Next'); await shows('Rain on the Glass');
+      await press('Back'); await shows('Lantern Walk');
+      await press('Pause'); await page.locator('#place').getByRole('button', { name: 'Play' }).waitFor({ timeout: 15000 });
+      await press('Play'); await page.locator('#place').getByRole('button', { name: 'Pause' }).waitFor({ timeout: 15000 });
+      check('back, pause, play and next reach punkrose, and the widget shows the outcome', true);
       await say('key', 'DELETE');
       await page.getByRole('button', { name: 'Look for the song again' }).click();
       await page.waitForFunction(() => document.getElementById('place').textContent.includes('Hello again'), null, { timeout: 15000 });
