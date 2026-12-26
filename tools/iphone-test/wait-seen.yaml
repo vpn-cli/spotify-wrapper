@@ -1,0 +1,10 @@
+# Waits until a person can read TEXT on the screen. On a busy Mac the first start of an app takes long.
+appId: com.apple.springboard
+---
+- evalScript: "${output.point = ''}"
+- repeat:
+    times: 4
+    while: { true: "${output.point == ''}" }
+    commands:
+      - runScript: look.js
+- assertTrue: "${output.point != ''}"
