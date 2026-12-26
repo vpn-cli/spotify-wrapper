@@ -1,0 +1,9 @@
+# One tap on a button of the widget, on the Home Screen. BUTTON is the name that VoiceOver reads.
+appId: com.apple.springboard
+---
+- pressKey: Home
+- waitForAnimationToEnd: { timeout: 5000 }
+- pressKey: Home
+- waitForAnimationToEnd: { timeout: 5000 }
+- extendedWaitUntil: { visible: "${BUTTON}", timeout: 40000 }
+- tapOn: { text: "${BUTTON}", index: 0, retryTapIfNoChange: false } # a second tap would skip two songs

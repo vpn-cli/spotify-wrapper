@@ -2,7 +2,8 @@
 # The real punkrose-widget.js as a real widget on the Home Screen of Apple's simulator, used with a finger.
 # The app Scriptable is only in the App Store, so tools/iphone-widget stands in for it. Maestro is the finger.
 # It needs: PHONE, OUT, DRAWN (the notes of the widgets), punkrose in mock mode and the widget lab.
-# $1 is the half to run, each on its own Mac: "home-screen" (the three sizes) or "home-network" (the round arrow).
+# $1 is the part to run, each on its own Mac: "home-screen" (the three sizes), "home-network" (the round arrow)
+# or "home-buttons" (back, pause, play and next).
 source "$(dirname "${BASH_SOURCE[0]}")/finger.sh"
 part=$1
 last() { jq -cs --arg f "$1" 'map(select(.family == $f and (.isPreview | not))) | last // {}' "$DRAWN" 2> /dev/null || echo "{}"; }
@@ -11,6 +12,15 @@ drawn() {
   for _ in $(seq "$3"); do last "$1" | grep -qF "$2" && break; sleep 1; done
   note=$(last "$1")
   if grep -qF "$2" <<< "$note" && [ "$(jq -r .fault <<< "$note")" = "" ]; then echo "good  $4 ($(jq -r '"\(.seconds) s, \(.megabytes) MB"' <<< "$note"))"; else bad "$4: $note"; fi
+}
+
+# press <button> <family> <words> <what this proves>: one tap, one call to punkrose, and the widget shows the outcome.
+taps() { grep -c "a widget sends a tap" "$OUT/lab.log" || true; }
+press() {
+  before=$(taps); : > "$DRAWN"
+  finger press-button BUTTON="$1"
+  drawn "$2" "$3" 45 "$4"
+  sent=$(($(taps) - before)); [ "$sent" = 1 ] && echo "good  one tap on $1 is one call" || bad "one tap on $1 sent $sent calls"
 }
 
 : > "$DRAWN"
@@ -29,6 +39,25 @@ if [ "$part" = home-screen ]; then
     drawn "$NAME" "Paper Boats" 40 "the $NAME widget shows the song of punkrose"
     picture "home-$NAME" 4
   done
+elif [ "$part" = home-buttons ]; then
+  curl -s -m 60 -o /dev/null "$APP/api/widget/login" # in mock mode this allows the buttons without Spotify
+  curl -s -m 60 -H "Authorization: Bearer $key" "$APP/api/widget/feed" | grep -q '"buttons":"on"' || bad "punkrose does not offer the buttons"
+  finger add-widget SWIPES=0 NAME=small
+  drawn small "Paper Boats" 40 "the small widget shows the song of punkrose"
+  press Pause small "Paper Boats" "the small widget pauses the music"
+  press Play small "Paper Boats" "the small widget plays it again"
+  picture buttons-small 4
+  finger add-widget SWIPES=1 NAME=medium
+  drawn medium "Paper Boats" 40 "the medium widget shows the same song"
+  press Next medium "Rain on the Glass" "next brings the next song"
+  picture buttons-next 4
+  press Back medium "Lantern Walk" "back brings the song before it"
+  network cut
+  press Next medium "try again" "no network: the widget says so"
+  drawn medium "Lantern Walk" 5 "no network: the song stays"
+  picture buttons-no-network 1
+  network good
+  press Next medium "Rain on the Glass" "the network is back: next works again"
 else
   finger add-widget SWIPES=2 NAME=large
   drawn large "Paper Boats" 40 "the large widget shows the song of punkrose"
