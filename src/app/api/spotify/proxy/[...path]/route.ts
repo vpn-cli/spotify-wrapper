@@ -424,6 +424,9 @@ async function handleReq(
         });
       }
 
+      // Nothing plays on another device: the mock player is the only one.
+      if (pathString === 'me/player') return new NextResponse(null, { status: 204 });
+
       if (pathString === 'me/player/queue') {
         console.info('[Spotify Proxy] Mock served:', pathString);
         return NextResponse.json({

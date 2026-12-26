@@ -25,6 +25,15 @@ import {
 } from "@/components/music/playback/playbackHelpers";
 import { isPlayRequestRunning } from "@/components/music/playback/queueOrder";
 import { createStaleReportWatch } from "@/components/music/playback/staleReportWatch";
+import {
+  lookAgain,
+  noteOwnPlayerLost,
+  noteOwnReport,
+  noteOwnSound,
+  rememberOwnDevice,
+  startFollowing,
+  useOtherDevice,
+} from "@/components/music/playback/otherDevice";
 import { loadSpotifySDK, ownsNoLockScreen } from "./spotifySdkLoader";
 import { useAccountTier } from "@/hooks/useAccountTier";
 
@@ -183,6 +192,10 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           );
           needsRecoveryRef.current = true;
           markNeedsRecovery();
+        } else if (state.paused && useOtherDevice.getState().device) {
+          // The player slept with the page and still tells its own old song. Another device plays by now.
+          needsRecoveryRef.current = true;
+          markNeedsRecovery();
         } else {
           needsRecoveryRef.current = false;
           clearNeedsRecovery();
@@ -209,10 +222,12 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       if (document.visibilityState !== "visible" || performance.now() - lastReturnAt < 1000) return;
       lastReturnAt = performance.now();
       checkStateHealth();
+      lookAgain();
     };
 
     const handleOnline = () => {
       checkStateHealth();
+      lookAgain();
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -232,6 +247,10 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       disconnectSpotifyPlayer();
     }
   }, [token]);
+
+  // The song can play in the Spotify app or on a speaker. Spotify's player here says nothing about that.
+  const canFollow = Boolean(token) && accountTier === "premium";
+  useEffect(() => (canFollow ? startFollowing() : undefined), [canFollow]);
 
   // Create player once when logged in with a Premium-capable session
   useEffect(() => {
@@ -284,6 +303,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           `[${new Date().toISOString()}] [Spotify SDK Event: ready] Device ID: ${device_id}`
         );
         deviceIdRef.current = device_id;
+        rememberOwnDevice(device_id);
         notReadyFiredRef.current = false;
         useSpotifyPlayerStore.getState().setDeviceId(device_id);
         useSpotifyPlayerStore.getState().setIsReady(true);
@@ -328,7 +348,14 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       });
 
       const handlePlayerState = (reported: any) => {
-        if (!reported) return;
+        if (!reported) {
+          // Another device took the song, or everything stopped.
+          latestStateRef.current = null;
+          sharedLatestState = null;
+          noteOwnPlayerLost();
+          return;
+        }
+        noteOwnReport(reported.paused);
         const state = staleWatch.onReport(reported);
         latestStateRef.current = state;
         sharedLatestState = state;
@@ -384,7 +411,10 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
 
       onPlayerStateChanged = handlePlayerState;
       spotifyPlayer.addListener("player_state_changed", handlePlayerState);
-      spotifyPlayer.addListener("progress", staleWatch.onProgress);
+      spotifyPlayer.addListener("progress", (event: { position?: number }) => {
+        noteOwnSound();
+        staleWatch.onProgress(event);
+      });
 
       ["initialization_error", "authentication_error", "playback_error"].forEach((evt) => {
         spotifyPlayer.addListener(evt, ({ message }: { message: string }) => {

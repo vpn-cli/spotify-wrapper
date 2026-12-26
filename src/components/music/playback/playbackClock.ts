@@ -25,6 +25,10 @@ export function getSharedPositionMs(): number {
   return currentDurationMs && currentDurationMs > 0 ? Math.min(elapsed, currentDurationMs) : elapsed;
 }
 
+export function isSharedClockPaused(): boolean {
+  return pauseTimestamp !== null;
+}
+
 export function updateSharedPlaybackState(positionMs: number, paused: boolean, durationMs?: number): void {
   trackStartTime = Date.now() - positionMs;
   pausedDuration = 0;

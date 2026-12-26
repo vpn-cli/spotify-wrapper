@@ -326,6 +326,42 @@ describe('SpotifyPlayerProvider', () => {
     }
   });
 
+  it('shows the song of the Spotify app when the player loses its own, also after a sleep of the page', async () => {
+    const on: Record<string, Function> = {};
+    mockPlayerInstance.addListener.mockImplementation((event: string, cb: Function) => { on[event] = cb; });
+    const song = (id: string) => ({
+      id, uri: `spotify:track:${id}`, name: id, duration_ms: 200_000, artists: [{ name: 'A' }], album: { images: [{ url: 'cover' }] },
+    });
+    let there: string | null = null;
+    vi.stubGlobal('fetch', vi.fn(async () => there
+      ? Response.json({ device: { id: 'phone', name: 'Phone' }, is_playing: true, progress_ms: 1_000, item: song(there) })
+      : new Response(null, { status: 204 })));
+    const shown = () => useSpotifyPlayerStore.getState();
+    try {
+      render(<SpotifyPlayerProvider><div>Player</div></SpotifyPlayerProvider>);
+      const own = { track_window: { current_track: song('own') }, position: 5_000, duration: 200_000, paused: true };
+      await act(async () => on.player_state_changed(own));
+      expect(shown().currentTrack.name).toBe('own');
+
+      there = 'first';
+      await act(async () => on.player_state_changed(null));
+      await vi.waitFor(() => expect(shown().currentTrack.name).toBe('first'));
+      expect(shown().isPaused).toBe(false);
+
+      // Back on the page: the player still tells its own old song, and that must not come back on screen.
+      mockPlayerInstance.getCurrentState.mockResolvedValue(own);
+      there = 'second';
+      const names: string[] = [];
+      const stop = useSpotifyPlayerStore.subscribe((s) => names.push(s.currentTrack.name));
+      await act(async () => void window.dispatchEvent(new Event('online')));
+      await vi.waitFor(() => expect(shown().currentTrack.name).toBe('second'));
+      expect(names).not.toContain('own');
+      stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a report of the player ends the "reconnect first" mark, so the next press does not wait', async () => {
     const { markNeedsRecovery, getNeedsRecovery } = await import('@/lib/spotifyRecovery');
     mockSessionToken = 'test_token_123';

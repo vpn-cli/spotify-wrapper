@@ -34,6 +34,7 @@ import {
   takePlayTicket,
 } from "../playback/queueOrder";
 import { setLiveQueueReader } from "../playback/liveQueue";
+import { hasOwnPlayerLostSong, seekOnOther, subscribeToFollowedSong, useOtherDevice } from "../playback/otherDevice";
 import { isUnconfirmedEmpty, type SpotifyQueue } from "../now-playing/useNextSong";
 import { getPlayerQueue } from "@/lib/spotify/player";
 
@@ -106,7 +107,9 @@ export function usePlayerStateSync({
   const handleSeek = useCallback(
     (targetMs: number) => {
       const activePlayer = playerRef.current;
-      if (activePlayer && typeof activePlayer.seek === "function") {
+      if (useOtherDevice.getState().device) {
+        void seekOnOther(targetMs);
+      } else if (activePlayer && typeof activePlayer.seek === "function") {
         if (typeof activePlayer.getCurrentState === "function") {
           void activePlayer
             .getCurrentState()
@@ -180,6 +183,25 @@ export function usePlayerStateSync({
     }, 1500);
   }, [queryClient]);
 
+  // The song plays on another device: show it here, and start nothing here when it ends.
+  useEffect(() => {
+    return subscribeToFollowedSong(({ track, positionMs, durationMs, isPaused: paused, isNewSong }) => {
+      for (const ref of [takeoverTimerRef, advanceRecoveryTimerRef]) {
+        if (ref.current) clearTimeout(ref.current);
+        ref.current = null;
+      }
+      lastSeenRef.current = null;
+      lastTrackRef.current = null;
+      lastActiveTrackIdRef.current = null;
+      if (isNewSong) {
+        queryClient.setQueryData(['spotify', 'playerQueue'], { currently_playing: track, queue: [], isUnconfirmed: true });
+        refreshLiveQueueSoon();
+      }
+      progressBarRef.current?.applyState({ positionMs, durationMs, paused });
+      lyricsViewRef.current?.resync(positionMs);
+    });
+  }, [queryClient, refreshLiveQueueSoon, progressBarRef, lyricsViewRef]);
+
   /** Nothing is left in the list: go on with songs like the last one. */
   const playSimilarSongs = useCallback(
     async (track: any) => {
@@ -244,7 +266,7 @@ export function usePlayerStateSync({
     const wait = Math.max(0, seen.duration - getSharedPositionMs() - lead);
     takeoverTimerRef.current = setTimeout(() => {
       takeoverTimerRef.current = null;
-      if (isPlayRequestRunning() || lastSeenRef.current?.uri !== seen.uri) return;
+      if (isPlayRequestRunning() || hasOwnPlayerLostSong() || lastSeenRef.current?.uri !== seen.uri) return;
       playShownNext();
     }, wait);
   }, [playShownNext]);
