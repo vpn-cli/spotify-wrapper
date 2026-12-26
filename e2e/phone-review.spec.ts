@@ -19,6 +19,7 @@ import {
   missingInk,
   rectsOverlap,
   waitForHydration,
+  waitForSheetStill,
   worstContrastOnRenderedBackground,
   type ContrastPart,
 } from './helpers/layout';
@@ -1782,6 +1783,7 @@ test.describe('Phase 8c Phone Review Checks', () => {
     await expect(addQueueBtn).toBeVisible();
     await expect(editBtn).toBeVisible();
     await expect(deleteBtn).toBeVisible();
+    await waitForSheetStill(dialog);
 
     const [qBox, eBox, dBox] = await Promise.all([
       addQueueBtn.boundingBox(),

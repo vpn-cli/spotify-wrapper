@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
-import { waitForHydration } from './helpers/layout';
+import { waitForHydration, waitForSheetStill } from './helpers/layout';
 
 async function loadMobileApp(page: Page) {
   await setupMockE2ERoutes(page);
@@ -660,6 +660,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       const actionsBtn = page.getByRole('button', { name: 'Playlist actions' });
       await expect(actionsBtn).toBeVisible({ timeout: 10_000 });
       await actionsBtn.click();
+      await waitForSheetStill(page.getByRole('dialog'));
     }
     const editBtn = page.getByRole('button', { name: 'Edit Playlist' });
     await expect(editBtn).toBeVisible({ timeout: 10_000 });
