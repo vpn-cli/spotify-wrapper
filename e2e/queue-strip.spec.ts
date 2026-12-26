@@ -46,17 +46,6 @@ test.describe('PR-48 Queue and Recent under the computer player @phone-review', 
       }), { message: `${width}x${height}` }).toEqual({ below: 0, gap: true });
     }
   });
-
-  test('a phone keeps the button at the top', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'desktop', 'Phones only');
-    await setupMockE2ERoutes(page);
-    await page.goto('/');
-    await page.locator('[data-testid="mobile-mini-player"] button').first().click({ timeout: 15_000 });
-    const panel = page.locator('.mw-now-playing-panel');
-    await expect(panel).toHaveAttribute('data-sheet-state', 'open', { timeout: 15_000 });
-    await expect(panel.getByRole('button', { name: 'Open Queue' })).toBeVisible();
-    await expect(page.getByTestId('np-queue-strip')).toHaveCount(0);
-  });
 });
 
 /**

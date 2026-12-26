@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
 import { waitForHydration } from './helpers/layout';
+import { sameElsewhere } from './helpers/devices';
 
 async function setupNavMockRoutes(page: Page) {
   await setupMockE2ERoutes(page);
@@ -87,6 +88,7 @@ async function loadMobileApp(page: Page) {
 
 test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => {
   test('Playlist, Artist, Album, and Vibe back navigation returns to source view & restores scroll (in-app & browser back)', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile navigation verification');
     await loadMobileApp(page);
 
@@ -156,6 +158,7 @@ test.describe('Phase 5a: Navigation Stack, Scroll Memory & Back Gesture', () => 
   });
 
   test('Frequencies, Playlists, Memories, and Search back navigation returns to source view', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile navigation verification');
     await loadMobileApp(page);
 

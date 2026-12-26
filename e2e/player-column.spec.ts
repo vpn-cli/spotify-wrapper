@@ -12,6 +12,10 @@ async function expectPlayerColumn(page: Page) {
   const column = page.locator('.mw-now-playing-panel');
   await expect(column).toHaveAttribute('data-sheet-state', 'desktop');
   await expect(column).toHaveCSS('opacity', '1');
+  await expect(column).toHaveCSS('visibility', 'visible');
+  await expect(column).toHaveCSS('position', 'static');
+  await expect(column).not.toHaveAttribute('inert', /.*/);
+  await expect(page.locator('.mw-content-column')).not.toHaveAttribute('aria-hidden', 'true');
   await expect(column.getByRole('heading', { name: 'Karma Police' })).toBeInViewport();
 }
 

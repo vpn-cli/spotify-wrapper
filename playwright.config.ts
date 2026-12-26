@@ -15,7 +15,7 @@ export default defineConfig({
   reporter: isCI ? [['blob'], ['list']] : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:3100',
-    trace: isCI ? 'retain-on-failure' : 'on-first-retry',
+    trace: 'retain-on-failure',
     serviceWorkers: 'block',
   },
   expect: {

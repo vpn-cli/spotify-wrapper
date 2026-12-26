@@ -5,13 +5,6 @@ import { VinylRecord } from '../VinylRecord';
 import { TRACK_CHANGE_TOTAL_MS, VINYL_SPIN_DOWN_MS, VINYL_SPIN_UP_MS } from '../vinylConstants';
 import { useMemoriesStore } from '@/store/useMemoriesStore';
 
-const screenSize = vi.hoisted(() => ({ isPhone: true }));
-
-vi.mock('@/hooks/useIsBelowBreakpoint', () => ({
-  useIsBelowBreakpoint: () => screenSize.isPhone,
-  default: () => screenSize.isPhone,
-}));
-
 vi.mock('@/lib/memoriesClient', () => ({
   memoriesFetch: vi.fn().mockResolvedValue({ ok: true, json: async () => [] }),
 }));
@@ -54,7 +47,6 @@ type ImagePrototype = { getAnimations?: () => unknown[] };
 describe('VinylRecord toy record player', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    screenSize.isPhone = true;
     useMemoriesStore.setState({
       memories: [
         {
@@ -79,7 +71,8 @@ describe('VinylRecord toy record player', () => {
     delete (HTMLImageElement.prototype as ImagePrototype).getAnimations;
   });
 
-  describe('on phones', () => {
+  // Vipin, 21 Dec 2026: every UI change goes on desktop too. The record does not read the screen size.
+  describe('the record player, the same on phones and computers', () => {
     it('shows the platter, the grooves, the tonearm and a larger label', () => {
       const { container } = render(<VinylRecord currentTrack={trackWithoutMemory} isPaused={false} />);
       expect(container.querySelector('.vinyl-platter')).not.toBeNull();
@@ -162,12 +155,13 @@ describe('VinylRecord toy record player', () => {
       (HTMLImageElement.prototype as ImagePrototype).getAnimations = () => [spin];
       const { rerender } = render(<VinylRecord currentTrack={trackWithoutMemory} isPaused={false} />);
       const picture = screen.getByAltText('Album Cover');
-      expect(picture.className).toContain('vinyl-spin');
+      expect(picture.className).toMatch(/vinyl-spin(\s|$)/);
+      expect(picture.className).not.toContain('vinyl-spin-running');
       expect(spin.pause).not.toHaveBeenCalled();
 
       rerender(<VinylRecord currentTrack={trackWithoutMemory} isPaused={true} />);
       // The spin class stays: the animation is paused, not removed, so the angle does not jump to zero.
-      expect(picture.className).toContain('vinyl-spin');
+      expect(picture.className).toMatch(/vinyl-spin(\s|$)/);
       expect(spin.pause).not.toHaveBeenCalled();
 
       act(() => {
@@ -206,41 +200,6 @@ describe('VinylRecord toy record player', () => {
       expect(spin.pause).not.toHaveBeenCalled();
 
       rerender(<VinylRecord currentTrack={trackWithoutMemory} isPaused={false} isPanelInactive />);
-      expect(spin.pause).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  // Vipin, 21 Dec 2026: every UI change goes on desktop too. The record does not read the screen size.
-  describe('on desktop (the same record player)', () => {
-    beforeEach(() => {
-      screenSize.isPhone = false;
-    });
-
-    it('renders the platter, the grooves, the tonearm, the face and the 30% label', () => {
-      const { container } = render(<VinylRecord currentTrack={trackWithMemory} isPaused={false} />);
-      expect(container.querySelector('.vinyl-platter')).not.toBeNull();
-      expect(container.querySelector('.vinyl-grooves')).not.toBeNull();
-      expect(container.querySelector('.vinyl-tonearm')?.getAttribute('data-state')).toBe('playing');
-      expect(container.querySelector('.vinyl-label-face')?.getAttribute('data-state')).toBe('awake');
-      expect(container.querySelector('.vinyl-label')).not.toBeNull();
-      const root = container.firstElementChild as HTMLElement;
-      expect(root.style.getPropertyValue('--vinyl-label-size')).toBe('30%');
-      expect(screen.getByTitle('Memory saved').className).toContain('vinyl-label-mark');
-    });
-
-    it('spins with one class and slows the record down from script on pause', () => {
-      const spin = makeSpin();
-      (HTMLImageElement.prototype as ImagePrototype).getAnimations = () => [spin];
-      const { rerender } = render(<VinylRecord currentTrack={trackWithoutMemory} isPaused={false} />);
-      const picture = screen.getByAltText('Album Cover');
-      expect(picture.className).toMatch(/vinyl-spin(\s|$)/);
-      expect(picture.className).not.toContain('vinyl-spin-running');
-
-      rerender(<VinylRecord currentTrack={trackWithoutMemory} isPaused={true} />);
-      expect(picture.className).toMatch(/vinyl-spin(\s|$)/);
-      act(() => {
-        vi.advanceTimersByTime(VINYL_SPIN_DOWN_MS + 100);
-      });
       expect(spin.pause).toHaveBeenCalledTimes(1);
     });
   });

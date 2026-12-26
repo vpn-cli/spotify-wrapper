@@ -9,10 +9,14 @@ describe('Part C: Moments stickers', () => {
     { slot: 'queueEmpty', file: 'headphones-black-record' },
     { slot: 'searchEmpty', file: 'glasses-thumb' },
     { slot: 'lyricsMissing', file: 'r4c1' },
+    { slot: 'lyricsNap', file: 'r5c3' },
     { slot: 'loading', file: 'skateboard' },
     { slot: 'error', file: 'grumpy' },
+    { slot: 'notFound', file: 'r5c1' },
     { slot: 'addedToQueue', file: 'r5c2' },
     { slot: 'addedToPlaylist', file: 'happy-dance' },
+    { slot: 'nothingNext', file: 'pink-blanket' },
+    { slot: 'installed', file: 'pompoms' },
     { slot: 'memorySaved', file: 'r3c4' },
   ];
 
@@ -115,10 +119,8 @@ describe('Part C: Moments stickers', () => {
   });
 
   describe('Configuration mappings in stickerConfig.ts', () => {
-    it('has all 8 moments correctly configured in moments map', () => {
-      allMoments.forEach(({ slot, file }) => {
-        expect(moments[slot]).toBe(file);
-      });
+    it('has the right sticker for every moment', () => {
+      expect(moments).toEqual(Object.fromEntries(allMoments.map(({ slot, file }) => [slot, file])));
     });
   });
 });

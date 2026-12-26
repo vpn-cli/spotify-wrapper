@@ -108,8 +108,12 @@ describe('Play liked songs', () => {
     });
 
   it('puts the songs after the first page in the queue too', async () => {
+    vi.useFakeTimers();
     start();
-    await addRestOfLikedSongs({ tracks: list(50), page: 0, total: 230, loadPage: pages(230) });
+    const loading = addRestOfLikedSongs({ tracks: list(50), page: 0, total: 230, loadPage: pages(230) });
+    await vi.runAllTimersAsync();
+    await loading;
+    vi.useRealTimers();
     expect(store().queue).toHaveLength(230);
     expect(store().queue[229].track.name).toBe('Song 229');
   });

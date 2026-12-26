@@ -8,9 +8,7 @@ import { useAccountTier, SPOTIFY_UNREACHABLE_MSG } from '@/hooks/useAccountTier'
 import * as spotifyClient from '@/lib/spotifyClient';
 import * as spotifyRecovery from '@/lib/spotifyRecovery';
 import * as playbackHelpers from '../playback/playbackHelpers';
-import { executeQueueTrackAddition } from '../playback/playbackHelpers';
 import { ensurePlaybackDevice, playTrackGlobal } from '../playback/globalPlaybackActions';
-import { addTrackToPlayerQueue } from '@/lib/spotify/player';
 import { getMockSpotifyProduct } from '@/mocks/spotify/config';
 import { mockSpotifyState } from '@/mocks/spotify/state';
 import { MockSpotifyPlayer } from '@/mocks/spotify/stubPlayer';
@@ -19,10 +17,6 @@ import { FreeTierNotice } from '../FreeTierNotice';
 import { TrackActionsMenu } from '../TrackActionsMenu';
 import { PlaybackControls } from '../now-playing/PlaybackControls';
 import { TrackRow } from '../TrackRow';
-
-vi.mock('@/lib/spotify/player', () => ({
-  addTrackToPlayerQueue: vi.fn(),
-}));
 
 vi.mock('@/lib/spotifyClient', async (importOriginal) => {
   const actual = await importOriginal<typeof spotifyClient>();
@@ -163,48 +157,6 @@ describe('Spotify Free Tier Experience & Tier Detection', () => {
       // Anything other than premium or unknown becomes free
       store.setAccountTier('custom' as any);
       expect(useSpotifyPlayerStore.getState().accountTier).toBe('free');
-    });
-  });
-
-  describe('Queue Handling on 403 & Error Notification', () => {
-    it('does NOT add track locally when Spotify rejects queue request with 403', async () => {
-      const mockTrack = { id: 'track_1', uri: 'spotify:track:track_1', name: 'Rejected Song' };
-      vi.mocked(addTrackToPlayerQueue).mockRejectedValueOnce({
-        status: 403,
-        reason: 'PREMIUM_REQUIRED',
-        message: 'Spotify Premium required for playback',
-      });
-      const addToStoreQueue = vi.fn();
-
-      await executeQueueTrackAddition(mockTrack, undefined, 'device_1', addToStoreQueue);
-
-      expect(addTrackToPlayerQueue).toHaveBeenCalledWith('spotify:track:track_1', 'device_1');
-      expect(addToStoreQueue).not.toHaveBeenCalled();
-    });
-
-    it('adds track locally when Spotify queue request succeeds', async () => {
-      const mockTrack = { id: 'track_2', uri: 'spotify:track:track_2', name: 'Accepted Song' };
-      vi.mocked(addTrackToPlayerQueue).mockResolvedValueOnce({} as any);
-      const addToStoreQueue = vi.fn();
-
-      await executeQueueTrackAddition(mockTrack, 'spotify:playlist:123', 'device_1', addToStoreQueue);
-
-      expect(addTrackToPlayerQueue).toHaveBeenCalledWith('spotify:track:track_2', 'device_1');
-      expect(addToStoreQueue).toHaveBeenCalledWith(mockTrack, 'spotify:playlist:123');
-    });
-
-    it('notifies recovery error banner when executeQueueTrackAddition fails', async () => {
-      const notifySpy = vi.spyOn(spotifyRecovery, 'notifyRecoveryError');
-      vi.mocked(addTrackToPlayerQueue).mockRejectedValueOnce(new Error('Queue operation rejected'));
-
-      await executeQueueTrackAddition(
-        { id: 't_fail', uri: 'spotify:track:fail', name: 'Fail Track' },
-        undefined,
-        'dev_1',
-        vi.fn()
-      );
-
-      expect(notifySpy).toHaveBeenCalledWith('Queue operation rejected');
     });
   });
 

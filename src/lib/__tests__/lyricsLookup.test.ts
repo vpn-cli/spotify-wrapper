@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   cleanTrackTitle,
   getPrimaryArtist,
@@ -227,6 +227,10 @@ describe('lyricsLookup timing of another version', () => {
 });
 
 describe('lyricsLookup error handling and failure detection', () => {
+  // The clock jumps to the next timer by itself: the waits before a retry take no real time.
+  beforeEach(() => void vi.useFakeTimers().setTimerTickMode('nextTimerAsync'));
+  afterEach(() => void vi.useRealTimers());
+
   it('detects 429 rate limiting and sets hasUpstreamError', async () => {
     const originalFetch = global.fetch;
     global.fetch = async () => new Response('Too Many Requests', { status: 429 }) as any;

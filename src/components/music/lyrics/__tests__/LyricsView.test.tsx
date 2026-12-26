@@ -265,7 +265,7 @@ describe('Lyrics Modules & Extraction', () => {
       expect(screen.getByText(/Verse 1/)).toBeDefined();
 
       const scrollContainer = container.querySelector('.lyrics-container') as HTMLElement;
-      expect(scrollContainer).toBeDefined();
+      expect(scrollContainer).not.toBeNull();
 
       // Assert container has overflow-y-auto, min-h-0, and custom-scrollbar, and not overflow-hidden
       expect(scrollContainer.classList.contains('overflow-y-auto')).toBe(true);

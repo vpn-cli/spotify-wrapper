@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { assertNoHorizontalOverflow, assertZeroSeriousCriticalAxe, waitForHydration } from './helpers/layout';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 // The holiday looks (Vipin, 24 Dec 2026). The test server runs with NEXT_PUBLIC_SEASON=off; `?season=` shows a look.
 async function open(page: Page, season: string) {
@@ -33,7 +34,8 @@ test.describe('Holiday looks', () => {
     }
   });
 
-  test('New Year’s Eve: the clock counts down, and the page passes the accessibility check', async ({ page }) => {
+  test('New Year’s Eve: the clock counts down, and the page passes the accessibility check', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     // The accessibility check waits until the page is still; without this it would wait for the snow to end.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page, 'eve');
@@ -46,17 +48,25 @@ test.describe('Holiday looks', () => {
   });
 
   test('Midnight: the last seconds, then the fireworks; a tap closes them', async ({ page }) => {
+    await page.clock.install();
     await open(page, 'midnight');
     const show = page.getByTestId('midnight-show');
-    await expect(show).toBeVisible({ timeout: 15_000 });
-    await expect(show.getByText('Happy New Year')).toBeVisible({ timeout: 15_000 });
+    const secondsUntil = (shown: () => Promise<boolean>) =>
+      expect.poll(async () => {
+        if (await shown()) return true;
+        await page.clock.runFor(1_000);
+        return shown();
+      }, { timeout: 15_000, intervals: [50] }).toBe(true);
+    await secondsUntil(() => show.isVisible());
+    await secondsUntil(() => show.getByText('Happy New Year').isVisible());
     await assertNoHorizontalOverflow(page, 'midnight');
     await show.click();
     await expect(show).toBeHidden();
     await expect(page.getByTestId('season-card').getByRole('button', { name: 'Fireworks' })).toBeVisible();
   });
 
-  test('On the other days nothing of it is there', async ({ page }) => {
+  test('On the other days nothing of it is there', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
     await open(page, 'off');
     await expect(page.getByTestId('season-card')).toHaveCount(0);
     await expect(page.getByTestId('season-snow')).toHaveCount(0);

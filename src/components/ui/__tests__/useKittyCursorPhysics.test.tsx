@@ -6,7 +6,6 @@ const setCursorMode = vi.fn();
 vi.mock('@/context/CursorContext', () => ({
   useCursor: () => ({ cursorMode: 'default', setCursorMode, isFinePointer: true, prefersReducedMotion: false }),
 }));
-vi.mock('@/lib/audio', () => ({ sfx: {} }));
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** jsdom has no PointerEvent with coordinates. */

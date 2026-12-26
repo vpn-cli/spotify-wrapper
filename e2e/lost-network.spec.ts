@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 /**
  * Vipin, 25 Dec 2026, on his phone: the connection went away and came back, the new song played, and the screen
@@ -8,6 +9,7 @@ import { setupMockE2ERoutes } from './helpers/mockRoutes';
  */
 async function openWithSilentPlayer(page: Page) {
   await setupMockE2ERoutes(page);
+  await page.clock.install();
   await page.addInitScript(() => {
     const song = (n: number, name: string, duration_ms: number) => ({
       id: `track_mock_${n}`, name, uri: `spotify:track:track_mock_${n}`, duration_ms,
@@ -82,6 +84,7 @@ const seeks = (page: Page) =>
   page.evaluate(() => (window as unknown as { lostNetwork: { seeks: number } }).lostNetwork.seeks);
 
 test('PR-46 after a lost network the screen shows the song that plays @phone-review', async ({ page }, testInfo) => {
+  sameElsewhere(testInfo, 'iphone-reduced');
   await openWithSilentPlayer(page);
   const player = testInfo.project.name === 'desktop'
     ? page.locator('.mw-now-playing-panel')
@@ -97,7 +100,7 @@ test('PR-46 after a lost network the screen shows the song that plays @phone-rev
   await expect(player.getByRole('button', { name: 'Pause' }).first(), 'and it is not paused').toBeVisible();
   // The new song then plays on without another seek: each one is a tiny jump in the sound.
   const count = await seeks(page);
-  await page.waitForTimeout(3_000);
+  await page.clock.runFor(3_000);
   expect(await seeks(page)).toBe(count);
   expect(count).toBeLessThanOrEqual(2);
 });

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 /** A song that plays in the Spotify app, and not in punkrose. Spotify's web player then has no song at all. */
 
@@ -81,6 +82,7 @@ const player = (page: Page, desktop: boolean) =>
 
 test.describe('A song that plays in the Spotify app', () => {
   test('punkrose opens with that song, and its buttons work on it', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     const desktop = isDesktop(testInfo.project.name);
     const there = spotifyApp();
     await openPunkrose(page, there);
@@ -99,6 +101,7 @@ test.describe('A song that plays in the Spotify app', () => {
   });
 
   test('a return from the Spotify app shows the song that was started there', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     const there = spotifyApp();
     await openPunkrose(page, there);
     const shown = player(page, isDesktop(testInfo.project.name));

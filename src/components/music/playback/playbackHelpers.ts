@@ -429,34 +429,6 @@ export function resolveQueueTrack(
   return { uri, track };
 }
 
-export async function executeQueueTrackAddition(
-  trackOrUri: any,
-  contextUri: any,
-  targetDevice: string | null | undefined,
-  addToStoreQueue: (track: any, context?: string) => void
-): Promise<void> {
-  const resolved = resolveQueueTrack(trackOrUri, contextUri);
-  if (!resolved) return;
-
-  const validContext = isValidContextUri(contextUri) ? contextUri : undefined;
-
-  try {
-    const { addTrackToPlayerQueue } = await import('@/lib/spotify/player');
-    await addTrackToPlayerQueue(resolved.uri, targetDevice || undefined);
-    addToStoreQueue(resolved.track, validContext);
-  } catch (err: any) {
-    console.warn('Could not add to Spotify queue:', err);
-    try {
-      const { notifyRecoveryError } = await import('@/lib/spotifyRecovery');
-      const msg = err?.message || 'Could not add to Spotify queue';
-      notifyRecoveryError(msg);
-      setTimeout(() => {
-        notifyRecoveryError(null);
-      }, 4000);
-    } catch {}
-  }
-}
-
 export function getNextRepeatMode(
   current: 'off' | 'context' | 'track'
 ): 'off' | 'context' | 'track' {

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 /** The song menu, the sleep timer, the keys of a computer, Memories search and a playlist from the queue. */
 
@@ -26,6 +27,7 @@ async function openTrackMenu(page: Page, desktop: boolean) {
 
 test.describe('Song tools', () => {
   test('song menu on phones: like with Undo, and Go to Artist', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(isDesktop(testInfo.project.name), 'a long press is for phones');
     const saves: string[] = [];
     await openApp(page, () =>
@@ -53,6 +55,7 @@ test.describe('Song tools', () => {
   });
 
   test('the menu of Now Playing stays on the screen', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     const desktop = isDesktop(testInfo.project.name);
     await page.setViewportSize(desktop ? { width: 1024, height: 768 } : { width: 360, height: 740 });
     await openApp(page);
@@ -67,6 +70,7 @@ test.describe('Song tools', () => {
   });
 
   test('sleep timer: at the end of the song the music stops, and no other song starts', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     await openApp(page);
     const menu = await openTrackMenu(page, isDesktop(testInfo.project.name));
     await menu.getByRole('menuitem', { name: 'Sleep timer' }).click();
@@ -106,7 +110,8 @@ test.describe('Song tools', () => {
     await expect(page).toHaveTitle(/punkrose\.fm/);
   });
 
-  test('Memories: search, sort, and this day in an earlier year', async ({ page }) => {
+  test('Memories: search, sort, and this day in an earlier year', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     const notes = ['Road trip', 'First dance', 'Late study night', 'Rain on the balcony', 'Sunday pancakes', 'Birthday morning'];
     const now = new Date();
     const memories = notes.map((note, i) => {
@@ -134,6 +139,7 @@ test.describe('Song tools', () => {
   });
 
   test('a new playlist takes the songs of the queue', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     const desktop = isDesktop(testInfo.project.name);
     const added: string[][] = [];
     await openApp(page, async () => {

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 async function loadMobileApp(page: Page) {
   await setupMockE2ERoutes(page);
@@ -63,24 +64,6 @@ async function stopCoverSampler(page: Page): Promise<CoverSample[]> {
 const centerYOf = (box: { y: number; height: number }) => box.y + box.height / 2;
 
 test.describe('Phase 3: Now Playing Sheet', () => {
-  test('desktop: docked panel is unchanged and always visible', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop', 'Desktop-only check');
-    await loadMobileApp(page);
-
-    const panel = page.locator('.mw-now-playing-panel');
-    await expect(panel).toBeVisible();
-    await expect(panel).toHaveAttribute('data-sheet-state', 'desktop');
-    const style = await panel.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return { position: cs.position, visibility: cs.visibility, opacity: cs.opacity, inert: el.hasAttribute('inert') };
-    });
-    expect(style.position).toBe('static');
-    expect(style.visibility).toBe('visible');
-    expect(style.opacity).toBe('1');
-    expect(style.inert).toBe(false);
-    await expect(page.locator('.mw-content-column')).not.toHaveAttribute('aria-hidden', 'true');
-  });
-
   test('mobile: closed sheet is laid out but hidden/inert, opens with morph, and locks background', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
@@ -155,6 +138,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
   });
 
   test('PR-37 mobile: a text selection does not take over the sheet drag @phone-review', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     // With a mouse, a press on selected text starts a native drag-and-drop. The browser then sends
     // drag events, not pointer events, so the sheet drag never ended and the sheet stayed stuck
@@ -348,6 +332,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
   });
 
   test('mobile: scrubbing ProgressBar and scrolling queue do not move the sheet', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
 
@@ -410,6 +395,7 @@ test.describe('Phase 3: Now Playing Sheet', () => {
   });
 
   test('mobile: track change while closed skips sleeve transition and shows new track on open', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
 

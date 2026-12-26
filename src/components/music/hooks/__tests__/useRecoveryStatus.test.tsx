@@ -11,12 +11,15 @@ vi.mock('@/hooks/useSpotify', () => ({
 describe('useRecoveryStatus - session expiration and recovery', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // The clock jumps to the next timer by itself: the retry of the session does not wait in real time.
+    vi.useFakeTimers().setTimerTickMode('nextTimerAsync');
     global.fetch = vi.fn();
   });
 
   afterEach(() => {
     onLoginRequired(null);
     onSessionRecovered(null);
+    vi.useRealTimers();
   });
 
   it('proves that a single transient session-fetch failure followed by a successful one does NOT leave isSessionExpired true', async () => {
@@ -96,7 +99,7 @@ describe('useRecoveryStatus - session expiration and recovery', () => {
       expect(token).toBeNull();
     });
 
-    // Both attempts failed, so session expired overlay is active
+    // The retry failed too, so the session expired overlay is active
     expect(result.current.isSessionExpired).toBe(true);
 
     // Phase 2: later getFreshToken() succeeds (e.g. backend / token recovered)
@@ -113,31 +116,6 @@ describe('useRecoveryStatus - session expiration and recovery', () => {
 
     // Must genuinely clear isSessionExpired
     expect(result.current.isSessionExpired).toBe(false);
-  });
-
-  it('latches isSessionExpired true only when session fetch retry also fails', async () => {
-    // Attempt 1 fails (401)
-    // Attempt 2 fails (401)
-    (global.fetch as any)
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 401,
-        json: async () => ({ error: 'Unauthorized' }),
-      })
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 401,
-        json: async () => ({ error: 'Unauthorized' }),
-      });
-
-    const { result } = renderHook(() => useRecoveryStatus());
-
-    await act(async () => {
-      const token = await getFreshToken();
-      expect(token).toBeNull();
-    });
-
-    expect(result.current.isSessionExpired).toBe(true);
   });
 
   it('only calls refetchSession on session recovery when showLoginPrompt was actually true', async () => {

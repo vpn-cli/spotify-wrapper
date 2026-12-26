@@ -19,7 +19,8 @@ describe('spotifyRecovery', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
-    vi.useRealTimers();
+    // The clock jumps to the next timer by itself: nothing waits in real time.
+    vi.useFakeTimers().setTimerTickMode('nextTimerAsync');
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -55,6 +56,7 @@ describe('spotifyRecovery', () => {
   afterEach(() => {
     global.fetch = originalFetch;
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('Step 1: skips connect if deviceIdRef has an ID and not_ready has not fired, transferring playback directly', async () => {
@@ -123,10 +125,10 @@ describe('spotifyRecovery', () => {
   it('Step 2: does full reconnect when no device ID is present', async () => {
     deviceIdRef.current = null;
 
-    let reconnectingState = false;
+    const reconnecting: boolean[] = [];
     subscribeRecoveryState({
       onReconnectingChange: (val) => {
-        reconnectingState = val;
+        reconnecting.push(val);
       },
     });
 
@@ -143,7 +145,7 @@ describe('spotifyRecovery', () => {
         body: JSON.stringify({ device_ids: ['rec_device_456'], play: false }),
       })
     );
-    expect(reconnectingState).toBe(false);
+    expect(reconnecting, 'it says that it connects, and then that it is done').toEqual([true, false]);
   });
 
   it('Step 2: does full reconnect if not_ready fired even if deviceId is present', async () => {

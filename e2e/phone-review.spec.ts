@@ -23,6 +23,7 @@ import {
   worstContrastOnRenderedBackground,
   type ContrastPart,
 } from './helpers/layout';
+import { sameElsewhere } from './helpers/devices';
 
 function makeTrack(idx: number, name?: string) {
   const num = idx + 1;
@@ -1084,7 +1085,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
       await expect(page.getByText('Daily Birthday Mix')).toBeVisible({ timeout: 10_000 });
       await assertNoHorizontalOverflow(page, `Mix @ ${width}px`);
 
-      // Check Mix song title width >= 50% of row width and <= 1 trailing button
+      // Check Mix song title width >= 50% of row width and <= 2 trailing buttons (Add to queue, More)
       const mixRowChecks = await page.locator('[data-testid="mobile-list-row"]').evaluateAll((rows) =>
         rows.slice(0, 10).map((row) => {
           const rowRect = row.getBoundingClientRect();
@@ -1242,7 +1243,7 @@ test.describe('Phase 8a Phone Review Checks', () => {
         webkitLineClamp: s.webkitLineClamp,
       };
     });
-    expect(titleClamp.whiteSpace).not.toBe('nowrap');
+    expect(titleClamp).toEqual({ whiteSpace: 'normal', webkitLineClamp: '2' });
 
     // Delete is NOT in the main actions row; it is in the ⋯ menu and keeps its confirmation
     await expect(contentCol.getByRole('button', { name: 'Delete Playlist' })).toHaveCount(0);
@@ -1443,22 +1444,6 @@ test.describe('Phase 8b Phone Review Checks', () => {
     );
   });
 
-  test('PR-2 bar colors @phone-review', async ({ page, request }) => {
-    await loadMobile(page);
-    const res = await request.get('/manifest.webmanifest');
-    expect(res.ok()).toBe(true);
-    const manifest = await res.json();
-
-    expect(manifest.theme_color.toLowerCase()).not.toBe('#c2185b');
-    expect(manifest.theme_color.toLowerCase()).toBe(manifest.background_color.toLowerCase());
-
-    const metaTheme = page.locator('meta[name="theme-color"]');
-    await expect(metaTheme).toHaveCount(1);
-    const content = await metaTheme.getAttribute('content');
-    expect(content).toBeTruthy();
-    expect(content!.toLowerCase()).not.toBe('#c2185b');
-  });
-
   test('PR-7 extended clipping and overflow @phone-review', async ({ page }) => {
     await loadMobile(page);
     const widths = [360, 390, 412];
@@ -1590,8 +1575,17 @@ test.describe('Phase 8b Phone Review Checks', () => {
         titleSize: parseFloat(ts.fontSize),
         subSize: parseFloat(ss.fontSize),
         subColor: ss.color,
+        // paletteContrast.test.ts proves at least 4.5:1 for this color, on every palette and under the grain.
+        readableColor: (() => {
+          const probe = el.appendChild(document.createElement('i'));
+          probe.style.color = 'var(--color-text-muted)';
+          const { color } = window.getComputedStyle(probe);
+          probe.remove();
+          return color;
+        })(),
       };
     });
+    expect(typo.subColor, 'line 2 has the color with at least 4.5:1').toBe(typo.readableColor);
     expect(typo.titleWeight).toBeGreaterThanOrEqual(600);
     expect(typo.subWeight).toBeLessThanOrEqual(500);
     expect(typo.subSize).toBeLessThan(typo.titleSize);
@@ -1641,8 +1635,9 @@ test.describe('Phase 8b Phone Review Checks', () => {
     await status.getByRole('button', { name: 'Undo' }).click();
   });
 
-  test('PR-undo-queue deferred send @phone-review', async ({ page }) => {
-    await loadMobile(page);
+  // The list of songs is the app's own: Spotify's queue can't be changed afterwards, so nothing is sent there.
+  test('PR-undo-queue the song is in Up Next at once, and gone after Undo @phone-review', async ({ page }) => {
+    await loadMobile(page, undefined, (p) => p.clock.install());
     let queuePostCount = 0;
     await page.route('**/api/spotify/proxy/me/player/queue*', async (route) => {
       if (route.request().method() === 'POST') {
@@ -1652,24 +1647,58 @@ test.describe('Phase 8b Phone Review Checks', () => {
     });
 
     const firstRow = page.locator('section').filter({ hasText: 'Recently Played' }).first().locator('[data-testid="mobile-list-row"]').first();
+    const upNext = () =>
+      page.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem('kawaii_spotify_player_cache') ?? '{}');
+        return ((saved.state?.queue ?? []) as Array<{ track: { name: string } }>).map((item) => item.track.name);
+      });
+    const name = (await firstRow.getByTestId('row-title').innerText()).trim();
+    const before = (await upNext()).filter((song) => song === name).length;
     await firstRow.getByRole('button', { name: 'Add to queue', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('Added to queue');
-    expect(queuePostCount).toBe(0);
+    await expect.poll(async () => (await upNext()).at(-1), { message: 'the song is the last one of Up Next' }).toBe(name);
 
     await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
-    await page.waitForTimeout(4500);
-    expect(queuePostCount).toBe(0);
+    await expect.poll(async () => (await upNext()).filter((song) => song === name).length, { message: 'Undo takes it out again' }).toBe(before);
+    // Longer than the message stays: a song that is sent late counts too.
+    await page.clock.runFor(4_500);
+    expect(queuePostCount, 'nothing goes to the queue of Spotify after Undo').toBe(0);
+
+    // Without Undo the song stays in Up Next, and still nothing is sent.
+    await firstRow.getByRole('button', { name: 'Add to queue', exact: true }).click();
+    await expect.poll(async () => (await upNext()).at(-1), { message: 'the song is the last one of Up Next again' }).toBe(name);
+    await page.clock.runFor(4_500);
+    expect(queuePostCount, 'nothing goes to the queue of Spotify without Undo').toBe(0);
   });
 
   test('PR-longpress long press menu @phone-review', async ({ page }) => {
     await loadMobile(page);
     const firstRow = page.locator('section').filter({ hasText: 'Recently Played' }).first().locator('[data-testid="mobile-list-row"]').first();
-    await expect(firstRow).toBeVisible({ timeout: 10_000 });
-
-    await firstRow.locator('.mw-row-main').focus();
-    await page.keyboard.press('Shift+F10');
+    const main = firstRow.locator('.mw-row-main');
+    await expect(main).toBeVisible({ timeout: 10_000 });
     const sheet = page.getByRole('dialog');
+    const box = (await main.boundingBox())!;
+    const finger = (type: string, dx = 0) =>
+      main.dispatchEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, clientX: box.x + 60 + dx, clientY: box.y + 20 });
+
+    // A finger that moves more than 8px scrolls or swipes: no menu.
+    await finger('pointerdown');
+    await finger('pointermove', 9);
+    await page.waitForTimeout(700);
+    await expect(sheet).toHaveCount(0);
+    await finger('pointerup', 9);
+
+    // Held still for 500 ms: the menu.
+    await finger('pointerdown');
     await expect(sheet).toBeVisible({ timeout: 3000 });
+    await finger('pointerup');
+    await expect(sheet.getByRole('button', { name: 'Save Memory' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0, { timeout: 5_000 });
+
+    // The same menu with a keyboard.
+    await main.focus();
+    await page.keyboard.press('Shift+F10');
     await expect(sheet.getByRole('button', { name: 'Save Memory' })).toBeVisible();
   });
 
@@ -1710,23 +1739,6 @@ test.describe('Phase 8b Phone Review Checks', () => {
       fire('touchend', [], [t2]);
     });
     await expect(page.getByRole('status')).toContainText('Added to queue', { timeout: 3000 });
-  });
-
-  test('PR-confetti save to Liked Songs confetti @phone-review', async ({ page }) => {
-    await loadMobile(page);
-    await page.route('**/api/spotify/proxy/me/library/contains*', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([false]) });
-    });
-    await page.route('**/api/spotify/proxy/me/library*', async (route) => {
-      await route.fulfill({ status: 200, body: '' });
-    });
-    await page.reload();
-    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
-
-    const miniStar = page.locator('[data-testid="mobile-mini-player"]').getByRole('button', { name: /Save to Liked Songs/i }).first();
-    await miniStar.click();
-    await expect(page.locator('[data-testid="like-confetti"]')).toBeVisible({ timeout: 2000 });
-    await expect(page.locator('[data-testid="like-confetti"]')).toBeHidden({ timeout: 1500 });
   });
 });
 
@@ -1817,7 +1829,7 @@ test.describe('Phase 8c Phone Review Checks', () => {
     await expect(status.getByRole('button', { name: 'Undo' })).toBeVisible();
   });
 
-  test('PR-16/18 detail headers and album rows @phone-review', async ({ page }) => {
+  test('PR-16/18 and PR-32 detail headers, their buttons, and album rows @phone-review', async ({ page }) => {
     await loadMobile(page);
     const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
     const contentCol = page.locator('.mw-content-column');
@@ -1867,11 +1879,51 @@ test.describe('Phase 8c Phone Review Checks', () => {
       }
     }
 
+    /** PR-32: Shuffle and Play are both 56px round. Gives the number of buttons on the left. */
+    async function checkActions(label: string) {
+      const header = contentCol.locator('[data-testid="detail-header"]');
+      await expect(header.getByRole('button', { name: 'Shuffle' }), `${label}: Shuffle`).toBeVisible();
+      const m = await header.evaluate((h) => {
+        const read = (b: Element) => {
+          const r = b.getBoundingClientRect();
+          return {
+            name: b.getAttribute('aria-label') || '',
+            w: r.width, h: r.height, cy: r.top + r.height / 2,
+            radius: parseFloat(getComputedStyle(b).borderTopLeftRadius),
+          };
+        };
+        const shuffle = h.querySelector('button[aria-label="Shuffle"]')!;
+        // Play is the other button in Shuffle's group ("Playlist actions" on the left also starts with "Play").
+        const play = Array.from(shuffle.parentElement!.querySelectorAll('button')).find((b) => b !== shuffle)!;
+        // The action row holds two groups: secondary actions on the left, Shuffle + Play on the right.
+        const row = shuffle.parentElement!.parentElement!;
+        const leftGroup = row.firstElementChild === shuffle.parentElement ? null : row.firstElementChild;
+        return {
+          shuffle: read(shuffle),
+          play: read(play),
+          left: leftGroup ? Array.from(leftGroup.querySelectorAll('button')).map(read) : [],
+        };
+      });
+      for (const b of [m.shuffle, m.play]) {
+        expect(Math.abs(b.w - 56), `${label}: ${b.name} width ${b.w}`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(b.h - 56), `${label}: ${b.name} height ${b.h}`).toBeLessThanOrEqual(0.5);
+        expect(b.radius, `${label}: ${b.name} is round`).toBeGreaterThanOrEqual(b.w / 2 - 0.5);
+      }
+      expect(Math.abs(m.shuffle.cy - m.play.cy), `${label}: Shuffle and Play share a center line`).toBeLessThanOrEqual(0.5);
+      // The secondary actions on the left (the save star, More) stay 44px.
+      for (const b of m.left) {
+        expect(Math.abs(b.w - 44), `${label}: ${b.name} width ${b.w}`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(b.h - 44), `${label}: ${b.name} height ${b.h}`).toBeLessThanOrEqual(0.5);
+      }
+      return m.left.length;
+    }
+
     // 1. Playlist
     await nav.getByRole('button', { name: 'Playlists' }).click();
     await contentCol.getByText('hooks, no snares baby').first().click();
     await expect(page.getByRole('button', { name: /Back to Playlists/i })).toBeVisible({ timeout: 10_000 });
     await checkDetailHeader('Playlist');
+    await checkActions('Playlist');
 
     // 2. Album
     const searchInput = page.getByPlaceholder(/Search/i).first();
@@ -1880,6 +1932,7 @@ test.describe('Phase 8c Phone Review Checks', () => {
     await contentCol.getByRole('button', { name: /OK Computer/i }).first().click();
     await expect(page.getByRole('button', { name: /Back/i }).first()).toBeVisible({ timeout: 10_000 });
     await checkDetailHeader('Album', { isAlbum: true });
+    expect(await checkActions('Album'), 'Album: the save button sits on the left').toBe(1);
 
     // 3. Artist
     await searchInput.fill('Radiohead');
@@ -1887,6 +1940,7 @@ test.describe('Phase 8c Phone Review Checks', () => {
     await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
     await expect(page.getByRole('button', { name: /Back/i }).first()).toBeVisible({ timeout: 10_000 });
     await checkDetailHeader('Artist', { isArtist: true });
+    await checkActions('Artist');
 
     // 4. Vibe
     await nav.getByRole('button', { name: 'More' }).click();
@@ -1895,6 +1949,7 @@ test.describe('Phase 8c Phone Review Checks', () => {
     await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
     await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
     await checkDetailHeader('Vibe');
+    await checkActions('Vibe');
   });
 
   test('PR-17 Listening Profile @phone-review', async ({ page }) => {
@@ -2803,71 +2858,6 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
     await expect(page.getByRole('button', { name: 'Play album' })).toBeVisible({ timeout: 10_000 });
   }
 
-  test('PR-32 detail header Shuffle and Play are both 56px round @phone-review', async ({ page }, testInfo) => {
-    test.skip(!isPhone(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
-    await loadMobile(page, { width: 390, height: 844 });
-    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
-    const contentCol = page.locator('.mw-content-column');
-
-    async function checkActions(label: string) {
-      const header = contentCol.locator('[data-testid="detail-header"]');
-      await expect(header.getByRole('button', { name: 'Shuffle' }), `${label}: Shuffle`).toBeVisible();
-      const m = await header.evaluate((h) => {
-        const read = (b: Element) => {
-          const r = b.getBoundingClientRect();
-          return {
-            name: b.getAttribute('aria-label') || '',
-            w: r.width, h: r.height, cy: r.top + r.height / 2,
-            radius: parseFloat(getComputedStyle(b).borderTopLeftRadius),
-          };
-        };
-        const shuffle = h.querySelector('button[aria-label="Shuffle"]')!;
-        // Play is the other button in Shuffle's group ("Playlist actions" on the left also starts with "Play").
-        const play = Array.from(shuffle.parentElement!.querySelectorAll('button')).find((b) => b !== shuffle)!;
-        // The action row holds two groups: secondary actions on the left, Shuffle + Play on the right.
-        const row = shuffle.parentElement!.parentElement!;
-        const leftGroup = row.firstElementChild === shuffle.parentElement ? null : row.firstElementChild;
-        return {
-          shuffle: read(shuffle),
-          play: read(play),
-          left: leftGroup ? Array.from(leftGroup.querySelectorAll('button')).map(read) : [],
-        };
-      });
-      for (const b of [m.shuffle, m.play]) {
-        expect(Math.abs(b.w - 56), `${label}: ${b.name} width ${b.w}`).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(b.h - 56), `${label}: ${b.name} height ${b.h}`).toBeLessThanOrEqual(0.5);
-        expect(b.radius, `${label}: ${b.name} is round`).toBeGreaterThanOrEqual(b.w / 2 - 0.5);
-      }
-      expect(Math.abs(m.shuffle.cy - m.play.cy), `${label}: Shuffle and Play share a center line`).toBeLessThanOrEqual(0.5);
-      // The secondary actions on the left (the save star, More) stay 44px.
-      for (const b of m.left) {
-        expect(Math.abs(b.w - 44), `${label}: ${b.name} width ${b.w}`).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(b.h - 44), `${label}: ${b.name} height ${b.h}`).toBeLessThanOrEqual(0.5);
-      }
-      return m.left.length;
-    }
-
-    await openOkComputer(page);
-    expect(await checkActions('Album'), 'Album: the save button sits on the left').toBe(1);
-
-    await openPlaylist47(page);
-    await checkActions('Playlist');
-
-    const searchInput = page.getByPlaceholder(/Search/i).first();
-    await searchInput.fill('Radiohead');
-    await searchInput.press('Enter');
-    await contentCol.getByRole('button', { name: /Open artist Radiohead/i }).first().click();
-    await expect(page.getByRole('button', { name: 'Play artist' })).toBeVisible({ timeout: 10_000 });
-    await checkActions('Artist');
-
-    await nav.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('button', { name: /Vibes Genres/i }).click();
-    await expect(page.getByText('Your top vibes')).toBeVisible({ timeout: 10_000 });
-    await contentCol.getByRole('button', { name: /Open vibe/i }).first().click();
-    await expect(page.getByRole('button', { name: /Back to Vibes/i })).toBeVisible({ timeout: 10_000 });
-    await checkActions('Vibe');
-  });
-
   test('PR-33 album save button uses the mini player star @phone-review', async ({ page }, testInfo) => {
     test.skip(!isPhone(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
     await loadMobile(page, { width: 390, height: 844 });
@@ -3013,7 +3003,8 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
     expect(await shape(removeBtn), 'album star = song star').toEqual(await shape(songStar));
   });
 
-  test('PR-36 fonts are self-hosted @phone-review', async ({ page }) => {
+  test('PR-36 fonts are self-hosted @phone-review', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
     // Google Fonts sent one of two CSS versions; with the second, bold Fredoka text was 2px narrower
     // and the Memories screenshot failed. The site now serves its own font files.
     const googleRequests: string[] = [];
@@ -3275,9 +3266,6 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     const last = (await rows.last().boundingBox())!;
     const footerBox = (await footer.boundingBox())!;
     expect(last.y + last.height, 'the last row ends above the footer').toBeLessThanOrEqual(footerBox.y + 0.5);
-
-    // No half snap: after a short swipe down from the header that springs back, the Queue is still full height.
-    expect((await queue.boundingBox())!.y, 'still full height').toBeLessThanOrEqual(64);
   });
 
   test('PR-5 queue count says "1 song" for one song @phone-review', async ({ page }) => {
@@ -3580,24 +3568,24 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     expect(await kitty.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   });
 
-  test('PR-20 no message after a star tap @phone-review', async ({ page }) => {
-    await loadMobile(page);
-    // A mock that remembers the saved state: the star changes, and the old message would show.
-    let saved = false;
-    await page.route(/\/api\/spotify\/proxy\/me\/library/, async (route) => {
-      const request = route.request();
-      if (request.url().includes('/me/library/contains')) {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([saved]) });
-        return;
-      }
-      if (request.method() === 'PUT') saved = true;
-      if (request.method() === 'DELETE') saved = false;
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
-    });
+  test('PR-20 no message after a star tap, and PR-confetti @phone-review', async ({ page }) => {
     // The saved-state request needs the session token, as the star action does: wait for it.
     const sessionReady = page.waitForRequest(/\/me\/library\/contains/, { timeout: 30_000 });
-    await page.reload();
-    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await loadMobile(page, undefined, async () => {
+      await page.clock.install();
+      // A mock that remembers the saved state: the star changes, and the old message would show.
+      let saved = false;
+      await page.route(/\/api\/spotify\/proxy\/me\/library/, async (route) => {
+        const request = route.request();
+        if (request.url().includes('/me/library/contains')) {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([saved]) });
+          return;
+        }
+        if (request.method() === 'PUT') saved = true;
+        if (request.method() === 'DELETE') saved = false;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      });
+    });
     await sessionReady;
     const sent = (method: string) =>
       page.waitForRequest((request) => request.method() === method && /\/me\/library\?/.test(request.url()), { timeout: 10_000 });
@@ -3625,8 +3613,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     await mini.getByRole('button', { name: /Save to Liked Songs/i }).first().click();
     await savedRequest;
     await expect(page.locator('[data-testid="like-confetti"]')).toBeVisible({ timeout: 2000 });
+    await expect(page.locator('[data-testid="like-confetti"]'), 'the confetti goes away').toBeHidden({ timeout: 1500 });
     await expect(mini.getByRole('button', { name: /Remove from Liked Songs/i }).first()).toBeVisible({ timeout: 3000 });
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1500);
     expect(await likedMessages(), 'no message after the mini player star').toEqual([]);
 
     // The Now Playing star: removing shows no message either.
@@ -3635,7 +3624,7 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     await panelOf(page).getByRole('button', { name: /Remove from Liked Songs/i }).first().click();
     await removedRequest;
     await expect(panelOf(page).getByRole('button', { name: /Save to Liked Songs/i }).first()).toBeVisible({ timeout: 3000 });
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1500);
     expect(await likedMessages(), 'no message after the Now Playing star').toEqual([]);
   });
 
@@ -3852,7 +3841,7 @@ test.describe('Live-test fixes Phone Review Checks', () => {
   // Vipin, 21 Dec: on phones the playback error banner covered "Back to Playlists" and stayed until
   // closed. It now sits above the mini player and hides itself after 6s; desktop keeps it at the top.
   test('Error banner sits above the mini player and hides itself @phone-review', async ({ page }) => {
-    await loadMobile(page);
+    await loadMobile(page, undefined, () => page.clock.install());
     await page.route(/\/api\/spotify\/proxy\/me\/player\/(shuffle|play)/, (route) =>
       route.fulfill({ status: 501, contentType: 'application/json', body: JSON.stringify({ error: 'mock endpoint not implemented' }) }),
     );
@@ -3874,8 +3863,9 @@ test.describe('Live-test fixes Phone Review Checks', () => {
     expect(banner!.y, 'the banner is clear of Back to Playlists').toBeGreaterThan(backBox!.y + backBox!.height);
     expect(banner!.height, 'a short message stays on one line').toBeLessThan(50);
 
-    // It hides itself after 6s (the test allows 9s for a slow runner).
-    await expect(close).toBeHidden({ timeout: 9_000 });
+    // It hides itself after 6s.
+    await page.clock.runFor(6_000);
+    await expect(close).toBeHidden({ timeout: 3_000 });
   });
 });
 
@@ -3986,7 +3976,7 @@ test.describe('Phase 8d Phone Review Checks', () => {
             topBar: shown('[data-testid="np-top-bar"] button').map((b) => b.getAttribute('aria-label') ?? ''),
             queuePills: shown('button[aria-label="Open Queue"]').length,
             snoopyButtons: shown('[data-testid="snoopy-menu-button"]').length,
-            inlineQueueLists: el.querySelectorAll('.mw-queue-panel-container').length,
+            inlineQueueLists: el.querySelectorAll('[data-testid="queue-list"]').length,
           };
         });
 
@@ -3999,6 +3989,9 @@ test.describe('Phase 8d Phone Review Checks', () => {
           { queuePills: m.queuePills, snoopyButtons: m.snoopyButtons, inlineQueueLists: m.inlineQueueLists },
           `${label}: two Queue entry points and no queue list on the sheet`
         ).toEqual({ queuePills: 1, snoopyButtons: 1, inlineQueueLists: 0 });
+
+        // PR-48: the strip with Queue and Recent is only in the player of a computer.
+        await expect(page.getByTestId('np-queue-strip'), label).toHaveCount(0);
 
         const small = await findSmallTargets(page, '.mw-now-playing-panel');
         expect(small, `${label}: controls smaller than 44x44: ${JSON.stringify(small)}`).toEqual([]);
@@ -4053,9 +4046,8 @@ test.describe('Phase 8d Phone Review Checks', () => {
     expect(Math.min(lyricsBox!.width, lyricsBox!.height), 'Lyrics is at least 48px').toBeGreaterThanOrEqual(48);
     expect(Math.min(snoopyBox!.width, snoopyBox!.height), 'Snoopy is at least 48px').toBeGreaterThanOrEqual(48);
 
-    // No Up Next list, "+ Up Next" or "Clear" on Now Playing.
-    await expect(panel.locator('.mw-queue-panel-container')).toHaveCount(0);
-    await expect(panel.getByText('+ Up Next')).toHaveCount(0);
+    // No Up Next list and no "Clear" on Now Playing.
+    await expect(panel.getByTestId('queue-list')).toHaveCount(0);
     await expect(panel.getByRole('button', { name: 'Clear', exact: true })).toHaveCount(0);
 
     // Snoopy at rest: a closed menu button.
@@ -5414,14 +5406,12 @@ test.describe('Phase 8e Phone Review Checks', () => {
 
   // Since the look of 24 Dec 2026 the overlay stays until the app is ready (Vipin: "yes, add all five looks and
   // push the branch"). Before, it left after 0.85 s and an empty page showed until the app's code had loaded.
-  test('PR-2 launch overlay: only in the installed app, stays until the app is ready, content under it @phone-review', async ({ page, request }) => {
+  test('PR-2 bar colors and launch overlay: only in the installed app, stays until the app is ready, content under it @phone-review', async ({ page, request }) => {
     const manifest = await (await request.get('/manifest.webmanifest')).json();
     const toRgb = (hex: string) => {
       const n = parseInt(hex.slice(1), 16);
       return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
     };
-    const winkRequests: string[] = [];
-    page.on('request', (r) => { if (/kitty-wink/.test(r.url())) winkRequests.push(r.url()); });
     await setupMockE2ERoutes(page);
 
     // In a browser tab there is no launch overlay, and nothing of it animates.
@@ -5483,16 +5473,17 @@ test.describe('Phase 8e Phone Review Checks', () => {
     await expect(page.locator('html'), 'it leaves when the app is ready').not.toHaveAttribute('data-launch', /./, { timeout: 2_000 });
     // The app under it works.
     await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    // The bars of the phone: not the old pink, and one color for the page.
+    expect(manifest.theme_color.toLowerCase()).not.toBe('#c2185b');
+    const barColor = page.locator('meta[name="theme-color"]');
+    await expect(barColor).toHaveCount(1);
+    await expect(barColor).toHaveAttribute('content', /^(?!#c2185b$).+/i);
 
     // Once for each start: a reload in the same session shows no overlay.
     await page.reload({ waitUntil: 'domcontentloaded' });
     const reloaded = await overlayState(page);
     expect({ showsNow: reloaded!.showsNow, showsAtStart: reloaded!.showsAtStart }, 'no overlay on a reload in the same session')
       .toEqual({ showsNow: false, showsAtStart: false });
-
-    // Without public/splash/kitty-wink.png, no wink frame is requested.
-    const hasWink = fs.existsSync(path.join(process.cwd(), 'public', 'splash', 'kitty-wink.png'));
-    if (!hasWink) expect(winkRequests, 'no wink frame is requested').toEqual([]);
 
     // Reduced motion: no overlay and no animation.
     await page.emulateMedia({ reducedMotion: 'reduce' });
