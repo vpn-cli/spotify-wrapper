@@ -28,12 +28,12 @@ final class Host {
   private struct Step: Codable { let name: String, numbers: [Double], colour: Tone?, path: [Part]?, image: Int? }
   private struct Part: Codable { let name: String, numbers: [Double] }
   private struct Plan: Codable { let width: Double, height: Double, isOpaque: Bool, isSharp: Bool, steps: [Step] }
-  private struct Call: Codable { let url: String, method: String, headers: [String: String], seconds: Double, kind: String }
-  private struct Start: Codable { let family: String?, parameter: String?, screen: [Double] }
+  private struct Call: Codable { let url: String, method: String, headers: [String: String], body: String?, seconds: Double, kind: String }
+  private struct Start: Codable { let family: String?, parameter: String?, screen: [Double], action: String? }
 
   private let queue = DispatchQueue(label: "script")
   private let network = URLSession(configuration: .ephemeral)
-  private let screen: CGSize, scale: CGFloat, family: String?
+  private let screen: CGSize, scale: CGFloat, family: String?, action: String?
   private let asks: ((Menu, @escaping (Int) -> Void) -> Void)?, shows: ((String, Drawn) -> Void)?
   private var context: JSContext!
   private var pictures: [Int: UIImage] = [:]
@@ -41,14 +41,14 @@ final class Host {
   private var made = Drawn(), lastNumber = 0, onEnd: ((Drawn) -> Void)?
   private let begin = Date()
 
-  private init(family: String?, screen: CGSize, scale: CGFloat, asks: ((Menu, @escaping (Int) -> Void) -> Void)?, shows: ((String, Drawn) -> Void)?) {
-    (self.family, self.screen, self.scale, self.asks, self.shows) = (family, screen, scale, asks, shows)
+  private init(family: String?, action: String?, screen: CGSize, scale: CGFloat, asks: ((Menu, @escaping (Int) -> Void) -> Void)?, shows: ((String, Drawn) -> Void)?) {
+    (self.family, self.action, self.screen, self.scale, self.asks, self.shows) = (family, action, screen, scale, asks, shows)
   }
 
   /** One run of the script. `family` is nil in the app itself, where the script shows its menu. */
-  static func run(family: String?, asks: ((Menu, @escaping (Int) -> Void) -> Void)? = nil, shows: ((String, Drawn) -> Void)? = nil) async -> Drawn {
+  static func run(family: String?, action: String? = nil, asks: ((Menu, @escaping (Int) -> Void) -> Void)? = nil, shows: ((String, Drawn) -> Void)? = nil) async -> Drawn {
     let (size, scale) = await MainActor.run { (UIScreen.main.bounds.size, UIScreen.main.scale) }
-    let host = Host(family: family, screen: size, scale: scale, asks: asks, shows: shows)
+    let host = Host(family: family, action: action, screen: size, scale: scale, asks: asks, shows: shows)
     return await withCheckedContinuation { ready in host.queue.async { host.start { ready.resume(returning: $0) } } }
   }
 
@@ -61,7 +61,7 @@ final class Host {
     func give(_ name: String, _ block: AnyObject) { native.setObject(block, forKeyedSubscript: name as NSString) }
     let disk = FileManager.default
 
-    let first = Start(family: family, parameter: nil, screen: [screen.width, screen.height])
+    let first = Start(family: family, parameter: nil, screen: [screen.width, screen.height], action: action)
     let startText = String(data: try! JSONEncoder().encode(first), encoding: .utf8)!
     give("start", { startText } as @convention(block) () -> String as AnyObject)
     give("log", { print("script:", $0) } as @convention(block) (String) -> Void as AnyObject)
@@ -206,6 +206,7 @@ final class Host {
     guard let call = Host.read(Call.self, text), let url = URL(string: call.url) else { return end("No address: \(text)") }
     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: call.seconds)
     request.httpMethod = call.method
+    if let body = call.body { request.httpBody = Data(body.utf8) }
     call.headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
     network.dataTask(with: request) { [weak self] data, response, error in
       self?.queue.async {

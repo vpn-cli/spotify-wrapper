@@ -122,8 +122,8 @@
   };
   class Request {
     constructor(url) {
-      Object.assign(this, { url, method: 'GET', headers: {}, timeoutInterval: 60, response: null });
-      const load = (kind) => new Promise((ok, no) => native.load(json({ url: this.url, method: this.method, headers: this.headers, seconds: this.timeoutInterval, kind }), (error, status, answer) => {
+      Object.assign(this, { url, method: 'GET', headers: {}, body: null, timeoutInterval: 60, response: null });
+      const load = (kind) => new Promise((ok, no) => native.load(json({ url: this.url, method: this.method, headers: this.headers, body: this.body == null ? null : String(this.body), seconds: this.timeoutInterval, kind }), (error, status, answer) => {
         if (error) return no(new Error(error));
         this.response = { url: this.url, statusCode: status };
         try { ok(kind === 'image' ? new Image(answer) : answer); } catch (e) { no(e); }
@@ -153,13 +153,13 @@
       return strict(this, 'Alert');
     }
   }
-  const { family = null, parameter = null, screen } = JSON.parse(native.start());
+  const { family = null, parameter = null, screen, action = null } = JSON.parse(native.start());
   Object.assign(globalThis, {
     Color, Point, Size, Rect, LinearGradient, Font, SFSymbol, Path, DrawContext, ListWidget, Request, Timer, DateFormatter, Alert,
     FileManager: { local: () => strict(files, 'FileManager') },
     Device: strict({ screenSize: () => new Size(...screen) }, 'Device'),
     config: strict({ widgetFamily: family, runsInApp: family === null, runsInWidget: family !== null }, 'config'),
-    args: strict({ widgetParameter: parameter, widgetAction: null }, 'args'),
+    args: strict({ widgetParameter: parameter, widgetAction: action ? { id: action } : null }, 'args'),
     Script: strict({ setWidget: (widget) => native.setWidget(widget._json()), complete: () => native.complete() }, 'Script'),
   });
 })();
