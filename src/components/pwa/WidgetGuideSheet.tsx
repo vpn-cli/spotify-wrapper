@@ -105,9 +105,10 @@ const IPHONE: Guide = {
   steps: [
     { text: <>Install <a href={SCRIPTABLE} target="_blank" rel="noreferrer" className="mw-guide-link">Scriptable</a> from the App Store.</>, note: "It is free, and it draws the widget." },
     { text: "Copy your script.", note: "It holds your own key, so don't share it. A new copy stops the old one.", more: <CopyScript /> },
-    { text: "In Scriptable, tap the plus, paste, and name it punkrose." },
-    { text: "Hold your Home Screen, tap Edit, then Add Widget, and pick Scriptable." },
+    { text: "In Scriptable, tap the plus. Select all the text there and paste your script over it. Tap the title at the top and name it punkrose." },
+    { text: "Hold an empty place on your Home Screen. Tap Edit, then Add Widget. On iOS 17, tap the plus. Pick Scriptable, choose a size, tap Add Widget, then Done." },
     { text: "Hold the new widget, tap Edit Widget, and choose punkrose at Script." },
+    { text: "For the Lock Screen: hold it, tap Customize, choose Lock Screen, tap the row below the clock and pick Scriptable. Then tap the new widget and choose punkrose." },
   ],
 };
 const ANDROID_APP_GUIDE: Guide = {
