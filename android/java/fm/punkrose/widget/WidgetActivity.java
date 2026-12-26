@@ -46,10 +46,13 @@ public final class WidgetActivity extends Activity {
         if (!Intent.ACTION_VIEW.equals(intent.getAction())) return;
         String key = intent.getStringExtra("key");
         if (key == null || !key.matches("[\\w-]{43}")) return;
+        boolean hadKey = SongWidget.kept(this).contains("key");
         SongWidget.kept(this).edit().putString("key", key).apply();
         if (!SongWidget.isPlaced(this)) return;
-        // The widget is there already and only needed its key: back to punkrose.
         SongJob.lookNow(this);
+        // With a key and a widget already, the person wants one more: the looks stay open.
+        if (hadKey) return;
+        // The widget is there already and only needed its key: back to punkrose.
         Toast.makeText(this, R.string.connected, Toast.LENGTH_LONG).show();
         finish();
     }
