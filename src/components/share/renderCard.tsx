@@ -4,12 +4,13 @@ import { ImageResponse } from 'next/og';
 import { loadCover } from '@/app/api/share/cover';
 import type { SharedSong } from '@/app/api/share/sharedSong';
 import { generatePalette } from '@/lib/palette';
+import { CARD, cardBackdrop } from './cardBackdrop';
 import { fredoka } from './cardFonts';
 import {
   artistLine, layOutText, loadSharp, splitTitle, withoutEmoji, type CardText, type TextBox,
 } from './cardText';
 import { artistColor } from './recordArt';
-import { CARD, SongCard, WORDS_WIDTH, type SongCardProps } from './SongCard';
+import { SongCard, WORDS_WIDTH, type SongCardProps } from './SongCard';
 
 const COVER_PX = 640;
 const RENDER_TIMEOUT_MS = 4_000;
@@ -42,7 +43,7 @@ async function squareCover(cover: Buffer): Promise<string | null> {
   return isJpeg ? `data:image/jpeg;base64,${cover.toString('base64')}` : null;
 }
 
-async function draw(props: SongCardProps): Promise<Uint8Array<ArrayBuffer>> {
+async function drawWords(props: SongCardProps): Promise<Uint8Array<ArrayBuffer>> {
   const extra = [props.title, props.detail, props.artists].flatMap((text) => (text?.kind === 'text' ? text.fonts : []));
   const image = new ImageResponse(<SongCard {...props} />, { ...CARD, fonts: [...(await fredoka()), ...extra] });
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -50,6 +51,24 @@ async function draw(props: SongCardProps): Promise<Uint8Array<ArrayBuffer>> {
     timer = setTimeout(() => reject(new Error('The card took too long')), RENDER_TIMEOUT_MS);
   });
   return Promise.race([image.arrayBuffer(), late]).then((bytes) => new Uint8Array(bytes)).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Chat apps on a computer wait only a moment for the picture. next/og needs seconds for the record and its
+ * shadow, and sharp a tenth of one, so next/og draws the words alone.
+ */
+async function draw(backdrop: string, words: SongCardProps): Promise<RenderedCard> {
+  const sharp = await loadSharp();
+  if (!sharp) {
+    // next/og leaves out the pictures inside this drawing: the cover, the arm, Snoopy.
+    const src = `data:image/svg+xml;base64,${Buffer.from(backdrop).toString('base64')}`;
+    return { body: await drawWords({ ...words, backdrop: src }), type: 'image/png', isComplete: false };
+  }
+  const jpeg = await sharp(Buffer.from(backdrop))
+    .composite([{ input: Buffer.from(await drawWords(words)) }])
+    .jpeg({ quality: 86, chromaSubsampling: '4:4:4' })
+    .toBuffer();
+  return { body: new Uint8Array(jpeg), type: 'image/jpeg', isComplete: true };
 }
 
 const NO_TITLE: CardText = { kind: 'text', text: 'A song for you', size: 84, maxLines: 2, keepWords: true, fonts: [] };
@@ -90,27 +109,23 @@ export async function renderCard(song: SharedSong): Promise<RenderedCard> {
       : null,
   ]);
 
-  const props: SongCardProps = { palette, cover, sticker, title: title ?? NO_TITLE, detail, artists };
-  let isComplete =
+  const backdrop = cardBackdrop({ palette, cover, sticker });
+  const words: SongCardProps = { palette, title: title ?? NO_TITLE, detail, artists };
+  const hasAllParts =
     title !== null && (cover !== null) === (song.cover !== null) && (detail !== null) === (afterName !== null) &&
     (artists !== null) === (by !== '');
-  let png: Uint8Array<ArrayBuffer>;
   try {
-    png = await draw(props);
+    const card = await draw(backdrop, words);
+    return { ...card, isComplete: card.isComplete && hasAllParts };
   } catch (error) {
     // The renderer gets the pictures of emoji from another server. This card needs no other server.
     console.warn('[Share] The full card failed:', error instanceof Error ? error.message : error);
-    isComplete = false;
-    png = await draw({
-      ...props,
-      title: textWithoutEmoji(props.title) ?? NO_TITLE,
+    const plain = {
+      palette,
+      title: textWithoutEmoji(words.title) ?? NO_TITLE,
       detail: textWithoutEmoji(detail),
       artists: textWithoutEmoji(artists),
-    });
+    };
+    return { ...(await draw(backdrop, plain)), isComplete: false };
   }
-
-  const sharp = await loadSharp();
-  if (!sharp) return { body: png, type: 'image/png', isComplete };
-  const jpeg = await sharp(png).jpeg({ quality: 86, chromaSubsampling: '4:4:4' }).toBuffer();
-  return { body: new Uint8Array(jpeg), type: 'image/jpeg', isComplete };
 }
