@@ -622,11 +622,77 @@ describe('widget buttons on the server', () => {
       expect(presses()).toBe(1);
     });
 
-    it('pause is sent again, because twice does no harm', async () => {
+    it('pause worked, and the person plays again: the second call does not stop the music', async () => {
       const key = await readyToPress();
+      const puts = () => mockFetch.mock.calls.filter(([, options]) => options?.method === 'PUT').length;
       mockFetch.mockImplementation(async (_, options) => (options?.method === 'PUT' ? new Response(null, { status: 204 }) : Response.json(spotifyPlayer())));
-      for (let i = 0; i < 2; i++) expect(await (await callControl(key, { do: 'pause', tap: TAP })).json()).toMatchObject({ state: 'last' });
-      expect(mockFetch.mock.calls.filter(([, options]) => options?.method === 'PUT')).toHaveLength(2);
+      const pause = async () => (await callControl(key, { do: 'pause', tap: TAP })).json();
+      expect(await pause()).toMatchObject({ state: 'last' });
+      expect(await pause()).toMatchObject({ state: 'playing' });
+      expect(puts()).toBe(1);
+      mockFetch.mockRejectedValue(new TypeError('fetch failed'));
+      expect(await pause()).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    });
+
+    it('pause was lost: the second call sends it', async () => {
+      const key = await readyToPress();
+      let isLost = true;
+      mockFetch.mockImplementation(async (_, options) => {
+        if (options?.method !== 'PUT') return Response.json(spotifyPlayer());
+        if (isLost) throw new TypeError('fetch failed');
+        return new Response(null, { status: 204 });
+      });
+      expect((await callControl(key, { do: 'pause', tap: TAP })).status).toBe(503);
+      isLost = false;
+      expect(await (await callControl(key, { do: 'pause', tap: TAP })).json()).toMatchObject({ state: 'last' });
+    });
+
+    it('the login runs out at the press, and Spotify is slow: the answer to the second call still comes in time', async () => {
+      const key = await readyToPress();
+      jumpingClock();
+      vi.mocked(refreshSpotifyToken).mockImplementation(async () => {
+        await new Promise((ready) => setTimeout(ready, 1_300));
+        return { success: true, accessToken: 'access-2', refreshToken: 'refresh-2', expiresIn: 3600, expiresAt: Date.now() + 3600_000 };
+      });
+      mockFetch.mockImplementation((url, options) => {
+        if (options?.method !== 'POST') return after(900, () => Response.json(spotifyPlayer()))(url, options);
+        return after(presses() === 1 ? 10 : 60_000, () => new Response(null, { status: 401 }))(url, options);
+      });
+      const started = Date.now();
+      await callControl(key, { do: 'next', tap: TAP, waits: 6 });
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(presses()).toBe(2);
+    });
+
+    it('the store took the number but answers too late: nothing goes out, and the second call sends it', async () => {
+      const key = await readyToPress();
+      spotifyWith();
+      const set = redis.set.getMockImplementation()!;
+      let isSlow = true;
+      redis.set.mockImplementation(async (...args: Parameters<typeof set>) => {
+        const answer = await set(...args);
+        if (isSlow && String(args[0]).includes('widget:tap')) throw new Error('Too slow');
+        return answer;
+      });
+      try {
+        expect((await again(key)).status).toBe(503);
+        expect(presses()).toBe(0);
+        isSlow = false;
+        expect(await (await again(key)).json()).toMatchObject({ song: { title: 'Song 1' } });
+      } finally {
+        redis.set.mockImplementation(set);
+      }
+    });
+
+    it('"back" failed on a paused song at 9 seconds: the second call does not say that it worked', async () => {
+      const key = await readyToPress();
+      jumpingClock();
+      mockFetch.mockImplementation(async (_, options) =>
+        options?.method === 'POST' ? new Response(null, { status: 502 }) : Response.json(spotifyPlayer({ is_playing: false, progress_ms: 9_000 })),
+      );
+      expect((await callControl(key, { do: 'back', tap: TAP })).status).toBe(503);
+      await new Promise((ready) => setTimeout(ready, 5_000));
+      expect((await callControl(key, { do: 'back', tap: TAP, waits: 6 })).status).toBe(503);
     });
 
     it('a tap that Spotify refused is sent again', async () => {

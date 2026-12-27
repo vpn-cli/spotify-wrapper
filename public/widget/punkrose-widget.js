@@ -332,7 +332,8 @@ function readLast() {
 /** The tap changed nothing: the song stays, with a word about it. */
 function keepSong(note, extra) {
   const last = readLast(), other = cameMeanwhile();
-  if (note && other && other.pressed) return other; // a quicker tap worked: its song is right, without a word
+  // A quicker tap worked: its song is right, without a word. But when this tap changes the song soon, only a later one counts.
+  if (note && other && other.pressed && (note !== SOON || other.askedAt > BEGAN)) return other;
   if (last && last.song && !EMPTY[last.state]) {
     const { checkedAt, ...saved } = last;
     onDisk(() => {
@@ -355,7 +356,10 @@ function cameMeanwhile() {
 function keepAnswer(answer, isTap, isPress) {
   // A look may have read the song from before the press, so only a later press counts more than a press.
   const other = cameMeanwhile(), isLater = other && other.askedAt > BEGAN;
-  if (other && (isPress ? other.pressed && isLater : other.pressed || isLater)) return other;
+  // Two presses: the one that Spotify did last is right. A tap that was sent again can be older and still be the last one.
+  const heard = ({ song }) => (song && Date.parse(song.heardAt)) || 0;
+  const isNewerPress = other && other.pressed && (heard(other) - heard(answer) || other.askedAt - BEGAN) > 0;
+  if (other && (isPress ? isNewerPress : other.pressed || isLater)) return other;
   const kept = { ...answer, askedAt: BEGAN, ...(isTap ? { tappedAt: Date.now() } : {}), ...(isPress ? { pressed: true } : {}) };
   onDisk(() => disk.writeString(answerFile(), JSON.stringify(kept)));
   return { ...answer, checkedAt: new Date() };
@@ -417,7 +421,7 @@ async function sendControl(key, action) {
   }
   if (!reply || reply.code !== 200) return keepSong("No connection, try again");
   const { unsure, ...answer } = reply.answer;
-  const kept = keepAnswer(answer, true, !unsure);
+  const kept = unsure && !answer.song ? null : keepAnswer(answer, true, !unsure);
   // Spotify took the tap, but does not show the new song yet.
   if (unsure) return keepSong(SOON);
   forgetTapNote();

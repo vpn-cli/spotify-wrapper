@@ -5,8 +5,8 @@ import { refuse } from '../person';
 import { inTime, personOfKey, readWidgetSong, saveWidgetSong, secondsToWait, type WidgetSong } from '../store';
 
 const MAX_BODY_CHARS = 200;
-/** The phone waits for the answer, not for the store. */
-const SAVE_WAIT_MS = 1_500;
+/** The phone waits for the answer, not for the store: a tenth of its time, 1.5 of 15 seconds. */
+const SAVE_PART = 0.1;
 const ACTIONS: ReadonlySet<string> = new Set<WidgetAction>(['pause', 'play', 'next', 'back']);
 const NEEDS_ERROR: Record<PlayerNeeds, string> = {
   login: 'Connect your Spotify account for widget buttons',
@@ -44,6 +44,7 @@ export async function POST(request: Request) {
     const tap = tapOf(await request.text());
     if (!tap) return refuse(400, 'Bad button');
 
+    const memoryWork = readFeedMemory(userId); // beside the press: a slow memory does not make the answer late
     const result = await press(userId, tap.action, startedAt, tap);
     if (!result.ok) {
       if ('needs' in result) {
@@ -56,11 +57,10 @@ export async function POST(request: Request) {
       return refuse(503, 'Spotify did not answer');
     }
 
-    const memoryWork = readFeedMemory(userId);
     const keep = async (song: WidgetSong) => {
       const work = saveWidgetSong(userId, song).catch((error) => console.warn('[Widget] The song was not kept:', error));
       after(() => work); // a slow store ends its work after the answer
-      await inTime(work, SAVE_WAIT_MS).catch(() => undefined);
+      await inTime(work, tap.phoneWaitsMs * SAVE_PART).catch(() => undefined);
     };
     const lastKnown = async () => {
       const kept = await readWidgetSong(userId).catch(() => null);

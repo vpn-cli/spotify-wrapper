@@ -135,7 +135,8 @@ async function spotifyFetch(
   path: string,
   method: 'GET' | 'PUT' | 'POST',
   timeoutMs = CALL_TIMEOUT_MS,
-  sendBefore = Infinity,
+  /** Points in time. A slow login or store before the call does not move them. */
+  { sendBefore = Infinity, endBefore = Infinity } = {},
 ): Promise<FetchResult> {
   const lock = await inTime(getSpotifyApiLock(), LOCK_CHECK_MS).catch(() => null);
   if (lock) return { ok: false, waitSec: lock.retryAfter };
@@ -147,7 +148,7 @@ async function spotifyFetch(
       method,
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, endBefore - Date.now()))),
     });
     isWaiting = false;
     return res;
@@ -229,7 +230,7 @@ function trackChanged(
   after: WidgetPlayerReading,
   playsForMs: number,
 ): boolean {
-  const nearStartMs = NEAR_START_MS + playsForMs;
+  const nearStartMs = NEAR_START_MS + (after.song.isPlaying ? playsForMs : 0); // a paused song stands still
   if (after.id !== before?.id) return true;
   if (what === 'back') {
     return after.progressMs <= nearStartMs && (before === null || after.progressMs <= before.progressMs);
@@ -268,10 +269,9 @@ export async function press(
   userId: string,
   what: WidgetAction,
   startedAt = Date.now(),
-  { tapId: number = null, phoneWaitsMs = PHONE_WAITS_MS }: { tapId?: string | null; phoneWaitsMs?: number } = {},
+  { tapId = null, phoneWaitsMs = PHONE_WAITS_MS }: { tapId?: string | null; phoneWaitsMs?: number } = {},
 ): Promise<PressResult> {
   const isSkip = what === 'next' || what === 'back';
-  const tapId = isSkip ? number : null; // to pause twice does no harm
   if (isSpotifyMockMode()) {
     if (!(await hasWidgetLogin(userId))) return { ok: false, needs: 'login' };
     if (tapId && !(await claimTap(userId, tapId, { at: startedAt, before: null }))) return { ok: true, song: await readWidgetSong(userId) };
@@ -292,25 +292,38 @@ export async function press(
     return tap.outcome || isUnderWay || look.sees === 'nothing' ? { ok: true, song: kept, unsure: true } : { ok: false, reason: 'upstream' };
   };
   const earlier = tapId ? await readTap(userId, tapId) : null;
-  if (earlier) return answerAgain(earlier);
+  if (earlier && isSkip) return answerAgain(earlier);
+  if (earlier?.outcome === 'taken') {
+    // Pause or play worked. Perhaps the person changed it since then, so it is not done again.
+    const now = await readPlayer(userId, kept, Math.max(1, timeToLook()));
+    if (now.ok) return { ok: true, song: now.player?.song ?? null };
+    return { ok: true, song: kept && { ...kept, isPlaying: what === 'play' } };
+  }
 
   const before = await readPlayer(userId, kept, Math.max(1, timeUntil(PART.send)));
   if (!before.ok) return before;
   const known = before.player?.song ?? null;
   const tap: WidgetTap = { at: startedAt, before: before.player && { id: before.player.id, progressMs: before.player.progressMs } };
-  if (tapId && !(await claimTap(userId, tapId, tap))) return answerAgain((await readTap(userId, tapId)) ?? tap);
-
   const note = async (outcome: WidgetTap['outcome']) => {
     if (tapId) await inTime(saveTap(userId, tapId, { ...tap, outcome }), LOCK_CHECK_MS).catch(() => undefined);
   };
 
-  const { method, path } = ACTION_CALL[what];
-  const sent = await spotifyFetch(userId, path, method, Math.max(1, timeUntil(PART.end)), startedAt + phoneWaitsMs * PART.send);
   /** Spotify did not do it, so the same tap may be sent again. */
   const refused = async (result: PressResult): Promise<PressResult> => {
     if (tapId) await inTime(dropTap(userId, tapId), LOCK_CHECK_MS).catch(() => undefined);
     return result;
   };
+  if (tapId && isSkip) {
+    const isMine = await claimTap(userId, tapId, tap).catch(() => null);
+    if (isMine === null) return refused({ ok: false, reason: 'upstream' }); // a slow store: nothing goes out
+    if (!isMine) return answerAgain((await readTap(userId, tapId)) ?? tap);
+  }
+
+  const { method, path } = ACTION_CALL[what];
+  const sent = await spotifyFetch(userId, path, method, CALL_TIMEOUT_MS, {
+    sendBefore: startedAt + phoneWaitsMs * PART.send,
+    endBefore: startedAt + phoneWaitsMs * PART.end,
+  });
 
   const isLost = !sent.ok && 'reason' in sent && sent.reason === 'lost';
   if (isSkip && (isLost || (sent.ok && sent.response.status >= 500))) {
@@ -319,7 +332,7 @@ export async function press(
     if (look.sees === 'change') return { ok: true, song: look.song };
     const isFault = look.sees === 'old song' || (look.sees === 'nothing' && !isLost);
     if (!isFault) return { ok: true, song: known, unsure: true };
-    await note('fault');
+    if (look.sees === 'old song') await note('fault'); // when nobody could look, the second call looks
     return { ok: false, reason: 'upstream' };
   }
   if (!sent.ok) return refused('reason' in sent ? { ok: false, reason: 'upstream' } : sent);
@@ -335,6 +348,7 @@ export async function press(
   }
 
   if (!isSkip) {
+    await note('taken');
     const now = Date.now();
     const isPlaying = what === 'play';
     if (before.player) {

@@ -215,6 +215,19 @@ window.checkNetwork = async () => {
   await run({ feed: feed(5), now: '9:40' });
   await Promise.all([next({ controlTakes: 2, control: punkrose(5, { isAway: true }).control, now: '9:40:10', hurry }), next({ controlTakes: 1, control: feed(7), now: '9:40:11', hurry })]);
   r = await draw('9:40:12', 7); check('one of two quick taps fails: the song of the other one, without a word', r.text.includes('Song 7') && !r.text.includes('try again'), r);
+  // The first tap gets lost on the way, a second one works, and then the first one goes out again: Spotify did it last.
+  const heardAt = (n, seconds) => ({ ...feed(n), song: { ...feed(n).song, heardAt: new Date(Date.parse(song.heardAt) + seconds * 1000).toISOString() } });
+  let tries = 0;
+  const lostFirst = async () => { if (!tries++) throw new Error('The connection was lost'); return heardAt(7, 3); };
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 1, control: lostFirst, now: '9:40:10', hurry }), next({ controlTakes: 2, control: heardAt(6, 1), now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('an older tap that Spotify did last: its song is right', r.text.includes('Song 7') && tries === 2, [r, tries]);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 1, control: feed(6), now: '9:40:10', hurry }), next({ controlTakes: 2, control: { ...feed(6), unsure: true }, now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 6); check('two quick taps, and the second is not sure yet: a word about it', r.text.includes('Song 6') && r.text.includes('soon'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await next({ control: { v: 1, state: 'nothing', memory: null, buttons: 'on', unsure: true }, now: '9:40:10' });
+  r = await draw('9:40:11', 5); check('not sure, and punkrose knows no song: the last one stays', r.text.includes('Song 5') && r.text.includes('soon'), r);
   await run({ feed: feed(3) });
   window.damageFiles();
   r = await run({ feed: feed(3), keepFiles: true }); check('a damaged cover loads again', r.covers === 1, r);
