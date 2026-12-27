@@ -6,9 +6,9 @@ import { isInAndroidApp } from "./androidApp";
 import { openWidgetGuide, widgetPhoneOf } from "./widgetSetup";
 import "./install.css";
 
-/** "iPhone widget" or "Android widget" in the phone's More drawer. On Android the widget comes with the app. */
+/** "iPhone widget" (also on an iPad) or "Android widget" in the More drawer. On Android the widget comes with the app. */
 export function WidgetRow({ onStart }: { onStart: () => void }) {
-  const phone = widgetPhoneOf(navigator.userAgent);
+  const phone = widgetPhoneOf(navigator.userAgent, navigator.maxTouchPoints);
   if (!phone || (phone === "android" && !isInAndroidApp())) return null;
   return (
     <button

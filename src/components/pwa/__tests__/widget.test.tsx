@@ -189,6 +189,29 @@ it('the row has the name of the phone, and a computer has no row', () => {
   expect(useWidgetSetup.getState().isGuideOpen).toBe(true);
 });
 
+it('an iPad has the row of the iPhone, and a Mac has none', () => {
+  const device = (userAgent: string, maxTouchPoints: number) =>
+    vi.stubGlobal('navigator', Object.create(window.navigator, { userAgent: { value: userAgent }, maxTouchPoints: { value: maxTouchPoints } }));
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  const IPADS = {
+    Safari: `${MAC} Version/26.1 Safari/605.1.15`,
+    'Chrome, which says Mac': `${MAC} CriOS/143.0.0.0 Mobile/15E148 Safari/604.1`,
+    'Chrome, which says iPad': 'Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.0.0 Mobile/15E148 Safari/604.1',
+  };
+  for (const [browser, userAgent] of Object.entries(IPADS)) {
+    device(userAgent, 5);
+    useWidgetSetup.setState({ isGuideOpen: false });
+    const { unmount } = render(<WidgetRow onStart={() => {}} />);
+    const row = screen.queryByRole('button', { name: /iPhone widget/ });
+    expect(row, browser).toBeTruthy();
+    fireEvent.click(row!);
+    expect(useWidgetSetup.getState().isGuideOpen, browser).toBe(true);
+    unmount();
+  }
+  device(IPADS.Safari, 0);
+  expect(render(<WidgetRow onStart={() => {}} />).container.textContent).toBe('');
+});
+
 describe('the song for the widget', () => {
   const Host = () => { useWidgetSong(); return null; };
   const play = (id: string) => useSpotifyPlayerStore.setState({ currentTrack: { id, name: `Song ${id}`, artists: [{ name: 'A' }, { name: 'B' }], album: { images: [{ url: 'https://i.scdn.co/image/a' }] } } as never, duration: 200_000, isPaused: false });
