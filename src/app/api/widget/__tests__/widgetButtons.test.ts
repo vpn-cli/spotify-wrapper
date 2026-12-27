@@ -492,6 +492,92 @@ describe('widget buttons on the server', () => {
     expect(presses()).toBe(1);
   });
 
+  /** Spotify answers a press with `press`, and then each look with the next of `looks`. */
+  const spotifySays = (press: Response, ...looks: (Response | undefined)[]) => {
+    mockFetch.mockResolvedValueOnce(Response.json(spotifyPlayer())).mockResolvedValueOnce(press);
+    for (const look of looks) mockFetch.mockResolvedValueOnce(look as Response);
+  };
+  const changed = () => Response.json(spotifyPlayer({ progress_ms: 900, item: { ...spotifyPlayer().item, id: '99ZZ', name: 'Harbour Lights' } }));
+
+  it('no song for a moment while it changes: punkrose looks again, and does not say that the music stopped', async () => {
+    const key = await readyToPress();
+    spotifySays(new Response(null, { status: 204 }), new Response(null, { status: 204 }), Response.json(spotifyPlayer({ item: null })), changed());
+    expect(await (await callControl(key, { do: 'next' })).json()).toMatchObject({ state: 'playing', song: { title: 'Harbour Lights' } });
+  });
+
+  it('the end of a list: the last song rests', async () => {
+    const key = await readyToPress();
+    const none = () => new Response(null, { status: 204 });
+    spotifySays(none(), none(), none(), none(), none());
+    const answer = await (await callControl(key, { do: 'next' })).json();
+    expect(answer).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    expect(answer).not.toHaveProperty('unsure');
+  });
+
+  it('Spotify does not allow it, as "back" at the first song: the song stays, and nothing false is said', async () => {
+    const key = await readyToPress();
+    spotifySays(Response.json({ error: { reason: 'UNKNOWN' } }, { status: 403 }));
+    const answer = await (await callControl(key, { do: 'back' })).json();
+    expect(answer).toMatchObject({ state: 'playing', song: { title: 'Paper Boats' } });
+    expect(answer).not.toHaveProperty('unsure');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('a fault of Spotify that did skip the song shows the new song', async () => {
+    const key = await readyToPress();
+    spotifySays(new Response(null, { status: 502 }), changed());
+    expect(await (await callControl(key, { do: 'next' })).json()).toMatchObject({ song: { title: 'Harbour Lights' } });
+  });
+
+  it('the answer is lost and nobody can look: not sure, in place of "try again"', async () => {
+    const key = await readyToPress();
+    mockFetch.mockResolvedValueOnce(Response.json(spotifyPlayer())).mockRejectedValue(new TypeError('fetch failed'));
+    const res = await callControl(key, { do: 'next' });
+    expect([res.status, await res.json()]).toMatchObject([200, { unsure: true, song: { title: 'Paper Boats' } }]);
+    expect(presses()).toBe(1);
+  });
+
+  it('the answer is lost and the old song still plays: the press did not arrive', async () => {
+    const key = await readyToPress();
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()));
+    expect((await callControl(key, { do: 'next' })).status).toBe(503);
+  });
+
+  it('not sure during a podcast: the last song stays, and the widget does not get empty', async () => {
+    const key = await readyToPress();
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer({ currently_playing_type: 'episode' })))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockRejectedValue(new TypeError('fetch failed'));
+    expect(await (await callControl(key, { do: 'next' })).json()).toMatchObject({ unsure: true, state: 'last', song: { title: 'Paper Boats' } });
+  });
+
+  it('a slow store and a slow Spotify together: still in the time of the phone', async () => {
+    const key = await readyToPress();
+    jumpingClock();
+    const started = Date.now();
+    const quick = redis.get.getMockImplementation()!;
+    redis.get.mockImplementation(async (name: string) => {
+      await new Promise((ready) => setTimeout(ready, 700));
+      return quick(name);
+    });
+    try {
+      mockFetch.mockImplementation((url, options) =>
+        after(3_500, () => (options?.method === 'POST' ? new Response(null, { status: 204 }) : Response.json(spotifyPlayer())))(url, options),
+      );
+      const res = await callControl(key, { do: 'next' });
+      expect([200, 503]).toContain(res.status);
+      // An error is only right when nothing was sent.
+      expect(presses()).toBe(res.status === 200 ? 1 : 0);
+      expect(Date.now() - started).toBeLessThan(13_500);
+    } finally {
+      redis.get.mockImplementation(quick);
+    }
+  });
+
   it('serves the feed with a live song, nothing playing, a slow Spotify, and without a login', async () => {
     const key = await makeWidgetKey();
     await sendSong(page('song', 'POST', pageSong()));

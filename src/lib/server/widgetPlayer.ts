@@ -33,10 +33,13 @@ const MAX_SONG_MS = 12 * 60 * 60 * 1000;
 const MIN_COVER_WIDTH = 150;
 const POLL_ATTEMPTS = 4;
 const POLL_STEP_MS = 350;
-/** The phone waits 15 seconds for a tap. A press after this time is not sent: the phone soon says "try again". */
-const SEND_WITHIN_MS = 7_000;
-/** After this time the answer goes out with what is known, so that it is there before the phone stops waiting. */
-const LOOK_WITHIN_MS = 10_000;
+/**
+ * The phone waits 15 seconds for a tap, and the network needs a part of them. Both times count from the start of the call.
+ * A press after the first time is not sent, because the phone soon says "try again".
+ * After the second time nobody looks at Spotify again: the answer goes out with what is known.
+ */
+const SEND_WITHIN_MS = 6_000;
+const LOOK_WITHIN_MS = 9_000;
 const LOCK_CHECK_MS = 1_000;
 const NEAR_START_MS = 5_000;
 
@@ -124,7 +127,8 @@ type FetchResult =
   | { ok: true; response: Response }
   | { ok: false; needs: 'login' }
   | { ok: false; waitSec: number }
-  | { ok: false; reason: 'upstream' };
+  /** `lost`: the call went out, and no answer came. Spotify may have done what it says. */
+  | { ok: false; reason: 'upstream' | 'lost' };
 
 async function spotifyFetch(
   userId: string,
@@ -136,13 +140,18 @@ async function spotifyFetch(
   const lock = await inTime(getSpotifyApiLock(), LOCK_CHECK_MS).catch(() => null);
   if (lock) return { ok: false, waitSec: lock.retryAfter };
 
-  const callWith = (token: string) =>
-    fetch(`https://api.spotify.com/v1/${path}`, {
+  let isWaiting = false; // for the answer to a call that went out
+  const callWith = async (token: string) => {
+    isWaiting = true;
+    const res = await fetch(`https://api.spotify.com/v1/${path}`, {
       method,
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(timeoutMs),
     });
+    isWaiting = false;
+    return res;
+  };
 
   try {
     const token = await accessTokenFor(userId);
@@ -169,7 +178,7 @@ async function spotifyFetch(
     return { ok: true, response: res };
   } catch (error) {
     console.warn('[Widget] Spotify call failed:', error instanceof Error ? error.message : 'error');
-    return { ok: false, reason: 'upstream' };
+    return { ok: false, reason: isWaiting ? 'lost' : 'upstream' };
   }
 }
 
@@ -202,7 +211,7 @@ export async function readPlayer(
   }
 
   const fetched = await spotifyFetch(userId, 'me/player', 'GET', timeoutMs);
-  if (!fetched.ok) return fetched;
+  if (!fetched.ok) return 'reason' in fetched ? { ok: false, reason: 'upstream' } : fetched;
   if (fetched.response.status === 204) return { ok: true, player: null };
   if (!fetched.response.ok) return { ok: false, reason: 'upstream' };
 
@@ -227,13 +236,12 @@ function trackChanged(
 }
 
 /** Sends pause, play, next, or back to Spotify and returns the song that should be shown afterwards. */
-export async function press(userId: string, what: WidgetAction): Promise<PressResult> {
+export async function press(userId: string, what: WidgetAction, startedAt = Date.now()): Promise<PressResult> {
   if (isSpotifyMockMode()) {
     if (!(await hasWidgetLogin(userId))) return { ok: false, needs: 'login' };
     return { ok: true, song: await pressMockWidgetPlayer(userId, what) };
   }
 
-  const startedAt = Date.now();
   const timeToLook = () => Math.min(CALL_TIMEOUT_MS, startedAt + LOOK_WITHIN_MS - Date.now());
   const kept = await readWidgetSong(userId);
   const before = await readPlayer(userId, kept);
@@ -241,18 +249,25 @@ export async function press(userId: string, what: WidgetAction): Promise<PressRe
 
   const { method, path } = ACTION_CALL[what];
   const sent = await spotifyFetch(userId, path, method, CALL_TIMEOUT_MS, startedAt + SEND_WITHIN_MS);
-  if (!sent.ok) {
-    // Perhaps only the answer was lost. Then a second tap would skip one more song, so look what plays.
-    const mayHaveWorked = 'reason' in sent && (what === 'next' || what === 'back') && timeToLook() > 0;
-    const now = mayHaveWorked ? await readPlayer(userId, kept, timeToLook()) : null;
-    if (now?.ok && now.player && before.player && trackChanged(what as 'next' | 'back', before.player, now.player)) return { ok: true, song: now.player.song };
-    return sent;
+  const isSkip = what === 'next' || what === 'back';
+  const known = before.player?.song ?? null;
+
+  const isLost = !sent.ok && 'reason' in sent && sent.reason === 'lost';
+  if (isSkip && (isLost || (sent.ok && sent.response.status >= 500))) {
+    // Perhaps Spotify did it. Then a second tap would skip one more song, so look what plays.
+    const now = timeToLook() > 0 ? await readPlayer(userId, kept, timeToLook()) : null;
+    if (now?.ok && now.player && before.player && trackChanged(what, before.player, now.player)) return { ok: true, song: now.player.song };
+    if (isLost && !now?.ok) return { ok: true, song: known, unsure: true };
+    return { ok: false, reason: 'upstream' };
   }
+  if (!sent.ok) return 'reason' in sent ? { ok: false, reason: 'upstream' } : sent;
 
   if (sent.response.status === 404) return { ok: false, needs: 'player' };
   if (sent.response.status === 403) {
     if (await isPremiumRequired(sent.response)) return { ok: false, needs: 'premium' };
-    // Other 403 replies (for example "already paused") mean playback is already in that state.
+    // Spotify does not allow it here, for example "back" at the first song: the song stays.
+    if (isSkip) return { ok: true, song: known };
+    // For pause and play it means that playback is already in that state.
   } else if (!sent.response.ok) {
     return { ok: false, reason: 'upstream' };
   }
@@ -281,14 +296,14 @@ export async function press(userId: string, what: WidgetAction): Promise<PressRe
   }
 
   // Spotify took the press. From here on nothing is an error: the person would tap again and skip one more song.
+  let isEmpty = false; // Spotify shows no song for a moment while it changes, or for longer at the end of a list
   for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
     if (attempt > 0) await sleep(POLL_STEP_MS);
-    if (timeToLook() <= 0) break;
-    const reading = await readPlayer(userId, kept, timeToLook());
-    if (!reading.ok) break;
-    if (!reading.player) return { ok: true, song: null };
-    if (trackChanged(what, before.player, reading.player)) return { ok: true, song: reading.player.song };
+    const reading = timeToLook() > 0 ? await readPlayer(userId, kept, timeToLook()) : null;
+    if (!reading?.ok) return { ok: true, song: known, unsure: true };
+    if (reading.player && trackChanged(what, before.player, reading.player)) return { ok: true, song: reading.player.song };
+    isEmpty = !reading.player;
   }
 
-  return { ok: true, song: before.player?.song ?? null, unsure: true };
+  return isEmpty ? { ok: true, song: null } : { ok: true, song: known, unsure: true };
 }
