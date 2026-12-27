@@ -64,7 +64,7 @@ elif [ "$part" = home-buttons ]; then
   curl -s -m 60 -H "Authorization: Bearer $key" "$APP/api/widget/feed" | grep -q '"buttons":"on"' || bad "punkrose does not offer the buttons"
   finger add-widget NAME=small
   drawn small "Paper Boats" 40 "the small widget shows the song of punkrose"
-  press Pause "$SMALL_ROSE" small "Heard at" "the small widget pauses the music"
+  press Pause "$SMALL_ROSE" small "Paused" "the small widget pauses the music"
   press Play "$SMALL_ROSE" small "Lake Day" "the small widget plays it again"
   picture buttons-small 4
   finger add-widget NAME=medium

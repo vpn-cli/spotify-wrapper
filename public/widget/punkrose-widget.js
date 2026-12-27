@@ -315,6 +315,7 @@ function demo(state) {
   if (state === "nothing" || state === "login") return { state };
   return {
     state,
+    paused: state === "last",
     colour: PINK,
     buttons: "on",
     song: {
@@ -480,8 +481,8 @@ async function getNews() {
   news.checkedAt = news.checkedAt || new Date();
   news.colour = /^#[0-9a-f]{6}$/i.test(news.colour || "") ? news.colour : PINK;
   if (!EMPTY[news.state] && !news.song) news.state = "nothing";
-  // The song's end is past: do not say that it plays, and nobody knows if it was paused.
-  if (news.state === "playing" && news.song.endsAt && new Date(news.song.endsAt).getTime() + 90000 < Date.now()) Object.assign(news, { state: "last", hasRunOut: true });
+  // The song's end is past: do not say that it plays.
+  if (news.state === "playing" && news.song.endsAt && new Date(news.song.endsAt).getTime() + 90000 < Date.now()) news.state = "last";
   return news;
 }
 /** All pictures of this size at the same time, so that a weak network makes the person wait only once. */
@@ -513,10 +514,10 @@ function when(news) {
   f.dateFormat = Date.now() - heard.getTime() < 6 * 864e5 ? "EEEE" : "d MMM";
   return `Heard on ${f.string(heard)}`;
 }
-/** The same line on the large faces: a song that stopped today is paused. */
+/** Nothing plays: "Paused", or when the song was heard if it ran out or if it is of another day. */
 function stopped(news) {
   const isToday = new Date(news.song.heardAt || news.song.startedAt).toDateString() === new Date().toDateString();
-  return news.state === "last" && isToday && !news.hasRunOut ? "Paused" : when(news);
+  return news.state === "last" && news.paused && isToday ? "Paused" : when(news);
 }
 const EMPTY = {
   nothing: { title: "What shall we play?", text: "Your next song shows up here." },
@@ -605,8 +606,8 @@ function rose(parent, p, name, size, album) {
  * False when there is no such time, or when this phone can't draw it. Then a clock time takes its place.
  */
 function songTime(parent, news, p, size, withNote) {
-  const starts = new Date(news.song.startedAt), seconds = Math.round((new Date(news.song.endsAt) - starts) / 1000);
-  if (news.state !== "playing" || news.note || !(seconds > 0 && seconds < 36000)) return false;
+  const starts = new Date(news.song.startedAt), ends = new Date(news.song.endsAt), seconds = Math.round((ends - starts) / 1000);
+  if (news.state !== "playing" || news.note || ends < Date.now() || !(seconds > 0 && seconds < 36000)) return false;
   const two = (n) => String(n).padStart(2, "0"), hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
   const length = `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
   if (hours) size -= 2.5;

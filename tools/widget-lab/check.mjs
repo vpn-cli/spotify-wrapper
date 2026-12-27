@@ -72,9 +72,11 @@ async function checkIn(name, engine) {
       const where = `${family}, buttons ${buttons}`, feed = { ...playingOn, buttons };
       r = await run({ family, feed, now: '9:40:32' }); check(`the time in the song: ${where}`, r.text.includes('2:32 | of 4:00') && !r.text.includes('Started at') && r.cut.length === 0 && r.over.length === 0, r);
       r = await run({ family, feed, now: '9:40:32', noTimer: true }); check(`no moving time on this phone: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes('of 4:00') && r.text.includes('Started at 9:38') === (family !== 'small'), r);
-      r = await run({ family, feed: { ...feed, state: 'last' } }); check(`a paused song: ${where}`, !r.text.includes('of 4:00') && r.text.includes('Paused') && !r.text.includes('Heard'), r);
+      r = await run({ family, feed: { ...feed, state: 'last', paused: true } }); check(`a paused song: ${where}`, !r.text.includes('of 4:00') && r.text.includes('Paused') && !r.text.includes('Heard'), r);
+      r = await run({ family, feed, now: '9:43' }); check(`a song that ended a minute ago: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes(' of ') && !r.text.includes('Paused'), r);
+      r = await run({ family, feed: { ...feed, state: 'last' }, now: '10:30' }); check(`the server says that it ran out: ${where}`, r.text.includes('Heard at 9:38') && !r.text.includes('Paused'), r);
       r = await run({ family, feed, now: '10:30' }); check(`a song that ran out: ${where}`, !r.text.includes('of 4:00') && r.text.includes('Heard at 9:38') && !r.text.includes('Paused'), r);
-      r = await run({ family, feed: { ...feed, state: 'last', song: { ...feed.song, heardAt: new Date(Date.parse(at(9, 38)) - 2 * 864e5).toISOString() } } }); check(`a song of another day: ${where}`, r.text.includes('Heard on ') && !r.text.includes('Paused'), r);
+      r = await run({ family, feed: { ...feed, state: 'last', paused: true, song: { ...feed.song, heardAt: new Date(Date.parse(at(9, 38)) - 2 * 864e5).toISOString() } } }); check(`a song of another day: ${where}`, r.text.includes('Heard on ') && !r.text.includes('Paused'), r);
       for (const [what, endsAt] of [['no end', undefined], ['a bad end', 'soon'], ['an end before the start', at(9, 37)]]) { r = await run({ family, feed: { ...feed, song: { ...feed.song, endsAt } }, now: '9:38:20' }); check(`${what}: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes(' of '), r); }
       r = await run({ family, feed: { ...feed, song: { ...feed.song, endsAt: at(10, 43) } }, now: '10:39:07' }); check(`a mix of more than an hour: ${where}`, r.text.includes('1:01:07 | of 1:05:00') && r.cut.length === 0 && r.over.length === 0, r);
     }
