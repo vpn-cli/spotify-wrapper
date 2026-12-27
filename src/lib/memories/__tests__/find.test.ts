@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { Memory } from '@/store/useMemoriesStore';
 import { findMemories, yearsAgoToday } from '../find';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { detectLyrics, hasRangeTimestamps, isNonLyricLabel, parseLrc, parseRangeBlocks, stripTimestamps } from '../lyrics';
 import { extractPlainFromLrc, isCloseMatch } from '../lyricsLookup';
