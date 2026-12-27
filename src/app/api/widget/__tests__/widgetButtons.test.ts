@@ -152,6 +152,7 @@ describe('widget buttons on the server', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -394,6 +395,100 @@ describe('widget buttons on the server', () => {
     expect(backRes.status).toBe(200);
     expect(await backRes.json()).toMatchObject({ state: 'playing', buttons: 'on', song: { title: 'Paper Boats' } });
     expect(getSpotifyApiLock).toHaveBeenCalled();
+  });
+
+  /** A key and a widget login whose access token is there already. */
+  const readyToPress = async () => {
+    const key = await makeWidgetKey();
+    await sendSong(page('song', 'POST', pageSong()));
+    await keepWidgetLogin('vera', 'refresh-1');
+    vi.mocked(refreshSpotifyToken).mockResolvedValue({
+      success: true,
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      expiresIn: 3600,
+      expiresAt: Date.now() + 3600_000,
+    });
+    await accessTokenFor('vera');
+    return key;
+  };
+  const presses = () => mockFetch.mock.calls.filter(([, options]) => options?.method === 'POST').length;
+  /** Spotify's answer after some time, or an error when the call is given up before. */
+  const after = (ms: number, answer: () => Response) => (_: unknown, options?: RequestInit) =>
+    new Promise<Response>((done, fail) => {
+      setTimeout(() => done(answer()), ms);
+      options?.signal?.addEventListener('abort', () => fail(options.signal!.reason));
+    });
+
+  /** The clock jumps from wait to wait, and the time limit of a call follows it. */
+  const jumpingClock = () => {
+    vi.useFakeTimers().setTimerTickMode('nextTimerAsync');
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const limit = new AbortController();
+      setTimeout(() => limit.abort(new DOMException('Too slow', 'TimeoutError')), ms);
+      return limit.signal;
+    });
+  };
+
+  // With an error the widget says "try again", and the second tap skips one more song.
+  it.each([
+    ['too many calls', () => new Response(null, { status: 429, headers: { 'Retry-After': '9' } })],
+    ['a fault', () => new Response(null, { status: 500 })],
+  ])('a press that worked is never an error, also when Spotify then says: %s', async (_, answer) => {
+    const key = await readyToPress();
+    mockFetch
+      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(answer());
+    const res = await callControl(key, { do: 'next' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ buttons: 'on', song: { title: 'Paper Boats' } });
+    expect(presses()).toBe(1);
+  });
+
+  it('a slow Spotify: the answer comes before the phone stops waiting', async () => {
+    const key = await readyToPress();
+    jumpingClock();
+    const started = Date.now();
+    mockFetch.mockImplementation((url, options) =>
+      after(3_500, () => (options?.method === 'POST' ? new Response(null, { status: 204 }) : Response.json(spotifyPlayer())))(url, options),
+    );
+    const res = await callControl(key, { do: 'next' });
+    expect(res.status).toBe(200);
+    expect(presses()).toBe(1);
+    // The phone waits 15 seconds, and a weak network needs a part of them.
+    expect(Date.now() - started).toBeLessThan(12_500);
+  });
+
+  it('a press that would come too late is not sent: the phone has already said "try again"', async () => {
+    const key = await readyToPress();
+    store.delete(accessKey('vera'));
+    jumpingClock();
+    vi.mocked(refreshSpotifyToken).mockImplementation(async () => {
+      await new Promise((ready) => setTimeout(ready, 9_000));
+      return { success: true, accessToken: 'access-2', refreshToken: 'refresh-2', expiresIn: 3600, expiresAt: Date.now() + 3600_000 };
+    });
+    mockFetch.mockImplementation(async () => Response.json(spotifyPlayer()));
+    expect((await callControl(key, { do: 'next' })).status).toBe(503);
+    expect(presses()).toBe(0);
+  });
+
+  it('Spotify takes the press but its answer is lost: the new song shows, and nobody is asked to press again', async () => {
+    const key = await readyToPress();
+    jumpingClock();
+    let hasMoved = false;
+    mockFetch.mockImplementation(async (url, options) => {
+      if (options?.method === 'POST') {
+        hasMoved = true;
+        return after(60_000, () => new Response(null, { status: 204 }))(url, options);
+      }
+      const player = spotifyPlayer();
+      return Response.json(hasMoved ? { ...player, progress_ms: 900, item: { ...player.item, id: '99ZZ', name: 'Harbour Lights' } } : player);
+    });
+    const res = await callControl(key, { do: 'next' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ song: { title: 'Harbour Lights' } });
+    expect(presses()).toBe(1);
   });
 
   it('serves the feed with a live song, nothing playing, a slow Spotify, and without a login', async () => {

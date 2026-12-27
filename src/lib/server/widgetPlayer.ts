@@ -1,5 +1,5 @@
 import { spotifyPicture } from '@/app/api/widget/pictures';
-import { readWidgetSong, type WidgetSong } from '@/app/api/widget/store';
+import { inTime, readWidgetSong, type WidgetSong } from '@/app/api/widget/store';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import { pressMockWidgetPlayer } from '@/mocks/spotify/widgetPlayer';
 import { getSpotifyApiLock, setSpotifyApiLock } from './redis';
@@ -32,6 +32,11 @@ const MAX_SONG_MS = 12 * 60 * 60 * 1000;
 const MIN_COVER_WIDTH = 150;
 const POLL_ATTEMPTS = 4;
 const POLL_STEP_MS = 350;
+/** The phone waits 15 seconds for a tap. A press after this time is not sent: the phone soon says "try again". */
+const SEND_WITHIN_MS = 7_000;
+/** After this time the answer goes out with what is known, so that it is there before the phone stops waiting. */
+const LOOK_WITHIN_MS = 10_000;
+const LOCK_CHECK_MS = 1_000;
 const NEAR_START_MS = 5_000;
 
 const ACTION_CALL: Record<WidgetAction, { method: 'PUT' | 'POST'; path: string }> = {
@@ -125,8 +130,9 @@ async function spotifyFetch(
   path: string,
   method: 'GET' | 'PUT' | 'POST',
   timeoutMs = CALL_TIMEOUT_MS,
+  sendBefore = Infinity,
 ): Promise<FetchResult> {
-  const lock = await getSpotifyApiLock();
+  const lock = await inTime(getSpotifyApiLock(), LOCK_CHECK_MS).catch(() => null);
   if (lock) return { ok: false, waitSec: lock.retryAfter };
 
   const callWith = (token: string) =>
@@ -141,11 +147,14 @@ async function spotifyFetch(
     const token = await accessTokenFor(userId);
     if (!token) return { ok: false, needs: 'login' };
 
+    if (Date.now() > sendBefore) return { ok: false, reason: 'upstream' };
+
     let res = await callWith(token);
     if (res.status === 401) {
       await forgetWidgetAccessToken(userId, token);
       const fresh = await accessTokenFor(userId);
       if (!fresh) return { ok: false, needs: 'login' };
+      if (Date.now() > sendBefore) return { ok: false, reason: 'upstream' };
       res = await callWith(fresh);
       if (res.status === 401) return { ok: false, reason: 'upstream' };
     }
@@ -223,13 +232,21 @@ export async function press(userId: string, what: WidgetAction): Promise<PressRe
     return { ok: true, song: await pressMockWidgetPlayer(userId, what) };
   }
 
+  const startedAt = Date.now();
+  const timeToLook = () => Math.min(CALL_TIMEOUT_MS, startedAt + LOOK_WITHIN_MS - Date.now());
   const kept = await readWidgetSong(userId);
   const before = await readPlayer(userId, kept);
   if (!before.ok) return before;
 
   const { method, path } = ACTION_CALL[what];
-  const sent = await spotifyFetch(userId, path, method);
-  if (!sent.ok) return sent;
+  const sent = await spotifyFetch(userId, path, method, CALL_TIMEOUT_MS, startedAt + SEND_WITHIN_MS);
+  if (!sent.ok) {
+    // Perhaps only the answer was lost. Then a second tap would skip one more song, so look what plays.
+    const mayHaveWorked = 'reason' in sent && (what === 'next' || what === 'back') && timeToLook() > 0;
+    const now = mayHaveWorked ? await readPlayer(userId, kept, timeToLook()) : null;
+    if (now?.ok && now.player && before.player && trackChanged(what as 'next' | 'back', before.player, now.player)) return { ok: true, song: now.player.song };
+    return sent;
+  }
 
   if (sent.response.status === 404) return { ok: false, needs: 'player' };
   if (sent.response.status === 403) {
@@ -243,7 +260,7 @@ export async function press(userId: string, what: WidgetAction): Promise<PressRe
     const now = Date.now();
     const isPlaying = what === 'play';
     if (before.player) {
-      const startedAt = now - before.player.progressMs;
+      const songStartedAt = now - before.player.progressMs;
       return {
         ok: true,
         song: {
@@ -251,8 +268,8 @@ export async function press(userId: string, what: WidgetAction): Promise<PressRe
           isPlaying,
           ...(isPlaying
             ? {
-                startedAt: new Date(startedAt).toISOString(),
-                endsAt: new Date(startedAt + before.player.durationMs).toISOString(),
+                startedAt: new Date(songStartedAt).toISOString(),
+                endsAt: new Date(songStartedAt + before.player.durationMs).toISOString(),
               }
             : {}),
           heardAt: new Date(now).toISOString(),
@@ -262,14 +279,13 @@ export async function press(userId: string, what: WidgetAction): Promise<PressRe
     return { ok: true, song: kept ? { ...kept, isPlaying, heardAt: new Date(now).toISOString() } : null };
   }
 
+  // Spotify took the press. From here on nothing is an error: the person would tap again and skip one more song.
   let latest: WidgetPlayerReading | null = before.player;
   for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
     if (attempt > 0) await sleep(POLL_STEP_MS);
-    const reading = await readPlayer(userId, kept);
-    if (!reading.ok) {
-      if ('needs' in reading || 'waitSec' in reading) return reading;
-      break;
-    }
+    if (timeToLook() <= 0) break;
+    const reading = await readPlayer(userId, kept, timeToLook());
+    if (!reading.ok) break;
     latest = reading.player;
     if (reading.player && trackChanged(what, before.player, reading.player)) break;
   }
