@@ -123,21 +123,23 @@
    * time limit of Request, which counts only the silence, never ends it. `hurry`: how much faster this clock runs (with a real key: the real time).
    * Gives back the widget as HTML, what the script set, and how many seconds it took.
    */
-  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1, action = null, control = null, controlStatus = null }) => {
+  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1, action = null, control = null, controlStatus = null, controlTakes = feedTakes, controlRaw = null, raw = null }) => {
     // Snoopy stays on the phone after the first start, as in the real app.
     if (!keepFiles) for (const file of [...store.keys()]) if (picturesFail || !file.includes('-stickers-')) store.delete(file);
     let widget = null, done = false; const asked = [], requests = [], started = performance.now(), phone = new AbortController();
     const seconds = (n) => new Promise((ready) => setTimeout(ready, (n * 1000) / hurry));
     class Timer { constructor() { this.timeInterval = 0; this.repeats = false; this.schedule = (call) => (this._t = setTimeout(call, this.timeInterval / hurry)); this.invalidate = () => clearTimeout(this._t); return strict(this, 'Timer'); } }
-    class Request { constructor(url) { this.url = url; this.method = 'GET'; this.headers = {}; this.body = null; this.timeoutInterval = 60; this.response = {}; const go = async (what) => { asked.push(url + (this.headers?.Authorization ? ' ' + this.headers.Authorization : '')); if (what !== 'image') requests.push({ url, method: this.method || 'GET', body: this.body ?? null }); if (offline) throw new Error('offline'); const takes = what === 'image' ? picturesTake : feedTakes; if (takes) await seconds(takes); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
+    class Request { constructor(url) { this.url = url; this.method = 'GET'; this.headers = {}; this.body = null; this.timeoutInterval = 60; this.response = {}; const go = async (what) => { asked.push(url + (this.headers?.Authorization ? ' ' + this.headers.Authorization : '')); if (what !== 'image') requests.push({ url, method: this.method || 'GET', body: this.body ?? null }); if (offline) throw new Error('offline'); const isControl = new URL(url, location.href).pathname === '/api/widget/control', takes = what === 'image' ? picturesTake : isControl ? controlTakes : feedTakes; if (takes) await seconds(takes); this.response.statusCode = status; if (picturesFail && what === 'image') throw new Error('no picture');
           if (what === 'image') { this.response.statusCode = 200; return load(url.includes('/stickers/') ? new URL(url).pathname : url.includes('/image/test-') ? '/stickers/snoopy-v1/r2c2.png' : url); }
           if (!this.headers || !this.headers.Authorization.startsWith('Bearer ')) throw new Error('No key was sent');
           if (key === null) {
             if (new URL(url).pathname === '/api/widget/control') {
               this.response.statusCode = controlStatus ?? status;
+              if (controlRaw === 'lost') throw new Error('The connection was lost');
+              if (controlRaw !== null) return controlRaw;
               return JSON.stringify(typeof control === 'function' ? control(JSON.parse(this.body)) : (control ?? feed));
             }
-            return JSON.stringify(feed);
+            return raw ?? JSON.stringify(feed);
           }
           // The real server: server.mjs passes this call on to the app.
           const answer = await fetch('/app' + new URL(url).pathname, { method: this.method || 'GET', headers: this.headers, body: this.method === 'GET' ? undefined : this.body, signal: phone.signal }); this.response.statusCode = answer.status; return answer.text(); };

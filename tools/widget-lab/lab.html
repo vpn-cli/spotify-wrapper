@@ -138,8 +138,8 @@ window.checkNetwork = async () => {
   const run = async (options) => {
     try {
       const result = await window.renderWidget({ family: 'medium', ...options });
-      return { text: [...result.node.querySelectorAll('.txt')].map((t) => t.textContent).join(' | '), took: result.took, asked: result.asked, covers: result.asked.filter((address) => address.includes('/image/')).length };
-    } catch (error) { return { text: `ERROR ${error.message}`, took: 0, asked: [], covers: -1 }; }
+      return { text: [...result.node.querySelectorAll('.txt')].map((t) => t.textContent).join(' | '), took: result.took, asked: result.asked, calls: result.requests, covers: result.asked.filter((address) => address.includes('/image/')).length };
+    } catch (error) { return { text: `ERROR ${error.message}`, took: 0, asked: [], calls: [], covers: -1 }; }
   };
   const check = (what, isGood, seen) => { if (!isGood) found.push(`${what}: ${JSON.stringify(seen)}`); };
   const cover = (name) => `https://i.scdn.co/image/test-${name}`, withMemory = { note: 'Lake', dateLabel: 'Nov 2025', cover: cover('m') };
@@ -149,6 +149,29 @@ window.checkNetwork = async () => {
   r = await run({ feed: feed(2), keepFiles: true, feedTakes: 90, hurry }); check('a feed that drips for 90 seconds: the last song, in time', r.text.includes('Song 1') && r.took < IN_TIME, r);
   r = await run({ feed: feed(4), keepFiles: true, picturesTake: 90, hurry }); check('a cover that drips for 90 seconds: the new song without it, in time', r.text.includes('Song 4') && r.took < IN_TIME, r);
   r = await run({ feed: feed(3, withMemory), family: 'large', feedTakes: 6, picturesTake: 5, hurry }); check('a slow network that still works: all pictures, in time', r.text.includes('Song 3') && r.covers === 2 && r.took < IN_TIME, r);
+  // A hotel's Wi-Fi answers every call with its own login page, and says "200, all is well".
+  const hotel = '<!DOCTYPE html><html><body>Welcome to the hotel. Please log in.</body></html>', half = JSON.stringify(feed(8)).slice(0, 90);
+  await run({ feed: feed(5) });
+  for (const [what, raw] of [['the login page of a hotel', hotel], ['an answer that breaks off in the middle', half], ['an empty answer', '']]) {
+    r = await run({ feed: feed(8), raw, keepFiles: true }); check(`${what}: the last song stays`, r.text.includes('Song 5'), r);
+    await run({ action: { id: 'next' }, controlRaw: raw, feed: feed(5), raw, keepFiles: true, now: '9:41:20' });
+    r = await run({ feed: feed(5), keepFiles: true, now: '9:41:21' }); check(`${what} after a tap: the song stays, with a word about it`, r.text.includes('Song 5') && r.text.includes('try again'), r);
+  }
+  // The tap reached punkrose, and only the answer was lost: a second tap would skip one more song.
+  await run({ feed: feed(5), now: '9:42' });
+  r = await run({ action: { id: 'next' }, controlRaw: 'lost', feed: feed(6), keepFiles: true, now: '9:42:10' }); check('the answer to a tap is lost: the widget looks once, and never taps twice', r.calls.filter((c) => c.method === 'POST').length === 1 && r.calls.length === 2, r);
+  r = await run({ feed: feed(6), keepFiles: true, now: '9:42:11' }); check('and it shows the song that plays now', r.text.includes('Song 6') && !r.text.includes('try again'), r);
+  await run({ feed: feed(5), now: '9:43' });
+  r = await run({ action: { id: 'next' }, feed: feed(5), controlTakes: 90, control: feed(6), keepFiles: true, now: '9:43:10', hurry }); check('a tap on a network that only drips: an end in time', r.took < IN_TIME, r);
+  r = await run({ feed: feed(5), keepFiles: true, now: '9:43:11' }); check('and a word about it', r.text.includes('Song 5') && r.text.includes('try again'), r);
+  r = await run({ action: { id: 'next' }, controlTakes: 6, control: feed(6), keepFiles: true, now: '9:43:30', hurry }); check('a tap on a slow network that still works', r.text.includes('Song 6') && r.took < IN_TIME, r);
+  // Quick taps: the first answer comes last.
+  await run({ feed: feed(5), now: '9:44' });
+  await Promise.all([run({ action: { id: 'next' }, controlTakes: 5, control: feed(6), keepFiles: true, now: '9:44:10', hurry }), run({ action: { id: 'next' }, controlTakes: 1, control: feed(7), keepFiles: true, now: '9:44:11', hurry })]);
+  r = await run({ feed: feed(7), keepFiles: true, now: '9:44:12' }); check('two quick taps: the newer song stays, also when the older answer comes later', r.text.includes('Song 7'), r);
+  await Promise.all([run({ feed: feed(5), feedTakes: 5, keepFiles: true, now: '9:44:20', hurry }), run({ action: { id: 'next' }, controlTakes: 1, control: feed(8), keepFiles: true, now: '9:44:21', hurry })]);
+  r = await run({ feed: feed(8), keepFiles: true, now: '9:44:22' }); check('a look that was under way does not undo a tap', r.text.includes('Song 8'), r);
+  await run({ feed: feed(3) });
   window.damageFiles();
   r = await run({ feed: feed(3), keepFiles: true }); check('a damaged cover loads again', r.covers === 1, r);
   window.damageFiles();

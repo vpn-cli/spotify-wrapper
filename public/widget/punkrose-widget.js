@@ -243,12 +243,13 @@ function onDisk(work) {
     return null;
   }
 }
+const TOO_SLOW = "too slow";
 /** The time limit of a Request counts only the silence. A weak network that drips never reaches it. */
 function inTime(work, seconds) {
   const timer = new Timer();
   const late = new Promise((_, reject) => {
     timer.timeInterval = seconds * 1000;
-    timer.schedule(() => reject(new Error("too slow")));
+    timer.schedule(() => reject(new Error(TOO_SLOW)));
   });
   return Promise.race([work, late]).finally(() => timer.invalidate());
 }
@@ -303,6 +304,7 @@ function fit(c, image, x, y, w, h) {
 // ── The feed ─────────────────────────────────────────────
 // A tap runs the script twice: once with the name of the button, and once to draw. Both files carry the outcome over.
 const CONTROL_ACTIONS = ["back", "play", "pause", "next"], TAP_MS = 12000;
+const LOOK_AGAIN_SECONDS = 6, SAME_START_MS = 3000;
 const answerFile = () => disk.joinPath(folder, "last-answer.json");
 const tapFile = () => disk.joinPath(folder, "tap-note.json");
 function demo(state) {
@@ -342,16 +344,50 @@ function keepSong(note, extra) {
   onDisk(() => disk.writeString(tapFile(), JSON.stringify({ at: Date.now(), state, ...(note ? { note } : {}) })));
   return { state };
 }
+/** Two runs of the script can overlap: quick taps, or a tap while iOS looks by itself. The run that began later counts. */
+const BEGAN = Date.now(), LAST_AT_BEGIN = (readLast() || {}).askedAt;
+function keepAnswer(answer, isTap) {
+  const last = readLast();
+  // Only an answer that came during this run: so a clock that was set back does no harm.
+  if (last && last.askedAt !== LAST_AT_BEGIN && last.askedAt > BEGAN) return last;
+  onDisk(() => disk.writeString(answerFile(), JSON.stringify({ ...answer, askedAt: BEGAN, ...(isTap ? { tappedAt: Date.now() } : {}) })));
+  return { ...answer, checkedAt: new Date() };
+}
+async function askFeed(key, seconds) {
+  const request = new Request(`${SITE}/api/widget/feed`);
+  request.headers = { Authorization: `Bearer ${key}`, Accept: "application/json" };
+  request.timeoutInterval = seconds;
+  const text = await inTime(request.loadString(), seconds);
+  return { code: request.response.statusCode, text };
+}
+/** Perhaps only the answer to a tap was lost. Then the new song plays already, and a second tap would skip one more. */
+async function lookAgain(key) {
+  const last = readLast();
+  try {
+    const { code, text } = await askFeed(key, LOOK_AGAIN_SECONDS);
+    const answer = code === 200 ? JSON.parse(text) : null;
+    if (!answer || !answer.song || !last || !last.song) return null;
+    const moved = Math.abs(new Date(answer.song.startedAt) - new Date(last.song.startedAt)) > SAME_START_MS;
+    if (answer.state === last.state && answer.song.url === last.song.url && answer.song.title === last.song.title && !moved) return null;
+    return keepAnswer(answer, true);
+  } catch (error) {
+    return null;
+  }
+}
 /** One try only, so that "next" never happens twice. */
 async function sendControl(key, action) {
   const file = answerFile(), noteFile = tapFile();
+  let isTooSlow = false;
   try {
     const request = new Request(`${SITE}/api/widget/control`);
     request.method = "POST";
     request.headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" };
     request.body = JSON.stringify({ do: action });
     request.timeoutInterval = CONTROL_SECONDS;
-    const text = await inTime(request.loadString(), CONTROL_SECONDS);
+    const text = await inTime(request.loadString(), CONTROL_SECONDS).catch((error) => {
+      isTooSlow = error.message === TOO_SLOW;
+      throw error;
+    });
     const code = request.response.statusCode;
     if (code === 401) {
       onDisk(() => {
@@ -369,13 +405,11 @@ async function sendControl(key, action) {
     }
     if (code !== 200) return keepSong("No connection, try again");
     const answer = JSON.parse(text);
-    onDisk(() => {
-      if (disk.fileExists(noteFile)) disk.remove(noteFile);
-      disk.writeString(file, JSON.stringify({ ...answer, tappedAt: Date.now() }));
-    });
-    return { ...answer, checkedAt: new Date() };
+    onDisk(() => { if (disk.fileExists(noteFile)) disk.remove(noteFile); });
+    return keepAnswer(answer, true);
   } catch (error) {
-    return keepSong("No connection, try again");
+    // After 15 seconds of silence iOS has no time left for another look.
+    return (isTooSlow ? null : await lookAgain(key)) || keepSong("No connection, try again");
   }
 }
 /** `isTap`: the round arrow. It always asks the server, and the drawing after it does not ask again. */
@@ -397,18 +431,13 @@ async function readFeed(key, isTap) {
     if (last && last.tappedAt && Date.now() >= last.tappedAt && Date.now() - last.tappedAt < TAP_MS) return last;
   } else onDisk(() => { if (disk.fileExists(noteFile)) disk.remove(noteFile); });
   try {
-    const request = new Request(`${SITE}/api/widget/feed`);
-    request.headers = { Authorization: `Bearer ${key}`, Accept: "application/json" };
-    request.timeoutInterval = FEED_SECONDS;
-    const text = await inTime(request.loadString(), FEED_SECONDS);
-    if (request.response.statusCode === 401) {
+    const { code, text } = await askFeed(key, FEED_SECONDS);
+    if (code === 401) {
       if (disk.fileExists(file)) disk.remove(file); // the key was withdrawn: forget the last answer too
       return { state: "login" };
     }
-    if (request.response.statusCode !== 200) throw new Error("no answer");
-    const answer = JSON.parse(text);
-    onDisk(() => disk.writeString(file, isTap ? JSON.stringify({ ...answer, tappedAt: Date.now() }) : text));
-    return { ...answer, checkedAt: new Date() };
+    if (code !== 200) throw new Error("no answer");
+    return keepAnswer(JSON.parse(text), isTap);
   } catch (error) {
     // No connection: show the last answer again, with the time at which it was true.
     const last = readLast(), isYoung = last && Date.now() - last.checkedAt.getTime() <= KEEP_FOR_DAYS * 864e5;
