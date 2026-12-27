@@ -38,8 +38,14 @@ appId: com.apple.springboard
       - runScript: look-size.js
 - takeScreenshot: choose-${NAME}
 - assertTrue: "${output.size == NAME}"
-- tapOn: ".*Add Widget.*"
-- waitForAnimationToEnd: { timeout: 5000 }
+- repeat: # a busy Mac can swallow this tap too: then the gallery is still there
+    times: 3
+    while: { true: "${output.size != ''}" }
+    commands:
+      - tapOn: { text: ".*Add Widget.*", retryTapIfNoChange: false }
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - runScript: look-size.js
+- assertTrue: "${output.size == ''}"
 - runFlow: # iOS often leaves edit mode by itself after adding a widget
     when: { visible: "Done" }
     commands:
