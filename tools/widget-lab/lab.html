@@ -75,6 +75,8 @@ const CHOICES = {
   phone: ['iPhone', { normal: 'Normal', se: 'Small (SE)', max: 'Big (Pro Max)' }],
 };
 const SCREENS = { normal: [393, 852], se: [375, 667], max: [430, 932] };
+/** Apple's iPads: the screen, the height of a small and a medium widget, and the width of a medium one. A large one is a square of that width. */
+const IPADS = { 'iPad mini': [[744, 1133], 141, 305.5], 'iPad 10.2': [[810, 1080], 146, 320.5], 'iPad 10.5': [[834, 1112], 150, 327.5], 'iPad 11': [[820, 1180], 155, 342], 'iPad Pro 11': [[954, 1373], 162, 350], 'iPad 13': [[1024, 1366], 170, 378.5], 'iPad 13, more space': [[1192, 1590], 188, 412] };
 const start = { state: 'playing', family: 'medium', buttons: 'on', mode: 'light', phone: 'normal', ...Object.fromEntries(new URLSearchParams(location.search)) };
 const form = document.getElementById('form'), said = document.getElementById('said'), phone = document.getElementById('phone');
 form.innerHTML = Object.entries(CHOICES).map(([name, [title, all]]) => `<fieldset><legend>${title}</legend><div class="choices">${Object.entries(all).map(([value, label]) => `<label><input type="radio" name="${name}" value="${value}" ${start[name] === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`).join('')
@@ -82,7 +84,7 @@ form.innerHTML = Object.entries(CHOICES).map(([name, [title, all]]) => `<fieldse
 
 /** What the script gets for each state. */
 window.optionsFor = ({ state, family, buttons = 'on', mode, phone }) => ({
-  family, mode, screen: SCREENS[phone], ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 8), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
+  family, mode, screen: SCREENS[phone] ?? IPADS[phone][0], ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 8), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
   ...({ login: { status: 401 }, offline: { offline: true }, demo: {}, live: {} }[state] ?? { feed: { ...FEED[state], buttons } }),
 });
 let turn = 0;
@@ -116,14 +118,16 @@ async function show(tapped, keepFiles = false) {
 }
 form.addEventListener('input', () => show()); form.addEventListener('submit', (event) => event.preventDefault());
 
-/** Every size, state, look and iPhone: it draws, and nothing leaves the box where iOS would cut it. Gives back the faults. */
+/** Every size, state, look, iPhone and iPad: it draws, and nothing leaves the box where iOS would cut it. Gives back the faults. */
 window.checkAll = async () => {
   const found = [], place = document.createElement('div'); place.style.cssText = 'position:absolute;left:0;top:0'; document.body.append(place);
-  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const buttons of ['on', 'off']) for (const phone of Object.keys(SCREENS)) for (const mode of ['light', 'dark']) {
+  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const buttons of ['on', 'off']) for (const phone of [...Object.keys(SCREENS), ...Object.keys(IPADS)]) for (const mode of ['light', 'dark']) {
     if (state === 'live' || (buttons === 'off' && !['playing', 'last', 'long'].includes(state))) continue;
+    if (IPADS[phone] && (mode === 'dark' || family.startsWith('accessory'))) continue; // the same places as in the light look
     const where = `${family} ${state} ${buttons} ${phone} ${mode}`;
     try {
       const { node } = await window.renderWidget(window.optionsFor({ state, family, buttons, mode, phone })); place.replaceChildren(node);
+      if (IPADS[phone]) { const [, low, wide] = IPADS[phone]; Object.assign(node.style, { width: `${family === 'small' ? low : wide}px`, height: `${family === 'large' ? wide : low}px` }); }
       const cut = window.fitText(node); if (cut.length && state !== 'long') found.push(`${where}: words cut: ${cut}`);
       const box = node.getBoundingClientRect();
       for (const part of node.querySelectorAll('.txt, .pic, .sym')) { const p = part.getBoundingClientRect(); if (p.left < box.left - 1 || p.top < box.top - 1 || p.right > box.right + 1 || p.bottom > box.bottom + 1) found.push(`${where}: over the edge: ${part.textContent || part.className}`); }

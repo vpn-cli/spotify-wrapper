@@ -116,7 +116,7 @@ async function checkIn(name, engine) {
     check('a bad network and damaged files', network.length === 0, network);
 
     const over = await page.evaluate(() => window.checkAll());
-    check('every size, state, look and iPhone fits', over.length === 0, over.slice(0, 12));
+    check('every size, state, look, iPhone and iPad fits', over.length === 0, over.slice(0, 12));
 
     // By hand, as a person does it.
     await page.getByRole('button', { name: 'Next' }).click();

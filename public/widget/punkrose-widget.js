@@ -27,7 +27,9 @@ const FEED_SECONDS = 10, CONTROL_SECONDS = 15, PICTURES_SECONDS = 7;
 // iPhones have three groups of widget sizes: a small widget is 148, 155 to 159, or 170 points wide.
 const screen = Device.screenSize();
 const TALL = Math.max(screen.width, screen.height), WIDE = Math.min(screen.width, screen.height);
-const K = TALL < 700 ? 0.93 : WIDE >= 428 ? 1.07 : 1;
+// iPads have more: 141 points on a mini, 146 to 150 on the 10-inch ones, 155 to 162 on the 11-inch ones, and 170 or more.
+const K_IPAD = WIDE < 800 ? 0.85 : TALL < 1150 ? 0.91 : WIDE < 1000 ? 1 : 1.07;
+const K = WIDE > 500 ? K_IPAD : TALL < 700 ? 0.93 : WIDE >= 428 ? 1.07 : 1;
 
 // ── Colours: the album owns them, as in the app ──────────
 function mix(a, b, part) {
