@@ -53,6 +53,31 @@ describe('shareSong with a link of this site', () => {
     expect(useToastStore.getState().toast?.message).toBe('Link copied');
   });
 
+  it('a computer asks for the picture of the preview when it copies the link, a phone does not', async () => {
+    const picture = `${siteUrl}/opengraph-image?1a2b`;
+    request.mockImplementation(async (address) =>
+      address === '/api/share' ? link() : new Response(`<meta property="og:image" content="${picture}"/>`),
+    );
+    const asked = () => request.mock.calls.map(([address]) => address);
+    setDevice(true);
+    const { shareSong } = await load();
+    await shareSong(song);
+    expect(asked()).toEqual(['/api/share']);
+
+    setDevice(false);
+    await shareSong(song);
+    await vi.waitFor(() => expect(asked()).toEqual(['/api/share', siteUrl, picture]));
+  });
+
+  it('a computer that copies the Spotify link asks for no picture', async () => {
+    setDevice(false);
+    request.mockImplementation(async () => new Response('{}', { status: 503 }));
+    const { shareSong } = await load();
+    await shareSong(song);
+    expect(writeText).toHaveBeenCalledWith(spotifyUrl);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('a prepared link needs no second request', async () => {
     setDevice(true);
     const { prepareSongLink, shareSong } = await load();
