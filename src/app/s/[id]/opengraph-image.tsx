@@ -1,7 +1,7 @@
 import type { SharedSong } from '@/app/api/share/sharedSong';
 import { getSharedSong } from '@/app/api/share/store';
+import { CARD } from '@/components/share/cardBackdrop';
 import { renderCard, type RenderedCard } from '@/components/share/renderCard';
-import { CARD } from '@/components/share/SongCard';
 
 export const alt = 'A record player with the cover of the song on the record, its title and its artist';
 export const size = CARD;
