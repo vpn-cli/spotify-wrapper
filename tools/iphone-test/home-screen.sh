@@ -18,7 +18,7 @@ drawn() {
 SMALL_ROSE="40%,26%" BACK="54%,23%" NEXT="79%,23%" ARROW="74%,23%"
 refresh() { finger press-button BUTTON="Look for the song again" POINT="$ARROW"; }
 # press <button> <point> <family> <words> <what this proves>: one tap, one call to punkrose, and the widget shows the outcome.
-taps() { grep -c "a widget sends a tap" "$OUT/lab.log" || true; }
+taps() { grep -o "a widget sends the tap .*" "$OUT/lab.log" | sort -u | wc -l; } # a tap that is sent again keeps its number
 press() {
   before=$(taps); : > "$DRAWN"
   finger press-button BUTTON="$1" POINT="$2"

@@ -62,7 +62,7 @@ const ask = (path, { headers, body, limitMs = 8_000 } = {}) => new Promise((done
   out.end(body);
 });
 const feed = ({ key }) => ask('/api/widget/feed', { headers: { Authorization: `Bearer ${key}` } });
-const press = ({ key }, action) => ask('/api/widget/control', { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ do: action }), limitMs: 15_000 });
+const press = ({ key }, action, tap) => ask('/api/widget/control', { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ do: action, tap }), limitMs: 15_000 });
 const json = (text) => { try { return JSON.parse(text); } catch { return null; } };
 /** The login cookies as the site sets them: src/lib/server/loginCookies.ts */
 const cookies = (login) => `spotify_access_token=${login}; spotify_login_proof=${createHmac('sha256', SECRET).update(`login:${login}`).digest('base64url')}`;
@@ -169,6 +169,12 @@ try {
   const playGood = all(plays, 200) && plays.every(({ text }) => json(text)?.state === 'playing') && loginPeople.every(({ id }) => spotify.people.get(id).presses.play === 1);
   const backGood = all(backs, 200) && backs.every(({ text, i }) => json(text)?.state === 'playing' && json(text)?.song?.title === `person-${i} song ${atBeforeBack.get(`person-${i}`) - 1}`) && loginPeople.every(({ id }) => spotify.people.get(id).presses.back === 1);
   check('pause, play and back work under load with the right state and song', pauseGood && playGood && backGood, { pause: count(pauses), play: count(plays), back: count(backs), pauseGood, playGood, backGood });
+
+  // The phones lose the answer and send the same tap again, some of them while the first one is still under way.
+  const skipped = () => loginPeople.reduce((sum, { id }) => sum + spotify.people.get(id).presses.next, 0);
+  const skippedBefore = skipped();
+  const doubles = await crowd((person, i) => press(person, 'next', `load-tap-${i % LOGIN_PEOPLE}`), { atOnce: LOGIN_PEOPLE * 3, once: true, list: [...loginPeople, ...loginPeople, ...loginPeople] });
+  check(`each tap comes 3 times: 60 taps skip 60 songs, not 180 (${times(doubles)})`, all(doubles, 200) && skipped() - skippedBefore === LOGIN_PEOPLE, { statuses: count(doubles), skipped: skipped() - skippedBefore });
 
   // d. Spotify is slow (3 s per call).
   const slowPerson = loginPeople[1];
