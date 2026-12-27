@@ -505,6 +505,16 @@ describe('widget buttons on the server', () => {
     expect(await (await callControl(key, { do: 'next' })).json()).toMatchObject({ state: 'playing', song: { title: 'Harbour Lights' } });
   });
 
+  it('Spotify shows no song: it was stopped, or it ran out', async () => {
+    const key = await readyToPress();
+    mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
+    expect(await (await callFeed(key)).json()).toMatchObject({ state: 'last', paused: true, song: { title: 'Paper Boats' } });
+    vi.setSystemTime(new Date('2026-12-24T10:30:00Z'));
+    const later = await (await callFeed(key)).json();
+    expect(later).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    expect(later).not.toHaveProperty('paused');
+  });
+
   it('the end of a list: the last song rests', async () => {
     const key = await readyToPress();
     const none = () => new Response(null, { status: 204 });
@@ -641,6 +651,16 @@ describe('widget buttons on the server', () => {
       mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
       const answer = await (await callControl(key, { do: 'play', tap: TAP })).json();
       expect(answer).toMatchObject({ state: 'playing', song: { startedAt: '2026-12-24T10:09:00.000Z', endsAt: '2026-12-24T10:13:00.000Z' } });
+    });
+
+    it('pause for a song that rests already, then play: its place in the song stays', async () => {
+      const key = await readyToPress();
+      mockFetch.mockImplementation(async (_, options) => (options?.method === 'PUT' ? new Response(null, { status: 204 }) : Response.json(spotifyPlayer({ is_playing: false }))));
+      vi.setSystemTime(new Date('2026-12-24T10:20:00Z'));
+      expect(await (await callControl(key, { do: 'pause', tap: TAP })).json()).toMatchObject({ state: 'last', paused: true, song: { startedAt: '2026-12-24T10:19:00.000Z', heardAt: '2026-12-24T10:20:00.000Z' } });
+      vi.setSystemTime(new Date('2026-12-24T10:30:00Z'));
+      mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
+      expect(await (await callControl(key, { do: 'play', tap: `${TAP}2` })).json()).toMatchObject({ state: 'playing', song: { startedAt: '2026-12-24T10:29:00.000Z' } });
     });
 
     it('pause was lost: the second call sends it', async () => {

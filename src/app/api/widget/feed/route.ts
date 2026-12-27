@@ -1,6 +1,6 @@
 import { hasWidgetLogin } from '@/lib/server/widgetLogin';
 import { readPlayer } from '@/lib/server/widgetPlayer';
-import { bearerKey, feedResponse, readFeedMemory } from '../feedAnswer';
+import { bearerKey, feedResponse, readFeedMemory, songAtRest } from '../feedAnswer';
 import { refuse } from '../person';
 import { inTime, personOfKey, readWidgetSong, saveWidgetSong, secondsToWait, type WidgetSong } from '../store';
 
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
           song = live.player.song;
           await saveWidgetSong(userId, song).catch((error) => console.warn('[Widget] The song was not kept:', error));
         } else {
-          song = kept ? { ...kept, isPlaying: false } : null;
+          song = songAtRest(kept);
         }
       } else if ('needs' in live && live.needs === 'login') {
         hasButtons = false;

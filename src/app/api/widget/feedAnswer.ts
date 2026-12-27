@@ -14,6 +14,10 @@ export function readFeedMemory(userId: string): Promise<WidgetMemory | null> {
   return inTime(ofTheDay, MEMORY_WAIT_MS).catch(() => null);
 }
 
+/** Spotify shows no song now. The kept one was stopped, or it ran out: then its end is past, and nobody paused it. */
+export const songAtRest = (kept: WidgetSong | null): WidgetSong | null =>
+  kept && Date.parse(kept.endsAt) > Date.now() ? { ...kept, isPlaying: false } : kept;
+
 /** The same answer for the feed and for a button. `buttons` is there only when they work: a widget without it has none. */
 export function feedResponse(song: WidgetSong | null, memory: WidgetMemory | null, hasButtons: boolean, more: { unsure?: true } = {}): NextResponse {
   const headers = { 'Cache-Control': 'no-store' };

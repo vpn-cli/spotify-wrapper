@@ -1,6 +1,6 @@
 import { after, NextResponse } from 'next/server';
 import { PHONE_WAITS_MS, press, type PlayerNeeds, type WidgetAction } from '@/lib/server/widgetPlayer';
-import { bearerKey, feedResponse, readFeedMemory } from '../feedAnswer';
+import { bearerKey, feedResponse, readFeedMemory, songAtRest } from '../feedAnswer';
 import { refuse } from '../person';
 import { inTime, personOfKey, readWidgetSong, saveWidgetSong, secondsToWait, type WidgetSong } from '../store';
 
@@ -62,10 +62,7 @@ export async function POST(request: Request) {
       after(() => work); // a slow store ends its work after the answer
       await inTime(work, tap.phoneWaitsMs * SAVE_PART).catch(() => undefined);
     };
-    const lastKnown = async () => {
-      const kept = await readWidgetSong(userId).catch(() => null);
-      return kept ? { ...kept, isPlaying: false } : null;
-    };
+    const lastKnown = async () => songAtRest(await readWidgetSong(userId).catch(() => null));
     const shown = result.song ?? (await lastKnown());
     // An old song that nobody is sure about is not news: it is not kept.
     const [memory] = await Promise.all([memoryWork, result.song && !result.unsure ? keep(result.song) : null]);
