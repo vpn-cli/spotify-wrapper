@@ -1,10 +1,12 @@
-import { NextResponse } from 'next/server';
-import { press, type PlayerNeeds, type WidgetAction } from '@/lib/server/widgetPlayer';
+import { after, NextResponse } from 'next/server';
+import { PHONE_WAITS_MS, press, type PlayerNeeds, type WidgetAction } from '@/lib/server/widgetPlayer';
 import { bearerKey, feedResponse, readFeedMemory } from '../feedAnswer';
 import { refuse } from '../person';
-import { personOfKey, readWidgetSong, saveWidgetSong, secondsToWait } from '../store';
+import { inTime, personOfKey, readWidgetSong, saveWidgetSong, secondsToWait, type WidgetSong } from '../store';
 
 const MAX_BODY_CHARS = 200;
+/** The phone waits for the answer, not for the store: a tenth of its time, 1.5 of 15 seconds. */
+const SAVE_PART = 0.1;
 const ACTIONS: ReadonlySet<string> = new Set<WidgetAction>(['pause', 'play', 'next', 'back']);
 const NEEDS_ERROR: Record<PlayerNeeds, string> = {
   login: 'Connect your Spotify account for widget buttons',
@@ -12,13 +14,19 @@ const NEEDS_ERROR: Record<PlayerNeeds, string> = {
   premium: 'Spotify Premium is needed for widget buttons',
 };
 
-function actionOf(raw: string): WidgetAction | null {
+/** `tap` is the number of the tap, `waits` the seconds that the phone waits. The older widget scripts send neither. */
+function tapOf(raw: string): { action: WidgetAction; tapId: string | null; phoneWaitsMs: number } | null {
   if (raw.length > MAX_BODY_CHARS) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const action = (parsed as Record<string, unknown>).do;
-    return typeof action === 'string' && ACTIONS.has(action) ? (action as WidgetAction) : null;
+    const { do: action, tap, waits } = parsed as Record<string, unknown>;
+    if (typeof action !== 'string' || !ACTIONS.has(action)) return null;
+    return {
+      action: action as WidgetAction,
+      tapId: typeof tap === 'string' && /^[\w-]{8,40}$/.test(tap) ? tap : null,
+      phoneWaitsMs: typeof waits === 'number' && waits >= 1 ? Math.min(waits * 1000, PHONE_WAITS_MS) : PHONE_WAITS_MS,
+    };
   } catch {
     return null;
   }
@@ -26,16 +34,18 @@ function actionOf(raw: string): WidgetAction | null {
 
 /** Handles pause, play, next, and back from the Home Screen widget. */
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   try {
     const userId = await personOfKey(bearerKey(request));
     if (!userId) return refuse(401, 'Unknown widget key');
     const wait = await secondsToWait('control', userId);
     if (wait) return refuse(429, 'Too many calls', wait);
 
-    const action = actionOf(await request.text());
-    if (!action) return refuse(400, 'Bad button');
+    const tap = tapOf(await request.text());
+    if (!tap) return refuse(400, 'Bad button');
 
-    const result = await press(userId, action);
+    const memoryWork = readFeedMemory(userId); // beside the press: a slow memory does not make the answer late
+    const result = await press(userId, tap.action, startedAt, tap);
     if (!result.ok) {
       if ('needs' in result) {
         return NextResponse.json(
@@ -47,15 +57,19 @@ export async function POST(request: Request) {
       return refuse(503, 'Spotify did not answer');
     }
 
-    const memoryWork = readFeedMemory(userId);
-    let shown = result.song;
-    if (shown) {
-      await saveWidgetSong(userId, shown).catch((error) => console.warn('[Widget] The song was not kept:', error));
-    } else {
+    const keep = async (song: WidgetSong) => {
+      const work = saveWidgetSong(userId, song).catch((error) => console.warn('[Widget] The song was not kept:', error));
+      after(() => work); // a slow store ends its work after the answer
+      await inTime(work, tap.phoneWaitsMs * SAVE_PART).catch(() => undefined);
+    };
+    const lastKnown = async () => {
       const kept = await readWidgetSong(userId).catch(() => null);
-      shown = kept ? { ...kept, isPlaying: false } : null;
-    }
-    return feedResponse(shown, await memoryWork, true);
+      return kept ? { ...kept, isPlaying: false } : null;
+    };
+    const shown = result.song ?? (await lastKnown());
+    // An old song that nobody is sure about is not news: it is not kept.
+    const [memory] = await Promise.all([memoryWork, result.song && !result.unsure ? keep(result.song) : null]);
+    return feedResponse(shown, memory, true, result.unsure ? { unsure: true } : {});
   } catch (error) {
     console.warn('[Widget] The control did not answer:', error);
     return refuse(503, 'Widgets are not available');

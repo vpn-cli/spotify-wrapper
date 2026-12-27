@@ -3,8 +3,9 @@ import { beforeAll, vi } from 'vitest';
 
 // A test file with "@vitest-environment node" has no page: it needs none of this.
 if (typeof window !== 'undefined') {
+  // Loaded here and not in the hook: the hook has a time limit, and a busy PC needs longer to load it.
+  const { preloadResponsiveSheet } = await import('@/components/ui/ResponsiveSheet');
   beforeAll(async () => {
-    const { preloadResponsiveSheet } = await import('@/components/ui/ResponsiveSheet');
     await preloadResponsiveSheet();
   });
 

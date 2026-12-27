@@ -303,6 +303,8 @@ function fit(c, image, x, y, w, h) {
 // ── The feed ─────────────────────────────────────────────
 // A tap runs the script twice: once with the name of the button, and once to draw. Both files carry the outcome over.
 const CONTROL_ACTIONS = ["back", "play", "pause", "next"], TAP_MS = 12000;
+// iOS stops the script after about 30 seconds. A tap that gets lost in the first 8 of them is sent once more.
+const REPEAT_WITHIN_SECONDS = 8, REPEAT_AFTER_SECONDS = 2, REPEAT_SECONDS = 6, SOON = "The song changes soon";
 const answerFile = () => disk.joinPath(folder, "last-answer.json");
 const tapFile = () => disk.joinPath(folder, "tap-note.json");
 function demo(state) {
@@ -329,7 +331,9 @@ function readLast() {
 }
 /** The tap changed nothing: the song stays, with a word about it. */
 function keepSong(note, extra) {
-  const last = readLast();
+  const last = readLast(), other = cameMeanwhile();
+  // A quicker tap worked: its song is right, without a word. But when this tap changes the song soon, only a later one counts.
+  if (note && other && other.pressed && (note !== SOON || other.askedAt > BEGAN)) return other;
   if (last && last.song && !EMPTY[last.state]) {
     const { checkedAt, ...saved } = last;
     onDisk(() => {
@@ -342,50 +346,97 @@ function keepSong(note, extra) {
   onDisk(() => disk.writeString(tapFile(), JSON.stringify({ at: Date.now(), state, ...(note ? { note } : {}) })));
   return { state };
 }
-/** One try only, so that "next" never happens twice. */
-async function sendControl(key, action) {
-  const file = answerFile(), noteFile = tapFile();
+/** Two runs of the script can overlap: quick taps, or a tap while iOS looks by itself. */
+const BEGAN = Date.now(), AT_BEGIN = readLast() || {};
+/** The answer that another run wrote during this one, or null. */
+function cameMeanwhile() {
+  const last = readLast();
+  return last && last.askedAt !== AT_BEGIN.askedAt ? last : null;
+}
+function keepAnswer(answer, isTap, isPress) {
+  // A look may have read the song from before the press, so only a later press counts more than a press.
+  const other = cameMeanwhile(), isLater = other && other.askedAt > BEGAN;
+  // Two presses: the one that Spotify did last is right. A tap that was sent again can be older and still be the last one.
+  const heard = ({ song }) => (song && Date.parse(song.heardAt)) || 0;
+  const isNewerPress = other && other.pressed && (heard(other) - heard(answer) || other.askedAt - BEGAN) > 0;
+  if (other && (isPress ? isNewerPress : other.pressed || isLater)) return other;
+  const kept = { ...answer, askedAt: BEGAN, ...(isTap ? { tappedAt: Date.now() } : {}), ...(isPress ? { pressed: true } : {}) };
+  onDisk(() => disk.writeString(answerFile(), JSON.stringify(kept)));
+  return { ...answer, checkedAt: new Date() };
+}
+function forgetTapNote() {
+  onDisk(() => { if (disk.fileExists(tapFile())) disk.remove(tapFile()); });
+}
+function wait(seconds) {
+  return new Promise((done) => {
+    const timer = new Timer();
+    timer.timeInterval = seconds * 1000;
+    timer.schedule(done);
+  });
+}
+/** Null when no whole answer came: a lost connection, or the login page of a hotel. */
+async function askControl(key, tap, seconds) {
   try {
     const request = new Request(`${SITE}/api/widget/control`);
     request.method = "POST";
     request.headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" };
-    request.body = JSON.stringify({ do: action });
-    request.timeoutInterval = CONTROL_SECONDS;
-    const text = await inTime(request.loadString(), CONTROL_SECONDS);
-    const code = request.response.statusCode;
-    if (code === 401) {
-      onDisk(() => {
-        if (disk.fileExists(file)) disk.remove(file);
-        disk.writeString(noteFile, JSON.stringify({ at: Date.now(), state: "login" }));
-      });
-      return { state: "login" };
-    }
-    if (code === 409) {
-      const why = onDisk(() => JSON.parse(text));
-      if (why && why.needs === "login") return keepSong(null, { buttons: "off" });
-      if (why && why.needs === "player") return keepSong("Open punkrose first");
-      if (why && why.needs === "premium") return keepSong("Needs Spotify Premium");
-      return keepSong("No connection, try again");
-    }
-    if (code !== 200) return keepSong("No connection, try again");
-    const answer = JSON.parse(text);
-    onDisk(() => {
-      if (disk.fileExists(noteFile)) disk.remove(noteFile);
-      disk.writeString(file, JSON.stringify({ ...answer, tappedAt: Date.now() }));
-    });
-    return { ...answer, checkedAt: new Date() };
+    request.body = JSON.stringify({ ...tap, waits: seconds });
+    request.timeoutInterval = seconds;
+    const text = await inTime(request.loadString(), seconds), code = request.response.statusCode;
+    return { code, answer: code === 200 ? JSON.parse(text) : onDisk(() => JSON.parse(text)) };
   } catch (error) {
-    return keepSong("No connection, try again");
+    return null;
   }
+}
+/** Each tap has a number. After a fault the same tap goes out once more, and punkrose knows it: "next" never happens twice. */
+async function sendTap(key, action) {
+  const tap = { do: action, tap: `${BEGAN.toString(36)}-${Math.random().toString(36).slice(2, 12)}` };
+  let hasTime = true;
+  const late = new Timer();
+  late.timeInterval = REPEAT_WITHIN_SECONDS * 1000;
+  late.schedule(() => { hasTime = false; });
+  const first = await askControl(key, tap, CONTROL_SECONDS);
+  late.invalidate();
+  const isDone = first && first.code < 500 && !(first.code === 200 && first.answer.unsure);
+  if (isDone || !hasTime) return first;
+  await wait(REPEAT_AFTER_SECONDS);
+  const second = await askControl(key, tap, REPEAT_SECONDS);
+  // The first answer said that Spotify took the tap. An error now does not change that.
+  return second && (second.code === 200 || !first || first.code !== 200) ? second : first;
+}
+async function sendControl(key, action) {
+  const file = answerFile(), reply = await sendTap(key, action);
+  if (reply && reply.code === 401) {
+    onDisk(() => {
+      if (disk.fileExists(file)) disk.remove(file);
+      disk.writeString(tapFile(), JSON.stringify({ at: Date.now(), state: "login" }));
+    });
+    return { state: "login" };
+  }
+  if (reply && reply.code === 409) {
+    const needs = reply.answer && reply.answer.needs;
+    if (needs === "login") return keepSong(null, { buttons: "off" });
+    if (needs === "player") return keepSong("Open punkrose first");
+    if (needs === "premium") return keepSong("Needs Spotify Premium");
+  }
+  if (!reply || reply.code !== 200) return keepSong("No connection, try again");
+  const { unsure, ...answer } = reply.answer;
+  const kept = unsure && !answer.song ? null : keepAnswer(answer, true, !unsure);
+  // Spotify took the tap, but does not show the new song yet.
+  if (unsure) return keepSong(SOON);
+  forgetTapNote();
+  return kept;
 }
 /** `isTap`: the round arrow. It always asks the server, and the drawing after it does not ask again. */
 async function readFeed(key, isTap) {
   const file = answerFile(), noteFile = tapFile();
   if (!isTap) {
     if (disk.fileExists(noteFile)) {
+      // iOS draws all widgets of the Home Screen after a tap. Each size says the word once.
       const tap = onDisk(() => JSON.parse(disk.readString(noteFile)));
-      onDisk(() => disk.remove(noteFile));
-      if (tap && Date.now() >= tap.at && Date.now() - tap.at < TAP_MS) {
+      const family = config.widgetFamily || "large", saidBy = (tap && tap.saidBy) || [], isNew = !saidBy.includes(family);
+      onDisk(() => (tap ? disk.writeString(noteFile, JSON.stringify({ ...tap, saidBy: [...saidBy, family] })) : disk.remove(noteFile)));
+      if (tap && isNew && Date.now() >= tap.at && Date.now() - tap.at < TAP_MS) {
         if (tap.state) return { state: tap.state };
         const last = readLast();
         if (last && last.song && !EMPTY[last.state]) {
@@ -400,15 +451,13 @@ async function readFeed(key, isTap) {
     const request = new Request(`${SITE}/api/widget/feed`);
     request.headers = { Authorization: `Bearer ${key}`, Accept: "application/json" };
     request.timeoutInterval = FEED_SECONDS;
-    const text = await inTime(request.loadString(), FEED_SECONDS);
-    if (request.response.statusCode === 401) {
+    const text = await inTime(request.loadString(), FEED_SECONDS), code = request.response.statusCode;
+    if (code === 401) {
       if (disk.fileExists(file)) disk.remove(file); // the key was withdrawn: forget the last answer too
       return { state: "login" };
     }
-    if (request.response.statusCode !== 200) throw new Error("no answer");
-    const answer = JSON.parse(text);
-    onDisk(() => disk.writeString(file, isTap ? JSON.stringify({ ...answer, tappedAt: Date.now() }) : text));
-    return { ...answer, checkedAt: new Date() };
+    if (code !== 200) throw new Error("no answer");
+    return keepAnswer(JSON.parse(text), isTap);
   } catch (error) {
     // No connection: show the last answer again, with the time at which it was true.
     const last = readLast(), isYoung = last && Date.now() - last.checkedAt.getTime() <= KEEP_FOR_DAYS * 864e5;
@@ -819,7 +868,8 @@ if (config.runsInApp) {
   const widget = build(config.widgetFamily || "large", news);
   // iOS decides the real moment. These are only "not before" times.
   const songEnds = news.state === "playing" && news.song.endsAt ? new Date(news.song.endsAt).getTime() + 15000 : 0;
-  widget.refreshAfterDate = new Date(Math.max(Date.now() + 5 * 60000, songEnds || Date.now() + 15 * 60000));
+  if (news.note === SOON) widget.refreshAfterDate = new Date(Date.now() + 15000);
+  else widget.refreshAfterDate = new Date(Math.max(Date.now() + 5 * 60000, songEnds || Date.now() + 15 * 60000));
   Script.setWidget(widget);
 }
 Script.complete();

@@ -18,12 +18,28 @@ drawn() {
 SMALL_ROSE="40%,26%" BACK="54%,23%" NEXT="79%,23%" ARROW="74%,23%"
 refresh() { finger press-button BUTTON="Look for the song again" POINT="$ARROW"; }
 # press <button> <point> <family> <words> <what this proves>: one tap, one call to punkrose, and the widget shows the outcome.
-taps() { grep -c "a widget sends a tap" "$OUT/lab.log" || true; }
+taps() { grep -o "a widget sends the tap .*" "$OUT/lab.log" | sort -u | wc -l; } # a tap that is sent again keeps its number
 press() {
   before=$(taps); : > "$DRAWN"
   finger press-button BUTTON="$1" POINT="$2"
   drawn "$3" "$4" 45 "$5"
   sent=$(($(taps) - before)); [ "$sent" = 1 ] && echo "good  one tap on $1 is one call" || bad "one tap on $1 sent $sent calls"
+}
+
+# The song that punkrose plays now, asked without the network of the phone.
+on_server() { curl -s -m 60 -H "Authorization: Bearer $key" "$APP/api/widget/feed" | jq -r '.song.title // ""'; }
+# The three invented songs of punkrose, in their order.
+after_song() { case $1 in "Lantern Walk") echo "Rain on the Glass" ;; "Rain on the Glass") echo "Two Stops Past Home" ;; *) echo "Lantern Walk" ;; esac; }
+# follows <flow> <what this proves>: after a tap on Next, the medium widget shows the song that punkrose really plays.
+follows() {
+  before=$(taps); old=$(on_server); : > "$DRAWN"
+  finger "$1" BUTTON=Next POINT="$NEXT"
+  for _ in $(seq 45); do [ "$(taps)" -gt "$before" ] && last medium | grep -qF "$(on_server)" && break; sleep 1; done
+  sleep 4 # a late answer of an older tap must not bring an older song back
+  sent=$(($(taps) - before)); note=$(last medium); now=$(on_server)
+  [ "$sent" = 1 ] && [ "$now" != "$(after_song "$old")" ] && bad "$2: one tap went from $old to $now, and not to $(after_song "$old")"
+  # punkrose has three invented songs here, so three taps end at the same one.
+  if [ "$sent" -gt 0 ] && { [ "$now" != "$old" ] || [ $((sent % 3)) = 0 ]; } && grep -qF "$now" <<< "$note" && ! grep -qF "try again" <<< "$note"; then echo "good  $2 (calls: $sent)"; else bad "$2: punkrose plays $now, before $old, calls $sent: $note"; fi
 }
 
 : > "$DRAWN"
@@ -37,7 +53,7 @@ bash "$here/../iphone-widget/build.sh" "$PHONE" "$key" "$LAB/app" || { bad "the 
 calm
 if [ "$part" = home-screen ]; then
   finger menu
-  for look in "0 small" "1 medium" "2 large"; do
+  for look in "0 small" "1 medium" "4 large"; do
     read -r SWIPES NAME <<< "$look"
     finger add-widget SWIPES="$SWIPES" NAME="$NAME"
     drawn "$NAME" "Paper Boats" 40 "the $NAME widget shows the song of punkrose"
@@ -62,8 +78,20 @@ elif [ "$part" = home-buttons ]; then
   picture buttons-no-network 1
   network good
   press Next "$NEXT" medium "Rain on the Glass" "the network is back: next works again"
+  network weak
+  follows press-button "a weak network: next needs 4 seconds, and it works"
+  [ "$sent" = 1 ] || bad "one tap on a weak network sent $sent calls"
+  network lost
+  follows press-button "the answer to a tap is lost: the widget still shows the new song"
+  [ "$sent" = 1 ] || bad "a lost answer: one tap sent $sent calls, so a song was skipped"
+  picture buttons-lost-answer 1
+  network hotel
+  press Next "$NEXT" medium "try again" "the login page of a hotel: the widget says so"
+  network good
+  follows press-fast "four quick taps: the widget ends with the song that plays"
+  picture buttons-quick-taps 1
 else
-  finger add-widget SWIPES=2 NAME=large
+  finger add-widget SWIPES=4 NAME=large
   drawn large "Paper Boats" 40 "the large widget shows the song of punkrose"
   song "Tin Can Telephone" "#1f7f88"
   refresh
@@ -79,6 +107,12 @@ else
   refresh
   drawn large "Tin Can Telephone" 45 "no answer at all: the last song stays"
   picture home-no-network 4
+  for look in "hotel the login page of a hotel" "broken an answer that breaks off"; do
+    network "${look%% *}"
+    : > "$DRAWN"
+    refresh
+    drawn large "Tin Can Telephone" 45 "${look#* }: the last song stays"
+  done
   network good
   song "Back Again" "#7d5fb8"
   refresh

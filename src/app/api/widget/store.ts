@@ -117,6 +117,26 @@ export const readTodaysMemory = (userId: string) => read<{ day: number; memory: 
 export const keepTodaysMemory = (userId: string, day: number, memory: WidgetMemory | null, ex = MEMORY_LIFETIME_SEC) =>
   write(memoryPath(userId), { day, memory }, ex);
 
+/** One tap on a widget. Its number comes back when the phone lost the answer and asks again: a tap is sent to Spotify once. */
+export interface WidgetTap {
+  at: number;
+  /** What played before the tap, or null. */
+  before: { id: string; progressMs: number } | null;
+  /** taken: Spotify said yes. fault: Spotify failed, and the old song went on. None: still under way. */
+  outcome?: 'taken' | 'fault';
+}
+const TAP_LIFETIME_MS = 60_000;
+const tapPath = (userId: string, tapId: string) => `${keyPrefix()}widget:tap:${hashToken(userId)}:${tapId}`;
+export const readTap = (userId: string, tapId: string) => read<WidgetTap>(tapPath(userId, tapId));
+/** False when another call has this tap already. */
+export async function claimTap(userId: string, tapId: string, tap: WidgetTap): Promise<boolean> {
+  const path = tapPath(userId, tapId);
+  if (isSpotifyMockMode()) return !mockStore().has(path) && Boolean(mockStore().set(path, tap));
+  return redis ? (await inTime(redis.set(path, tap, { nx: true, px: TAP_LIFETIME_MS }))) === 'OK' : true;
+}
+export const saveTap = (userId: string, tapId: string, tap: WidgetTap) => write(tapPath(userId, tapId), tap, TAP_LIFETIME_MS / 1000);
+export const dropTap = (userId: string, tapId: string) => remove(tapPath(userId, tapId));
+
 const LIMITS = {
   key: { windowSec: 600, person: 10, app: 100 },
   song: { windowSec: 60, person: 20, app: 300 },

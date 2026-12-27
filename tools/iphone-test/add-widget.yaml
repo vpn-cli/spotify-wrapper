@@ -1,5 +1,6 @@
 # As a person adds a widget: hold an empty place, Edit, Add Widget, search, choose the size, Add.
-# SWIPES: 0 is the small widget, 1 the wide one, 2 the large one.
+# SWIPES: 0 is the small widget, 1 the wide one, 2 or more the large one. It is the last page, so more swipes stay there,
+# and one that a busy Mac swallows does not add the wrong size.
 appId: com.apple.springboard
 ---
 - retry:
