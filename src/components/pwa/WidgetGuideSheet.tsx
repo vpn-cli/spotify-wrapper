@@ -132,7 +132,7 @@ interface Guide {
 }
 const IPHONE: Guide = {
   title: "iPhone widget",
-  lead: "Your song on the Home Screen and the Lock Screen. iOS looks for a new song only now and then. On the two larger sizes, tap the round arrow to see the song of now.",
+  lead: "Your song on the Home Screen and the Lock Screen. iOS looks for a new song only now and then. On the two larger sizes, tap the round arrow to see what plays now.",
   steps: [
     { text: <>Install <a href={SCRIPTABLE} target="_blank" rel="noreferrer" className="mw-guide-link">Scriptable</a> from the App Store.</>, note: "It is free, and it draws the widget." },
     { text: "Copy your script.", note: "It holds your own key, so don't share it. Copy it only once: a new copy stops the old one.", more: <CopyScript /> },
