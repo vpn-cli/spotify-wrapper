@@ -121,7 +121,9 @@ form.addEventListener('input', () => show()); form.addEventListener('submit', (e
 /** Every size, state, look, iPhone and iPad: it draws, and nothing leaves the box where iOS would cut it. Gives back the faults. */
 window.checkAll = async () => {
   const found = [], place = document.createElement('div'); place.style.cssText = 'position:absolute;left:0;top:0'; document.body.append(place);
-  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const buttons of ['on', 'off']) for (const phone of [...Object.keys(SCREENS), ...Object.keys(IPADS)]) for (const mode of ['light', 'dark']) {
+  // The iPhone simulator is slow and draws its own sizes. The iPads are for check.mjs, with letters that are a little too wide.
+  const devices = [...Object.keys(SCREENS), ...(isReport ? [] : Object.keys(IPADS))];
+  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const buttons of ['on', 'off']) for (const phone of devices) for (const mode of ['light', 'dark']) {
     if (state === 'live' || (buttons === 'off' && !['playing', 'last', 'long'].includes(state))) continue;
     if (IPADS[phone] && (mode === 'dark' || family.startsWith('accessory'))) continue; // the same places as in the light look
     const where = `${family} ${state} ${buttons} ${phone} ${mode}`;
