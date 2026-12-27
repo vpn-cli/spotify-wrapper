@@ -42,7 +42,8 @@ appId: com.apple.springboard
     times: 3
     while: { true: "${output.size != ''}" }
     commands:
-      - tapOn: { text: ".*Add Widget.*", retryTapIfNoChange: false }
+      - tapOn: { text: ".*Add Widget.*", retryTapIfNoChange: false, optional: true } # gone: the tap before it came late
+      - extendedWaitUntil: { notVisible: ".*Add Widget.*", timeout: 20000, optional: true } # a second tap too early adds two widgets
       - waitForAnimationToEnd: { timeout: 5000 }
       - runScript: look-size.js
 - assertTrue: "${output.size == ''}"
