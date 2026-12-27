@@ -1,5 +1,5 @@
 import { spotifyPicture } from '@/app/api/widget/pictures';
-import { inTime, readWidgetSong, type WidgetSong } from '@/app/api/widget/store';
+import { claimTap, dropTap, inTime, readTap, readWidgetSong, saveTap, type WidgetSong, type WidgetTap } from '@/app/api/widget/store';
 import { isSpotifyMockMode } from '@/mocks/spotify/config';
 import { pressMockWidgetPlayer } from '@/mocks/spotify/widgetPlayer';
 import { getSpotifyApiLock, setSpotifyApiLock } from './redis';
@@ -171,7 +171,7 @@ async function spotifyFetch(
 
     if (res.status === 429) {
       const waitSec = retryAfterSec(res);
-      await setSpotifyApiLock(waitSec);
+      await inTime(setSpotifyApiLock(waitSec), LOCK_CHECK_MS).catch(() => undefined);
       return { ok: false, waitSec };
     }
 
@@ -225,7 +225,7 @@ export async function readPlayer(
 
 function trackChanged(
   what: 'next' | 'back',
-  before: WidgetPlayerReading | null,
+  before: WidgetTap['before'],
   after: WidgetPlayerReading,
 ): boolean {
   if (after.id !== before?.id) return true;
@@ -235,44 +235,87 @@ function trackChanged(
   return before !== null && after.progressMs < before.progressMs && after.progressMs <= NEAR_START_MS;
 }
 
-/** Sends pause, play, next, or back to Spotify and returns the song that should be shown afterwards. */
-export async function press(userId: string, what: WidgetAction, startedAt = Date.now()): Promise<PressResult> {
+type Look = { sees: 'change'; song: WidgetSong } | { sees: 'old song' | 'no song' | 'nothing' };
+
+/** Looks what plays after a skip, until the song has changed or the time is over. */
+async function lookForChange(userId: string, what: 'next' | 'back', before: WidgetTap['before'], kept: WidgetSong | null, timeToLook: () => number): Promise<Look> {
+  let sees: 'old song' | 'no song' = 'old song'; // Spotify shows no song for a moment while it changes, or for longer at the end of a list
+  for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
+    if (attempt > 0) await sleep(POLL_STEP_MS);
+    const time = timeToLook();
+    const reading = time > 0 ? await inTime(readPlayer(userId, kept, time), time).catch(() => null) : null;
+    if (!reading?.ok) return { sees: 'nothing' };
+    if (reading.player && trackChanged(what, before, reading.player)) return { sees: 'change', song: reading.player.song };
+    sees = reading.player ? 'old song' : 'no song';
+  }
+  return { sees };
+}
+
+/**
+ * Sends pause, play, next, or back to Spotify and returns the song that should be shown afterwards.
+ * `tapId` is the number of the tap: when the phone lost the answer it asks again with it, and the tap is not sent twice.
+ */
+export async function press(userId: string, what: WidgetAction, startedAt = Date.now(), tapId: string | null = null): Promise<PressResult> {
   if (isSpotifyMockMode()) {
     if (!(await hasWidgetLogin(userId))) return { ok: false, needs: 'login' };
+    if (tapId && !(await claimTap(userId, tapId, { at: startedAt, before: null }))) return { ok: true, song: await readWidgetSong(userId) };
     return { ok: true, song: await pressMockWidgetPlayer(userId, what) };
   }
 
   const timeToLook = () => Math.min(CALL_TIMEOUT_MS, startedAt + LOOK_WITHIN_MS - Date.now());
+  const isSkip = what === 'next' || what === 'back';
   const kept = await readWidgetSong(userId);
+
+  /** This tap came before. It is never sent again: only the song of now is new. */
+  const answerAgain = async (tap: WidgetTap): Promise<PressResult> => {
+    if (!isSkip) {
+      const now = await readPlayer(userId, kept);
+      return now.ok ? { ok: true, song: now.player?.song ?? null } : now;
+    }
+    const look = await lookForChange(userId, what, tap.before, kept, timeToLook);
+    if (look.sees === 'change') return { ok: true, song: look.song };
+    if (look.sees === 'no song') return { ok: true, song: null };
+    const isUnderWay = Date.now() - tap.at < SEND_WITHIN_MS + CALL_TIMEOUT_MS;
+    return tap.isTaken || isUnderWay || look.sees === 'nothing' ? { ok: true, song: kept, unsure: true } : { ok: false, reason: 'upstream' };
+  };
+  const earlier = tapId ? await readTap(userId, tapId) : null;
+  if (earlier) return answerAgain(earlier);
+
   const before = await readPlayer(userId, kept);
   if (!before.ok) return before;
+  const known = before.player?.song ?? null;
+  const tap: WidgetTap = { at: startedAt, before: before.player && { id: before.player.id, progressMs: before.player.progressMs } };
+  if (tapId && !(await claimTap(userId, tapId, tap))) return answerAgain((await readTap(userId, tapId)) ?? tap);
 
   const { method, path } = ACTION_CALL[what];
   const sent = await spotifyFetch(userId, path, method, CALL_TIMEOUT_MS, startedAt + SEND_WITHIN_MS);
-  const isSkip = what === 'next' || what === 'back';
-  const known = before.player?.song ?? null;
+  /** Spotify did not do it, so the same tap may be sent again. */
+  const refused = async (result: PressResult): Promise<PressResult> => {
+    if (tapId) await dropTap(userId, tapId).catch(() => undefined);
+    return result;
+  };
 
   const isLost = !sent.ok && 'reason' in sent && sent.reason === 'lost';
   if (isSkip && (isLost || (sent.ok && sent.response.status >= 500))) {
-    // Perhaps Spotify did it. Then a second tap would skip one more song, so look what plays.
-    const now = timeToLook() > 0 ? await readPlayer(userId, kept, timeToLook()) : null;
-    if (now?.ok && now.player && before.player && trackChanged(what, before.player, now.player)) return { ok: true, song: now.player.song };
-    if (isLost && !now?.ok) return { ok: true, song: known, unsure: true };
-    return { ok: false, reason: 'upstream' };
+    // Perhaps Spotify did it. Then one more tap would skip one more song, so look what plays.
+    const look = await lookForChange(userId, what, tap.before, kept, timeToLook);
+    if (look.sees === 'change') return { ok: true, song: look.song };
+    const isFault = look.sees === 'old song' || (look.sees === 'nothing' && !isLost);
+    return isFault ? { ok: false, reason: 'upstream' } : { ok: true, song: known, unsure: true };
   }
-  if (!sent.ok) return 'reason' in sent ? { ok: false, reason: 'upstream' } : sent;
+  if (!sent.ok) return refused('reason' in sent ? { ok: false, reason: 'upstream' } : sent);
 
-  if (sent.response.status === 404) return { ok: false, needs: 'player' };
+  if (sent.response.status === 404) return refused({ ok: false, needs: 'player' });
   if (sent.response.status === 403) {
-    if (await isPremiumRequired(sent.response)) return { ok: false, needs: 'premium' };
+    if (await isPremiumRequired(sent.response)) return refused({ ok: false, needs: 'premium' });
     // Spotify does not allow it here, for example "back" at the first song: the song stays.
-    if (isSkip) return { ok: true, song: known };
+    if (isSkip) return refused({ ok: true, song: known });
     // For pause and play it means that playback is already in that state.
   } else if (!sent.response.ok) {
-    return { ok: false, reason: 'upstream' };
+    return refused({ ok: false, reason: 'upstream' });
   }
 
-  if (what === 'pause' || what === 'play') {
+  if (!isSkip) {
     const now = Date.now();
     const isPlaying = what === 'play';
     if (before.player) {
@@ -296,14 +339,10 @@ export async function press(userId: string, what: WidgetAction, startedAt = Date
   }
 
   // Spotify took the press. From here on nothing is an error: the person would tap again and skip one more song.
-  let isEmpty = false; // Spotify shows no song for a moment while it changes, or for longer at the end of a list
-  for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
-    if (attempt > 0) await sleep(POLL_STEP_MS);
-    const reading = timeToLook() > 0 ? await readPlayer(userId, kept, timeToLook()) : null;
-    if (!reading?.ok) return { ok: true, song: known, unsure: true };
-    if (reading.player && trackChanged(what, before.player, reading.player)) return { ok: true, song: reading.player.song };
-    isEmpty = !reading.player;
-  }
-
-  return isEmpty ? { ok: true, song: null } : { ok: true, song: known, unsure: true };
+  const [look] = await Promise.all([
+    lookForChange(userId, what, tap.before, kept, timeToLook),
+    tapId ? inTime(saveTap(userId, tapId, { ...tap, isTaken: true }), LOCK_CHECK_MS).catch(() => undefined) : null,
+  ]);
+  if (look.sees === 'change') return { ok: true, song: look.song };
+  return look.sees === 'no song' ? { ok: true, song: null } : { ok: true, song: known, unsure: true };
 }

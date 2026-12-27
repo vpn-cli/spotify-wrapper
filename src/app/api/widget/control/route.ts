@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { press, type PlayerNeeds, type WidgetAction } from '@/lib/server/widgetPlayer';
 import { bearerKey, feedResponse, readFeedMemory } from '../feedAnswer';
 import { refuse } from '../person';
@@ -14,13 +14,15 @@ const NEEDS_ERROR: Record<PlayerNeeds, string> = {
   premium: 'Spotify Premium is needed for widget buttons',
 };
 
-function actionOf(raw: string): WidgetAction | null {
+/** `tap` is the number of the tap. The older widget scripts send none. */
+function tapOf(raw: string): { action: WidgetAction; tapId: string | null } | null {
   if (raw.length > MAX_BODY_CHARS) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const action = (parsed as Record<string, unknown>).do;
-    return typeof action === 'string' && ACTIONS.has(action) ? (action as WidgetAction) : null;
+    const { do: action, tap } = parsed as Record<string, unknown>;
+    if (typeof action !== 'string' || !ACTIONS.has(action)) return null;
+    return { action: action as WidgetAction, tapId: typeof tap === 'string' && /^[\w-]{8,40}$/.test(tap) ? tap : null };
   } catch {
     return null;
   }
@@ -35,10 +37,10 @@ export async function POST(request: Request) {
     const wait = await secondsToWait('control', userId);
     if (wait) return refuse(429, 'Too many calls', wait);
 
-    const action = actionOf(await request.text());
-    if (!action) return refuse(400, 'Bad button');
+    const tap = tapOf(await request.text());
+    if (!tap) return refuse(400, 'Bad button');
 
-    const result = await press(userId, action, startedAt);
+    const result = await press(userId, tap.action, startedAt, tap.tapId);
     if (!result.ok) {
       if ('needs' in result) {
         return NextResponse.json(
@@ -52,8 +54,9 @@ export async function POST(request: Request) {
 
     const memoryWork = readFeedMemory(userId);
     const keep = async (song: WidgetSong) => {
-      const work = inTime(saveWidgetSong(userId, song), SAVE_WAIT_MS);
-      await work.catch((error) => console.warn('[Widget] The song was not kept:', error));
+      const work = saveWidgetSong(userId, song).catch((error) => console.warn('[Widget] The song was not kept:', error));
+      after(() => work); // a slow store ends its work after the answer
+      await inTime(work, SAVE_WAIT_MS).catch(() => undefined);
     };
     const lastKnown = async () => {
       const kept = await readWidgetSong(userId).catch(() => null);

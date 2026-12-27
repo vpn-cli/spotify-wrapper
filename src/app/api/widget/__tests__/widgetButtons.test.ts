@@ -539,11 +539,67 @@ describe('widget buttons on the server', () => {
 
   it('the answer is lost and the old song still plays: the press did not arrive', async () => {
     const key = await readyToPress();
-    mockFetch
-      .mockResolvedValueOnce(Response.json(spotifyPlayer()))
-      .mockRejectedValueOnce(new TypeError('fetch failed'))
-      .mockResolvedValueOnce(Response.json(spotifyPlayer()));
+    mockFetch.mockImplementation(async (_, options) => {
+      if (options?.method === 'POST') throw new TypeError('fetch failed');
+      return Response.json(spotifyPlayer());
+    });
     expect((await callControl(key, { do: 'next' })).status).toBe(503);
+  });
+
+  describe('the same tap comes again, because the phone lost the answer', () => {
+    const TAP = 'mabc123-0a1b2c3d4e';
+    /** A Spotify that remembers how many songs were skipped. `says`: its answer to a press. */
+    const spotifyWith = (says: () => Response | Promise<Response> = () => new Response(null, { status: 204 })) => {
+      let at = 0;
+      mockFetch.mockImplementation(async (_, options) => {
+        if (options?.method === 'POST') {
+          const answer = await says();
+          if (answer.status !== 429) at++;
+          return answer;
+        }
+        return Response.json(spotifyPlayer({ progress_ms: at ? 900 : 60_000, item: { ...spotifyPlayer().item, id: `song${at}`, name: `Song ${at}` } }));
+      });
+    };
+    const again = (key: string, tap: unknown = TAP) => callControl(key, { do: 'next', tap });
+
+    it('it is sent to Spotify once, and the answer has the new song', async () => {
+      const key = await readyToPress();
+      spotifyWith();
+      for (let i = 0; i < 3; i++) expect(await (await again(key)).json()).toMatchObject({ song: { title: 'Song 1' } });
+      expect(presses()).toBe(1);
+      expect(await (await again(key, 'mabc123-another-tap')).json()).toMatchObject({ song: { title: 'Song 2' } });
+      expect(presses()).toBe(2);
+    });
+
+    it('also when the first one is still under way', async () => {
+      const key = await readyToPress();
+      spotifyWith();
+      const answers = await Promise.all([again(key), again(key), again(key)]);
+      expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+      expect(presses()).toBe(1);
+    });
+
+    it('a tap that Spotify refused is sent again', async () => {
+      const key = await readyToPress();
+      let isBusy = true;
+      spotifyWith(() => new Response(null, isBusy ? { status: 429, headers: { 'Retry-After': '1' } } : { status: 204 }));
+      expect((await again(key)).status).toBe(429);
+      isBusy = false;
+      lockState.current = null;
+      expect(await (await again(key)).json()).toMatchObject({ song: { title: 'Song 1' } });
+      expect(presses()).toBe(2);
+    });
+
+    it('two people may have the same number, and a strange number counts as none', async () => {
+      const key = await readyToPress();
+      spotifyWith();
+      await again(key, '../x');
+      await again(key, '../x');
+      expect(presses()).toBe(2);
+      expect([...store.keys()].filter((name) => name.includes('widget:tap'))).toEqual([]);
+      await again(key);
+      expect([...store.keys()].filter((name) => name.includes('widget:tap'))).toEqual([`test:widget:tap:${hashToken('vera')}:${TAP}`]);
+    });
   });
 
   it('not sure during a podcast: the last song stays, and the widget does not get empty', async () => {
