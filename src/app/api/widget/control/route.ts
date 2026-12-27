@@ -48,6 +48,7 @@ export async function POST(request: Request) {
     }
 
     const memoryWork = readFeedMemory(userId);
+    if (result.unsure) return feedResponse(result.song, await memoryWork, true, { unsure: true });
     let shown = result.song;
     if (shown) {
       await saveWidgetSong(userId, shown).catch((error) => console.warn('[Widget] The song was not kept:', error));

@@ -22,7 +22,8 @@ export type ReadPlayerResult =
   | { ok: false; reason: 'upstream' };
 
 export type PressResult =
-  | { ok: true; song: WidgetSong | null }
+  /** `unsure`: Spotify took the press, but the song that plays now is not known yet. */
+  | { ok: true; song: WidgetSong | null; unsure?: true }
   | { ok: false; needs: PlayerNeeds }
   | { ok: false; waitSec: number }
   | { ok: false; reason: 'upstream' };
@@ -280,15 +281,14 @@ export async function press(userId: string, what: WidgetAction): Promise<PressRe
   }
 
   // Spotify took the press. From here on nothing is an error: the person would tap again and skip one more song.
-  let latest: WidgetPlayerReading | null = before.player;
   for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
     if (attempt > 0) await sleep(POLL_STEP_MS);
     if (timeToLook() <= 0) break;
     const reading = await readPlayer(userId, kept, timeToLook());
     if (!reading.ok) break;
-    latest = reading.player;
-    if (reading.player && trackChanged(what, before.player, reading.player)) break;
+    if (!reading.player) return { ok: true, song: null };
+    if (trackChanged(what, before.player, reading.player)) return { ok: true, song: reading.player.song };
   }
 
-  return { ok: true, song: latest?.song ?? null };
+  return { ok: true, song: before.player?.song ?? null, unsure: true };
 }

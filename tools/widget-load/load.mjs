@@ -188,7 +188,7 @@ try {
   const busyAfterPresses = spotify.people.get(busyAfterPerson.id).presses.next - nextBeforeBusyAfter;
   spotify.busyAfterPress = false;
   store.data.delete(LOCK_KEY);
-  check('busy read after a press that worked: answer is still 200, not 429', busyAfter.status === 200 && busyAfterPresses === 1, { status: busyAfter.status, presses: busyAfterPresses });
+  check('busy read after a press that worked: answer is still 200, not 429, and says that it is not sure', busyAfter.status === 200 && json(busyAfter.text)?.unsure === true && busyAfterPresses === 1, { status: busyAfter.status, presses: busyAfterPresses });
 
   // f. Spotify is busy: Next returns 429 with Retry-After, nothing counts, and the feed keeps the old song.
   const busyPerson = loginPeople[3];

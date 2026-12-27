@@ -15,11 +15,11 @@ export function readFeedMemory(userId: string): Promise<WidgetMemory | null> {
 }
 
 /** The same answer for the feed and for a button. `buttons` is there only when they work: a widget without it has none. */
-export function feedResponse(song: WidgetSong | null, memory: WidgetMemory | null, hasButtons: boolean): NextResponse {
+export function feedResponse(song: WidgetSong | null, memory: WidgetMemory | null, hasButtons: boolean, more: { unsure?: true } = {}): NextResponse {
   const headers = { 'Cache-Control': 'no-store' };
   const buttons = hasButtons ? { buttons: 'on' } : {};
-  if (!song) return NextResponse.json({ v: 1, state: 'nothing', memory, ...buttons }, { headers });
+  if (!song) return NextResponse.json({ v: 1, state: 'nothing', memory, ...buttons, ...more }, { headers });
   const { colour, isPlaying, ...shown } = song;
   const state = isPlaying && Date.parse(song.endsAt) > Date.now() ? 'playing' : 'last';
-  return NextResponse.json({ v: 1, state, colour, song: shown, memory, ...buttons }, { headers });
+  return NextResponse.json({ v: 1, state, colour, song: shown, memory, ...buttons, ...more }, { headers });
 }

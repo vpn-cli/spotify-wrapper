@@ -443,7 +443,7 @@ describe('widget buttons on the server', () => {
       .mockResolvedValueOnce(answer());
     const res = await callControl(key, { do: 'next' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ buttons: 'on', song: { title: 'Paper Boats' } });
+    expect(await res.json()).toMatchObject({ buttons: 'on', unsure: true, song: { title: 'Paper Boats' } });
     expect(presses()).toBe(1);
   });
 
