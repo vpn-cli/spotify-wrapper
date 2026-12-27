@@ -1,5 +1,5 @@
 import { after, NextResponse } from 'next/server';
-import { press, type PlayerNeeds, type WidgetAction } from '@/lib/server/widgetPlayer';
+import { PHONE_WAITS_MS, press, type PlayerNeeds, type WidgetAction } from '@/lib/server/widgetPlayer';
 import { bearerKey, feedResponse, readFeedMemory } from '../feedAnswer';
 import { refuse } from '../person';
 import { inTime, personOfKey, readWidgetSong, saveWidgetSong, secondsToWait, type WidgetSong } from '../store';
@@ -14,15 +14,19 @@ const NEEDS_ERROR: Record<PlayerNeeds, string> = {
   premium: 'Spotify Premium is needed for widget buttons',
 };
 
-/** `tap` is the number of the tap. The older widget scripts send none. */
-function tapOf(raw: string): { action: WidgetAction; tapId: string | null } | null {
+/** `tap` is the number of the tap, `waits` the seconds that the phone waits. The older widget scripts send neither. */
+function tapOf(raw: string): { action: WidgetAction; tapId: string | null; phoneWaitsMs: number } | null {
   if (raw.length > MAX_BODY_CHARS) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const { do: action, tap } = parsed as Record<string, unknown>;
+    const { do: action, tap, waits } = parsed as Record<string, unknown>;
     if (typeof action !== 'string' || !ACTIONS.has(action)) return null;
-    return { action: action as WidgetAction, tapId: typeof tap === 'string' && /^[\w-]{8,40}$/.test(tap) ? tap : null };
+    return {
+      action: action as WidgetAction,
+      tapId: typeof tap === 'string' && /^[\w-]{8,40}$/.test(tap) ? tap : null,
+      phoneWaitsMs: typeof waits === 'number' && waits >= 1 ? Math.min(waits * 1000, PHONE_WAITS_MS) : PHONE_WAITS_MS,
+    };
   } catch {
     return null;
   }
@@ -40,7 +44,7 @@ export async function POST(request: Request) {
     const tap = tapOf(await request.text());
     if (!tap) return refuse(400, 'Bad button');
 
-    const result = await press(userId, tap.action, startedAt, tap.tapId);
+    const result = await press(userId, tap.action, startedAt, tap);
     if (!result.ok) {
       if ('needs' in result) {
         return NextResponse.json(

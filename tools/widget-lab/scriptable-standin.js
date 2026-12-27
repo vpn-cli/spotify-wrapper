@@ -138,7 +138,9 @@
               if (controlRaw === 'lost') throw new Error('The connection was lost');
               if (controlRaw === 'silent') { await seconds(this.timeoutInterval); throw new Error('The request timed out.'); } // iOS says it itself
               if (controlRaw !== null) return controlRaw;
-              return JSON.stringify(typeof control === 'function' ? await control(JSON.parse(this.body), seconds) : (control ?? feed));
+              const answer = typeof control === 'function' ? await control(JSON.parse(this.body)) : (control ?? feed);
+              if (answer.httpStatus) this.response.statusCode = answer.httpStatus;
+              return JSON.stringify(answer);
             }
             return raw ?? JSON.stringify(feed);
           }

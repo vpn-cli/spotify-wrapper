@@ -371,12 +371,12 @@ function wait(seconds) {
   });
 }
 /** Null when no whole answer came: a lost connection, or the login page of a hotel. */
-async function askControl(key, body, seconds) {
+async function askControl(key, tap, seconds) {
   try {
     const request = new Request(`${SITE}/api/widget/control`);
     request.method = "POST";
     request.headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" };
-    request.body = body;
+    request.body = JSON.stringify({ ...tap, waits: seconds });
     request.timeoutInterval = seconds;
     const text = await inTime(request.loadString(), seconds), code = request.response.statusCode;
     return { code, answer: code === 200 ? JSON.parse(text) : onDisk(() => JSON.parse(text)) };
@@ -386,17 +386,19 @@ async function askControl(key, body, seconds) {
 }
 /** Each tap has a number. After a fault the same tap goes out once more, and punkrose knows it: "next" never happens twice. */
 async function sendTap(key, action) {
-  const body = JSON.stringify({ do: action, tap: `${BEGAN.toString(36)}-${Math.random().toString(36).slice(2, 12)}` });
+  const tap = { do: action, tap: `${BEGAN.toString(36)}-${Math.random().toString(36).slice(2, 12)}` };
   let hasTime = true;
   const late = new Timer();
   late.timeInterval = REPEAT_WITHIN_SECONDS * 1000;
   late.schedule(() => { hasTime = false; });
-  const first = await askControl(key, body, CONTROL_SECONDS);
+  const first = await askControl(key, tap, CONTROL_SECONDS);
   late.invalidate();
   const isDone = first && first.code < 500 && !(first.code === 200 && first.answer.unsure);
   if (isDone || !hasTime) return first;
   await wait(REPEAT_AFTER_SECONDS);
-  return (await askControl(key, body, REPEAT_SECONDS)) || first;
+  const second = await askControl(key, tap, REPEAT_SECONDS);
+  // The first answer said that Spotify took the tap. An error now does not change that.
+  return second && (second.code === 200 || !first || first.code !== 200) ? second : first;
 }
 async function sendControl(key, action) {
   const file = answerFile(), reply = await sendTap(key, action);

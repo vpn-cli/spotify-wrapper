@@ -158,13 +158,14 @@ window.checkNetwork = async () => {
     r = await run({ feed: feed(5), keepFiles: true, now: '9:41:21' }); check(`${what} after a tap: the song stays, with a word about it`, r.text.includes('Song 5') && r.text.includes('try again'), r);
   }
   // The tap reaches punkrose, and only the answer is lost. The widget sends the same tap again, and punkrose knows its number.
-  const punkrose = (at, { loses = 0, unsure = 0, isAway = false } = {}) => {
+  const punkrose = (at, { loses = 0, unsure = 0, isAway = false, thenFault = 0 } = {}) => {
     const seen = new Set(), it = { presses: 0, calls: 0, control: async (body) => {
       it.calls++;
       if (isAway) throw new Error('The connection was lost');
       if (!/^[\w-]{8,40}$/.test(body.tap)) throw new Error('A tap without a number');
       if (!seen.has(body.tap)) { seen.add(body.tap); it.presses++; }
       if (loses-- > 0) throw new Error('The connection was lost');
+      if (thenFault && it.calls > 1) return { httpStatus: thenFault, error: 'Too many calls' };
       return unsure-- > 0 ? { ...feed(at), unsure: true } : feed(at + it.presses);
     } };
     return it;
@@ -184,6 +185,10 @@ window.checkNetwork = async () => {
   r = await tapOn(server); check('punkrose is not sure: the widget asks once more, and has the new song', r.text.includes('Song 6') && !r.text.includes('soon') && server.presses === 1, [r, server]);
   server = punkrose(5, { unsure: 9 });
   r = await tapOn(server); check('and when it is still the old song, it says what happens, and looks again soon', r.text.includes('Song 5') && r.text.includes('The song changes soon') && r.minutesToRefresh === 0 && server.presses === 1, [r, server]);
+  for (const fault of [429, 503]) {
+    server = punkrose(5, { unsure: 1, thenFault: fault });
+    r = await tapOn(server); check(`Spotify took the tap, and the second try gets a ${fault}: no "try again", because one more tap would skip one more song`, r.text.includes('The song changes soon') && !r.text.includes('try again') && server.calls === 2, [r, server]);
+  }
   await run({ feed: feed(4), now: '9:40' });
   await next({ control: punkrose(5, { unsure: 9 }).control, now: '9:40:10' });
   r = await draw('9:40:11', 5); check('not sure, but newer than the song on the phone', r.text.includes('Song 5') && r.text.includes('soon'), r);

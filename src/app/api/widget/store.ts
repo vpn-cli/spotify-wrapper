@@ -122,8 +122,8 @@ export interface WidgetTap {
   at: number;
   /** What played before the tap, or null. */
   before: { id: string; progressMs: number } | null;
-  /** Spotify said yes to it. */
-  isTaken?: true;
+  /** taken: Spotify said yes. fault: Spotify failed, and the old song went on. None: still under way. */
+  outcome?: 'taken' | 'fault';
 }
 const TAP_LIFETIME_MS = 60_000;
 const tapPath = (userId: string, tapId: string) => `${keyPrefix()}widget:tap:${hashToken(userId)}:${tapId}`;

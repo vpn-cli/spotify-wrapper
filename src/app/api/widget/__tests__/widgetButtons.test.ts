@@ -579,6 +579,56 @@ describe('widget buttons on the server', () => {
       expect(presses()).toBe(1);
     });
 
+    it('Spotify failed and the old song goes on: the second call says so too, and not that the song changes soon', async () => {
+      const key = await readyToPress();
+      mockFetch.mockImplementation(async (_, options) => (options?.method === 'POST' ? new Response(null, { status: 502 }) : Response.json(spotifyPlayer())));
+      expect((await again(key)).status).toBe(503);
+      expect((await again(key)).status).toBe(503);
+      expect(presses()).toBe(1);
+    });
+
+    // The phone waits 6 seconds for the second call. A song that skips after them would be a "try again" and one more tap.
+    it.each([1_000, 1_500, 2_000, 3_000, 3_900])('the second call is the first that arrives, and Spotify needs %i ms: the answer comes in time', async (ms) => {
+      const key = await readyToPress();
+      jumpingClock();
+      mockFetch.mockImplementation((url, options) =>
+        after(ms, () => (options?.method === 'POST' ? new Response(null, { status: 204 }) : Response.json(spotifyPlayer())))(url, options),
+      );
+      const started = Date.now();
+      const res = await callControl(key, { do: 'next', tap: TAP, waits: 6 });
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(res.status).toBe(presses() ? 200 : 503);
+      await new Promise((ready) => setTimeout(ready, 10_000));
+      expect(presses()).toBeLessThanOrEqual(1);
+      if (res.status === 503) expect(presses()).toBe(0);
+    });
+
+    it('"back" started the same song again, and the second call comes 7 seconds later: it is the right song', async () => {
+      const key = await readyToPress();
+      jumpingClock();
+      let restarted = 0;
+      mockFetch.mockImplementation(async (_, options) => {
+        if (options?.method === 'POST') {
+          restarted = Date.now();
+          return new Response(null, { status: 204 });
+        }
+        return Response.json(spotifyPlayer({ progress_ms: restarted ? Date.now() - restarted : 60_000 }));
+      });
+      await callControl(key, { do: 'back', tap: TAP });
+      await new Promise((ready) => setTimeout(ready, 7_000));
+      const answer = await (await callControl(key, { do: 'back', tap: TAP, waits: 6 })).json();
+      expect(answer).toMatchObject({ song: { title: 'Paper Boats' } });
+      expect(answer).not.toHaveProperty('unsure');
+      expect(presses()).toBe(1);
+    });
+
+    it('pause is sent again, because twice does no harm', async () => {
+      const key = await readyToPress();
+      mockFetch.mockImplementation(async (_, options) => (options?.method === 'PUT' ? new Response(null, { status: 204 }) : Response.json(spotifyPlayer())));
+      for (let i = 0; i < 2; i++) expect(await (await callControl(key, { do: 'pause', tap: TAP })).json()).toMatchObject({ state: 'last' });
+      expect(mockFetch.mock.calls.filter(([, options]) => options?.method === 'PUT')).toHaveLength(2);
+    });
+
     it('a tap that Spotify refused is sent again', async () => {
       const key = await readyToPress();
       let isBusy = true;
