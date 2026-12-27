@@ -78,6 +78,10 @@ function safariOnTouch(version: number, isIphone: boolean): InstallGuide {
   };
 }
 
+/** An iPhone or iPad. An iPad says that it is a Mac, but a Mac has no touch screen. */
+export const isAppleTouch = (userAgent: string, touchPoints = 0): boolean =>
+  /iPhone|iPod|iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1);
+
 /**
  * The steps for the browser that is in use. The menu names are the browsers' own, and they change now and
  * then. Safari 26 and 27: support.apple.com/guide/iphone/iphea86e5236 (the version number is true in
@@ -87,10 +91,8 @@ function safariOnTouch(version: number, isIphone: boolean): InstallGuide {
 export function installGuideFor(userAgent: string, touchPoints = 0): InstallGuide {
   const has = (pattern: RegExp) => pattern.test(userAgent);
   const isIphone = has(/iPhone|iPod/);
-  // An iPad says that it is a Mac. A Mac has no touch screen.
-  const isAppleTouch = isIphone || has(/iPad/) || (has(/Macintosh/) && touchPoints > 1);
 
-  if (isAppleTouch) {
+  if (isAppleTouch(userAgent, touchPoints)) {
     // Only a real browser has "Safari/" in its name: the page view inside an app leaves it out.
     if (has(/Instagram|FBAN|FBAV|Line\/|Snapchat|TikTok|musical_ly|GSA\//) || !has(/Safari\//)) return insideAnotherApp("Safari");
     if (has(/CriOS/)) {

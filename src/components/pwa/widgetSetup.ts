@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { askWithLogin } from "@/lib/askWithLogin";
 import { ANDROID_APP, ANDROID_PACKAGE } from "./androidApp";
+import { isAppleTouch } from "./installSteps";
 
 /** The state of the widget steps. The key itself is never kept: it goes into the copied script or the Android app only. */
 interface WidgetSetup {
@@ -18,9 +19,9 @@ export const openWidgetGuide = () => useWidgetSetup.setState({ isGuideOpen: true
 export const closeWidgetGuide = () => useWidgetSetup.setState({ isGuideOpen: false });
 
 export type WidgetPhone = "iphone" | "android";
-/** Each kind of phone has its own way to a widget. A computer has none. */
-export const widgetPhoneOf = (userAgent: string): WidgetPhone | null =>
-  /iPhone|iPod/.test(userAgent) ? "iphone" : /Android/.test(userAgent) ? "android" : null;
+/** Each kind of phone has its own way to a widget, and an iPad has the one of the iPhone. A computer has none. */
+export const widgetPhoneOf = (userAgent: string, touchPoints = 0): WidgetPhone | null =>
+  isAppleTouch(userAgent, touchPoints) ? "iphone" : /Android/.test(userAgent) ? "android" : null;
 
 async function newKey(phone: WidgetPhone): Promise<string> {
   const answer = await askWithLogin(() => fetch(`/api/widget/key?phone=${phone}`, { method: "POST" }));
