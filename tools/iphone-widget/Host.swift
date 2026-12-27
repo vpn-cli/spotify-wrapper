@@ -11,7 +11,7 @@ struct Node: Codable {
   let kind: String, kids: [Node], isVertical: Bool, align: String, side: String?
   let spacing: Double, padding: [Double]?, width: Double?, height: Double?, length: Double?
   let corner: Double, colour: Tones?, gradient: Shade?, picture: Int?, edge: Double, edgeColour: Tones?, url: String?, action: Press?
-  let text: String?, textSize: Double?, weight: String?, ink: Tones?, lines: Int?, smallest: Double
+  let text: String?, time: Double?, textSize: Double?, weight: String?, ink: Tones?, lines: Int?, smallest: Double
   let image: Int?, symbol: String?, symbolSize: Double?
   var words: [String] { (text.map { [$0] } ?? []) + kids.flatMap(\.words) }
 }

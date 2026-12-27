@@ -42,12 +42,12 @@ async function checkIn(name, engine) {
     }, options);
 
     let r = await run({ feed: 'playing' });
-    check('a song that plays', r.text.includes('Started at 9:38') && r.buttons === 1, r);
+    check('a song that plays', r.text.includes('3:00 | of 4:00') && r.buttons === 1, r);
     check('the key goes in the header, never in the address', r.asked.length === 1 && r.asked[0].endsWith('/api/widget/feed Bearer test-key'), r.asked);
     check('the next look is not within 5 minutes', r.minutesToRefresh === 5, r.minutesToRefresh);
     r = await run({ feed: 'playing', now: '10:30' }); check('the song ended long ago', r.text.includes('Heard at 9:38'), r);
     r = await run({ feed: 'playing', offline: true, keepFiles: true, now: '10:30' }); check('no connection: the last answer, with its own time', r.text.includes('Street Lamp Radio') && r.text.includes('10:30'), r);
-    r = await run({ status: 401, keepFiles: true }); check('the key was taken back', r.text.includes('Hello again'), r);
+    r = await run({ status: 401, keepFiles: true }); check('the key was taken back', r.text.includes('Hello again'), r); check('a tap then opens the widget steps', r.url === 'https://punkrose.vercel.app/?widget=steps', r.url);
     r = await run({ offline: true, keepFiles: true }); check('after that, the old answer is gone', r.text.includes('No connection'), r);
     r = await run({ status: 500, feed: 'playing' }); check('the server has a fault', r.text.includes('No connection'), r);
     r = await run({ feed: { v: 1, state: 'playing' } }); check('playing without a song', r.text.includes('What shall we play?'), r);
@@ -67,6 +67,15 @@ async function checkIn(name, engine) {
     r = await run({ feed: playingOn }); check('buttons on (playing): 4 buttons', r.buttons === 4 && ['Look for the song again', 'Back', 'Pause', 'Next'].every((n) => r.labels.includes(n)), r);
     r = await run({ feed: lastOn }); check('buttons on (last): Play button', r.buttons === 4 && r.labels.includes('Play'), r);
     r = await run({ family: 'large', feed: playingOn }); check('buttons on (large): 4 buttons', r.buttons === 4, r);
+    // The time in the song. iOS moves it by itself, and a phone that can't draw it shows the clock time.
+    for (const family of ['small', 'medium', 'large']) for (const buttons of ['on', 'off']) {
+      const where = `${family}, buttons ${buttons}`, feed = { ...playingOn, buttons };
+      r = await run({ family, feed, now: '9:40:32' }); check(`the time in the song: ${where}`, r.text.includes('2:32 | of 4:00') && !r.text.includes('Started at') && r.cut.length === 0 && r.over.length === 0, r);
+      r = await run({ family, feed, now: '9:40:32', noTimer: true }); check(`no moving time on this phone: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes('of 4:00') && r.text.includes('Started at 9:38') === (family !== 'small'), r);
+      r = await run({ family, feed: { ...feed, state: 'last' } }); check(`no time for a song that ended: ${where}`, !r.text.includes('of 4:00') && r.text.includes('Heard at 9:38'), r);
+      for (const [what, endsAt] of [['no end', undefined], ['a bad end', 'soon'], ['an end before the start', at(9, 37)]]) { r = await run({ family, feed: { ...feed, song: { ...feed.song, endsAt } }, now: '9:38:20' }); check(`${what}: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes(' of '), r); }
+      r = await run({ family, feed: { ...feed, song: { ...feed.song, endsAt: at(10, 43) } }, now: '10:39:07' }); check(`a mix of more than an hour: ${where}`, r.text.includes('1:01:07 | of 1:05:00') && r.cut.length === 0 && r.over.length === 0, r);
+    }
     r = await run({ family: 'small', feed: playingOn }); check('buttons on (small playing): Pause button', r.buttons === 1 && r.labels[0] === 'Pause', r);
     r = await run({ family: 'small', feed: lastOn }); check('buttons on (small last): Play button', r.buttons === 1 && r.labels[0] === 'Play', r);
     r = await run({ feed: { v: 1, state: 'nothing', buttons: 'on', memory: null } }); check('buttons on without a song: no music buttons', r.buttons === 1 && r.labels[0] === 'Look for the song again', r);
