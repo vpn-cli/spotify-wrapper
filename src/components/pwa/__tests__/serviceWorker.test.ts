@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
