@@ -74,7 +74,7 @@ async function checkIn(name, engine) {
 
     r = await run({ feed: playingOn });
     r = await run({ action: { id: 'next' }, keepFiles: true, now: '9:41:00', control: nextSong });
-    check('a tap on next sends one POST with next and shows the new song', r.requests.length === 1 && r.requests[0].method === 'POST' && r.requests[0].url.endsWith('/api/widget/control') && r.requests[0].body === '{"do":"next"}' && r.text.includes('Next Song'), r);
+    check('a tap on next sends one POST with next and shows the new song', r.requests.length === 1 && r.requests[0].method === 'POST' && r.requests[0].url.endsWith('/api/widget/control') && /^{"do":"next","tap":"[\w-]{8,40}"}$/.test(r.requests[0].body) && r.text.includes('Next Song'), r);
     r = await run({ keepFiles: true, now: '9:41:05', feed: playingOn });
     check('drawing after tap uses new song without asking feed', r.requests.length === 0 && r.text.includes('Next Song'), r);
     r = await run({ action: { id: 'refresh' }, keepFiles: true, now: '9:41:06', feed: refreshedSong });

@@ -39,11 +39,12 @@ let feed = null;
 /**
  * weak: an answer in pieces, 4 seconds. drip: the same, 60 seconds. cut: no answer at all.
  * hotel: a Wi-Fi that answers everything with its own login page. broken: each answer breaks off in the middle.
- * lost: a tap reaches punkrose, but its answer never comes back.
+ * lost: a tap reaches punkrose, but the first answer never comes back.
  */
 const HOTEL = '<!DOCTYPE html><html><body>Welcome to the hotel. Please log in.</body></html>';
 const PIECES_MS = { weak: 4_000, drip: 60_000 }, PIECES = 20;
 let network = 'good';
+const taps = new Set();
 async function sendSlowly(response, status, body, takesMs) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   const bytes = Buffer.from(body), size = Math.ceil(bytes.length / PIECES);
@@ -85,12 +86,14 @@ createServer(async (request, response) => {
       let body = '';
       for await (const part of request) body += part;
       feed = null;
-      say('a widget sends a tap');
+      const tap = JSON.parse(body).tap, isRepeat = taps.has(tap);
+      taps.add(tap);
+      say(`a widget sends the tap ${tap}`);
       if (now === 'cut') return;
       if (now === 'hotel') return send(200, 'text/html', HOTEL);
       const answer = await fetch(`${app}/api/widget/control`, { method: 'POST', headers: { Authorization: request.headers.authorization ?? '', 'Content-Type': 'application/json' }, body });
       const text = await answer.text();
-      if (now === 'broken' || now === 'lost') return breakOff(response, answer.status, text);
+      if (now === 'broken' || (now === 'lost' && !isRepeat)) return breakOff(response, answer.status, text);
       if (PIECES_MS[now]) return await sendSlowly(response, answer.status, text, PIECES_MS[now]);
       return send(answer.status, 'application/json', text);
     }
