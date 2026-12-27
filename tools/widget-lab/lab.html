@@ -179,8 +179,12 @@ window.checkNetwork = async () => {
   r = await tapOn(server); check('both answers are lost: the widget says so, and stops', r.text.includes('Song 5') && r.text.includes('try again') && server.presses === 1 && server.calls === 2, [r, server]);
   server = punkrose(5, { isAway: true });
   r = await tapOn(server); check('the tap never arrives: the widget says so', r.text.includes('Song 5') && r.text.includes('try again'), [r, server]);
-  await next({ control: punkrose(5).control, now: '9:40:12' });
-  r = await draw('9:40:13', 5); check('the word of an earlier tap does not stand on the new song', r.text.includes('Song 6') && !r.text.includes('try again'), r);
+  for (const family of ['small', 'large']) {
+    r = await run({ feed: feed(5), keepFiles: true, now: '9:40:12', family }); check(`the ${family} widget beside it says it too, because iOS draws all of them`, r.text.includes('Song 5') && r.text.includes('try again'), r);
+  }
+  r = await draw('9:41', 5); check('a minute later the word is gone', r.text.includes('Song 5') && !r.text.includes('try again'), r);
+  await next({ control: punkrose(5).control, now: '9:41:12' });
+  r = await draw('9:41:13', 5); check('the word of an earlier tap does not stand on the new song', r.text.includes('Song 6') && !r.text.includes('try again'), r);
   server = punkrose(5, { unsure: 1 });
   r = await tapOn(server); check('punkrose is not sure: the widget asks once more, and has the new song', r.text.includes('Song 6') && !r.text.includes('soon') && server.presses === 1, [r, server]);
   server = punkrose(5, { unsure: 9 });

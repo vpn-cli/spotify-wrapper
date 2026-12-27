@@ -428,9 +428,11 @@ async function readFeed(key, isTap) {
   const file = answerFile(), noteFile = tapFile();
   if (!isTap) {
     if (disk.fileExists(noteFile)) {
+      // iOS draws all widgets of the Home Screen after a tap. Each size says the word once.
       const tap = onDisk(() => JSON.parse(disk.readString(noteFile)));
-      onDisk(() => disk.remove(noteFile));
-      if (tap && Date.now() >= tap.at && Date.now() - tap.at < TAP_MS) {
+      const family = config.widgetFamily || "large", saidBy = (tap && tap.saidBy) || [], isNew = !saidBy.includes(family);
+      onDisk(() => (tap ? disk.writeString(noteFile, JSON.stringify({ ...tap, saidBy: [...saidBy, family] })) : disk.remove(noteFile)));
+      if (tap && isNew && Date.now() >= tap.at && Date.now() - tap.at < TAP_MS) {
         if (tap.state) return { state: tap.state };
         const last = readLast();
         if (last && last.song && !EMPTY[last.state]) {
