@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { playbackClock } from '@/components/music/playback/playbackClock';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { isInAndroidApp } from '../androidApp';
 import { useWidgetSong } from '../useWidgetSong';
@@ -234,6 +235,26 @@ describe('the song for the widget', () => {
   });
 
   const pass = (seconds: number) => act(async () => { await vi.advanceTimersByTimeAsync(seconds * 1000); });
+
+  it('goes out again after a seek and when it starts again, but not after a small correction', async () => {
+    const position = () => (calls.at(-1)?.body as { positionMs: number }).positionMs;
+    playbackClock.sync(30_000, false, 200_000);
+    play('1');
+    render(<Host />);
+    await settle();
+    expect(calls).toHaveLength(1);
+    playbackClock.sync(playbackClock.getPositionMs() + 900, false);
+    await pass(20);
+    expect(calls).toHaveLength(1);
+    for (const target of [90_000, 120_000, 150_000]) playbackClock.seek(target); // a finger on the bar
+    await pass(20);
+    expect(calls).toHaveLength(2);
+    expect(position()).toBe(153_000);
+    playbackClock.sync(0, false); // repeat
+    await pass(20);
+    expect(calls).toHaveLength(3);
+    expect(position()).toBe(3_000);
+  });
 
   it('goes out again when the network was away, at once when it is back', async () => {
     trouble = ['offline'];

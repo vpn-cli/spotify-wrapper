@@ -21,5 +21,7 @@ export function feedResponse(song: WidgetSong | null, memory: WidgetMemory | nul
   if (!song) return NextResponse.json({ v: 1, state: 'nothing', memory, ...buttons, ...more }, { headers });
   const { colour, isPlaying, ...shown } = song;
   const state = isPlaying && Date.parse(song.endsAt) > Date.now() ? 'playing' : 'last';
-  return NextResponse.json({ v: 1, state, colour, song: shown, memory, ...buttons, ...more }, { headers });
+  // A song that ran out while nobody looked was not paused.
+  const paused = isPlaying ? {} : { paused: true };
+  return NextResponse.json({ v: 1, state, ...paused, colour, song: shown, memory, ...buttons, ...more }, { headers });
 }

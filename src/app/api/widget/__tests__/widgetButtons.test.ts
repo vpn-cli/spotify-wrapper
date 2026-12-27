@@ -634,6 +634,15 @@ describe('widget buttons on the server', () => {
       expect(await pause()).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
     });
 
+    it('play after a rest, and Spotify does not show the song: it goes on where it stopped', async () => {
+      const key = await readyToPress();
+      await sendSong(page('song', 'POST', pageSong({ isPlaying: false })));
+      vi.setSystemTime(new Date('2026-12-24T10:10:00Z'));
+      mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
+      const answer = await (await callControl(key, { do: 'play', tap: TAP })).json();
+      expect(answer).toMatchObject({ state: 'playing', song: { startedAt: '2026-12-24T10:09:00.000Z', endsAt: '2026-12-24T10:13:00.000Z' } });
+    });
+
     it('pause was lost: the second call sends it', async () => {
       const key = await readyToPress();
       let isLost = true;

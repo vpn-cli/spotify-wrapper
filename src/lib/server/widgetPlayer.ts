@@ -102,7 +102,11 @@ function parsePlayer(data: unknown, kept: WidgetSong | null, now: number): Widge
     : '';
   const album = track.album && typeof track.album === 'object' ? (track.album as Record<string, unknown>) : null;
   const url = `https://open.spotify.com/track/${id}`;
-  const startedAt = now - progressMs;
+  const isPlaying = record.is_playing === true;
+  // A song that rests was not heard just now.
+  const heardAt = !isPlaying && kept?.url === url ? kept.heardAt : new Date(now).toISOString();
+  // For a song that rests, the time from `startedAt` to `heardAt` is its place in the song (see `changeKept`).
+  const startedAt = Date.parse(heardAt) - progressMs;
 
   return {
     id,
@@ -114,13 +118,19 @@ function parsePlayer(data: unknown, kept: WidgetSong | null, now: number): Widge
       cover: pickCover(album?.images),
       url,
       colour: kept?.url === url ? kept.colour : null,
-      isPlaying: record.is_playing === true,
+      isPlaying,
       startedAt: new Date(startedAt).toISOString(),
       endsAt: new Date(startedAt + durationMs).toISOString(),
-      // A song that rests was not heard just now.
-      heardAt: record.is_playing !== true && kept?.url === url ? kept.heardAt : new Date(now).toISOString(),
+      heardAt,
     },
   };
+}
+
+/** The kept song after pause or play, when Spotify does not show its place: a song that rested goes on where it stopped. */
+function changeKept(song: WidgetSong, isPlaying: boolean, now: number): WidgetSong {
+  const rested = isPlaying && !song.isPlaying ? Math.max(0, now - Date.parse(song.heardAt)) : 0;
+  const later = (time: string) => new Date(Date.parse(time) + rested).toISOString();
+  return { ...song, isPlaying, startedAt: later(song.startedAt), endsAt: later(song.endsAt) };
 }
 
 type FetchResult =
@@ -297,7 +307,7 @@ export async function press(
     // Pause or play worked. Perhaps the person changed it since then, so it is not done again.
     const now = await readPlayer(userId, kept, Math.max(1, timeToLook()));
     if (now.ok) return { ok: true, song: now.player?.song ?? null };
-    return { ok: true, song: kept && { ...kept, isPlaying: what === 'play' } };
+    return { ok: true, song: kept && changeKept(kept, what === 'play', Date.now()) };
   }
 
   const before = await readPlayer(userId, kept, Math.max(1, timeUntil(PART.send)));
@@ -368,7 +378,7 @@ export async function press(
         },
       };
     }
-    return { ok: true, song: kept ? { ...kept, isPlaying, heardAt: new Date(now).toISOString() } : null };
+    return { ok: true, song: kept && { ...changeKept(kept, isPlaying, now), heardAt: new Date(now).toISOString() } };
   }
 
   // Spotify took the press. From here on nothing is an error: the person would tap again and skip one more song.

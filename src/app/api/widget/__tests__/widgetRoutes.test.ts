@@ -88,6 +88,15 @@ describe('the iPhone widget on the server', () => {
     expect((await (await feed(key)).json()).state).toBe('last');
   });
 
+  it('says "paused" only for a song that was paused, not for one that ran out', async () => {
+    const key = await newKey();
+    await sendSong(page('song', 'POST', song({ isPlaying: false })));
+    expect(await (await feed(key)).json()).toMatchObject({ state: 'last', paused: true });
+    await sendSong(page('song', 'POST', song()));
+    vi.setSystemTime(new Date('2026-12-24T10:04:00Z'));
+    expect(await (await feed(key)).json()).not.toHaveProperty('paused');
+  });
+
   it('keeps only the hash of a key', async () => {
     const key = await newKey();
     expect(key).toMatch(/^[\w-]{43}$/);
