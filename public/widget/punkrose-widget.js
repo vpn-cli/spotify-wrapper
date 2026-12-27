@@ -601,37 +601,41 @@ function rose(parent, p, name, size, album) {
   symbol(flower, name, size * 0.38, hue(album ? p.on : mix(p.base, "#000000", 0.36)));
   return flower;
 }
+/** Tried on a widget that nobody sees, because a part of a widget can't be taken out again. */
+const CAN_COUNT = (() => {
+  try {
+    new ListWidget().addDate(new Date()).applyTimerStyle();
+    return true;
+  } catch (error) {
+    return false;
+  }
+})();
 /**
  * "2:32 of 4:00": how far the song is. iOS moves the first time by itself, also while this script does not run.
  * False when there is no such time, or when this phone can't draw it. Then a clock time takes its place.
  */
 function songTime(parent, news, p, size, withNote) {
   const starts = new Date(news.song.startedAt), ends = new Date(news.song.endsAt), seconds = Math.round((ends - starts) / 1000);
-  if (news.state !== "playing" || news.note || ends < Date.now() || !(seconds > 0 && seconds < 36000)) return false;
+  if (!CAN_COUNT || news.state !== "playing" || news.note || ends < Date.now() || !(seconds > 0 && seconds < 36000)) return false;
   const two = (n) => String(n).padStart(2, "0"), hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
   const length = `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
   if (hours) size -= 2.5;
   const row = parent.addStack();
   row.centerAlignContent();
-  try {
-    // Without a size of its own, a time that moves takes the whole line.
-    const place = new Size(Math.ceil(length.length * size * 0.62), Math.ceil(size * 1.3));
-    if (withNote && !hours) {
-      symbol(row, "music.note", size - 2, p.ink2);
-      row.addSpacer(5);
-    }
-    const box = row.addStack();
-    box.size = place;
-    box.centerAlignContent();
-    const time = box.addDate(starts);
-    time.applyTimerStyle();
-    time.font = Font.boldRoundedSystemFont(size);
-    time.textColor = p.ink;
-    time.lineLimit = 1;
-    time.minimumScaleFactor = 0.5;
-  } catch (error) {
-    return false;
+  if (withNote && !hours) {
+    symbol(row, "music.note", size - 2, p.ink2);
+    row.addSpacer(5);
   }
+  // Without a size of its own, a time that moves takes the whole line.
+  const place = row.addStack();
+  place.size = new Size(Math.ceil(length.length * size * 0.62), Math.ceil(size * 1.3));
+  place.centerAlignContent();
+  const time = place.addDate(starts);
+  time.applyTimerStyle();
+  time.font = Font.boldRoundedSystemFont(size);
+  time.textColor = p.ink;
+  time.lineLimit = 1;
+  time.minimumScaleFactor = 0.5;
   row.addSpacer(3);
   say(row, `of ${length}`, size, "medium", p.ink2);
   return true;

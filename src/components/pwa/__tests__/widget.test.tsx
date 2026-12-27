@@ -22,7 +22,7 @@ let keyStatus = 200;
 let buttons: string | undefined;
 let buttonsAsked = 0;
 /** What the song meets, one for each call: a status, or no network. After the last one all is well. */
-let trouble: (number | 'offline' | 'hangs')[] = [];
+let trouble: (number | 'offline' | 'hangs' | 'slow')[] = [];
 
 beforeEach(() => {
   trouble = [];
@@ -42,6 +42,10 @@ beforeEach(() => {
     if (url.endsWith('.js')) return new Response(SCRIPT);
     if (url.startsWith('/api/widget/key')) return init?.method === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ key: KEY }, { status: keyStatus });
     const met = trouble.shift();
+    if (met === 'slow') {
+      await new Promise((ready) => setTimeout(ready, 3_000));
+      throw new TypeError('Failed to fetch');
+    }
     if (met === 'offline') throw new TypeError('Failed to fetch');
     if (met === 'hangs') return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
     if (met) return Response.json({ error: 'no' }, { status: met, headers: met === 429 ? { 'Retry-After': '40' } : {} });
@@ -254,6 +258,21 @@ describe('the song for the widget', () => {
     await pass(20);
     expect(calls).toHaveLength(3);
     expect(position()).toBe(3_000);
+  });
+
+  it('never sends the old song after a new one, also after a seek during a slow call', async () => {
+    playbackClock.sync(0, false, 200_000);
+    trouble = ['slow', 503];
+    play('1');
+    render(<Host />);
+    await pass(4);
+    playbackClock.seek(90_000); // during the first call, which fails 2 seconds later
+    await pass(3.5);
+    act(() => play('2'));
+    await pass(300);
+    const ids = calls.map((call) => (call.body as { id: string }).id);
+    expect(ids).toContain('2');
+    expect(ids.lastIndexOf('1')).toBeLessThan(ids.indexOf('2'));
   });
 
   it('goes out again when the network was away, at once when it is back', async () => {

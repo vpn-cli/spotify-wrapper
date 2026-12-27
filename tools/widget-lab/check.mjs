@@ -37,7 +37,7 @@ async function checkIn(name, engine) {
         }
         const text = result.node ? [...result.node.querySelectorAll('.txt')].map((t) => t.textContent).join(' | ') : '';
         const labels = result.node ? [...result.node.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label')) : [];
-        return { ...result, node: undefined, text, labels, cut, over, buttons: labels.length };
+        return { ...result, node: undefined, text, labels, cut, over, buttons: labels.length, signs: result.node ? result.node.querySelectorAll('.sym').length : 0 };
       } catch (error) { return { text: `ERROR ${error.message}`, asked: [], requests: [], labels: [], cut: [], over: [] }; }
     }, options);
 
@@ -70,8 +70,9 @@ async function checkIn(name, engine) {
     // The time in the song. iOS moves it by itself, and a phone that can't draw it shows the clock time.
     for (const family of ['small', 'medium', 'large']) for (const buttons of ['on', 'off']) {
       const where = `${family}, buttons ${buttons}`, feed = { ...playingOn, buttons };
+      const signs = (await run({ family, feed: { ...feed, song: { ...feed.song, endsAt: undefined } }, now: '9:40:32' })).signs;
       r = await run({ family, feed, now: '9:40:32' }); check(`the time in the song: ${where}`, r.text.includes('2:32 | of 4:00') && !r.text.includes('Started at') && r.cut.length === 0 && r.over.length === 0, r);
-      r = await run({ family, feed, now: '9:40:32', noTimer: true }); check(`no moving time on this phone: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes('of 4:00') && r.text.includes('Started at 9:38') === (family !== 'small'), r);
+      r = await run({ family, feed, now: '9:40:32', noTimer: true }); check(`no moving time on this phone: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes('of 4:00') && r.text.includes('Started at 9:38') === (family !== 'small') && r.signs === signs, r);
       r = await run({ family, feed: { ...feed, state: 'last', paused: true } }); check(`a paused song: ${where}`, !r.text.includes('of 4:00') && r.text.includes('Paused') && !r.text.includes('Heard'), r);
       r = await run({ family, feed, now: '9:43' }); check(`a song that ended a minute ago: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes(' of ') && !r.text.includes('Paused'), r);
       r = await run({ family, feed: { ...feed, state: 'last' }, now: '10:30' }); check(`the server says that it ran out: ${where}`, r.text.includes('Heard at 9:38') && !r.text.includes('Paused'), r);

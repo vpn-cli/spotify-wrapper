@@ -41,30 +41,33 @@ export function useWidgetSong() {
 
     const send = async () => {
       isWaiting = false;
+      clearTimeout(timer);
       if (withoutWidgetAt.current === keysMade) return;
       call?.abort();
       const mine = (call = new AbortController());
-      const positionMs = getSharedPositionMs();
-      toldStart = Date.now() - positionMs;
       const limit = setTimeout(() => mine.abort(), TIMEOUT_MS);
       let askedToWaitMs = 0;
       try {
-        const answer = await askWithLogin(() => fetch("/api/widget/song", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          keepalive: true,
-          signal: mine.signal,
-          body: JSON.stringify({
-            id: track.id,
-            title: track.name,
-            artist: track.artists?.map((artist: { name: string }) => artist.name).join(", "),
-            cover: pickImage(track.album?.images, COVER_PX),
-            colour: getComputedStyle(document.documentElement).getPropertyValue("--color-vibrant").trim(),
-            durationMs: duration,
-            positionMs,
-            isPlaying: !isPaused,
-          }),
-        }));
+        const answer = await askWithLogin(() => {
+          const positionMs = getSharedPositionMs(); // a second call, after a new login, comes later
+          toldStart = Date.now() - positionMs;
+          return fetch("/api/widget/song", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            keepalive: true,
+            signal: mine.signal,
+            body: JSON.stringify({
+              id: track.id,
+              title: track.name,
+              artist: track.artists?.map((artist: { name: string }) => artist.name).join(", "),
+              cover: pickImage(track.album?.images, COVER_PX),
+              colour: getComputedStyle(document.documentElement).getPropertyValue("--color-vibrant").trim(),
+              durationMs: duration,
+              positionMs,
+              isPlaying: !isPaused,
+            }),
+          });
+        });
         if (answer.ok) {
           if (!(await answer.json()).hasWidget) withoutWidgetAt.current = keysMade;
           return;
@@ -78,7 +81,9 @@ export function useWidgetSong() {
       }
       if (isOver || call !== mine) return;
       isWaiting = true;
-      if (tries < RETRY_MS.length) timer = setTimeout(send, Math.max(RETRY_MS[tries++], askedToWaitMs));
+      if (tries >= RETRY_MS.length) return;
+      clearTimeout(timer); // a seek during this call waits for the same try
+      timer = setTimeout(send, Math.max(RETRY_MS[tries++], askedToWaitMs));
     };
     const onOnline = () => {
       if (!isWaiting) return;

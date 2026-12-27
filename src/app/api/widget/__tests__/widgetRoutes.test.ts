@@ -92,6 +92,8 @@ describe('the iPhone widget on the server', () => {
     const key = await newKey();
     await sendSong(page('song', 'POST', song({ isPlaying: false })));
     expect(await (await feed(key)).json()).toMatchObject({ state: 'last', paused: true });
+    await sendSong(page('song', 'POST', song({ isPlaying: false, positionMs: 240_000 }))); // it ended on another device
+    expect(await (await feed(key)).json()).not.toHaveProperty('paused');
     await sendSong(page('song', 'POST', song()));
     vi.setSystemTime(new Date('2026-12-24T10:04:00Z'));
     expect(await (await feed(key)).json()).not.toHaveProperty('paused');

@@ -126,9 +126,10 @@ function parsePlayer(data: unknown, kept: WidgetSong | null, now: number): Widge
   };
 }
 
-/** The kept song after pause or play at the time `at`, when Spotify does not show its place. A song that rested is still where it stopped. */
-function changeKept(song: WidgetSong, isPlaying: boolean, at: number): WidgetSong {
-  const rested = song.isPlaying ? 0 : at - Date.parse(song.heardAt);
+/** The kept song after pause or play, when Spotify does not show its place. A song that rested is still where it stopped. */
+function changeKept(song: WidgetSong, isPlaying: boolean, pressedAt: number): WidgetSong {
+  const heardAt = Date.parse(song.heardAt), at = Math.max(pressedAt, heardAt); // the kept song can be newer than the tap
+  const rested = song.isPlaying ? 0 : at - heardAt;
   const later = (time: string) => new Date(Date.parse(time) + rested).toISOString();
   return { ...song, isPlaying, startedAt: later(song.startedAt), endsAt: later(song.endsAt), heardAt: new Date(at).toISOString() };
 }
