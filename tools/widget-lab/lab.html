@@ -206,6 +206,12 @@ window.checkNetwork = async () => {
   await run({ feed: feed(5), now: '9:40' });
   await Promise.all([next({ controlTakes: 5, control: feed(8), now: '9:40:10', hurry }), run({ feed: feed(5), feedTakes: 1, keepFiles: true, now: '9:40:11', hurry })]);
   r = await run({ offline: true, keepFiles: true, now: '9:40:30' }); check('a quick look during a slow tap does not undo it', r.text.includes('Song 8'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 3, controlRaw: 'lost', feed: feed(7), now: '9:40:10', hurry }), next({ controlTakes: 1, control: feed(7), now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('one of two quick taps fails: the song of the other one, without a word', r.text.includes('Song 7') && !r.text.includes('try again'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 3, controlRaw: 'lost', feed: feed(7), now: '9:40:10', hurry }), run({ feed: feed(7), feedTakes: 1, keepFiles: true, now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('a look finds the new song before the lost tap ends: no word either', r.text.includes('Song 7') && !r.text.includes('try again'), r);
   await run({ feed: feed(3) });
   window.damageFiles();
   r = await run({ feed: feed(3), keepFiles: true }); check('a damaged cover loads again', r.covers === 1, r);

@@ -330,7 +330,8 @@ function readLast() {
 }
 /** The tap changed nothing: the song stays, with a word about it. */
 function keepSong(note, extra) {
-  const last = readLast();
+  const last = readLast(), other = cameMeanwhile();
+  if (note && other && other.pressed) return other; // a quicker tap worked: its song is right, without a word
   if (last && last.song && !EMPTY[last.state]) {
     const { checkedAt, ...saved } = last;
     onDisk(() => {
@@ -344,15 +345,16 @@ function keepSong(note, extra) {
   return { state };
 }
 /** Two runs of the script can overlap: quick taps, or a tap while iOS looks by itself. */
-const BEGAN = Date.now(), LAST_AT_BEGIN = (readLast() || {}).askedAt;
-function keepAnswer(answer, isTap, isPress) {
+const BEGAN = Date.now(), AT_BEGIN = readLast() || {};
+/** The answer that another run wrote during this one, or null. */
+function cameMeanwhile() {
   const last = readLast();
-  if (last && last.askedAt !== LAST_AT_BEGIN) {
-    // Another run has written its answer during this one. A look may have read the song from before the press,
-    // so only a later press counts more than a press.
-    const isLater = last.askedAt > BEGAN;
-    if (isPress ? last.pressed && isLater : last.pressed || isLater) return last;
-  }
+  return last && last.askedAt !== AT_BEGIN.askedAt ? last : null;
+}
+function keepAnswer(answer, isTap, isPress) {
+  // A look may have read the song from before the press, so only a later press counts more than a press.
+  const other = cameMeanwhile(), isLater = other && other.askedAt > BEGAN;
+  if (other && (isPress ? other.pressed && isLater : other.pressed || isLater)) return other;
   const kept = { ...answer, askedAt: BEGAN, ...(isTap ? { tappedAt: Date.now() } : {}), ...(isPress ? { pressed: true } : {}) };
   onDisk(() => disk.writeString(answerFile(), JSON.stringify(kept)));
   return { ...answer, checkedAt: new Date() };
@@ -370,7 +372,7 @@ async function askFeed(key, seconds) {
 /** Does the song of now prove that the press worked? An old picture of the song from before proves nothing. */
 function provesPress(action, before, now) {
   if (action === "play" || action === "pause") return now.state === (action === "play" ? "playing" : "last");
-  if (!before || !before.song || before.state !== "playing" || new Date(before.song.endsAt).getTime() < BEGAN) return false;
+  if (!before.song || before.state !== "playing" || new Date(before.song.endsAt).getTime() < BEGAN) return false;
   if (now.song.url !== before.song.url || now.song.title !== before.song.title) return true;
   return now.state === "playing" && Math.abs(new Date(now.song.startedAt) - new Date(before.song.startedAt)) > SAME_START_MS;
 }
@@ -379,12 +381,11 @@ function provesPress(action, before, now) {
  * So the script looks once, and never sends the tap again. Null: the press is not proved.
  */
 async function lookAgain(key, action) {
-  const before = readLast();
   try {
     const { code, text } = await askFeed(key, LOOK_AGAIN_SECONDS);
     const now = code === 200 ? JSON.parse(text) : null;
     if (!now || !now.song) return null;
-    const isProved = provesPress(action, before, now);
+    const isProved = provesPress(action, AT_BEGIN, now);
     const kept = keepAnswer(now, true, isProved);
     if (!isProved) return null;
     forgetTapNote();
