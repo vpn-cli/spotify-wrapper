@@ -158,19 +158,54 @@ window.checkNetwork = async () => {
     r = await run({ feed: feed(5), keepFiles: true, now: '9:41:21' }); check(`${what} after a tap: the song stays, with a word about it`, r.text.includes('Song 5') && r.text.includes('try again'), r);
   }
   // The tap reached punkrose, and only the answer was lost: a second tap would skip one more song.
-  await run({ feed: feed(5), now: '9:42' });
-  r = await run({ action: { id: 'next' }, controlRaw: 'lost', feed: feed(6), keepFiles: true, now: '9:42:10' }); check('the answer to a tap is lost: the widget looks once, and never taps twice', r.calls.filter((c) => c.method === 'POST').length === 1 && r.calls.length === 2, r);
-  r = await run({ feed: feed(6), keepFiles: true, now: '9:42:11' }); check('and it shows the song that plays now', r.text.includes('Song 6') && !r.text.includes('try again'), r);
-  await run({ feed: feed(5), now: '9:43' });
-  r = await run({ action: { id: 'next' }, feed: feed(5), controlTakes: 90, control: feed(6), keepFiles: true, now: '9:43:10', hurry }); check('a tap on a network that only drips: an end in time', r.took < IN_TIME, r);
-  r = await run({ feed: feed(5), keepFiles: true, now: '9:43:11' }); check('and a word about it', r.text.includes('Song 5') && r.text.includes('try again'), r);
-  r = await run({ action: { id: 'next' }, controlTakes: 6, control: feed(6), keepFiles: true, now: '9:43:30', hurry }); check('a tap on a slow network that still works', r.text.includes('Song 6') && r.took < IN_TIME, r);
-  // Quick taps: the first answer comes last.
-  await run({ feed: feed(5), now: '9:44' });
-  await Promise.all([run({ action: { id: 'next' }, controlTakes: 5, control: feed(6), keepFiles: true, now: '9:44:10', hurry }), run({ action: { id: 'next' }, controlTakes: 1, control: feed(7), keepFiles: true, now: '9:44:11', hurry })]);
-  r = await run({ feed: feed(7), keepFiles: true, now: '9:44:12' }); check('two quick taps: the newer song stays, also when the older answer comes later', r.text.includes('Song 7'), r);
-  await Promise.all([run({ feed: feed(5), feedTakes: 5, keepFiles: true, now: '9:44:20', hurry }), run({ action: { id: 'next' }, controlTakes: 1, control: feed(8), keepFiles: true, now: '9:44:21', hurry })]);
-  r = await run({ feed: feed(8), keepFiles: true, now: '9:44:22' }); check('a look that was under way does not undo a tap', r.text.includes('Song 8'), r);
+  const next = (given) => run({ action: { id: 'next' }, keepFiles: true, ...given }), posts = (seen) => seen.calls.filter((c) => c.method === 'POST').length;
+  const draw = (now, n) => run({ feed: feed(n), keepFiles: true, now });
+  await run({ feed: feed(5), now: '9:40' });
+  r = await next({ controlRaw: 'lost', feed: feed(6), now: '9:40:10' }); check('the answer to a tap is lost: the widget looks once, and never taps twice', posts(r) === 1 && r.calls.length === 2, r);
+  r = await draw('9:40:11', 6); check('and it shows the song that plays now', r.text.includes('Song 6') && !r.text.includes('try again'), r);
+  // The first tap failed and left its word. The second one worked: the word must go.
+  await run({ feed: feed(5), now: '9:40' });
+  await next({ offline: true, now: '9:40:10' });
+  await next({ controlRaw: 'lost', feed: feed(6), now: '9:40:12' });
+  r = await draw('9:40:13', 6); check('the word of an earlier tap does not stand on the new song', r.text.includes('Song 6') && !r.text.includes('try again'), r);
+  // The tap never arrived. The look after it must not call that a success.
+  await run({ feed: feed(5), now: '9:40' });
+  await next({ controlRaw: 'lost', feed: feed(5), now: '9:40:10' });
+  r = await draw('9:40:11', 5); check('next never arrived: the widget says so', r.text.includes('Song 5') && r.text.includes('try again'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await next({ controlRaw: 'lost', feed: feed(8), now: '10:10' });
+  r = await draw('10:10:01', 8); check('an old picture of the song proves nothing: the new song shows, with a word', r.text.includes('Song 8') && r.text.includes('try again'), r);
+  const rests = (n, minutes) => { const f = feed(n), at = (iso) => new Date(new Date(iso).getTime() + minutes * 6e4).toISOString(); return { ...f, state: 'last', song: { ...f.song, startedAt: at(f.song.startedAt), endsAt: at(f.song.endsAt) } }; };
+  await run({ feed: rests(5, 0), now: '9:40' });
+  await run({ action: { id: 'play' }, controlRaw: 'lost', feed: rests(5, 5), keepFiles: true, now: '9:40:10' });
+  r = await run({ feed: rests(5, 5), keepFiles: true, now: '9:40:11' }); check('play never arrived: the widget says so', r.text.includes('try again'), r);
+  await run({ feed: rests(5, 0), now: '9:40' });
+  await run({ action: { id: 'play' }, controlRaw: 'lost', feed: feed(5), keepFiles: true, now: '9:40:10' });
+  r = await draw('9:40:11', 5); check('play arrived: no word', r.text.includes('Song 5') && !r.text.includes('try again'), r);
+  // Spotify took the tap, but punkrose does not know the new song yet.
+  const unsure = { ...feed(5), unsure: true };
+  await run({ feed: feed(5), now: '9:40' });
+  await next({ control: unsure, feed: feed(6), now: '9:40:10' });
+  r = await draw('9:40:11', 6); check('punkrose is not sure: the widget looks once more, and has the new song', r.text.includes('Song 6') && !r.text.includes('soon'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await next({ control: unsure, feed: feed(5), now: '9:40:10' });
+  r = await draw('9:40:11', 5); check('and when it is still the old song, it says what happens', r.text.includes('Song 5') && r.text.includes('The song changes soon'), r);
+  // The time: iOS gives a widget about 30 seconds, with the pictures.
+  await run({ feed: feed(5), now: '9:40' });
+  r = await next({ controlTakes: 90, control: feed(6), feed: feed(5), now: '9:40:10', hurry }); check('a tap on a network that only drips: an end in time', r.took < IN_TIME, r);
+  r = await draw('9:40:11', 5); check('and a word about it', r.text.includes('Song 5') && r.text.includes('try again'), r);
+  r = await next({ controlRaw: 'silent', feed: feed(6), feedTakes: 6, controlTakes: 0, now: '9:40:30', hurry }); check('iOS itself gives up after 15 seconds: no second look, because the time is over', r.took < IN_TIME && r.calls.length === 1, r);
+  r = await next({ controlTakes: 6, control: feed(6), now: '9:40:50', hurry }); check('a tap on a slow network that still works', r.text.includes('Song 6') && r.took < IN_TIME, r);
+  // Two runs at the same time.
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 5, control: feed(6), now: '9:40:10', hurry }), next({ controlTakes: 1, control: feed(7), now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('two quick taps: the newer song stays, also when the older answer comes later', r.text.includes('Song 7'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([run({ feed: feed(5), feedTakes: 5, keepFiles: true, now: '9:40:10', hurry }), next({ controlTakes: 1, control: feed(8), now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 8); check('a look that was under way does not undo a tap', r.text.includes('Song 8'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 5, control: feed(8), now: '9:40:10', hurry }), run({ feed: feed(5), feedTakes: 1, keepFiles: true, now: '9:40:11', hurry })]);
+  r = await run({ offline: true, keepFiles: true, now: '9:40:30' }); check('a quick look during a slow tap does not undo it', r.text.includes('Song 8'), r);
   await run({ feed: feed(3) });
   window.damageFiles();
   r = await run({ feed: feed(3), keepFiles: true }); check('a damaged cover loads again', r.covers === 1, r);
