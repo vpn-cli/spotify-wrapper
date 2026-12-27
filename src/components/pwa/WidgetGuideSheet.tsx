@@ -4,6 +4,7 @@ import React from "react";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { haptic } from "@/lib/haptics";
 import { ANDROID_APP, isInAndroidApp } from "./androidApp";
+import { installApp, useInstallState } from "./installStore";
 import { allowWidgetButtons, closeWidgetGuide, comeBackFromWidgetLogin, copyWhenReady, makeAndroidLink, makeWidgetScript, readWidgetButtons, turnWidgetOff, useWidgetSetup, widgetPhoneOf, type WidgetButtons } from "./widgetSetup";
 import "./install.css";
 
@@ -131,16 +132,22 @@ interface Guide {
 }
 const IPHONE: Guide = {
   title: "iPhone widget",
-  lead: "Your song on the Home Screen and the Lock Screen. iOS looks for a new song now and then, so it can be up to an hour late.",
+  lead: "Your song on the Home Screen and the Lock Screen. iOS looks for a new song only now and then. On the two larger sizes, tap the round arrow to see what plays now.",
   steps: [
     { text: <>Install <a href={SCRIPTABLE} target="_blank" rel="noreferrer" className="mw-guide-link">Scriptable</a> from the App Store.</>, note: "It is free, and it draws the widget." },
-    { text: "Copy your script.", note: "It holds your own key, so don't share it. A new copy stops the old one.", more: <CopyScript /> },
-    { text: "In Scriptable, tap the plus. Select all the text there and paste your script over it. Tap the title at the top and name it punkrose." },
+    { text: "Copy your script.", note: "It holds your own key, so don't share it. Copy it only once: a new copy stops the old one.", more: <CopyScript /> },
+    { text: "In Scriptable, tap the plus. Select all the text there and paste your script over it. Tap the title at the top and name it punkrose.", note: "An older punkrose script there no longer works, so delete it." },
     { text: "Hold an empty place on your Home Screen. Tap Edit, then Add Widget. On iOS 17, tap the plus. Pick Scriptable, choose a size, tap Add Widget, then Done." },
-    { text: "Hold the new widget, tap Edit Widget, and choose punkrose at Script." },
+    { text: "Hold the new widget, tap Edit Widget, and choose punkrose at Script.", note: "Leave When Interacting as it is." },
     { text: "For the Lock Screen: hold it, tap Customize, choose Lock Screen, tap the row below the clock and pick Scriptable. Then tap the new widget and choose punkrose." },
   ],
 };
+/** For an iPhone or iPad where punkrose runs in the browser. Safari can't tell if the icon is there already. */
+const addPunkrose = (isIphone: boolean): Guide["steps"][number] => ({
+  text: "Add punkrose to your Home Screen, if it isn't there yet.",
+  note: `Then open it there and go on with these steps: More, then iPhone widget.${isIphone ? "" : " On an iPad, hold it upright to see More."}`,
+  more: <button type="button" onClick={() => { closeWidgetGuide(); void installApp(); }} className="mw-guide-copy-button">Show me how</button>,
+});
 const ANDROID_APP_GUIDE: Guide = {
   title: "Install punkrose",
   lead: "One app: punkrose in full screen, and its widgets for your Home Screen.",
@@ -170,8 +177,10 @@ export function WidgetGuideSheet() {
   const guide = guideOfThisPhone();
   const { title, lead } = guide;
   const buttonsStep = useButtonsStep(isOpen && guide === IPHONE);
+  const { isInstalled } = useInstallState();
   // Before the script: Spotify opens in this tab, and a copied script would wait.
-  const steps = buttonsStep ? [guide.steps[0], buttonsStep, ...guide.steps.slice(1)] : guide.steps;
+  const steps = buttonsStep ? [guide.steps[0], buttonsStep, ...guide.steps.slice(1)] : [...guide.steps];
+  if (guide === IPHONE && !isInstalled) steps.unshift(addPunkrose(/iPhone|iPod/.test(navigator.userAgent)));
   return (
     <ResponsiveSheet
       open={isOpen}

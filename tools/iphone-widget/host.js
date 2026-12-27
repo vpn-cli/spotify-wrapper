@@ -81,6 +81,7 @@
     _ready() {
       Object.assign(this, {
         addText: (text) => { if (typeof text !== 'string') throw new Error('addText needs text, got ' + text); return this._add('text', 'WidgetText', { text }); },
+        addDate: (date) => { if (!(date instanceof Date) || Number.isNaN(date.getTime())) throw new Error('addDate needs a date'); return this._add('date', 'WidgetDate', { date, applyTimerStyle: () => {} }); },
         addImage: (image) => { if (!image || !(image._id || image._symbol)) throw new Error('addImage needs an Image'); return this._add('image', 'WidgetImage', { image }); },
         addSpacer: (length = null) => this._add('spacer', 'WidgetSpacer', { length }), addStack: () => this._add('stack', 'WidgetStack', {}),
         setPadding: (...a) => { need(a, 4, 'setPadding'); this._padding = a; },
@@ -98,7 +99,7 @@
         spacing: this.spacing ?? 0, padding: this._padding ?? null, width: size?.width ?? null, height: size?.height ?? null, length: this.length ?? null,
         corner: this.cornerRadius ?? 0, colour: pair(this.backgroundColor), gradient: g ? { colours: g.colors.map(pair), places: g.locations } : null, picture: this.backgroundImage?._id ?? null,
         edge: this.borderWidth ?? 0, edgeColour: pair(this.borderColor), url: this.url ?? null, action: this._action ?? null,
-        text: this.text ?? null, textSize: this.font?._size ?? null, weight: this.font?._weight ?? null, ink: pair(this.textColor ?? this.tintColor), lines: this.lineLimit ?? null, smallest: this.minimumScaleFactor ?? 1,
+        text: this.text ?? null, time: this.date ? this.date.getTime() / 1000 : null, textSize: this.font?._size ?? null, weight: this.font?._weight ?? null, ink: pair(this.textColor ?? this.tintColor), lines: this.lineLimit ?? null, smallest: this.minimumScaleFactor ?? 1,
         image: this.image?._id ?? null, symbol: this.image?._symbol ?? null, symbolSize: this.image?._font?._size ?? null,
       };
     }

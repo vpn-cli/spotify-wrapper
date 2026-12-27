@@ -282,7 +282,8 @@ function forgetOldCovers() {
 }
 // Snoopy, one for each state. All come at the first start, so the sleeping one is there when the internet is gone.
 const SNOOPY = {
-  playing: "snoopy-v1/r5c2.png", // on the scooter, as in the small player
+  playing: "snoopy-v2/guitar.webp",
+  paused: "snoopy-v1/r5c3.png", // on the moon
   asleep: "snoopy/snoopy-sleeping.webp",
   nothing: "snoopy-v1/r2c2.png", // with a flower
   login: "snoopy-v1/r4c3.png", // with a letter
@@ -314,6 +315,7 @@ function demo(state) {
   if (state === "nothing" || state === "login") return { state };
   return {
     state,
+    paused: state === "last",
     colour: PINK,
     buttons: "on",
     song: {
@@ -512,11 +514,25 @@ function when(news) {
   f.dateFormat = Date.now() - heard.getTime() < 6 * 864e5 ? "EEEE" : "d MMM";
   return `Heard on ${f.string(heard)}`;
 }
+/** Nothing plays: "Paused", or when the song was heard if it ran out or if it is of another day. */
+function stopped(news) {
+  const isToday = new Date(news.song.heardAt || news.song.startedAt).toDateString() === new Date().toDateString();
+  return news.state === "last" && news.paused && isToday ? "Paused" : when(news);
+}
 const EMPTY = {
   nothing: { title: "What shall we play?", text: "Your next song shows up here." },
-  login: { title: "Hello again", text: "In punkrose, open More, then iPhone widget. Copy the script and paste it over the old one." },
+  login: { title: "Hello again", text: "This script is old. Hold the widget, tap Edit Widget and choose your new one. Or copy it again:" },
   offline: { title: "No connection", text: "I look again in a while." },
 };
+
+/** Nothing plays: the card goes to night, on a light phone and on a dark one. */
+function night(base) {
+  return {
+    ...palette(base),
+    top: hue(mix(base, "#1b1838", 0.16)), middle: hue(mix(base, "#1f1b3d", 0.2)), bottom: hue(mix(base, "#2a2450", 0.3)),
+    ink: hue(mix(base, "#ffffff", 0.12)), ink2: hue(mix(base, "#dcd2e2", 0.3)),
+  };
+}
 
 // ── Small helpers for the layout ─────────────────────────
 function say(parent, text, size, weight, color, lines = 1) {
@@ -585,6 +601,54 @@ function rose(parent, p, name, size, album) {
   symbol(flower, name, size * 0.38, hue(album ? p.on : mix(p.base, "#000000", 0.36)));
   return flower;
 }
+/** Tried on a widget that nobody sees, because a part of a widget can't be taken out again. */
+const CAN_COUNT = (() => {
+  try {
+    new ListWidget().addDate(new Date()).applyTimerStyle();
+    return true;
+  } catch (error) {
+    return false;
+  }
+})();
+/**
+ * "2:32 of 4:00": how far the song is. iOS moves the first time by itself, also while this script does not run.
+ * False when there is no such time, or when this phone can't draw it. Then a clock time takes its place.
+ */
+function songTime(parent, news, p, size, withNote) {
+  const starts = new Date(news.song.startedAt), ends = new Date(news.song.endsAt), seconds = Math.round((ends - starts) / 1000);
+  if (!CAN_COUNT || news.state !== "playing" || news.note || ends < Date.now() || !(seconds > 0 && seconds < 36000)) return false;
+  const two = (n) => String(n).padStart(2, "0"), hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
+  const length = `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
+  if (hours) size -= 2.5;
+  const row = parent.addStack();
+  row.centerAlignContent();
+  if (withNote && !hours) {
+    symbol(row, "music.note", size - 2, p.ink2);
+    row.addSpacer(5);
+  }
+  // Without a size of its own, a time that moves takes the whole line.
+  const place = row.addStack();
+  place.size = new Size(Math.ceil(length.length * size * 0.62), Math.ceil(size * 1.3));
+  place.centerAlignContent();
+  const time = place.addDate(starts);
+  time.applyTimerStyle();
+  time.font = Font.boldRoundedSystemFont(size);
+  time.textColor = p.ink;
+  time.lineLimit = 1;
+  time.minimumScaleFactor = 0.5;
+  row.addSpacer(3);
+  say(row, `of ${length}`, size, "medium", p.ink2);
+  return true;
+}
+/** The line in the place of the time: a moon and "Paused", or a note such as "No connection, try again". */
+function songLine(parent, news, p, line) {
+  if (news.state !== "last" || news.note) return say(parent, line, 12, "medium", p.ink2);
+  const row = parent.addStack();
+  row.centerAlignContent();
+  row.spacing = 5;
+  symbol(row, "moon.zzz", 13, p.ink);
+  say(row, line, 13, "bold", p.ink);
+}
 function refreshButton(parent, p, news, size, withTime) {
   const button = parent.addStack();
   button.centerAlignContent();
@@ -601,9 +665,9 @@ function littleRecord(parent, p, news) {
   const k = K * 0.9; // room for the title under it
   // The arm and Snoopy lie over the record and over the plate, so both pictures draw them, at the same place.
   const front = (c, dx, dy) => {
-    arm(c, 116 - dx, 24 - dy, 55, on ? 35 : 3, p.base);
-    if (has && on) fit(c, snoopy.playing, 95 - dx, 53 - dy, 37, 45);
-    if (has && !on) fit(c, snoopy.asleep, 62 - dx, 70 - dy, 70, 27.6);
+    arm(c, 116 - dx, 24 - dy, on || !has ? 55 : 30, on ? 35 : 3, p.base); // a short one leaves room for the moon
+    if (has && on) fit(c, snoopy.playing, 88 - dx, 49 - dy, 44, 48);
+    if (has && !on) fit(c, snoopy.paused, 84 - dx, 50 - dy, 46, 46);
   };
   const plate = draw(W, D + 4, (c) => {
     for (const grow of [2, 1, 0]) dot(c, D / 2, D / 2 + 2.5, D / 2 - 0.5 + grow * 0.6, hue("#1d1026", 0.06));
@@ -639,6 +703,12 @@ function littleRecord(parent, p, news) {
   }), d * k, d * k);
   stage.addSpacer();
 }
+/** A small music note, for the air around the guitar. */
+function note(c, x, y, size, color) {
+  dot(c, x, y, size * 0.28, color);
+  rounded(c, box(x + size * 0.14, y - size * 0.85, size * 0.14, size * 0.87), size * 0.07, color);
+  rounded(c, box(x + size * 0.14, y - size * 0.85, size * 0.42, size * 0.2), size * 0.1, color);
+}
 /** Paper Player: the sleeve, and the record that comes out of it. */
 function paperPlayer(news) {
   const on = news.state === "playing";
@@ -646,8 +716,15 @@ function paperPlayer(news) {
     darkRecord(c, on ? 98 : 78, 64, 47, news.colour);
     c.drawImageInRect(sleeve(news.song.image, 102), box(1, 9, 110, 112), -3);
     c.drawImageInRect(tape(news.colour, 50, 15), box(17, 4.5, 50, 15), -7);
-    if (on) fit(c, snoopy.playing, 104, 75, 40, 49);
-    else fit(c, snoopy.asleep, 66, 93, 78, 31);
+    if (on) {
+      note(c, 134, 52, 11, Color.white());
+      note(c, 121, 42, 8, Color.white());
+      fit(c, snoopy.playing, 92, 66, 54, 58);
+      return;
+    }
+    c.drawImageInRect(draw(94, 98, (d) => rounded(d, box(0, 0, 94, 98), 9, hue("#17132e", 0.42))), box(9, 15, 94, 98), -3);
+    for (const [x, y, r] of [[128, 14, 1.3], [142, 30, 1], [112, 8, 1]]) dot(c, x, y, r, Color.white());
+    fit(c, snoopy.paused, 84, 58, 62, 64);
   });
 }
 function memoryPrint(news) {
@@ -678,18 +755,20 @@ function lockRecord(size, news) {
 }
 
 // ── Widgets ──────────────────────────────────────────────
-function card(p) {
+/** What a tap on the widget opens: punkrose, or its widget steps when this script is too old. */
+const home = (news) => (news.state === "login" ? `${SITE}/?widget=steps` : SITE);
+function card(news, p) {
   const w = new ListWidget();
   const g = new LinearGradient();
   g.colors = [p.top, p.middle, p.bottom];
   g.locations = [0, 0.5, 1];
   w.backgroundGradient = g;
   if (NO_CARD) w.backgroundStyle = "transparent";
-  w.url = SITE;
+  w.url = home(news);
   return w;
 }
 function small(news, p) {
-  const w = card(p), empty = EMPTY[news.state];
+  const w = card(news, p), empty = EMPTY[news.state];
   const hasButtons = news.buttons === "on" && (news.state === "playing" || news.state === "last");
   w.setPadding(12, 13, 11, 13);
   littleRecord(w, p, news);
@@ -701,8 +780,9 @@ function small(news, p) {
   const words = row.addStack();
   words.layoutVertically();
   if (empty) say(words, empty.title, size, "bold", p.ink, 2);
-  const below = !empty ? (news.note || (news.state === "playing" ? news.song.artist : when(news))) : news.state === "login" ? "Tap to get a key" : "";
+  const below = !empty ? (news.note || (news.state === "playing" ? news.song.artist : stopped(news))) : news.state === "login" ? "Tap to get a key" : "";
   if (below) say(words, below, 11.5, "medium", p.ink2, news.note ? 2 : 1);
+  if (!empty) songTime(words, news, p, 11);
   row.addSpacer(6);
   row.addSpacer();
   if (hasButtons) {
@@ -726,18 +806,21 @@ function songPart(parent, news, p) {
   words.addSpacer(2);
   say(words, news.song.artist, 13, "medium", p.ink2);
   words.addSpacer(2);
-  const line = news.note || when(news);
+  const line = news.note || stopped(news);
   if (hasButtons) {
     const refresh = words.addStack();
     refresh.centerAlignContent();
-    refresh.spacing = 4;
-    say(refresh, line, 12, "medium", p.ink2);
-    symbol(refresh, "arrow.clockwise", 10, p.ink2);
+    refresh.spacing = 6;
+    if (!songTime(refresh, news, p, 13, true)) songLine(refresh, news, p, line);
+    const arrow = refresh.addStack();
+    arrow.size = new Size(20, 20);
+    arrow.cornerRadius = 10;
+    arrow.backgroundColor = Color.white();
+    arrow.centerAlignContent();
+    symbol(arrow, "arrow.clockwise", 10, hue(mix(p.base, "#000000", 0.36)));
     refresh.setAction("Look for the song again", { id: "refresh" });
-  } else {
-    say(words, line, 12, "medium", p.ink2);
-  }
-  words.addSpacer(12);
+  } else if (!songTime(words, news, p, 13, true)) songLine(words, news, p, line);
+  words.addSpacer(hasButtons ? 7 : 12);
   const buttons = words.addStack();
   buttons.spacing = 8;
   buttons.centerAlignContent();
@@ -772,21 +855,21 @@ function emptyPart(parent, news, p) {
   if (news.state !== "offline") {
     const go = cushion(buttons, p, news.state === "login" ? 118 : 62, 29, true);
     say(go.inside, news.state === "login" ? "Open punkrose" : "Mix", 13, "bold", hue(p.on));
-    go.button.url = news.state === "login" ? SITE : `${SITE}/?screen=mix`;
+    go.button.url = news.state === "login" ? home(news) : `${SITE}/?screen=mix`;
   }
   buttons.centerAlignContent();
   if (news.state !== "login") refreshButton(buttons, p, news, 32, true);
   row.addSpacer();
 }
 function medium(news, p) {
-  const w = card(p);
+  const w = card(news, p);
   w.setPadding(12, 14, 12, 14);
   if (news.song && !EMPTY[news.state]) songPart(w, news, p);
   else emptyPart(w, news, p);
   return w;
 }
 function large(news, p) {
-  const w = card(p);
+  const w = card(news, p);
   w.setPadding(14, 14, 14, 14);
   if (news.song && !EMPTY[news.state]) songPart(w, news, p);
   else emptyPart(w, news, p);
@@ -813,13 +896,13 @@ function large(news, p) {
 function lockCircle(news) {
   const w = new ListWidget();
   w.addAccessoryWidgetBackground = true;
-  w.url = SITE;
+  w.url = home(news);
   put(w, lockRecord(62, news), 62, 62).centerAlignImage();
   return w;
 }
 function lockRow(news) {
   const w = new ListWidget(), empty = EMPTY[news.state];
-  w.url = SITE;
+  w.url = home(news);
   const row = w.addStack();
   row.centerAlignContent();
   put(row, lockRecord(46, news), 46, 46);
@@ -836,13 +919,13 @@ function lockRow(news) {
 }
 function lockLine(news) {
   const w = new ListWidget(), empty = EMPTY[news.state];
-  w.url = SITE;
+  w.url = home(news);
   w.addImage(SFSymbol.named(news.state === "playing" ? "music.note" : "moon.zzz").image);
   w.addText(empty ? empty.title : news.song.title);
   return w;
 }
 function build(family, news) {
-  const p = palette(news.colour);
+  const p = news.state === "last" && !NO_CARD ? night(news.colour) : palette(news.colour);
   if (family === "accessoryCircular") return lockCircle(news);
   if (family === "accessoryRectangular") return lockRow(news);
   if (family === "accessoryInline") return lockLine(news);

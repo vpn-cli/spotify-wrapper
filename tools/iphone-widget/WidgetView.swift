@@ -24,7 +24,7 @@ struct NodeView: View {
   var body: some View {
     switch node.kind {
     case "spacer": spacer
-    case "text": words
+    case "text", "date": words
     case "image": picture
     default: stack
     }
@@ -38,7 +38,9 @@ struct NodeView: View {
 
   private var words: some View {
     let weight: Font.Weight = node.weight == "bold" ? .bold : node.weight == "semibold" ? .semibold : .medium
-    return Text(verbatim: node.text ?? "")
+    // A date is only used as a timer, and iOS moves it by itself.
+    let text = node.time.map { Text(Date(timeIntervalSince1970: $0), style: .timer) } ?? Text(verbatim: node.text ?? "")
+    return text
       .font(node.textSize.map { Font.system(size: $0, weight: weight, design: .rounded) })
       .foregroundStyle(paint(node.ink) ?? .primary)
       .lineLimit(node.lines)

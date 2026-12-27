@@ -63,7 +63,7 @@ const memory = { note: 'Golden hour walk around the lake.', dateLabel: 'Nov 2025
 const song = { title: 'Street Lamp Radio', artist: 'The Quiet Corner', cover: null, url: 'https://open.spotify.com/track/x', startedAt: at(9, 38), endsAt: at(9, 42), heardAt: at(9, 38) };
 window.FEED = {
   playing: { v: 1, state: 'playing', colour: '#f585b1', song, memory },
-  last: { v: 1, state: 'last', colour: '#1f7f88', song: { ...song, heardAt: at(7, 5) }, memory },
+  last: { v: 1, state: 'last', paused: true, colour: '#1f7f88', song: { ...song, heardAt: at(7, 5) }, memory },
   long: { v: 1, state: 'playing', colour: '#7d5fb8', song: { ...song, title: 'A Very Long Song Name That Never Seems to End (Live at the Lake)', artist: 'A Band With a Rather Long Name Too' }, memory: { ...memory, note: 'We missed the last bus, so we walked home and played this one again and again until the sun came up over the bridge.' } },
   nothing: { v: 1, state: 'nothing', memory: null },
 };

@@ -2,12 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { playbackClock } from '@/components/music/playback/playbackClock';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { isInAndroidApp } from '../androidApp';
 import { useWidgetSong } from '../useWidgetSong';
 import { WidgetGuideSheet } from '../WidgetGuideSheet';
 import { WidgetRow } from '../WidgetRow';
-import { makeAndroidLink, makeWidgetScript, openWidgetGuide, useWidgetSetup } from '../widgetSetup';
+import { makeAndroidLink, makeWidgetScript, openWidgetGuide, useWidgetSetup, useWidgetStepsFromAddress } from '../widgetSetup';
 
 const SCRIPT = readFileSync('public/widget/punkrose-widget.js', 'utf8');
 const KEY = 'k'.repeat(43);
@@ -21,7 +22,7 @@ let keyStatus = 200;
 let buttons: string | undefined;
 let buttonsAsked = 0;
 /** What the song meets, one for each call: a status, or no network. After the last one all is well. */
-let trouble: (number | 'offline' | 'hangs')[] = [];
+let trouble: (number | 'offline' | 'hangs' | 'slow')[] = [];
 
 beforeEach(() => {
   trouble = [];
@@ -41,6 +42,10 @@ beforeEach(() => {
     if (url.endsWith('.js')) return new Response(SCRIPT);
     if (url.startsWith('/api/widget/key')) return init?.method === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ key: KEY }, { status: keyStatus });
     const met = trouble.shift();
+    if (met === 'slow') {
+      await new Promise((ready) => setTimeout(ready, 3_000));
+      throw new TypeError('Failed to fetch');
+    }
     if (met === 'offline') throw new TypeError('Failed to fetch');
     if (met === 'hangs') return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
     if (met) return Response.json({ error: 'no' }, { status: met, headers: met === 429 ? { 'Retry-After': '40' } : {} });
@@ -235,6 +240,41 @@ describe('the song for the widget', () => {
 
   const pass = (seconds: number) => act(async () => { await vi.advanceTimersByTimeAsync(seconds * 1000); });
 
+  it('goes out again after a seek and when it starts again, but not after a small correction', async () => {
+    const position = () => (calls.at(-1)?.body as { positionMs: number }).positionMs;
+    playbackClock.sync(30_000, false, 200_000);
+    play('1');
+    render(<Host />);
+    await settle();
+    expect(calls).toHaveLength(1);
+    playbackClock.sync(playbackClock.getPositionMs() + 900, false);
+    await pass(20);
+    expect(calls).toHaveLength(1);
+    for (const target of [90_000, 120_000, 150_000]) playbackClock.seek(target); // a finger on the bar
+    await pass(20);
+    expect(calls).toHaveLength(2);
+    expect(position()).toBe(153_000);
+    playbackClock.sync(0, false); // repeat
+    await pass(20);
+    expect(calls).toHaveLength(3);
+    expect(position()).toBe(3_000);
+  });
+
+  it('never sends the old song after a new one, also after a seek during a slow call', async () => {
+    playbackClock.sync(0, false, 200_000);
+    trouble = ['slow', 503];
+    play('1');
+    render(<Host />);
+    await pass(4);
+    playbackClock.seek(90_000); // during the first call, which fails 2 seconds later
+    await pass(3.5);
+    act(() => play('2'));
+    await pass(300);
+    const ids = calls.map((call) => (call.body as { id: string }).id);
+    expect(ids).toContain('2');
+    expect(ids.lastIndexOf('1')).toBeLessThan(ids.indexOf('2'));
+  });
+
   it('goes out again when the network was away, at once when it is back', async () => {
     trouble = ['offline'];
     play('1');
@@ -316,8 +356,44 @@ describe('the song for the widget', () => {
 it('every Snoopy that the widget asks for is a file of punkrose', () => {
   const script = readFileSync('public/widget/punkrose-widget.js', 'utf8');
   const files = [...script.matchAll(/"(snoopy[a-z0-9-]*\/[^"]+)"/g)].map((match) => match[1]);
-  expect(files).toHaveLength(5);
+  expect(files).toHaveLength(6);
   expect(files.filter((file) => !existsSync(`public/stickers/${file}`))).toEqual([]);
+});
+
+describe('a widget with an old script', () => {
+  const Host = ({ isLoggedIn }: { isLoggedIn: boolean }) => { useWidgetStepsFromAddress(isLoggedIn); return null; };
+  const isOpen = () => useWidgetSetup.getState().isGuideOpen;
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('opens the steps, and only once', () => {
+    window.history.replaceState(null, '', '/?widget=steps&screen=mix');
+    const { unmount } = render(<Host isLoggedIn />);
+    expect(isOpen()).toBe(true);
+    expect(window.location.search).toBe('?screen=mix');
+    unmount();
+    useWidgetSetup.setState({ isGuideOpen: false });
+    render(<Host isLoggedIn />);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('waits for the login, which comes back to another address', () => {
+    window.history.replaceState(null, '', '/?widget=steps');
+    const { unmount } = render(<Host isLoggedIn={false} />);
+    expect(isOpen()).toBe(false);
+    unmount();
+    window.history.replaceState(null, '', '/?spotify_auth=success');
+    const { rerender } = render(<Host isLoggedIn={false} />);
+    expect(isOpen()).toBe(false);
+    rerender(<Host isLoggedIn />);
+    expect(isOpen()).toBe(true);
+  });
+
+  it('leaves everybody else alone', () => {
+    window.history.replaceState(null, '', '/?view=widget');
+    render(<Host isLoggedIn />);
+    expect(isOpen()).toBe(false);
+    expect(window.location.search).toBe('?view=widget');
+  });
 });
 
 describe('the buttons on the iPhone widget', () => {
@@ -329,8 +405,8 @@ describe('the buttons on the iPhone widget', () => {
     render(<WidgetGuideSheet />);
     act(() => openWidgetGuide());
     expect(await screen.findByRole('button', { name: 'Allow the buttons' })).toBeTruthy();
-    expect(steps()[1]).toContain('Let the buttons on the widget work.');
-    expect(steps()[2]).toContain('Copy your script.');
+    expect(steps()[2]).toContain('Let the buttons on the widget work.');
+    expect(steps()[3]).toContain('Copy your script.');
   });
 
   it('are not named when the server does not offer them', async () => {
@@ -338,7 +414,8 @@ describe('the buttons on the iPhone widget', () => {
     render(<WidgetGuideSheet />);
     act(() => openWidgetGuide());
     await vi.waitFor(() => expect(buttonsAsked).toBe(1));
-    expect(steps()).toHaveLength(6);
+    expect(steps()).toHaveLength(7);
+    expect(steps()[0]).toContain('Add punkrose to your Home Screen');
     expect(screen.queryByText(/buttons/)).toBeNull();
   });
 

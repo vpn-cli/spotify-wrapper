@@ -64,6 +64,9 @@
   class Element { constructor(kind, doc) { this._kind = kind; this._doc = doc; this._kids = [];
       const add = (kid) => { this._kids.push(kid); return strict(kid, kid._doc); };
       this.addText = (t) => { if (typeof t !== 'string') throw new Error('addText needs text, got ' + t); return add(Object.assign(new Element('text', 'WidgetText'), { text: t })); };
+      this.addDate = (d) => { if (!(d instanceof Date) || isNaN(d)) throw new Error('addDate needs a date'); if (hasNoTimer) throw new Error('No timer on this phone');
+        const s = Math.abs(Math.round((phoneTime - d) / 1000)), two = (n) => String(n).padStart(2, '0');
+        return add(Object.assign(new Element('text', 'WidgetDate'), { text: `${s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}` : Math.floor(s / 60)}:${two(s % 60)}`, applyTimerStyle() {} })); };
       this.addImage = (i) => { if (!(i instanceof Img)) throw new Error('addImage needs an Image'); return add(Object.assign(new Element('image', 'WidgetImage'), { image: i })); };
       this.addSpacer = (n = null) => add(Object.assign(new Element('spacer', 'WidgetSpacer'), { _length: n }));
       this.addStack = () => add(new Element('stack', 'WidgetStack'));
@@ -106,7 +109,7 @@
       if (over()) { report.push(t.textContent); t.style.overflow = 'hidden'; if (one) t.style.textOverflow = 'ellipsis'; else Object.assign(t.style, { display: '-webkit-box', webkitBoxOrient: 'vertical', webkitLineClamp: lines }); } } return report; };
 
   window.today = (time) => { const d = new Date(), [h, m, s = 0] = time.split(':'); d.setHours(+h, +m, +s, 0); return d; };
-  const store = new Map(), writtenAt = new Map(); let writes = 0, phoneTime = 0;
+  const store = new Map(), writtenAt = new Map(); let writes = 0, phoneTime = 0, hasNoTimer = false;
   const put = (p, v) => { store.set(p, v); writtenAt.set(p, phoneTime + ++writes); };
   /** The phone lost power while it wrote: covers that are no picture, and half an answer. */
   window.damageFiles = () => window.keptFiles().forEach((p) => store.set(p, p.endsWith('.json') ? '{"v":1,"state":"pla' : null));
@@ -123,7 +126,7 @@
    * time limit of Request, which counts only the silence, never ends it. `hurry`: how much faster this clock runs (with a real key: the real time).
    * Gives back the widget as HTML, what the script set, and how many seconds it took.
    */
-  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1, action = null, control = null, controlStatus = null, controlTakes = feedTakes, controlRaw = null, raw = null }) => {
+  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, noTimer = false, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1, action = null, control = null, controlStatus = null, controlTakes = feedTakes, controlRaw = null, raw = null }) => {
     // Snoopy stays on the phone after the first start, as in the real app.
     if (!keepFiles) for (const file of [...store.keys()]) if (picturesFail || !file.includes('-stickers-')) store.delete(file);
     let widget = null, done = false; const asked = [], requests = [], started = performance.now(), phone = new AbortController();
@@ -150,6 +153,7 @@
     const config = strict({ widgetFamily: family, runsInApp: pick !== null, runsInWidget: pick === null }, 'config');
     const args = strict({ widgetParameter: demo, widgetAction: action }, 'args');
     const Script = strict({ setWidget: (w) => (widget = w._raw), complete: () => (done = true) }, 'Script');
+    hasNoTimer = noTimer;
     const NOW = (phoneTime = window.today(now).getTime()); class Clock extends Date { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } }
     class Menu { constructor() { const actions = []; this.addAction = (t) => actions.push(t); this.addCancelAction = () => {}; this.presentSheet = async () => pick; window.MENU = actions; return strict(this, 'Alert'); } }
     ListWidget.shown = null;
