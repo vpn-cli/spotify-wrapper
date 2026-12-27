@@ -7,7 +7,7 @@ import { isInAndroidApp } from '../androidApp';
 import { useWidgetSong } from '../useWidgetSong';
 import { WidgetGuideSheet } from '../WidgetGuideSheet';
 import { WidgetRow } from '../WidgetRow';
-import { makeAndroidLink, makeWidgetScript, openWidgetGuide, useWidgetSetup } from '../widgetSetup';
+import { makeAndroidLink, makeWidgetScript, openWidgetGuide, useWidgetSetup, useWidgetStepsFromAddress } from '../widgetSetup';
 
 const SCRIPT = readFileSync('public/widget/punkrose-widget.js', 'utf8');
 const KEY = 'k'.repeat(43);
@@ -320,6 +320,42 @@ it('every Snoopy that the widget asks for is a file of punkrose', () => {
   expect(files.filter((file) => !existsSync(`public/stickers/${file}`))).toEqual([]);
 });
 
+describe('a widget with an old script', () => {
+  const Host = ({ isLoggedIn }: { isLoggedIn: boolean }) => { useWidgetStepsFromAddress(isLoggedIn); return null; };
+  const isOpen = () => useWidgetSetup.getState().isGuideOpen;
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('opens the steps, and only once', () => {
+    window.history.replaceState(null, '', '/?widget=steps&screen=mix');
+    const { unmount } = render(<Host isLoggedIn />);
+    expect(isOpen()).toBe(true);
+    expect(window.location.search).toBe('?screen=mix');
+    unmount();
+    useWidgetSetup.setState({ isGuideOpen: false });
+    render(<Host isLoggedIn />);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('waits for the login, which comes back to another address', () => {
+    window.history.replaceState(null, '', '/?widget=steps');
+    const { unmount } = render(<Host isLoggedIn={false} />);
+    expect(isOpen()).toBe(false);
+    unmount();
+    window.history.replaceState(null, '', '/?spotify_auth=success');
+    const { rerender } = render(<Host isLoggedIn={false} />);
+    expect(isOpen()).toBe(false);
+    rerender(<Host isLoggedIn />);
+    expect(isOpen()).toBe(true);
+  });
+
+  it('leaves everybody else alone', () => {
+    window.history.replaceState(null, '', '/?view=widget');
+    render(<Host isLoggedIn />);
+    expect(isOpen()).toBe(false);
+    expect(window.location.search).toBe('?view=widget');
+  });
+});
+
 describe('the buttons on the iPhone widget', () => {
   const steps = () => screen.getAllByRole('listitem').map((step) => step.textContent);
 
@@ -329,8 +365,8 @@ describe('the buttons on the iPhone widget', () => {
     render(<WidgetGuideSheet />);
     act(() => openWidgetGuide());
     expect(await screen.findByRole('button', { name: 'Allow the buttons' })).toBeTruthy();
-    expect(steps()[1]).toContain('Let the buttons on the widget work.');
-    expect(steps()[2]).toContain('Copy your script.');
+    expect(steps()[2]).toContain('Let the buttons on the widget work.');
+    expect(steps()[3]).toContain('Copy your script.');
   });
 
   it('are not named when the server does not offer them', async () => {
@@ -338,7 +374,8 @@ describe('the buttons on the iPhone widget', () => {
     render(<WidgetGuideSheet />);
     act(() => openWidgetGuide());
     await vi.waitFor(() => expect(buttonsAsked).toBe(1));
-    expect(steps()).toHaveLength(6);
+    expect(steps()).toHaveLength(7);
+    expect(steps()[0]).toContain('Add punkrose to your Home Screen');
     expect(screen.queryByText(/buttons/)).toBeNull();
   });
 

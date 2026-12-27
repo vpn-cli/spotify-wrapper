@@ -8,6 +8,7 @@ import { FreeTierNotice } from "../FreeTierNotice";
 import { StartScreen } from "../start/StartScreen";
 import { InstallGuideSheet } from "@/components/pwa/InstallGuideSheet";
 import { WidgetGuideSheet } from "@/components/pwa/WidgetGuideSheet";
+import { useWidgetStepsFromAddress } from "@/components/pwa/widgetSetup";
 import { sfx } from "@/lib/audio";
 import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackContext";
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
@@ -81,6 +82,7 @@ export const PlayerOverlays = React.memo(function PlayerOverlays({
     return () => window.clearTimeout(id);
   }, [isPhone, errorShowing, recoveryError, isChromeHidden, isChromeInert]);
   const loginNote = useLoginNote();
+  useWidgetStepsFromAddress(Boolean(token) && !isSessionExpired);
   const [isLocalhost, setIsLocalhost] = React.useState(false);
 
   React.useEffect(() => {

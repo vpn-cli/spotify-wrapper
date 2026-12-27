@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { create } from "zustand";
 import { askWithLogin } from "@/lib/askWithLogin";
 import { ANDROID_APP, ANDROID_PACKAGE } from "./androidApp";
@@ -78,6 +79,32 @@ export function comeBackFromWidgetLogin(): void {
   url.searchParams.delete("widget_login");
   window.history.replaceState(window.history.state, "", url.toString());
   useWidgetSetup.setState({ isGuideOpen: true, loginOutcome });
+}
+
+const WANTS_STEPS = "punkrose_widget_steps";
+/**
+ * A widget with an old script opens `/?widget=steps`. The steps need the person's key, so they wait for the login.
+ * Spotify comes back to another address, so this tab remembers the wish.
+ */
+export function useWidgetStepsFromAddress(isLoggedIn: boolean): void {
+  React.useEffect(() => {
+    const url = new URL(window.location.href);
+    const isAsked = url.searchParams.get("widget") === "steps";
+    if (isAsked) {
+      // Without this, the steps would open after every refresh.
+      url.searchParams.delete("widget");
+      window.history.replaceState(window.history.state, "", url.toString());
+    }
+    try {
+      if (isAsked) window.sessionStorage.setItem(WANTS_STEPS, "1");
+      if (!isLoggedIn || !window.sessionStorage.getItem(WANTS_STEPS)) return;
+      window.sessionStorage.removeItem(WANTS_STEPS);
+    } catch {
+      // Without storage only a person who is logged in gets the steps.
+      if (!isAsked || !isLoggedIn) return;
+    }
+    openWidgetGuide();
+  }, [isLoggedIn]);
 }
 
 export async function turnWidgetOff(): Promise<void> {
