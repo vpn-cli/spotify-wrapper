@@ -1,6 +1,5 @@
 # As a person adds a widget: hold an empty place, Edit, Add Widget, search, choose the size, Add.
-# SWIPES: 0 is the small widget, 1 the wide one, 2 or more the large one. It is the last page, so more swipes stay there,
-# and one that a busy Mac swallows does not add the wrong size.
+# NAME is the size: small, medium or large. A busy Mac can swallow a swipe, so the eye looks at the size before it is added.
 appId: com.apple.springboard
 ---
 - retry:
@@ -21,14 +20,33 @@ appId: com.apple.springboard
 - tapOn: { point: "40%,29%" } # the first row: the tester cannot see the rows of this list
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: gallery-${NAME}
-- repeat:
-    times: ${SWIPES}
+- evalScript: "${output.size = output.way = ''}"
+- repeat: # the first round only looks
+    times: 8
+    while: { true: "${output.size != NAME}" }
     commands:
-      - swipe: { start: "85%,50%", end: "15%,50%" }
-      - waitForAnimationToEnd: { timeout: 5000 } # a busy Mac swallows a swipe that comes too early
+      - runFlow:
+          when: { true: "${output.way == 'on'}" }
+          commands:
+            - swipe: { start: "85%,50%", end: "15%,50%" }
+            - waitForAnimationToEnd: { timeout: 5000 }
+      - runFlow: # a late swipe can go too far
+          when: { true: "${output.way == 'back'}" }
+          commands:
+            - swipe: { start: "15%,50%", end: "85%,50%" }
+            - waitForAnimationToEnd: { timeout: 5000 }
+      - runScript: look-size.js
 - takeScreenshot: choose-${NAME}
-- tapOn: ".*Add Widget.*"
-- waitForAnimationToEnd: { timeout: 5000 }
+- assertTrue: "${output.size == NAME}"
+- repeat: # a busy Mac can swallow this tap too: then the gallery is still there
+    times: 3
+    while: { true: "${output.size != ''}" }
+    commands:
+      - tapOn: { text: ".*Add Widget.*", retryTapIfNoChange: false, optional: true } # gone: the tap before it came late
+      - extendedWaitUntil: { notVisible: ".*Add Widget.*", timeout: 20000, optional: true } # a second tap too early adds two widgets
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - runScript: look-size.js
+- assertTrue: "${output.size == ''}"
 - runFlow: # iOS often leaves edit mode by itself after adding a widget
     when: { visible: "Done" }
     commands:

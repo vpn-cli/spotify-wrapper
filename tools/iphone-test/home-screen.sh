@@ -50,24 +50,24 @@ key=$(new_key)
 song "Paper Boats" # with a widget, the server keeps it
 bash "$here/../iphone-widget/build.sh" "$PHONE" "$key" "$LAB/app" || { bad "the copy of Scriptable did not build"; return 1 2> /dev/null || exit 1; }
 
+nohup python3 "$here/eye.py" > "$OUT/eye.log" 2>&1 & # it sees which size the widget gallery shows
 calm
 if [ "$part" = home-screen ]; then
   finger menu
-  for look in "0 small" "1 medium" "4 large"; do
-    read -r SWIPES NAME <<< "$look"
-    finger add-widget SWIPES="$SWIPES" NAME="$NAME"
+  for NAME in small medium large; do
+    finger add-widget NAME="$NAME"
     drawn "$NAME" "Paper Boats" 40 "the $NAME widget shows the song of punkrose"
     picture "home-$NAME" 4
   done
 elif [ "$part" = home-buttons ]; then
   curl -s -m 60 -o /dev/null "$APP/api/widget/login" # in mock mode this allows the buttons without Spotify
   curl -s -m 60 -H "Authorization: Bearer $key" "$APP/api/widget/feed" | grep -q '"buttons":"on"' || bad "punkrose does not offer the buttons"
-  finger add-widget SWIPES=0 NAME=small
+  finger add-widget NAME=small
   drawn small "Paper Boats" 40 "the small widget shows the song of punkrose"
   press Pause "$SMALL_ROSE" small "Heard at" "the small widget pauses the music"
   press Play "$SMALL_ROSE" small "Lake Day" "the small widget plays it again"
   picture buttons-small 4
-  finger add-widget SWIPES=1 NAME=medium
+  finger add-widget NAME=medium
   drawn medium "Paper Boats" 40 "the medium widget shows the same song"
   press Next "$NEXT" medium "Rain on the Glass" "next brings the next song"
   picture buttons-next 4
@@ -91,7 +91,7 @@ elif [ "$part" = home-buttons ]; then
   follows press-fast "four quick taps: the widget ends with the song that plays"
   picture buttons-quick-taps 1
 else
-  finger add-widget SWIPES=4 NAME=large
+  finger add-widget NAME=large
   drawn large "Paper Boats" 40 "the large widget shows the song of punkrose"
   song "Tin Can Telephone" "#1f7f88"
   refresh
