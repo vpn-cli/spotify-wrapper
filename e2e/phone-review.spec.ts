@@ -5388,6 +5388,7 @@ test.describe('Round 3 Checks', () => {
           }
           if (getComputedStyle(cover).display === 'grid') {
             mosaics += 1;
+            if (cover.children.length !== 4) problems.push(`card ${i + 1}: the mosaic has ${cover.children.length} tiles, not 4`);
             Array.from(cover.children).forEach((tile, j) => {
               const t = tile.getBoundingClientRect();
               if (Math.abs(t.width - c.width / 2) > 0.5 || Math.abs(t.height - c.height / 2) > 0.5) {
