@@ -13,6 +13,8 @@ export interface WidgetSong {
   startedAt: string;
   endsAt: string;
   heardAt: string;
+  /** It stopped, but nobody paused it: a skip left it, or an ad or a podcast plays. */
+  wasLeft?: boolean;
 }
 export interface WidgetMemory {
   note: string;

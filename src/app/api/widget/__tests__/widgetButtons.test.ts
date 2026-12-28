@@ -554,6 +554,36 @@ describe('widget buttons on the server', () => {
     expect(later).not.toHaveProperty('paused');
   });
 
+  it('"next" at the end of a list, then "play": the song plays, and it did not end', async () => {
+    const key = await readyToPress();
+    mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
+    mockFetch.mockResolvedValueOnce(Response.json(spotifyPlayer()));
+    await callControl(key, { do: 'next' });
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await (await callControl(key, { do: 'play' })).json()).toMatchObject({ state: 'playing', song: { title: 'Paper Boats' } });
+    vi.setSystemTime(Date.now() + 1_000);
+    const paused = await (await callControl(key, { do: 'pause' })).json(); // and this pause is a pause again
+    expect(paused).toMatchObject({ state: 'last', paused: true });
+  });
+
+  it('"next", and the open page tells the new song before Spotify does: the old song does not replace it', async () => {
+    const key = await readyToPress();
+    let calls = 0;
+    mockFetch.mockImplementation(async () => {
+      calls += 1;
+      if (calls === 1) return Response.json(spotifyPlayer());
+      if (calls === 3) {
+        vi.setSystemTime(Date.now() + 1_000);
+        await sendSong(page('song', 'POST', pageSong({ id: '99ZZ', title: 'Harbour Lights', positionMs: 0 })));
+        vi.setSystemTime(Date.now() + 1_000);
+      }
+      return new Response(null, { status: 204 });
+    });
+    await callControl(key, { do: 'next' });
+    mockFetch.mockRejectedValue(new TypeError('fetch failed')); // Spotify can't be read: the kept song shows
+    expect(await (await callFeed(key)).json()).toMatchObject({ state: 'playing', song: { title: 'Harbour Lights' } });
+  });
+
   it('the end of a list: the last song rests', async () => {
     const key = await readyToPress();
     const none = () => new Response(null, { status: 204 });

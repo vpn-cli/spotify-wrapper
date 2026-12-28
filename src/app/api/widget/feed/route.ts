@@ -19,7 +19,6 @@ export async function GET(request: Request) {
     const [kept, hasLogin] = await Promise.all([readWidgetSong(userId), hasWidgetLogin(userId)]);
     let hasButtons = hasLogin;
     let song: WidgetSong | null = kept;
-    let nobodyPaused = false;
 
     if (hasLogin) {
       const live = await inTime(readPlayer(userId, kept, LIVE_WAIT_MS), LIVE_WAIT_MS).catch(
@@ -30,15 +29,14 @@ export async function GET(request: Request) {
           song = live.player.song;
           await saveWidgetSong(userId, song).catch((error) => console.warn('[Widget] The song was not kept:', error));
         } else {
-          song = songAtRest(kept);
-          nobodyPaused = live.playsOther === true;
+          song = songAtRest(kept, live.playsOther || kept?.wasLeft);
         }
       } else if ('needs' in live && live.needs === 'login') {
         hasButtons = false;
       }
     }
 
-    return feedResponse(song, await memoryWork, hasButtons, { nobodyPaused });
+    return feedResponse(song, await memoryWork, hasButtons);
   } catch (error) {
     console.warn('[Widget] The feed did not answer:', error);
     return refuse(503, 'Widgets are not available');

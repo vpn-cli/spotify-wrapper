@@ -132,7 +132,7 @@ function changeKept(song: WidgetSong, isPlaying: boolean, pressedAt: number): Wi
   const heardAt = Date.parse(song.heardAt), at = Math.max(pressedAt, heardAt); // the kept song can be newer than the tap
   const rested = song.isPlaying ? 0 : at - heardAt;
   const later = (time: string) => new Date(Date.parse(time) + rested).toISOString();
-  return { ...song, isPlaying, startedAt: later(song.startedAt), endsAt: later(song.endsAt), heardAt: new Date(at).toISOString() };
+  return { ...song, isPlaying, wasLeft: false, startedAt: later(song.startedAt), endsAt: later(song.endsAt), heardAt: new Date(at).toISOString() };
 }
 
 type FetchResult =
@@ -387,7 +387,6 @@ export async function press(
   ]);
   if (look.sees === 'change') return { ok: true, song: look.song };
   if (look.sees !== 'no song') return { ok: true, song: known, unsure: true };
-  // The old song was left, and nobody paused it: it ends here.
-  const now = new Date().toISOString();
-  return { ok: true, song: known && { ...known, isPlaying: false, endsAt: now, heardAt: now } };
+  // It keeps the time from before the tap, so a new song that the open page tells in the meantime is newer.
+  return { ok: true, song: known && { ...known, isPlaying: false, wasLeft: true } };
 }
