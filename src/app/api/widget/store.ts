@@ -71,15 +71,36 @@ export type WidgetPhone = 'iphone' | 'android';
 const SLOT = { iphone: 'keyHash', android: 'androidHash' } as const;
 const hashesOf = (person: PersonKeys | null) => [person?.keyHash, person?.androidHash].filter((hash) => hash !== undefined);
 
+/** Names the new key for one kind of phone and gives the old one back, in one step: another phone can connect at the same moment. */
+const SWAP_KEY_LUA = `
+local person = cjson.decode(redis.call('GET', KEYS[1]) or '{}')
+local old = person[ARGV[1]]
+person[ARGV[1]] = ARGV[2]
+redis.call('SET', KEYS[1], cjson.encode(person), 'EX', ARGV[3])
+return old
+`;
+async function swapKey(userId: string, slot: keyof PersonKeys, keyHash: string): Promise<string | null | undefined> {
+  const path = personPath(userId);
+  if (isSpotifyMockMode()) {
+    const person = mockStore().get(path) as PersonKeys | undefined;
+    mockStore().set(path, { ...person, [slot]: keyHash });
+    return person?.[slot];
+  }
+  return redis ? inTime(redis.eval<(string | number)[], string | null>(SWAP_KEY_LUA, [path], [slot, keyHash, KEY_LIFETIME_SEC])) : null;
+}
+
 /** Makes a new key and stops the old one of that kind of phone. Only its hash is kept, so nobody can read it here later. */
 export async function makeWidgetKey(userId: string, phone: WidgetPhone): Promise<string> {
   const key = randomBytes(32).toString('base64url');
   const keyHash = hashToken(key);
-  const person = await read<PersonKeys>(personPath(userId));
-  const old = person?.[SLOT[phone]];
   await write(keyPath(keyHash), { userId }, KEY_LIFETIME_SEC);
-  await write(personPath(userId), { ...person, [SLOT[phone]]: keyHash }, KEY_LIFETIME_SEC);
-  if (old) await remove(keyPath(old));
+  const old = await swapKey(userId, SLOT[phone], keyHash).catch(async (error) => {
+    // The answer is lost. When the store did it, the old key has stopped, so the person needs the new one.
+    if (await personOfKey(key)) return null;
+    throw error;
+  });
+  // The record does not name the old key any more, so it has stopped already.
+  if (old) await remove(keyPath(old)).catch((error) => console.warn('[Widget] An old key was not removed:', error));
   return key;
 }
 
