@@ -72,3 +72,42 @@ test.describe('Holiday looks', () => {
     await expect(page.getByTestId('season-snow')).toHaveCount(0);
   });
 });
+
+// The greeting for a friend in another country (Vipin, 29 Dec 2026). The server answers with a made-up name here.
+const friendIs = (page: Page, friend: object) => page.route('**/api/new-year*', (route) => route.fulfill({ json: { friend } }));
+
+test.describe('New Year for a friend in Japan, on this phone in India', () => {
+  test.use({ timezoneId: 'Asia/Kolkata' });
+
+  test('the small card stands over the countdown', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await friendIs(page, { name: 'Mika', place: 'Japan', zone: 'Asia/Tokyo' });
+    await open(page, 'friend');
+    const card = page.getByTestId('friend-card');
+    await expect(card.getByRole('heading', { name: 'Happy New Year Mika!' })).toBeVisible();
+    await expect(card.getByText('in Japan now')).toBeVisible();
+    const small = (await card.boundingBox())!;
+    const countdown = (await page.getByTestId('season-card').boundingBox())!;
+    expect(small.y + small.height, 'the card does not touch the countdown').toBeLessThan(countdown.y);
+    await expect(page.getByTestId('season-card').getByRole('timer')).toContainText('03hours');
+    await assertNoHorizontalOverflow(page, 'the card for a friend');
+    await assertZeroSeriousCriticalAxe(page, 'the card for a friend');
+  });
+});
+
+test.describe('New Year on the phone of the friend in Japan', () => {
+  test.use({ timezoneId: 'Asia/Tokyo' });
+
+  test('the fireworks and Home say the name', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
+    await friendIs(page, { name: 'Mika' });
+    await open(page, 'newyear');
+    const show = page.getByTestId('midnight-show');
+    await expect(show.getByText('Mika!')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'the name in the fireworks');
+    await show.click();
+    await expect(show).toBeHidden();
+    await expect(page.getByTestId('season-card').getByRole('heading', { name: 'Happy New Year Mika!' })).toBeVisible();
+  });
+});
