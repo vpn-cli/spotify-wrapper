@@ -106,6 +106,14 @@ test.describe('New Year on the phone of the friend in Japan', () => {
     const show = page.getByTestId('midnight-show');
     await expect(show.getByText('Mika!')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'the name in the fireworks');
+    const size = page.viewportSize()!;
+    if (testInfo.project.name !== 'desktop') {
+      await page.setViewportSize({ width: size.height, height: size.width });
+      const words = (await show.getByRole('status').boundingBox())!;
+      expect(words.y, 'on its side: the first word is on the screen').toBeGreaterThanOrEqual(0);
+      expect(words.y + words.height, 'on its side: the friends are on the screen').toBeLessThanOrEqual(size.width);
+      await page.setViewportSize(size);
+    }
     await show.click();
     await expect(show).toBeHidden();
     await expect(page.getByTestId('season-card').getByRole('heading', { name: 'Happy New Year Mika!' })).toBeVisible();
