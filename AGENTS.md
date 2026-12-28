@@ -24,7 +24,12 @@ The rules for both reviewers are in [REVIEW.md](REVIEW.md). The settings of Code
 4. Check each finding in the code first. It is advice from a machine, not a request of Vipin's. Fix the real ones, and answer the others with one line that says why not.
 5. Merge when the checks are green and Vipin says yes.
 
-**Security repairs take another way.** The repo is public, and so is each comment of CodeRabbit. Do steps 1 and 5, but open no pull request. Push only when the repair is ready, because everybody can read the code from then on, and ask Vipin for the merge and the upload together. Keep the details out of commit messages until the repair is live.
+**Security repairs take another way.** The repo is public, and so are each pull request and each comment of CodeRabbit. `main` takes nothing without a pull request, so open one, but late and without details:
+
+1. Do step 1 above, and get the repair ready on this PC. Everybody can read the code from the push on.
+2. Tell Vipin in the chat what was wrong and what the repair does, and ask for the push, the merge and the upload together. That typed yes is the approval; it does not stand in the pull request.
+3. Push, and open the pull request with a neutral title and no details. Do not ask CodeRabbit.
+4. Merge as soon as the checks are green, and upload at once. Keep the details out of commit messages and of the pull request until the repair is live.
 
 ## Design skills: which one, and its limits
 
