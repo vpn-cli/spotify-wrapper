@@ -5358,6 +5358,25 @@ test.describe('Round 3 Checks', () => {
     }
   });
 
+  test('The search box stands in the middle of the computer header @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The phone header has no buttons on the right');
+    await setupPhoneReviewRoutes(page);
+    const offMiddle = () =>
+      page.evaluate(() => {
+        const box = document.getElementById('global-search')!.getBoundingClientRect();
+        return Math.abs(Math.round((box.left + box.right) / 2 - document.documentElement.clientWidth / 2));
+      });
+    for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900]] as const) {
+      await loadHome(page, width, height);
+      await expect.poll(offMiddle, { message: `${width}: pixels between the search box and the middle` }).toBeLessThanOrEqual(1);
+    }
+    // A browser without small windows has no Widget button, so the right side is shorter.
+    await page.addInitScript(() => Object.defineProperty(window, 'documentPictureInPicture', { value: undefined }));
+    await loadHome(page, 1440, 900);
+    await expect(page.locator('.mw-player-header').getByRole('button', { name: /Widget/ })).toHaveCount(0);
+    await expect.poll(offMiddle, { message: '1440 without the Widget button' }).toBeLessThanOrEqual(1);
+  });
+
   /**
    * The cover fills its cushion (review of 22 Dec 2026). The cover was the size of the card (156 or
    * 180px), 10px larger than the cushion, so the cushion cut 10px off its right and bottom edges: the
