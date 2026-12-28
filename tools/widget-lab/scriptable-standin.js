@@ -64,7 +64,7 @@
   class Element { constructor(kind, doc) { this._kind = kind; this._doc = doc; this._kids = [];
       const add = (kid) => { this._kids.push(kid); return strict(kid, kid._doc); };
       this.addText = (t) => { if (typeof t !== 'string') throw new Error('addText needs text, got ' + t); return add(Object.assign(new Element('text', 'WidgetText'), { text: t })); };
-      this.addDate = (d) => { if (!(d instanceof Date) || isNaN(d)) throw new Error('addDate needs a date'); if (hasNoTimer) throw new Error('No timer on this phone');
+      this.addDate = (d) => { if (!(d instanceof Date) || isNaN(d)) throw new Error('addDate needs a date');
         const s = Math.abs(Math.round((phoneTime - d) / 1000)), two = (n) => String(n).padStart(2, '0');
         return add(Object.assign(new Element('text', 'WidgetDate'), { text: `${s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}` : Math.floor(s / 60)}:${two(s % 60)}`, applyTimerStyle() {} })); };
       this.addImage = (i) => { if (!(i instanceof Img)) throw new Error('addImage needs an Image'); return add(Object.assign(new Element('image', 'WidgetImage'), { image: i })); };
@@ -75,7 +75,7 @@
       this.topAlignContent = () => (this._align = 'flex-start'); this.centerAlignContent = () => (this._align = 'center'); this.bottomAlignContent = () => (this._align = 'flex-end');
       this.setAction = (title, o) => { if (!o || !o.id) throw new Error('setAction needs an id'); this._action = { title, id: o.id }; };
       for (const n of ['centerAlignImage', 'leftAlignImage', 'rightAlignImage', 'centerAlignText', 'leftAlignText', 'rightAlignText']) this[n] = () => (this._center = n.startsWith('center')); } }
-  class ListWidget extends Element { constructor() { super('widget', 'ListWidget'); this._vertical = true; this._raw = this; for (const n of ['Small', 'Medium', 'Large', 'AccessoryCircular', 'AccessoryRectangular']) this['present' + n] = async () => void (ListWidget.shown = n); return strict(this, 'ListWidget'); } }
+  class ListWidget extends Element { constructor() { super('widget', 'ListWidget'); this._vertical = true; this._raw = this; for (const n of ['Small', 'Medium', 'Large', 'ExtraLarge', 'AccessoryCircular', 'AccessoryRectangular']) this['present' + n] = async () => void (ListWidget.shown = n); return strict(this, 'ListWidget'); } }
   const grows = (e, axis) => e._kind === 'spacer' ? false : e._kids.some((k) => (k._kind === 'spacer' ? k._length === null && (e._vertical ? 'y' : 'x') === axis : grows(k, axis)));
 
   function html(e, mode, parent) {
@@ -95,7 +95,7 @@
     if (e.backgroundColor) s.backgroundColor = e.backgroundColor._css(mode);
     if (e.backgroundGradient) s.backgroundImage = gradientCss(e.backgroundGradient, mode);
     if (e.borderWidth) s.boxShadow = `inset 0 0 0 ${e.borderWidth}px ${e.borderColor._css(mode)}`;
-    if (parent) { const x = grows(e, 'x'); if (parent._vertical && x) s.alignSelf = 'stretch'; if (!parent._vertical) s.flex = e.size ? 'none' : x ? '1 1 0' : '0 1 auto'; }
+    if (parent) { const x = grows(e, 'x'), y = grows(e, 'y') && !(e.size?.height > 0); if (parent._vertical ? x : y) s.alignSelf = 'stretch'; if (parent._vertical && y) s.flex = '1 1 0'; if (!parent._vertical) s.flex = e.size?.width > 0 ? 'none' : x ? '1 1 0' : '0 1 auto'; }
     if (e.backgroundImage) { const b = document.createElement('canvas'), k = window.SCREEN_SCALE || 3, z = e.size; b.className = 'pic back'; b.width = z.width * k; b.height = z.height * k; const i = e.backgroundImage; const x = b.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i._src, 0, 0, b.width, b.height); b.style.cssText = `position:absolute;left:0;top:0;width:${z.width}px;height:${z.height}px`; n.append(b); }
     if (e.backgroundColor && e._kids.length === 1 && e._kids[0].size) n.classList.add('cush');
     if (e._action) { n.setAttribute('role', 'button'); n.setAttribute('aria-label', e._action.title); n.dataset.action = e._action.id; }
@@ -109,7 +109,7 @@
       if (over()) { report.push(t.textContent); t.style.overflow = 'hidden'; if (one) t.style.textOverflow = 'ellipsis'; else Object.assign(t.style, { display: '-webkit-box', webkitBoxOrient: 'vertical', webkitLineClamp: lines }); } } return report; };
 
   window.today = (time) => { const d = new Date(), [h, m, s = 0] = time.split(':'); d.setHours(+h, +m, +s, 0); return d; };
-  const store = new Map(), writtenAt = new Map(); let writes = 0, phoneTime = 0, hasNoTimer = false;
+  const store = new Map(), writtenAt = new Map(); let writes = 0, phoneTime = 0, isTwelve = false;
   const put = (p, v) => { store.set(p, v); writtenAt.set(p, phoneTime + ++writes); };
   /** The phone lost power while it wrote: covers that are no picture, and half an answer. */
   window.damageFiles = () => window.keptFiles().forEach((p) => store.set(p, p.endsWith('.json') ? '{"v":1,"state":"pla' : null));
@@ -118,7 +118,7 @@
   const FileManager = { local: () => strict(files, 'FileManager') };
   const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(new Img(i, i.naturalWidth, i.naturalHeight)); i.onerror = () => no(new Error('no picture ' + src)); i.src = src; });
 
-  class DateFormatter { constructor() { this.useNoDateStyle = () => {}; this.useShortTimeStyle = () => (this._t = 1); this.string = (d) => { if (!(d instanceof Date) || isNaN(d)) throw new Error('Bad date'); return this._t ? d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' }).replace(/^0(?=\d:)/, '') : this.dateFormat === 'EEEE' ? d.toLocaleDateString('en-GB', { weekday: 'long' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }; return strict(this, 'DateFormatter'); } }
+  class DateFormatter { constructor() { this.useNoDateStyle = () => {}; this.useShortTimeStyle = () => (this._t = 1); this.string = (d) => { if (!(d instanceof Date) || isNaN(d)) throw new Error('Bad date'); return this._t ? d.toLocaleTimeString(isTwelve ? 'en-US' : 'en-GB', { hour: 'numeric', minute: '2-digit' }).replace(/^0(?=\d:)/, '') : this.dateFormat === 'EEEE' ? d.toLocaleDateString('en-GB', { weekday: 'long' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }; return strict(this, 'DateFormatter'); } }
 
   /**
    * Runs the real script once. Options: family, mode (light, dark), demo (the Parameter field), feed (the server's answer), status, offline, noCard.
@@ -126,7 +126,7 @@
    * time limit of Request, which counts only the silence, never ends it. `hurry`: how much faster this clock runs (with a real key: the real time).
    * Gives back the widget as HTML, what the script set, and how many seconds it took.
    */
-  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, noTimer = false, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1, action = null, control = null, controlStatus = null, controlTakes = feedTakes, controlRaw = null, raw = null }) => {
+  window.renderWidget = async ({ family, mode = 'light', screen = [393, 852], now = '9:41', demo = '', feed = null, status = 200, offline = false, noCard = false, key = null, keepFiles = false, picturesFail = false, pick = null, twelve = false, feedTakes = 0, picturesTake = 0, hurry = key === null ? 10 : 1, action = null, control = null, controlStatus = null, controlTakes = feedTakes, controlRaw = null, raw = null }) => {
     // Snoopy stays on the phone after the first start, as in the real app.
     if (!keepFiles) for (const file of [...store.keys()]) if (picturesFail || !file.includes('-stickers-')) store.delete(file);
     let widget = null, done = false; const asked = [], requests = [], started = performance.now(), phone = new AbortController();
@@ -153,7 +153,7 @@
     const config = strict({ widgetFamily: family, runsInApp: pick !== null, runsInWidget: pick === null }, 'config');
     const args = strict({ widgetParameter: demo, widgetAction: action }, 'args');
     const Script = strict({ setWidget: (w) => (widget = w._raw), complete: () => (done = true) }, 'Script');
-    hasNoTimer = noTimer;
+    isTwelve = twelve; // a phone that says 9:41 PM
     const NOW = (phoneTime = window.today(now).getTime()); class Clock extends Date { constructor(...a) { a.length ? super(...a) : super(NOW); } static now() { return NOW; } }
     class Menu { constructor() { const actions = []; this.addAction = (t) => actions.push(t); this.addCancelAction = () => {}; this.presentSheet = async () => pick; window.MENU = actions; return strict(this, 'Alert'); } }
     ListWidget.shown = null;
