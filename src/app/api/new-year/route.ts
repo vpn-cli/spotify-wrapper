@@ -39,7 +39,9 @@ function friendFromSettings(): Friend | null {
 
 const answer = (body: object, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
-/** Whom to greet on this phone. Only a logged-in person gets a name: the friend, or the one person who has the card. */
+/** Whom to greet on this phone. Only a logged-in person gets a name: the one person who has the card, by the checked login,
+    and each phone on the friend's clock. So a second person in that country reads the name too. Vipin knows this and said yes
+    (29 Dec 2026), because it needs no id or email of the friend. */
 export async function GET(request: Request) {
   if (!isFromThisApp(request)) return answer({ error: 'Forbidden: Origin mismatch' }, 403);
   const friend = friendFromSettings();
