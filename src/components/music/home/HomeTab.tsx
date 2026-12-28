@@ -164,22 +164,27 @@ export const HomeTab = React.memo(function HomeTab({
             </button>
           }
         />
-        {/* The row clips, because it scrolls. The padding leaves room for the lift (top) and for the
-            hover shadow of the first and the last sticker (sides). The negative margins keep the cards in place (PR-42). */}
+        {/* The row clips, because it scrolls. It runs to the edges of the page column: the negative margins
+            match the column padding (14px, 24px from sm), and the same padding keeps the cards in place. The
+            padding leaves room for the lift (top) and for the hover shadow of the first and the last sticker
+            (sides). The scroll padding does the same for a card that keyboard focus scrolls into view (PR-42). */}
         {/* The row is there from the start: the tap recovery above listens on it. */}
-        <Shelf scrollRef={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar -mt-1 pt-1 pb-2 lg:pb-4 -mx-3.5 px-3.5">
+        <Shelf scrollRef={continueGridRef} className="flex gap-4 overflow-x-auto custom-scrollbar -mt-1 pt-1 pb-2 lg:pb-4 -mx-3.5 px-3.5 scroll-px-3.5 sm:-mx-6 sm:px-6 sm:scroll-px-6">
           {homePlaylists.length === 0 && (isLoginPending || isLoadingPlaylists) && (
             <CardsLoading label="Loading your playlists" className="flex gap-4" cardClassName="w-[156px] lg:w-[180px] shrink-0" />
           )}
           {homePlaylists.map((playlist: any, idx: number) => {
             const morphId = makeMorphId('playlist', playlist.id, 'home-continue', idx);
             const coverUrl = (playlist.images?.[1] || playlist.images?.[0])?.url || playlist.images?.[0] || null;
+            // The cover fills the cushion (PR-24): the important width and height beat the inline size of
+            // PlaylistCover, also before hydration. `size` only picks the image: the card size keeps the
+            // 640px image on phones, the same one the playlist page header shows after the morph.
             const homeCover = (
               <PlaylistCover
                 images={playlist.images}
                 playlistId={playlist.id}
                 size={isMobile ? 156 : 180}
-                className="w-full h-full"
+                className="!w-full !h-full"
                 fallbackIcon={<MusicNoteIcon size={28} className="text-[var(--color-muted)]" />}
               />
             );
@@ -195,6 +200,22 @@ export const HomeTab = React.memo(function HomeTab({
               onClick={(e) => {
                 if (!consumeContinueClick(playlist.id)) return;
                 onOpenPlaylist(playlist.id, e.currentTarget);
+              }}
+              onFocus={(e) => {
+                // Keyboard focus that moves to a card the row cuts: scroll the row (only the row, sideways)
+                // so the whole sticker shows, inside the row's scroll padding, which leaves room for the
+                // shadow. Chromium doesn't scroll a part-visible card by itself. A tap or a click doesn't
+                // scroll (no :focus-visible), and neither does the window getting the focus back (no
+                // relatedTarget), so the page doesn't jump (PR-42).
+                const row = continueGridRef.current;
+                if (!row || !e.relatedTarget || !e.currentTarget.matches(':focus-visible')) return;
+                const card = e.currentTarget.getBoundingClientRect();
+                const box = row.getBoundingClientRect();
+                const padding = parseFloat(getComputedStyle(row).scrollPaddingLeft) || 0;
+                const left = box.left + row.clientLeft + padding;
+                const right = box.left + row.clientLeft + row.clientWidth - padding;
+                const delta = card.left < left ? card.left - left : card.right > right ? card.right - right : 0;
+                if (delta !== 0) row.scrollBy({ left: delta });
               }}
               className="w-[156px] lg:w-[180px] shrink-0 group rounded-[var(--radius-card)] bg-transparent text-left mw-card mw-sticker-card border-0 overflow-visible"
             >

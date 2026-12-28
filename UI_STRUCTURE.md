@@ -35,7 +35,7 @@ This document describes the complete UI hierarchy, layout breakpoints, design to
 SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 ├── PaletteBackground (2 cross-fading color layers driven by album art vibrant palette)
 ├── PlayerOverlays (SpotifyRestingBanner, FreeTierNotice, Reconnecting/Error pills, Connect/Session Expired dialog)
-├── PlayerHeader (sticky top bar: sticker + search input + InstallAppButton + Widget/Mode badge)
+├── PlayerHeader (sticky top bar: sticker + search input + Widget button + InstallAppButton)
 ├── Body (flex flex-1 min-h-0 overflow-hidden)
 │   ├── PlayerSidebar (hidden lg:flex, --sidebar-width: 256px / 296px at xl)
 │   │   ├── Brand card (StickerIcon "kawaiiCard" + SIDEBAR_CARD_TITLE/SUBTITLE), a taped sticker card (.mw-side-card)
@@ -96,7 +96,8 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 
 ### Key Animation Layers
 1. **Shared Micro-Interactions (`src/app/globals.css`)**:
-   - `.mw-card`: `translateY(-2px)` + shadow fade-in via `::after`, `scale(0.98)` press; reveals `.mw-card-play` (`opacity 0 -> 1`, `translateY(4px -> 0)`) on hover/focus-within (always visible on touch).
+   - `.mw-card`: `translateY(-3px)` + shadow fade-in via `::after` on hover (`(hover: hover)` only) and keyboard focus (`:focus-visible`), `scale(0.97)` press; reveals `.mw-card-play` (`opacity 0 -> 1`, `translateY(4px -> 0)`) on hover and keyboard focus (always visible on touch). No lift stays after a tap or a click (PR-41).
+   - `.mw-sticker-card` (Home playlist cards, every width): no box and no `::after`; the sticker cover (`.mw-sticker-card-cover`) lifts 3px and the `.mw-sticker-shadow` layer behind the sticker fades in (opacity only; `visibility` switches it off at rest). Under reduced motion: no lift, and the shadow shows at once (PR-41, PR-42). The row of cards runs to the edges of the page column (negative margins equal to the column padding: 14px, 24px from `sm`). Its padding and scroll padding leave room for the lift and the shadow, and keyboard focus (`:focus-visible`) scrolls a cut card into view (PR-42). The cover fills its cushion: 146px, 170px from `lg` (PR-24).
    - `.mw-row`: hover surface + border tint; `.mw-row-action` fades in on hover/focus-within on desktop and stays visible on `< 1024px` / touch. In `.mw-song-rows` at rest it takes no width, so the title can use the line.
    - `.mw-nav-item` & `.mw-nav-icon`: icon scales `1.08x` on hover/focus.
    - `.mw-btn`, `.mw-btn-primary`, `.mw-btn-secondary`, `.kitty-interactive-btn`, `.kitty-pill-bounce`, `.kitty-music-control`, `.kitty-play-pulse`: springy hover/press transforms.
