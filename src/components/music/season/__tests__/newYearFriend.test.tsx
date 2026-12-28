@@ -72,7 +72,7 @@ describe('the friend at New Year', () => {
     await pass(10);
     expect(screen.getByRole('status').textContent).toBe('Happy New YearMika!2027');
     expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
-    expect(vi.mocked(fetch).mock.calls[0][0]).toBe(`/api/new-year?zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`);
+    expect(vi.mocked(fetch).mock.calls[0]).toEqual(['/api/new-year']);
   });
 
   it('keeps the plain greeting on the phone that has the card', async () => {
