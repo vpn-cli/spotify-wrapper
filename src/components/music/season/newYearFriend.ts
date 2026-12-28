@@ -28,8 +28,7 @@ export function askForFriend(): () => void {
   const ask = async () => {
     if (useNewYearFriend.getState().friend !== undefined) return;
     try {
-      const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const answer = await askWithLogin(() => fetch(`/api/new-year?zone=${encodeURIComponent(zone)}`));
+      const answer = await askWithLogin(() => fetch('/api/new-year'));
       if (answer.ok) return useNewYearFriend.setState({ friend: (await answer.json()).friend ?? null });
       // Nobody is logged in: the page loads again after a login. A login that only could not be renewed now is still there.
       const isLoggedOut = answer.status === 401 && getLastSessionFailureReason() !== 'unavailable';
