@@ -639,6 +639,7 @@ function refreshButton(parent, p, news, height = 0) {
   rose(button, p, "arrow.clockwise", 32);
   say(button, clock(news.checkedAt), 12.5, "semi", p.ink2);
   button.setAction(LOOK, { id: "refresh" }); // the script runs again, and reads the feed
+  return button;
 }
 
 // ── Taps ─────────────────────────────────────────────────
@@ -678,7 +679,7 @@ function musicButtons(parent, p, news, { sizes: [side, middle], gap, edge = 0, i
     rose(place, p, name, size, i === 1);
     place.setAction(title, { id: title.toLowerCase() });
   });
-  if (inTheRest) inTheRest(row);
+  if (inTheRest) return inTheRest(row);
   const rest = looks(row.addStack());
   rest.size = new Size(0, middle + 7);
   rest.addSpacer();
@@ -890,10 +891,8 @@ function songPart(parent, news, p, pad, height) {
     open.size = new Size(58, 49);
     open.url = SITE;
     rose(open, p, "music.note", 42, true);
-    refreshButton(buttons, p, news, 49);
-    const rest = looks(buttons.addStack());
-    rest.size = new Size(0, 49);
-    rest.addSpacer();
+    // The rest of the line belongs to it. In a stack of its own it would take half of the room, and iOS would cut the time.
+    refreshButton(buttons, p, news, 49).addSpacer();
   }
   filler(side);
 }
@@ -1011,15 +1010,13 @@ function wide(news, p) {
     time.layoutVertically();
     say(time, "Checked", 10.5, "medium", p.ink2);
     say(time, clock(news.checkedAt), 13, "bold", p.ink);
+    place.addSpacer(); // the rest of the line
   };
   if (hasButtons) musicButtons(left, p, news, { sizes: [52 * K, 66 * K], gap: 14, edge: 22, inTheRest: look });
   else {
     const row = left.addStack();
     row.centerAlignContent();
     look(row);
-    const rest = looks(row.addStack());
-    rest.size = new Size(0, 66 * K + 7);
-    rest.addSpacer();
   }
   filler(left);
   if (!news.memory) return w;
@@ -1033,7 +1030,9 @@ function wide(news, p) {
   const memory = inside.addStack();
   memory.layoutVertically();
   memory.size = new Size(208 * K, 0);
-  put(memory, memoryPrint(news), 188 * K, 186 * K);
+  const print = memory.addStack();
+  put(print, memoryPrint(news), 188 * K, 186 * K);
+  print.addSpacer(); // as wide as its place, so that iOS doesn't put the words in the middle
   memory.addSpacer(8);
   memoryWords(memory, news, p, 2);
   inside.addSpacer(18);

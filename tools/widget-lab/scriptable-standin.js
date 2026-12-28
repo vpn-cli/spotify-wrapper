@@ -76,7 +76,16 @@
       this.setAction = (title, o) => { if (!o || !o.id) throw new Error('setAction needs an id'); this._action = { title, id: o.id }; };
       for (const n of ['centerAlignImage', 'leftAlignImage', 'rightAlignImage', 'centerAlignText', 'leftAlignText', 'rightAlignText']) this[n] = () => (this._center = n.startsWith('center')); } }
   class ListWidget extends Element { constructor() { super('widget', 'ListWidget'); this._vertical = true; this._raw = this; for (const n of ['Small', 'Medium', 'Large', 'ExtraLarge', 'AccessoryCircular', 'AccessoryRectangular']) this['present' + n] = async () => void (ListWidget.shown = n); return strict(this, 'ListWidget'); } }
-  const grows = (e, axis) => e._kind === 'spacer' ? false : e._kids.some((k) => (k._kind === 'spacer' ? k._length === null && (e._vertical ? 'y' : 'x') === axis : grows(k, axis)));
+  const grows = (e, axis) => e._kind === 'spacer' ? false : e._kids.some((k) => (k._kind === 'spacer' ? k._length === null && (e._vertical ? 'y' : 'x') === axis : !(k.size?.[axis === 'x' ? 'width' : 'height'] > 0) && grows(k, axis))); // a part with a size of its own never grows
+
+  /** Words that get smaller, or end with dots, when there is less room. */
+  const shrinks = (e) => e._kind === 'text' || (!(e.size?.width > 0) && e._kids.some(shrinks));
+  /** In a row, iOS offers words only half of the room when a stack that grows stands beside them (seen on the iPhone simulator: "4:..."). A spacer in the same stack waits. */
+  function shares(e) {
+    const kids = e._vertical ? [] : e._kids.filter((k) => k._kind !== 'spacer'), hungry = kids.find((k) => k._kind === 'stack' && !(k.size?.width > 0) && grows(k, 'x')), words = hungry && kids.find((k) => k !== hungry && shrinks(k));
+    if (words) throw new Error(`iOS cuts these words, because an empty stack beside them takes half of the room: ${textOf(words)}`);
+  }
+  const textOf = (e) => (e._kind === 'text' ? e.text : e._kids.map(textOf).filter(Boolean).join(', '));
 
   function html(e, mode, parent) {
     const n = document.createElement(e._kind === 'image' && !e.image._symbol ? 'canvas' : 'div'), s = n.style; s.flex = 'none';
@@ -86,6 +95,7 @@
       if (e.image._symbol) { n.className = 'sym'; n.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${e.image._symbol}</svg>`; s.color = e.tintColor ? e.tintColor._css(mode) : 'currentColor'; }
       else { n.className = 'pic'; const k = window.SCREEN_SCALE || 3; n.width = Math.round(z.width * k); n.height = Math.round(z.height * k); const x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(e.image._src, 0, 0, n.width, n.height); } return n; }
     // stack or widget
+    shares(e);
     s.display = 'flex'; s.flexDirection = e._vertical ? 'column' : 'row'; s.alignItems = e._vertical ? 'flex-start' : e._align || 'flex-start'; s.position = 'relative'; s.minWidth = 0; s.maxWidth = '100%';
     if (e._kind === 'widget') s.justifyContent = 'center';
     if (e._pad) s.padding = `${e._pad[0]}px ${e._pad[3]}px ${e._pad[2]}px ${e._pad[1]}px`;
