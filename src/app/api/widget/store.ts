@@ -99,11 +99,24 @@ export async function personOfKey(key: string): Promise<string | null> {
 
 export const readWidgetSong = (userId: string) => read<WidgetSong>(songPath(userId));
 
+/** A slow write can end after a newer one. `heardAt` has always the same length, so the later one is the greater text. */
+const KEEP_NEWEST_SONG_LUA = `
+local kept = redis.call('GET', KEYS[1])
+local keptAt = kept and string.match(kept, '"heardAt":"([^"]+)"')
+if keptAt and keptAt > ARGV[2] then return 0 end
+redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[3])
+return 1
+`;
+async function keepNewestSong(path: string, song: WidgetSong): Promise<void> {
+  if (isSpotifyMockMode()) mockStore().set(path, song);
+  else if (redis) await inTime(redis.eval(KEEP_NEWEST_SONG_LUA, [path], [JSON.stringify(song), song.heardAt, SONG_LIFETIME_SEC]));
+}
+
 /** False when the person has no widget: then nothing is kept. */
 export async function saveWidgetSong(userId: string, song: WidgetSong): Promise<boolean> {
   const person = await read<PersonKeys>(personPath(userId));
   if (!person) return false;
-  await write(songPath(userId), song, SONG_LIFETIME_SEC);
+  await keepNewestSong(songPath(userId), song);
   try {
     const [isStillThere] = await Promise.all([personPath(userId), ...hashesOf(person).map(keyPath)].map((key) => renew(key, KEY_LIFETIME_SEC)));
     if (isStillThere) return true;

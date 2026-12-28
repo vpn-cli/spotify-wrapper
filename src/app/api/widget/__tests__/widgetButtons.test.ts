@@ -19,6 +19,14 @@ const redis = vi.hoisted(() => ({
   del: vi.fn(async (...keys: string[]) => keys.filter((key) => store.delete(key)).length),
   expire: vi.fn(async (key: string) => (store.has(key) ? 1 : 0)),
   eval: vi.fn(async (script: string, keys: string[], args: (number | string)[]) => {
+    if (keys[0].startsWith('test:widget:song:')) {
+      const kept = store.get(keys[0]) as { heardAt: string } | undefined; // the same rule as KEEP_NEWEST_SONG_LUA
+      if (kept && kept.heardAt > String(args[1])) return 0;
+      store.set(keys[0], JSON.parse(String(args[0])));
+      ttls.set(keys[0], Number(args[2]));
+      ops.push(keys[0]);
+      return 1;
+    }
     if (script.includes("redis.call('get'")) {
       if (store.get(keys[0]) === args[0]) {
         store.delete(keys[0]);

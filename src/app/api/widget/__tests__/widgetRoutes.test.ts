@@ -10,7 +10,13 @@ const redis = vi.hoisted(() => ({
   }),
   del: vi.fn(async (...keys: string[]) => keys.filter((key) => store.delete(key)).length),
   expire: vi.fn(async (key: string, _seconds: number) => (store.has(key) ? 1 : 0)),
-  eval: vi.fn(async () => [1, 0, 1, 1, '']),
+  eval: vi.fn(async (_script: string, [path]: string[], args: (number | string)[]): Promise<unknown> => {
+    if (!path.startsWith('test:widget:song:')) return [1, 0, 1, 1, ''];
+    const kept = store.get(path) as { heardAt: string } | undefined; // the same rule as KEEP_NEWEST_SONG_LUA
+    if (kept && kept.heardAt > String(args[1])) return 0;
+    store.set(path, JSON.parse(String(args[0])));
+    return 1;
+  }),
 }));
 vi.mock('@/lib/server/spotifyAuthUser', () => ({ getAuthenticatedSpotifyUserId: vi.fn() }));
 vi.mock('@/lib/server/redis', async () => ({
@@ -133,6 +139,20 @@ describe('the iPhone widget on the server', () => {
     expect((await Promise.all(keys.map(feed))).map((answer) => answer.status).sort()).toEqual([200, 401]);
     await DELETE(page('key', 'DELETE'));
     for (const key of keys) expect((await feed(key)).status).toBe(401);
+  });
+
+  it('a song whose way to the store was slow does not replace a newer one', async () => {
+    const key = await newKey();
+    const get = redis.get.getMockImplementation()!;
+    // The first song waits in front of the store, and the person jumps in the song in the meantime.
+    redis.get.mockImplementationOnce(async (path) => {
+      const person = await get(path);
+      vi.setSystemTime(new Date('2026-12-24T10:00:05Z'));
+      await sendSong(page('song', 'POST', song({ positionMs: 200_000 })));
+      return person;
+    });
+    expect(await (await sendSong(page('song', 'POST', song({ positionMs: 10_000 })))).json()).toEqual({ hasWidget: true });
+    expect((await (await feed(key)).json()).song.startedAt).toBe('2026-12-24T09:56:45.000Z');
   });
 
   it('keeps no song of a person without a widget', async () => {
