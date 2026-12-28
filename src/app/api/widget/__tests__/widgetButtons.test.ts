@@ -19,6 +19,11 @@ const redis = vi.hoisted(() => ({
   del: vi.fn(async (...keys: string[]) => keys.filter((key) => store.delete(key)).length),
   expire: vi.fn(async (key: string) => (store.has(key) ? 1 : 0)),
   eval: vi.fn(async (script: string, keys: string[], args: (number | string)[]) => {
+    if (keys[0].startsWith('test:widget:person:')) {
+      const person = (store.get(keys[0]) ?? {}) as Record<string, string>; // the same step as SWAP_KEY_LUA
+      store.set(keys[0], { ...person, [String(args[0])]: args[1] });
+      return person[String(args[0])] ?? null;
+    }
     if (keys[0].startsWith('test:widget:song:')) {
       const kept = store.get(keys[0]) as { heardAt: string } | undefined; // the same rule as KEEP_NEWEST_SONG_LUA
       if (kept && kept.heardAt > String(args[1])) return 0;
@@ -534,12 +539,19 @@ describe('widget buttons on the server', () => {
     expect(await (await callFeed(key)).json()).toMatchObject({ state: 'last', paused: true });
   });
 
-  it('"next" and then no song: nobody paused, so the widget does not say it', async () => {
+  it.each(['the song played until then', 'Spotify showed no song before'])('"next" and then no song (%s): nobody paused, so the widget does not say it', async (before) => {
     const key = await readyToPress();
+    const wasPlaying = before === 'the song played until then';
     mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
+    if (wasPlaying) mockFetch.mockResolvedValueOnce(Response.json(spotifyPlayer()));
     const answer = await (await callControl(key, { do: 'next' })).json();
     expect(answer).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
     expect(answer).not.toHaveProperty('paused');
+    if (!wasPlaying) return;
+    vi.setSystemTime(Date.now() + 60_000); // the next look says the same
+    const later = await (await callFeed(key)).json();
+    expect(later).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    expect(later).not.toHaveProperty('paused');
   });
 
   it('the end of a list: the last song rests', async () => {

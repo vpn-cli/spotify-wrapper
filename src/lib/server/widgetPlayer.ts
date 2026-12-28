@@ -386,5 +386,8 @@ export async function press(
     note('taken'),
   ]);
   if (look.sees === 'change') return { ok: true, song: look.song };
-  return look.sees === 'no song' ? { ok: true, song: null } : { ok: true, song: known, unsure: true };
+  if (look.sees !== 'no song') return { ok: true, song: known, unsure: true };
+  // The old song was left, and nobody paused it: it ends here.
+  const now = new Date().toISOString();
+  return { ok: true, song: known && { ...known, isPlaying: false, endsAt: now, heardAt: now } };
 }
