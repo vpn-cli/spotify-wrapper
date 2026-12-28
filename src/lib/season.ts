@@ -21,7 +21,7 @@ export const nextNewYear = (now: Date) => new Date(now.getFullYear() + 1, 0, 1);
 export const daysToNewYear = (now: Date) =>
   Math.round((nextNewYear(now).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
 
-/** `?season=christmas|eve|midnight|newyear|off` shows a look on another day. It moves only this clock.
+/** `?season=christmas|eve|friend|midnight|newyear|off` shows a look on another day. It moves only this clock.
     The tests set NEXT_PUBLIC_SEASON=off, so they give the same answer in December and in June. */
 function previewOffset(now: Date): number {
   if (typeof window === 'undefined') return 0;
@@ -29,6 +29,8 @@ function previewOffset(now: Date): number {
   const at: Record<string, Date> = {
     christmas: new Date(year, 11, 25, 18, 0),
     eve: new Date(year, 11, 31, 18, 17, 42),
+    // In India it is 20:35 then, and in Japan the new year is five minutes old: the card about a friend there.
+    friend: new Date(year, 11, 31, 20, 35),
     midnight: new Date(nextNewYear(now).getTime() - 16_000),
     newyear: new Date(year + 1, 0, 1, 10, 0),
     off: new Date(year, 5, 1),

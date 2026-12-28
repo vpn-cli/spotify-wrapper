@@ -4,6 +4,7 @@ import { isSeasonPreview, nextNewYear, seasonNow, type Season } from '@/lib/seas
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { MidnightShow } from './MidnightShow';
+import { askForFriend } from './newYearFriend';
 import { SeasonSnow } from './SeasonSnow';
 import { useSeasonStore } from './seasonStore';
 import './season.css';
@@ -35,6 +36,9 @@ export function SeasonLayer({ season }: { season: Season }) {
   const [count, setCount] = useState<number | null>(null);
   // Who closes the countdown does not get the fireworks either.
   const isDismissedRef = useRef(false);
+
+  // Whom to greet at New Year. The answer is there long before midnight.
+  useEffect(() => (season === 'christmas' ? undefined : askForFriend()), [season]);
 
   // The last ten seconds of the year. One timer waits for them, so nothing runs before.
   useEffect(() => {
