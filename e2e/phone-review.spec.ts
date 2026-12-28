@@ -2818,34 +2818,39 @@ test.describe('Phase 8c.4 Phone Review Checks', () => {
   });
 
   test('PR-27 Home card play badge inside the cushion @phone-review', async ({ page }, testInfo) => {
-    test.skip(!isPhone(testInfo.project.name), 'Phone review checks run on iphone and pixel projects');
-    await loadMobile(page, { width: 390, height: 844 });
-    const homeCards = page.locator('.mw-content-column [data-testid="home-playlist-card"]');
-    await expect(homeCards.first()).toBeVisible();
-    // The play badge must sit fully inside the cushion, with at least 2px of cover around it.
-    // Points on the badge circle (radius + 2px) are tested against |x|^2.9 + |y|^2.9 <= 1 (CUSHION_PATH).
-    const cards = await homeCards.all();
-    expect(cards.length, 'Home must show Continue Listening cards').toBeGreaterThan(0);
-    for (const card of cards) {
-      const worst = await card.evaluate((root) => {
-        const cover = root.querySelector<HTMLElement>('[data-cushion]');
-        const badge = root.querySelector<HTMLElement>('[data-testid="home-card-play"]');
-        if (!cover || !badge) return null;
-        const c = cover.getBoundingClientRect();
-        const b = badge.getBoundingClientRect();
-        const ax = c.width / 2, ay = c.height / 2, cx = c.left + ax, cy = c.top + ay;
-        const r = b.width / 2 + 2, bx = b.left + b.width / 2, by = b.top + b.height / 2;
-        let max = 0;
-        for (let i = 0; i < 72; i++) {
-          const t = (i * Math.PI) / 36;
-          const x = (bx + r * Math.cos(t) - cx) / ax;
-          const y = (by + r * Math.sin(t) - cy) / ay;
-          max = Math.max(max, Math.abs(x) ** 2.9 + Math.abs(y) ** 2.9);
-        }
-        return max;
-      });
-      expect(worst, 'Home card: missing [data-cushion] or the play badge').not.toBeNull();
-      expect(worst!, 'Home card: the play badge must sit inside the cushion with 2px to spare').toBeLessThanOrEqual(1);
+    const name = testInfo.project.name;
+    test.skip(!isPhone(name) && name !== 'desktop', 'Runs on iphone and pixel at 390, and on desktop at 1024 and 1440');
+    // The wide card is larger and its badge sits further in (lg:bottom-5 lg:right-5): check it too (review of 22 Dec 2026).
+    const sizes = name === 'desktop' ? [{ width: 1024, height: 768 }, { width: 1440, height: 900 }] : [{ width: 390, height: 844 }];
+    for (const size of sizes) {
+      await loadMobile(page, size);
+      const homeCards = page.locator('.mw-content-column [data-testid="home-playlist-card"]');
+      await expect(homeCards.first()).toBeVisible();
+      // The play badge must sit fully inside the cushion, with at least 2px of cover around it.
+      // Points on the badge circle (radius + 2px) are tested against |x|^2.9 + |y|^2.9 <= 1 (CUSHION_PATH).
+      const cards = await homeCards.all();
+      expect(cards.length, `${size.width}: Home must show Continue Listening cards`).toBeGreaterThan(0);
+      for (const card of cards) {
+        const worst = await card.evaluate((root) => {
+          const cover = root.querySelector<HTMLElement>('[data-cushion]');
+          const badge = root.querySelector<HTMLElement>('[data-testid="home-card-play"]');
+          if (!cover || !badge) return null;
+          const c = cover.getBoundingClientRect();
+          const b = badge.getBoundingClientRect();
+          const ax = c.width / 2, ay = c.height / 2, cx = c.left + ax, cy = c.top + ay;
+          const r = b.width / 2 + 2, bx = b.left + b.width / 2, by = b.top + b.height / 2;
+          let max = 0;
+          for (let i = 0; i < 72; i++) {
+            const t = (i * Math.PI) / 36;
+            const x = (bx + r * Math.cos(t) - cx) / ax;
+            const y = (by + r * Math.sin(t) - cy) / ay;
+            max = Math.max(max, Math.abs(x) ** 2.9 + Math.abs(y) ** 2.9);
+          }
+          return max;
+        });
+        expect(worst, `${size.width}: Home card: missing [data-cushion] or the play badge`).not.toBeNull();
+        expect(worst!, `${size.width}: Home card: the play badge must sit inside the cushion with 2px to spare`).toBeLessThanOrEqual(1);
+      }
     }
   });
 
@@ -4885,82 +4890,193 @@ test.describe('Phase 8c.5 Phone Review Checks', () => {
  * Wide windows (Vipin, 22 Dec 2026): "the shadow should be below the card and not below the
  * rectangular component". He typed "yes" to the sticker look on the wide window, with changed 1440
  * lines in PR-41 and PR-42. So the card box is not drawn at any width.
+ *
+ * Review of 22 Dec 2026 (Vipin: "accordingly what is best for the ui just do that"): the checks read
+ * every part of the card box, check reduced motion at both widths, and measure the row with six
+ * playlists, so that it scrolls at every width.
  */
+
+/**
+ * What draws the box of a Home card: its own shadow, filter, background and border, and its ::before
+ * and ::after layers (PR-41). The keyboard focus ring (outline) is not part of it.
+ * It runs in the page: Playwright sends the source of this function, so it uses nothing from outside.
+ */
+function cardBoxParts(card: Element): string[] {
+  const alpha = (color: string) => {
+    const numbers = color.match(/[\d.]+/g)?.map(Number) ?? [];
+    if (numbers.length === 0) return 0;
+    return color.startsWith('rgba') || color.includes('/') ? numbers[numbers.length - 1] : 1;
+  };
+  const drawn = (style: CSSStyleDeclaration, name: string) => {
+    const parts: string[] = [];
+    if (style.boxShadow !== 'none') parts.push(`${name} box-shadow: ${style.boxShadow}`);
+    if (style.filter !== 'none') parts.push(`${name} filter: ${style.filter}`);
+    if (alpha(style.backgroundColor) > 0.01) parts.push(`${name} background: ${style.backgroundColor}`);
+    if (style.backgroundImage !== 'none') parts.push(`${name} background-image`);
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      const width = parseFloat(style.getPropertyValue(`border-${side}-width`));
+      const kind = style.getPropertyValue(`border-${side}-style`);
+      const color = style.getPropertyValue(`border-${side}-color`);
+      if (width > 0 && kind !== 'none' && kind !== 'hidden' && alpha(color) > 0.01) parts.push(`${name} border-${side}`);
+    }
+    return parts;
+  };
+  const parts = drawn(getComputedStyle(card), 'card');
+  for (const which of ['::before', '::after']) {
+    const style = getComputedStyle(card, which);
+    const generated = style.content !== 'none' && style.content !== 'normal' && style.display !== 'none';
+    if (generated && Number(style.opacity) > 0.01) parts.push(...drawn(style, which));
+  }
+  return parts;
+}
+
+/** Six playlists on Home, so the row of cards scrolls at every width (the mock has two). */
+async function routeSixPlaylists(page: Page) {
+  await page.route('**/api/spotify/proxy/me/playlists*', async (route) => {
+    const items = Array.from({ length: 6 }, (_, i) => ({
+      id: `row_playlist_${i + 1}`,
+      name: `Row Playlist ${i + 1}`,
+      description: '',
+      collaborative: false,
+      public: true,
+      uri: `spotify:playlist:row_playlist_${i + 1}`,
+      owner: { id: 'mock-user', display_name: 'Midori(VPN)' },
+      images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
+      tracks: { href: `https://api.spotify.com/v1/playlists/row_playlist_${i + 1}/tracks`, total: 10 + i },
+    }));
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items, total: 6, limit: 50, offset: 0 }),
+    });
+  });
+}
+
+/** The Rule C playlists of PR-24 on Home: 3 albums give one cover, 4 albums give the 2×2 mosaic. */
+async function routeRuleCPlaylists(page: Page) {
+  await page.route('**/api/spotify/proxy/me/playlists*', async (route) => {
+    const pl = (id: string, name: string, total: number) => ({
+      id, name, description: '', collaborative: false, public: true, uri: `spotify:playlist:${id}`,
+      owner: { id: 'mock-user', display_name: 'Midori(VPN)' },
+      images: [{ url: '/soundscape_ref/finalui.png', height: 300, width: 300 }],
+      tracks: { href: `https://api.spotify.com/v1/playlists/${id}/tracks`, total },
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [pl(PLAYLIST_3_ALBUMS_ID, 'Three Albums Mix', 3), pl(PLAYLIST_4_ALBUMS_ID, 'Four Albums Mix', 4)],
+        total: 2, limit: 50, offset: 0,
+      }),
+    });
+  });
+}
+
 test.describe('Round 3 Checks', () => {
+  /** Loads Home at a size and returns the first Home card. */
+  const loadHome = async (page: Page, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.mw-sticker-card').first()).toBeVisible({ timeout: 15_000 });
+    await waitForStill(page);
+    return page.locator('.mw-sticker-card').first();
+  };
+  /** Keyboard focus: a key press makes the focus "visible", then the card gets the focus. */
+  const focusWithKeyboard = async (page: Page, card: Locator, label: string) => {
+    await page.keyboard.press('Tab');
+    await card.focus();
+    expect(await card.evaluate((el) => el.matches(':focus-visible')), `${label}: the card has keyboard focus`).toBe(true);
+  };
+  const pressAndLeave = async (page: Page, card: Locator) => {
+    const box = await card.boundingBox();
+    expect(box, 'the card is on the screen').toBeTruthy();
+    // The press starts on the title. A press on the cover image starts a native image drag, and
+    // Chromium then keeps :hover and :active on the card until the next mouse move (measured).
+    const title = await card.locator('.mw-card-title').boundingBox();
+    expect(title, 'the card title is on the screen').toBeTruthy();
+    await page.mouse.move(title!.x + title!.width / 2, title!.y + title!.height / 2);
+    await page.mouse.down();
+    // Let go outside the card: the button has the focus, and no click follows.
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height + 160, { steps: 4 });
+    await page.mouse.up();
+    await expect(card).toBeFocused();
+  };
+  const SIZES = [[390, 844], [1440, 900]] as const;
+
   test('PR-41 Home card hover: the sticker lifts, no box shows, no lift stays @phone-review', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Hover needs a mouse: the desktop project, at a phone width and at 1440');
+    // It loads the page 4 times. In Docker one load can take 5 s.
+    test.setTimeout(60_000);
     await setupPhoneReviewRoutes(page);
 
-    const state = (card: Locator) =>
+    const lifts = (card: Locator) =>
       card.evaluate((el) => {
-        const cover = el.querySelector('.mw-sticker-card-cover');
         const lift = (node: Element | null) =>
           node ? Math.round(new DOMMatrixReadOnly(getComputedStyle(node).transform).m42 * 10) / 10 : 0;
-        const after = getComputedStyle(el, '::after');
-        return {
-          cardLift: lift(el),
-          coverLift: lift(cover),
-          // the shadow that fills the whole card box (cover and title)
-          boxShadowShows: after.display !== 'none' && after.boxShadow !== 'none' && Number(after.opacity) > 0.01,
-        };
+        return { cardLift: lift(el), coverLift: lift(el.querySelector('.mw-sticker-card-cover')) };
       });
+    // `box` lists what draws the card box: its shadow, filter, background, border, ::before and ::after.
+    const state = async (card: Locator) => ({ ...(await lifts(card)), box: await card.evaluate(cardBoxParts) });
     const settled = async (card: Locator, expected: Awaited<ReturnType<typeof state>>, message: string) => {
       await expect.poll(() => state(card), { message, timeout: 3_000 }).toEqual(expected);
     };
-    const pressAndLeave = async (card: Locator) => {
-      const box = await card.boundingBox();
-      expect(box, 'the card is on the screen').toBeTruthy();
-      // The press starts on the title. A press on the cover image starts a native image drag, and
-      // Chromium then keeps :hover and :active on the card until the next mouse move (measured).
-      const title = await card.locator('.mw-card-title').boundingBox();
-      expect(title, 'the card title is on the screen').toBeTruthy();
-      await page.mouse.move(title!.x + title!.width / 2, title!.y + title!.height / 2);
-      await page.mouse.down();
-      // Let go outside the card: the button has the focus, and no click follows.
-      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height + 160, { steps: 4 });
-      await page.mouse.up();
-      await expect(card).toBeFocused();
-    };
-    const focusWithKeyboard = async (card: Locator) => {
-      await page.keyboard.press('Tab');
-      await card.focus();
-      expect(await card.evaluate((el) => el.matches(':focus-visible')), 'the card has keyboard focus').toBe(true);
-    };
-    const rest = { cardLift: 0, coverLift: 0, boxShadowShows: false };
+    const rest = { cardLift: 0, coverLift: 0, box: [] as string[] };
+    const lifted = { cardLift: 0, coverLift: -3, box: [] as string[] };
 
-    // Phone width with a mouse (a narrow window on a PC): the cover is the sticker.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
-    await waitForHydration(page);
-    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
-    await waitForStill(page);
-    let card = page.locator('.mw-sticker-card').first();
-    await settled(card, rest, '390: at rest');
-    await card.hover();
-    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '390: hover lifts the sticker only, with no box');
-    await page.mouse.move(380, 830);
-    await settled(card, rest, '390: back at rest after the mouse leaves');
-    await pressAndLeave(card);
-    await settled(card, rest, '390: no lift stays after a press');
-    await focusWithKeyboard(card);
-    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '390: keyboard focus lifts the sticker');
+    // A phone width with a mouse (a narrow window on a PC), and a wide window. The cover is the sticker
+    // at every width. The card box is not drawn, so the box does not lift and has no shadow.
+    for (const [width, height] of SIZES) {
+      const card = await loadHome(page, width, height);
+      await settled(card, rest, `${width}: at rest`);
+      await card.hover();
+      await settled(card, lifted, `${width}: hover lifts the sticker only, with no box`);
+      await page.mouse.move(width - 10, height - 14);
+      await settled(card, rest, `${width}: back at rest after the mouse leaves`);
+      await pressAndLeave(page, card);
+      await settled(card, rest, `${width}: no lift stays after a press`);
+      await focusWithKeyboard(page, card, `${width}`);
+      await settled(card, lifted, `${width}: keyboard focus lifts the sticker`);
+    }
 
-    // Wide window: the same sticker. The card box is not drawn, so the box does not lift and has no shadow.
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
-    await waitForHydration(page);
-    await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
-    await waitForStill(page);
-    card = page.locator('.mw-sticker-card').first();
-    await settled(card, rest, '1440: at rest');
-    await card.hover();
-    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '1440: hover lifts the sticker only, with no box');
-    await page.mouse.move(700, 880);
-    await settled(card, rest, '1440: back at rest after the mouse leaves');
-    await pressAndLeave(card);
-    await settled(card, rest, '1440: no lift stays after a press');
-    await focusWithKeyboard(card);
-    await settled(card, { cardLift: 0, coverLift: -3, boxShadowShows: false }, '1440: keyboard focus lifts the sticker');
+    // Reduced motion (rule 6): nothing lifts, at both widths. The shadow of the sticker shows, so the
+    // hover is on (PR-42), and the card box is still not drawn. "At rest" is also the start state, so
+    // the lift is read after the time of the hover transition, and no transform transition may start.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const shadowShows = (card: Locator) =>
+      card.evaluate((el) => getComputedStyle(el.querySelector('[data-sticker-shadow]')!).visibility === 'visible');
+    /** Records each transform transition that starts on the card or its cover, from now on. */
+    const recordMoves = (card: Locator) =>
+      card.evaluate((el) => {
+        const seen: string[] = [];
+        (window as unknown as { __cardMoves: string[] }).__cardMoves = seen;
+        for (const node of [el, el.querySelector('.mw-sticker-card-cover')]) {
+          node?.addEventListener('transitionrun', (event) => {
+            const name = (event as TransitionEvent).propertyName;
+            if (event.target === node && ['transform', 'translate', 'scale', 'rotate'].includes(name)) seen.push(`${node === el ? 'card' : 'cover'} ${name}`);
+          });
+        }
+      });
+    const moves = () => page.evaluate(() => (window as unknown as { __cardMoves: string[] }).__cardMoves.slice());
+    /** Two frames and 400ms: longer than the hover transition (--motion-hover, 280ms), so a lift that moves is seen. */
+    const afterHoverTime = () =>
+      page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 400)))));
+    for (const [width, height] of SIZES) {
+      const card = await loadHome(page, width, height);
+      await recordMoves(card);
+      await card.hover();
+      await expect.poll(() => shadowShows(card), { message: `${width}, reduced motion: the hover is on`, timeout: 3_000 }).toBe(true);
+      await afterHoverTime();
+      expect(await state(card), `${width}, reduced motion: hover lifts nothing, and no box shows`).toEqual(rest);
+      await page.mouse.move(width - 10, height - 14);
+      await focusWithKeyboard(page, card, `${width}, reduced motion`);
+      await expect.poll(() => shadowShows(card), { message: `${width}, reduced motion: the focus is on`, timeout: 3_000 }).toBe(true);
+      await afterHoverTime();
+      expect(await state(card), `${width}, reduced motion: keyboard focus lifts nothing, and no box shows`).toEqual(rest);
+      expect(await moves(), `${width}, reduced motion: no transform transition runs on the card or its cover`).toEqual([]);
+    }
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
   });
 
   /**
@@ -4971,12 +5087,11 @@ test.describe('Round 3 Checks', () => {
    * At rest the layer is hidden: a filter on a layer of opacity 0 changes the edge smoothing of the
    * sticker in Chromium (measured: 2971 pixels of the PR-24 picture `cushion-home-card.png`).
    * The wide window has the same sticker and the same shadow (see the note above PR-41).
-   * The row of cards scrolls sideways, so it clips. It must leave room for the lift (3px up) and for
-   * the shadow (12px soft) of the first and the last card: on 22 Dec 2026 the lifted sticker was cut
-   * at its top edge on phone widths.
    */
   test('PR-42 Home card hover: the shadow follows the sticker, not the card box @phone-review', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Hover needs a mouse: the desktop project, at a phone width and at 1440');
+    // It loads the page 4 times. In Docker one load can take 5 s.
+    test.setTimeout(60_000);
     await setupPhoneReviewRoutes(page);
 
     const shadowState = (card: Locator) =>
@@ -5018,7 +5133,6 @@ test.describe('Round 3 Checks', () => {
         };
         const layerStyle = getComputedStyle(layer);
         const shapeStyle = getComputedStyle(shape);
-        const after = getComputedStyle(el, '::after');
         const fill = shapeStyle.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
         return {
           liftsWithSticker: cover.contains(layer),
@@ -5034,74 +5148,12 @@ test.describe('Round 3 Checks', () => {
           lip: box(lip),
           titleTop: title.getBoundingClientRect().top,
           card: box(el),
-          boxShadowShows: after.display !== 'none' && after.boxShadow !== 'none' && Number(after.opacity) > 0.01,
         };
-      });
-    const pressAndLeave = async (card: Locator) => {
-      // The press starts on the title: a press on the cover image starts a native image drag (PR-41).
-      const box = (await card.boundingBox())!;
-      const title = (await card.locator('.mw-card-title').boundingBox())!;
-      await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height + 160, { steps: 4 });
-      await page.mouse.up();
-      await expect(card).toBeFocused();
-    };
-    const load = async (width: number, height: number) => {
-      await page.setViewportSize({ width, height });
-      await page.goto('/');
-      await waitForHydration(page);
-      await expect(page.getByText('Continue Listening').first()).toBeVisible({ timeout: 15_000 });
-      await waitForStill(page);
-      return page.locator('.mw-sticker-card').first();
-    };
-
-    /**
-     * The room around the stickers inside every ancestor that clips: above and at the left with the
-     * row at its start, at the right with the row at its end.
-     */
-    const room = () =>
-      page.evaluate(() => {
-        const cards = Array.from(document.querySelectorAll('.mw-sticker-card'));
-        const first = cards[0];
-        const last = cards[cards.length - 1];
-        const shapeOf = (card: Element | undefined) => card?.querySelector('[data-sticker-shadow]')?.firstElementChild ?? null;
-        const firstShape = shapeOf(first);
-        const lastShape = shapeOf(last);
-        const cover = first?.querySelector('.mw-sticker-card-cover');
-        if (!firstShape || !lastShape || !cover) return null;
-        const clips: Element[] = [];
-        for (let el = first.parentElement; el; el = el.parentElement) {
-          const style = getComputedStyle(el);
-          if (style.overflowX !== 'visible' || style.overflowY !== 'visible') clips.push(el);
-        }
-        // The first ancestor that clips is the row of cards.
-        const row = clips[0];
-        if (!row) return null;
-        const clip = () => {
-          const edge = { left: -Infinity, top: -Infinity, right: Infinity };
-          for (const el of clips) {
-            const r = el.getBoundingClientRect();
-            edge.left = Math.max(edge.left, r.left + el.clientLeft);
-            edge.top = Math.max(edge.top, r.top + el.clientTop);
-            edge.right = Math.min(edge.right, r.left + el.clientLeft + el.clientWidth);
-          }
-          return edge;
-        };
-        const round = (value: number) => Math.round(value * 10) / 10;
-        row.scrollTo({ left: 0, behavior: 'instant' });
-        const start = clip();
-        const above = round(cover.getBoundingClientRect().top - start.top);
-        const left = round(firstShape.getBoundingClientRect().left - start.left);
-        row.scrollTo({ left: row.scrollWidth, behavior: 'instant' });
-        const right = round(clip().right - lastShape.getBoundingClientRect().right);
-        row.scrollTo({ left: 0, behavior: 'instant' });
-        return { above, left, right };
       });
 
     // The same sticker and the same shadow at a phone width (a narrow window on a PC) and on a wide window.
-    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
-      const card = await load(width, height);
+    for (const [width, height] of SIZES) {
+      const card = await loadHome(page, width, height);
       await settled(card, AT_REST, `${width}: no shadow at rest, and the layer is hidden`);
       const atRest = await facts(card);
       expect(atRest, `${width}: the sticker has a shadow layer, the lip and a title`).not.toBeNull();
@@ -5110,7 +5162,7 @@ test.describe('Round 3 Checks', () => {
       await settled(card, SHOWN, `${width}: hover shows the shadow of the sticker`);
 
       const hovered = (await facts(card))!;
-      expect(hovered.boxShadowShows, `${width}: no shadow on the card box (PR-41)`).toBe(false);
+      expect(await card.evaluate(cardBoxParts), `${width}: nothing draws the card box (PR-41)`).toEqual([]);
       expect(hovered.liftsWithSticker, `${width}: the shadow layer is inside the cover, so it lifts with the sticker`).toBe(true);
       expect(hovered.behindSticker, `${width}: the shadow layer comes before the sticker, so the sticker covers its shape`).toBe(true);
       expect(hovered.pointerEvents, `${width}: the shadow layer takes no pointer events`).toBe('none');
@@ -5141,32 +5193,218 @@ test.describe('Round 3 Checks', () => {
         fadeOut.every((property) => property === 'opacity' || property === 'visibility'),
         `${width}: transitions of the fade in and the fade out: ${fadeOut.join(', ')}`
       ).toBe(true);
-      await pressAndLeave(card);
+      await pressAndLeave(page, card);
       await settled(card, AT_REST, `${width}: no shadow stays after a press`);
-      await page.keyboard.press('Tab');
-      await card.focus();
-      expect(await card.evaluate((el) => el.matches(':focus-visible')), `${width}: the card has keyboard focus`).toBe(true);
+      await focusWithKeyboard(page, card, `${width}`);
       await settled(card, SHOWN, `${width}: keyboard focus shows the shadow of the sticker`);
     }
 
-    // Reduced motion: the shadow shows at once, with no fade.
+    // Reduced motion (rule 6): the shadow shows and goes at once, with no fade, at both widths.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const reduced = await load(390, 844);
-    await settled(reduced, AT_REST, '390, reduced motion: no shadow at rest');
-    await recordTransitions(reduced);
-    await reduced.hover();
-    await settled(reduced, SHOWN, '390, reduced motion: hover shows the shadow');
-    expect(await transitions(), '390, reduced motion: no transition runs on the shadow layer').toEqual([]);
+    for (const [width, height] of SIZES) {
+      const card = await loadHome(page, width, height);
+      await settled(card, AT_REST, `${width}, reduced motion: no shadow at rest`);
+      await recordTransitions(card);
+      await card.hover();
+      await settled(card, SHOWN, `${width}, reduced motion: hover shows the shadow`);
+      await page.mouse.move(width - 10, height - 14);
+      await settled(card, AT_REST, `${width}, reduced motion: no shadow after the mouse leaves`);
+      await focusWithKeyboard(page, card, `${width}, reduced motion`);
+      await settled(card, SHOWN, `${width}, reduced motion: keyboard focus shows the shadow`);
+      expect(await transitions(), `${width}, reduced motion: no transition runs on the shadow layer`).toEqual([]);
+    }
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+  });
 
-    // Nothing cuts the lift or the shadow: the row of cards and the page column leave room.
-    for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const) {
-      await load(width, height);
+  /**
+   * The row of cards scrolls sideways, so it clips. It runs from edge to edge of the page column, and
+   * its padding leaves room for the lift (3px up) and for the shadow (12px soft) of the first and the
+   * last card: on 22 Dec 2026 the lifted sticker was cut at its top edge on phone widths. Keyboard
+   * focus on a card that the row cuts scrolls the whole sticker into the row, with room for its shadow.
+   * Review of 22 Dec 2026: from 640px wide the row clipped 10px inside the column, and in Chromium the
+   * focus did not scroll the row. Six playlists, so the row scrolls at every width.
+   */
+  test('PR-42 Home card row: room for the lift and the shadow, from edge to edge @phone-review', async ({ page }, testInfo) => {
+    const name = testInfo.project.name;
+    test.skip(name !== 'desktop' && name !== 'iphone' && name !== 'pixel', 'Layout check: iphone and pixel at 390, desktop at seven widths');
+    // The desktop project loads the page 7 times. In Docker one load can take 5 s.
+    test.setTimeout(60_000);
+    await setupPhoneReviewRoutes(page);
+    await routeSixPlaylists(page);
+
+    /**
+     * The row of cards, the page column and the room around the stickers inside every ancestor that
+     * clips: above and at the left with the row at its start, at the right with the row at its end.
+     */
+    const room = () =>
+      page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('.mw-sticker-card'));
+        const first = cards[0];
+        const last = cards[cards.length - 1];
+        const shapeOf = (card: Element | undefined) => card?.querySelector('[data-sticker-shadow]')?.firstElementChild ?? null;
+        const firstShape = shapeOf(first);
+        const lastShape = shapeOf(last);
+        const cover = first?.querySelector('.mw-sticker-card-cover');
+        const column = document.querySelector<HTMLElement>('.mw-content-column');
+        if (!firstShape || !lastShape || !cover || !column) return null;
+        const clips: HTMLElement[] = [];
+        for (let el = first.parentElement; el; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          if (style.overflowX !== 'visible' || style.overflowY !== 'visible') clips.push(el);
+        }
+        // The first ancestor that clips is the row of cards.
+        const row = clips[0];
+        if (!row) return null;
+        const inner = (el: HTMLElement) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left + el.clientLeft, top: r.top + el.clientTop, right: r.left + el.clientLeft + el.clientWidth };
+        };
+        const clip = () => {
+          const edge = { left: -Infinity, top: -Infinity, right: Infinity };
+          for (const el of clips) {
+            const r = inner(el);
+            edge.left = Math.max(edge.left, r.left);
+            edge.top = Math.max(edge.top, r.top);
+            edge.right = Math.min(edge.right, r.right);
+          }
+          return edge;
+        };
+        const round = (value: number) => Math.round(value * 10) / 10;
+        row.scrollTo({ left: 0, behavior: 'instant' });
+        const start = clip();
+        const above = round(cover.getBoundingClientRect().top - start.top);
+        const left = round(firstShape.getBoundingClientRect().left - start.left);
+        row.scrollTo({ left: row.scrollWidth, behavior: 'instant' });
+        const right = round(clip().right - lastShape.getBoundingClientRect().right);
+        row.scrollTo({ left: 0, behavior: 'instant' });
+        return {
+          scrolls: row.scrollWidth > row.clientWidth + 1,
+          rowLeft: round(inner(row).left),
+          rowRight: round(inner(row).right),
+          columnLeft: round(inner(column).left),
+          columnRight: round(inner(column).right),
+          above,
+          left,
+          right,
+        };
+      });
+    /**
+     * Scrolls the row so that the right edge of the row cuts a card by 40px (or by 20 to 40px), and the
+     * rest of it shows. A card that is almost hidden would not test the focus scroll: Chromium scrolls
+     * such a card into view by itself. Returns the index of the cut card (-1 if none).
+     */
+    const prepareCutCard = () =>
+      page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('.mw-sticker-card'));
+        // The row of cards is the first ancestor that clips.
+        let row = cards[0]?.parentElement ?? null;
+        while (row && getComputedStyle(row).overflowX === 'visible' && getComputedStyle(row).overflowY === 'visible') row = row.parentElement;
+        if (!row) return -2;
+        row.scrollTo({ left: 0, behavior: 'instant' });
+        const right = row.getBoundingClientRect().left + row.clientLeft + row.clientWidth;
+        const index = cards.findIndex((card) => card.getBoundingClientRect().right > right + 20);
+        if (index < 0) return -1;
+        const hidden = cards[index].getBoundingClientRect().right - right;
+        row.scrollTo({ left: Math.max(0, hidden - 40), behavior: 'instant' });
+        return index;
+      });
+    /** The smaller room at the left or the right of the sticker of a card, inside every ancestor that clips. */
+    const roomAround = (index: number) =>
+      page.evaluate((i) => {
+        const card = document.querySelectorAll('.mw-sticker-card')[i];
+        const shape = card?.querySelector('[data-sticker-shadow]')?.firstElementChild;
+        if (!shape) return -Infinity;
+        let left = -Infinity;
+        let right = Infinity;
+        for (let el = card.parentElement; el; el = el.parentElement) {
+          const style = getComputedStyle(el);
+          if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+          const r = el.getBoundingClientRect();
+          left = Math.max(left, r.left + el.clientLeft);
+          right = Math.min(right, r.left + el.clientLeft + el.clientWidth);
+        }
+        const s = shape.getBoundingClientRect();
+        return Math.round(Math.min(s.left - left, right - s.right) * 10) / 10;
+      }, index);
+
+    const sizes = name === 'desktop'
+      ? [[360, 740], [390, 844], [640, 900], [768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const
+      : [[390, 844]] as const;
+    for (const [width, height] of sizes) {
+      await loadHome(page, width, height);
       const space = await room();
       expect(space, `${width}: the first and the last card have a sticker with a shadow layer`).not.toBeNull();
+      expect(space!.scrolls, `${width}: with six playlists the row scrolls`).toBe(true);
+      expect(Math.abs(space!.rowLeft - space!.columnLeft), `${width}: the row clips at the left inner edge of the page column (${space!.rowLeft} vs ${space!.columnLeft})`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(space!.rowRight - space!.columnRight), `${width}: the row clips at the right inner edge of the page column (${space!.rowRight} vs ${space!.columnRight})`).toBeLessThanOrEqual(0.5);
       expect(space!.above, `${width}: room above the sticker for the lift of 3px`).toBeGreaterThanOrEqual(4);
       expect(space!.left, `${width}: room at the left of the first card for its shadow`).toBeGreaterThanOrEqual(12);
       expect(space!.right, `${width}: room at the right of the last card for its shadow, with the row at its end`).toBeGreaterThanOrEqual(12);
+
+      // Keyboard focus moves from a card that shows in full to the next card, which the row cuts.
+      const index = await prepareCutCard();
+      expect(index, `${width}: the right edge of the row cuts a card, and a card before it shows`).toBeGreaterThanOrEqual(1);
+      await focusWithKeyboard(page, page.locator('.mw-sticker-card').nth(index - 1), `${width}, the card before`);
+      expect(await roomAround(index), `${width}: card ${index + 1} is cut before it gets the focus`).toBeLessThan(0);
+      const card = page.locator('.mw-sticker-card').nth(index);
+      await card.focus();
+      expect(await card.evaluate((el) => el.matches(':focus-visible')), `${width}: card ${index + 1} has keyboard focus`).toBe(true);
+      await expect
+        .poll(() => roomAround(index), {
+          message: `${width}: keyboard focus on card ${index + 1} scrolls its whole sticker into the row, with room for its shadow`,
+          timeout: 3_000,
+        })
+        .toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  /**
+   * The cover fills its cushion (review of 22 Dec 2026). The cover was the size of the card (156 or
+   * 180px), 10px larger than the cushion, so the cushion cut 10px off its right and bottom edges: the
+   * right column and the bottom row of the 2×2 mosaic were cut, so its tiles were not equal.
+   */
+  test('PR-24 Home cover fills its cushion, at every width @phone-review', async ({ page }, testInfo) => {
+    const name = testInfo.project.name;
+    test.skip(name !== 'desktop' && name !== 'iphone' && name !== 'pixel', 'Layout check: iphone and pixel at 390, desktop at 390, 1024 and 1440');
+    await setupPhoneReviewRoutes(page);
+    await routeRuleCPlaylists(page);
+
+    const fit = () =>
+      page.evaluate(() => {
+        const problems: string[] = [];
+        let mosaics = 0;
+        const round = (value: number) => Math.round(value * 10) / 10;
+        document.querySelectorAll('.mw-content-column [data-testid="home-playlist-card"]').forEach((card, i) => {
+          const cushion = card.querySelector('[data-cushion]');
+          const cover = card.querySelector('[data-testid="playlist-cover"]');
+          if (!cushion || !cover) {
+            problems.push(`card ${i + 1}: no cushion or no cover`);
+            return;
+          }
+          const c = cushion.getBoundingClientRect();
+          const b = cover.getBoundingClientRect();
+          for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+            if (Math.abs(b[side] - c[side]) > 0.5) problems.push(`card ${i + 1}: the ${side} edge of the cover is ${round(b[side] - c[side])}px off the cushion`);
+          }
+          if (getComputedStyle(cover).display === 'grid') {
+            mosaics += 1;
+            Array.from(cover.children).forEach((tile, j) => {
+              const t = tile.getBoundingClientRect();
+              if (Math.abs(t.width - c.width / 2) > 0.5 || Math.abs(t.height - c.height / 2) > 0.5) {
+                problems.push(`card ${i + 1}: mosaic tile ${j + 1} is ${round(t.width)}×${round(t.height)}, not half the cushion (${round(c.width / 2)})`);
+              }
+            });
+          }
+        });
+        return { problems, mosaics };
+      });
+
+    const sizes = name === 'desktop' ? [[390, 844], [1024, 768], [1440, 900]] as const : [[390, 844]] as const;
+    for (const [width, height] of sizes) {
+      await loadHome(page, width, height);
+      await expect
+        .poll(fit, { message: `${width}: every Home cover fills its cushion, and the 2×2 mosaic has four equal tiles`, timeout: 10_000 })
+        .toEqual({ problems: [], mosaics: 1 });
     }
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ChevronLeftIcon, SearchIcon, CloseIcon, MusicNoteIcon } from "../icons";
+import { ChevronLeftIcon, SearchIcon, CloseIcon } from "../icons";
 import { InstallAppButton } from "./InstallAppButton";
 import { useMusicView } from "../hooks/useMusicView";
 import { canFloat, closeFloatingPlayer, openFloatingPlayer, useFloatingWindow } from "../widget/floatingPlayer";
@@ -148,11 +148,6 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           </button>
         )}
         <InstallAppButton />
-        <div className="hidden lg:flex px-3 py-1 mw-paper-note rounded-full items-center gap-1.5 mr-2">
-          <span className="font-pixel text-caption text-[var(--color-dark)] font-bold tracking-wider uppercase">Music World</span>
-          <MusicNoteIcon size={12} className="text-[var(--color-vibrant)]" />
-        </div>
-
       </div>
     </div>
   );
