@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { askWithLogin } from '@/lib/askWithLogin';
+import { getLastSessionFailureReason } from '@/lib/spotifyClient';
 
 /** A friend in another country, for the small card on this phone. */
 export interface FarFriend {
@@ -30,7 +31,9 @@ export function askForFriend(): () => void {
       const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
       const answer = await askWithLogin(() => fetch(`/api/new-year?zone=${encodeURIComponent(zone)}`));
       if (answer.ok) return useNewYearFriend.setState({ friend: (await answer.json()).friend ?? null });
-      if (answer.status < 500) return; // Nobody is logged in: the page loads again after a login.
+      // Nobody is logged in: the page loads again after a login. A login that only could not be renewed now is still there.
+      const isLoggedOut = answer.status === 401 && getLastSessionFailureReason() !== 'unavailable';
+      if (isLoggedOut || answer.status === 403) return;
     } catch {
       // No network. The show works without a name too.
     }

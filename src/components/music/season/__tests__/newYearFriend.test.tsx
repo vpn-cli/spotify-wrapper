@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
+import * as spotifyClient from '@/lib/spotifyClient';
 import { FriendCard } from '../FriendCard';
 import { askForFriend, isNewYearThere, useNewYearFriend } from '../newYearFriend';
 import { SeasonCard } from '../SeasonCard';
@@ -101,5 +102,22 @@ describe('the friend at New Year', () => {
     await pass(600_000);
     expect(ask).toHaveBeenCalledTimes(3);
     stop();
+  });
+
+  it('asks again when the login could not be renewed without a network, and stops when nobody is logged in', async () => {
+    vi.spyOn(spotifyClient, 'getFreshToken').mockResolvedValue(null);
+    const reason = vi.spyOn(spotifyClient, 'getLastSessionFailureReason').mockReturnValue('unavailable');
+    const ask = vi.fn(async () => reply(401, {}));
+    vi.stubGlobal('fetch', ask);
+    const stop = askForFriend();
+    await pass(60_010);
+    expect(ask).toHaveBeenCalledTimes(2);
+    reason.mockReturnValue('expired');
+    await pass(60_000);
+    expect(ask).toHaveBeenCalledTimes(3);
+    await pass(600_000);
+    expect(ask).toHaveBeenCalledTimes(3);
+    stop();
+    vi.restoreAllMocks();
   });
 });
