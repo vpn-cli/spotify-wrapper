@@ -463,9 +463,11 @@ async function readFeed(key, isTap) {
     if (code !== 200) throw new Error("no answer");
     return keepAnswer(JSON.parse(text), isTap);
   } catch (error) {
+    const other = isTap && cameMeanwhile();
+    if (other) return other; // a quicker look worked
     // No connection: show the last answer again, with the time at which it was true.
     const last = readLast(), isYoung = last && Date.now() - last.checkedAt.getTime() <= KEEP_FOR_DAYS * 864e5;
-    if (isTap) return keepSong(null, isYoung ? {} : { state: "offline" }); // the drawing after it does not wait again
+    if (isTap) return isYoung ? keepSong("No connection, try again", {}) : keepSong(null, { state: "offline" }); // the drawing after it does not wait again
     return isYoung ? last : { state: "offline" };
   }
 }
@@ -531,6 +533,7 @@ function night(base) {
     ...palette(base),
     top: hue(mix(base, "#1b1838", 0.16)), middle: hue(mix(base, "#1f1b3d", 0.2)), bottom: hue(mix(base, "#2a2450", 0.3)),
     ink: hue(mix(base, "#ffffff", 0.12)), ink2: hue(mix(base, "#dcd2e2", 0.3)),
+    paper: hue("#ffffff", 0.14),
   };
 }
 
@@ -601,45 +604,21 @@ function rose(parent, p, name, size, album) {
   symbol(flower, name, size * 0.38, hue(album ? p.on : mix(p.base, "#000000", 0.36)));
   return flower;
 }
-/** Tried on a widget that nobody sees, because a part of a widget can't be taken out again. */
-const CAN_COUNT = (() => {
-  try {
-    new ListWidget().addDate(new Date()).applyTimerStyle();
-    return true;
-  } catch (error) {
-    return false;
-  }
-})();
-/**
- * "2:32 of 4:00": how far the song is. iOS moves the first time by itself, also while this script does not run.
- * False when there is no such time, or when this phone can't draw it. Then a clock time takes its place.
- */
-function songTime(parent, news, p, size, withNote) {
-  const starts = new Date(news.song.startedAt), ends = new Date(news.song.endsAt), seconds = Math.round((ends - starts) / 1000);
-  if (!CAN_COUNT || news.state !== "playing" || news.note || ends < Date.now() || !(seconds > 0 && seconds < 36000)) return false;
-  const two = (n) => String(n).padStart(2, "0"), hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
-  const length = `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
-  if (hours) size -= 2.5;
+/** Until when the song plays. Scriptable can't stop a time that moves, so after the end of the song it would be wrong. */
+function songEnd(parent, news, p, size) {
+  const starts = Date.parse(news.song.startedAt), ends = Date.parse(news.song.endsAt);
+  if (news.state !== "playing" || news.note || !(ends > starts) || ends < Date.now()) return false;
   const row = parent.addStack();
   row.centerAlignContent();
-  if (withNote && !hours) {
-    symbol(row, "music.note", size - 2, p.ink2);
-    row.addSpacer(5);
-  }
-  // Without a size of its own, a time that moves takes the whole line.
-  const place = row.addStack();
-  place.size = new Size(Math.ceil(length.length * size * 0.62), Math.ceil(size * 1.3));
-  place.centerAlignContent();
-  const time = place.addDate(starts);
-  time.applyTimerStyle();
-  time.font = Font.boldRoundedSystemFont(size);
-  time.textColor = p.ink;
-  time.lineLimit = 1;
-  time.minimumScaleFactor = 0.5;
-  row.addSpacer(3);
-  say(row, `of ${length}`, size, "medium", p.ink2);
+  symbol(row, "music.note", size - 2, p.ink2);
+  row.addSpacer(5);
+  say(row, "until", size, "medium", p.ink2);
+  row.addSpacer(4);
+  say(row, clock(new Date(ends)), size, "bold", p.ink);
   return true;
 }
+/** When the widget asked punkrose. A tap always changes it, also when the song is still the same. */
+const checked = (news) => `Checked ${clock(news.checkedAt)}`;
 /** The line in the place of the time: a moon and "Paused", or a note such as "No connection, try again". */
 function songLine(parent, news, p, line) {
   if (news.state !== "last" || news.note) return say(parent, line, 12, "medium", p.ink2);
@@ -649,13 +628,57 @@ function songLine(parent, news, p, line) {
   symbol(row, "moon.zzz", 13, p.ink);
   say(row, line, 13, "bold", p.ink);
 }
-function refreshButton(parent, p, news, size, withTime) {
-  const button = parent.addStack();
+function refreshButton(parent, p, news, height = 0) {
+  const button = felt(parent.addStack());
+  button.size = new Size(0, height); // 0: as high as it needs
   button.centerAlignContent();
   button.spacing = 4;
-  rose(button, p, "arrow.clockwise", withTime ? size : size - 1, !withTime);
-  if (withTime) say(button, clock(news.checkedAt), 12.5, "semi", p.ink2);
-  button.setAction("Look for the song again", { id: "refresh" }); // the script runs again, and reads the feed
+  rose(button, p, "arrow.clockwise", 32);
+  say(button, clock(news.checkedAt), 12.5, "semi", p.ink2);
+  button.setAction(LOOK, { id: "refresh" }); // the script runs again, and reads the feed
+}
+
+// ── Taps ─────────────────────────────────────────────────
+// A tap beside the buttons looks for the song again. It can't open the installed punkrose: iOS gives every address to
+// the browser. So the card has no empty place: its parts lie side by side, and none lies in another one, because
+// VoiceOver finds no button in a button.
+const LOOK = "Look for the song again", REFRESH = "Refresh";
+/** iOS feels a tap only where something is drawn, so the ground has a colour that nobody sees. */
+function felt(part) {
+  part.backgroundColor = hue("#000000", 0.001);
+  return part;
+}
+/** VoiceOver reads only the name of a button, so the words in it belong to the name. */
+const aloud = (...words) => [...words, REFRESH].join(". ");
+function looks(part, title = REFRESH) {
+  felt(part).setAction(title, { id: "refresh" });
+  return part;
+}
+/** The empty place over, under or beside something: as wide and as high as there is room. */
+function filler(parent) {
+  const place = looks(parent.addStack());
+  place.layoutVertically();
+  place.addSpacer();
+  place.addStack().addSpacer();
+}
+const canPress = (news) => news.buttons === "on" && (news.state === "playing" || news.state === "last");
+/** Back, Pause or Play, and Next. The gaps between them belong to them, and the rest of the line looks again. */
+function musicButtons(parent, p, news, { sizes: [side, middle], gap, edge = 0, inTheRest }) {
+  const on = news.state === "playing", row = parent.addStack();
+  row.centerAlignContent();
+  const each = [["Back", "backward.fill", side], [on ? "Pause" : "Play", on ? "pause.fill" : "play.fill", middle], ["Next", "forward.fill", side]];
+  each.forEach(([title, name, size], i) => {
+    const place = felt(row.addStack());
+    place.centerAlignContent();
+    place.setPadding(0, i ? gap / 2 : edge, 0, gap / 2);
+    place.size = new Size(size + 4 + (i ? gap / 2 : edge) + gap / 2, middle + 7);
+    rose(place, p, name, size, i === 1);
+    place.setAction(title, { id: title.toLowerCase() });
+  });
+  if (inTheRest) inTheRest(row);
+  const rest = looks(row.addStack());
+  rest.size = new Size(0, middle + 7);
+  rest.addSpacer();
 }
 
 // ── Pictures ─────────────────────────────────────────────
@@ -768,72 +791,108 @@ function card(news, p) {
   return w;
 }
 function small(news, p) {
-  const w = card(news, p), empty = EMPTY[news.state];
-  const hasButtons = news.buttons === "on" && (news.state === "playing" || news.state === "last");
-  w.setPadding(12, 13, 11, 13);
-  littleRecord(w, p, news);
-  w.addSpacer();
-  const size = K < 1 ? 13 : 14;
-  if (!empty) say(w, news.song.title, size, "bold", p.ink); // alone in its line: Apple's letters are wide
+  const w = card(news, p), empty = EMPTY[news.state], size = K < 1 ? 13 : 14;
+  const hasButtons = canPress(news);
+  w.setPadding(0, 0, 0, 0);
+  // Without a song a tap opens punkrose, as the words say.
+  const ground = (part) => (empty ? part : looks(part));
+  const top = empty ? w.addStack() : looks(w.addStack(), aloud(news.song.title, news.song.artist));
+  top.layoutVertically();
+  top.setPadding(12, 13, 0, 13);
+  littleRecord(top, p, news);
+  top.addSpacer();
+  const title = top.addStack(); // alone in its line: Apple's letters are wide
+  if (!empty) say(title, news.song.title, size, "bold", p.ink);
+  title.addSpacer();
   const row = w.addStack();
   row.centerAlignContent();
-  const words = row.addStack();
+  const left = ground(row.addStack());
+  left.setPadding(0, 13, 11, 5);
+  left.centerAlignContent();
+  if (!empty) left.size = new Size(0, 44); // as high as the button beside it
+  const words = left.addStack();
   words.layoutVertically();
   if (empty) say(words, empty.title, size, "bold", p.ink, 2);
   const below = !empty ? (news.note || (news.state === "playing" ? news.song.artist : stopped(news))) : news.state === "login" ? "Tap to get a key" : "";
-  if (below) say(words, below, 11.5, "medium", p.ink2, news.note ? 2 : 1);
-  if (!empty) songTime(words, news, p, 11);
-  row.addSpacer(6);
-  row.addSpacer();
+  if (below) say(words, below, 11.5, "medium", p.ink2, news.note ? 2 : 1).minimumScaleFactor = 0.7; // "Heard at 10:38 PM" on an iPad mini
+  if (!empty && !news.note) say(words, checked(news), 11, "medium", p.ink2);
+  left.addSpacer();
   if (hasButtons) {
-    const on = news.state === "playing";
-    rose(row, p, on ? "pause.fill" : "play.fill", 26, true).setAction(on ? "Pause" : "Play", { id: on ? "pause" : "play" });
-  } else if (news.state !== "login") refreshButton(row, p, news, 27, false);
+    const on = news.state === "playing", place = felt(row.addStack());
+    place.setPadding(0, 1, 11, 13); // 44 points wide, for a finger
+    rose(place, p, on ? "pause.fill" : "play.fill", 26, true);
+    place.setAction(on ? "Pause" : "Play", { id: on ? "pause" : "play" });
+  } else if (news.state !== "login") {
+    const place = looks(row.addStack(), LOOK);
+    place.setPadding(0, 1, 11, 13); // 44 points wide, for a finger
+    rose(place, p, "arrow.clockwise", 26, true);
+  }
   return w;
 }
-function songPart(parent, news, p) {
-  const hasButtons = news.buttons === "on" && (news.state === "playing" || news.state === "last");
+/** The cover opens the song in Spotify. It has a fixed size, so that a long title can't push it. */
+function coverPart(parent, news, width, height, [top, right, bottom, left], fills) {
+  const place = felt(parent.addStack());
+  place.url = news.song.url || SITE;
+  place.layoutVertically();
+  place.setPadding(top, left, bottom, right);
+  place.size = new Size(width + left + right, fills ? 0 : height + top + bottom);
+  if (fills) place.addSpacer();
+  put(place, paperPlayer(news), width, height);
+  if (fills) place.addSpacer();
+}
+/** The song and its buttons. It takes the whole height, or `height` when there is something under it. */
+function songPart(parent, news, p, pad, height) {
+  const hasButtons = canPress(news);
   const row = parent.addStack();
   row.centerAlignContent();
-  const cover = row.addStack();
-  cover.size = new Size(148 * K, 124 * K); // a fixed size, so that a long title can't push it
-  cover.url = news.song.url || SITE;
-  put(cover, paperPlayer(news), 148 * K, 124 * K);
-  row.addSpacer(12);
-  const words = row.addStack();
+  if (height) row.size = new Size(0, pad + height);
+  coverPart(row, news, 148 * K, 124 * K, [pad, 8, height ? 0 : pad, 14], true);
+  const side = row.addStack();
+  side.layoutVertically();
+  filler(side);
+  const line = news.note || stopped(news);
+  const words = looks(side.addStack(), hasButtons ? aloud(news.song.title, news.song.artist) : aloud(news.song.title, news.song.artist, line));
   words.layoutVertically();
+  words.setPadding(height ? pad : 0, 4, 2, 14);
   say(words, news.song.title, 18, "bold", p.ink, 2);
   words.addSpacer(2);
-  say(words, news.song.artist, 13, "medium", p.ink2);
-  words.addSpacer(2);
-  const line = news.note || stopped(news);
+  const artist = words.addStack();
+  say(artist, news.song.artist, 13, "medium", p.ink2);
+  artist.addSpacer();
+  const below = looks(side.addStack(), hasButtons ? LOOK : REFRESH);
+  below.centerAlignContent();
+  below.setPadding(0, 4, hasButtons ? 7 : 12, 14);
   if (hasButtons) {
-    const refresh = words.addStack();
-    refresh.centerAlignContent();
-    refresh.spacing = 6;
-    if (!songTime(refresh, news, p, 13, true)) songLine(refresh, news, p, line);
-    const arrow = refresh.addStack();
-    arrow.size = new Size(20, 20);
-    arrow.cornerRadius = 10;
-    arrow.backgroundColor = Color.white();
-    arrow.centerAlignContent();
-    symbol(arrow, "arrow.clockwise", 10, hue(mix(p.base, "#000000", 0.36)));
-    refresh.setAction("Look for the song again", { id: "refresh" });
-  } else if (!songTime(words, news, p, 13, true)) songLine(words, news, p, line);
-  words.addSpacer(hasButtons ? 7 : 12);
-  const buttons = words.addStack();
-  buttons.spacing = 8;
-  buttons.centerAlignContent();
-  if (hasButtons) {
-    const on = news.state === "playing";
-    rose(buttons, p, "backward.fill", 32, false).setAction("Back", { id: "back" });
-    rose(buttons, p, on ? "pause.fill" : "play.fill", 42, true).setAction(on ? "Pause" : "Play", { id: on ? "pause" : "play" });
-    rose(buttons, p, "forward.fill", 32, false).setAction("Next", { id: "next" });
-  } else {
-    rose(buttons, p, "music.note", 42, true).url = SITE;
-    refreshButton(buttons, p, news, 32, true);
+    below.spacing = 6;
+    // After a tap the line shows the time of the look, also when it finds the same old song.
+    const isPaused = line === "Paused", isTapped = Date.now() - (news.tappedAt || 0) < TAP_MS;
+    const isPlain = !news.note && !isPaused && (news.state === "playing" || isTapped);
+    if (!isPlain) songLine(below, news, p, line);
+    if (isPlain || K >= (news.note ? 1 : 0.9)) { // on a small screen the words need the whole line
+      const arrow = below.addStack();
+      arrow.size = new Size(20, 20);
+      arrow.cornerRadius = 10;
+      arrow.backgroundColor = Color.white();
+      arrow.centerAlignContent();
+      symbol(arrow, "arrow.clockwise", 10, hue(mix(p.base, "#000000", 0.36)));
+    }
+    if (isPlain || isPaused) say(below, isPlain ? checked(news) : clock(news.checkedAt), 12, "medium", p.ink2);
+  } else if (!songEnd(below, news, p, 13)) songLine(below, news, p, line);
+  below.addSpacer();
+  if (hasButtons) musicButtons(side, p, news, { sizes: [32, 42], gap: 8, edge: 4 });
+  else {
+    const buttons = side.addStack(), open = felt(buttons.addStack());
+    buttons.centerAlignContent();
+    open.setPadding(0, 4, 0, 8);
+    open.size = new Size(58, 49);
+    open.url = SITE;
+    rose(open, p, "music.note", 42, true);
+    refreshButton(buttons, p, news, 49);
+    const rest = looks(buttons.addStack());
+    rest.size = new Size(0, 49);
+    rest.addSpacer();
   }
-  row.addSpacer();
+  filler(side);
 }
 function emptyPart(parent, news, p) {
   const empty = EMPTY[news.state], art = snoopyFor(news);
@@ -858,38 +917,124 @@ function emptyPart(parent, news, p) {
     go.button.url = news.state === "login" ? home(news) : `${SITE}/?screen=mix`;
   }
   buttons.centerAlignContent();
-  if (news.state !== "login") refreshButton(buttons, p, news, 32, true);
+  if (news.state !== "login") refreshButton(buttons, p, news);
   row.addSpacer();
 }
+const hasSong = (news) => Boolean(news.song) && !EMPTY[news.state];
 function medium(news, p) {
-  const w = card(news, p);
-  w.setPadding(12, 14, 12, 14);
-  if (news.song && !EMPTY[news.state]) songPart(w, news, p);
+  const w = card(news, p), has = hasSong(news);
+  if (has) w.setPadding(0, 0, 0, 0);
+  else w.setPadding(12, 14, 12, 14);
+  if (has) songPart(w, news, p, 12);
   else emptyPart(w, news, p);
   return w;
 }
+const dashes = (long, isUpright, colour) => draw(isUpright ? 3 : long, isUpright ? long : 3, (c) => {
+  for (let at = 2; at < long; at += 8) rounded(c, isUpright ? box(0.8, at, 1.5, 4.5) : box(at, 0.8, 4.5, 1.5), 0.7, hue(colour, 0.5));
+});
+function memoryWords(parent, news, p, lines) {
+  say(parent, "Today's memory", 12, "semi", p.ink2);
+  parent.addSpacer(4);
+  say(parent, news.memory.note, 18, "bold", p.ink, lines);
+  parent.addSpacer(5);
+  if (news.memory.dateLabel) say(parent, news.memory.dateLabel, 13, "medium", p.ink2);
+}
 function large(news, p) {
-  const w = card(news, p);
-  w.setPadding(14, 14, 14, 14);
-  if (news.song && !EMPTY[news.state]) songPart(w, news, p);
+  const w = card(news, p), has = hasSong(news);
+  // With a song every part brings its own edge, so that a tap on the edge counts too.
+  if (has) w.setPadding(0, 0, 0, 0);
+  else w.setPadding(14, 14, 14, 14);
+  if (has) songPart(w, news, p, 14, news.memory ? Math.max(124 * K, 141) : 0);
   else emptyPart(w, news, p);
   if (!news.memory) return w;
-  w.addSpacer();
-  put(w, draw(300, 3, (c) => { for (let x = 2; x < 300; x += 8) rounded(c, box(x, 0.8, 4.5, 1.5), 0.7, hue(news.colour, 0.5)); }), 300 * K, 3 * K).centerAlignImage();
-  w.addSpacer();
-  const row = w.addStack();
-  row.url = `${SITE}/?screen=memories`;
+  const between = has ? looks(w.addStack()) : w.addStack();
+  between.layoutVertically();
+  between.addSpacer();
+  const middle = between.addStack();
+  middle.addSpacer();
+  put(middle, dashes(300, false, news.colour), 300 * K, 3 * K);
+  middle.addSpacer();
+  between.addSpacer();
+  const row = has ? looks(w.addStack(), aloud("Today's memory", news.memory.note)) : w.addStack();
+  if (has) row.setPadding(0, 14, 14, 14);
+  else row.url = `${SITE}/?screen=memories`;
   row.centerAlignContent();
   const words = row.addStack();
   words.layoutVertically();
-  say(words, "Today's memory", 12, "semi", p.ink2);
-  words.addSpacer(4);
-  say(words, news.memory.note, 18, "bold", p.ink, 4);
-  words.addSpacer(5);
-  if (news.memory.dateLabel) say(words, news.memory.dateLabel, 13, "medium", p.ink2);
+  memoryWords(words, news, p, 4);
   row.addSpacer(10);
   row.addSpacer();
   put(row, memoryPrint(news), 148 * K, 146 * K);
+  return w;
+}
+/** The widest size, only on an iPad: the song on the left, the memory on the right. */
+function wide(news, p) {
+  if (!hasSong(news)) return large(news, p);
+  const w = card(news, p), hasButtons = canPress(news);
+  w.setPadding(0, 0, 0, 0);
+  const halves = w.addStack();
+  halves.centerAlignContent();
+  const left = halves.addStack();
+  left.layoutVertically();
+  filler(left);
+  const top = left.addStack();
+  top.centerAlignContent();
+  coverPart(top, news, 196 * K, 164 * K, [0, 14, 18, 22], false);
+  const line = news.note || stopped(news);
+  const words = looks(top.addStack(), aloud(news.song.title, news.song.artist, line));
+  words.layoutVertically();
+  words.setPadding(0, 0, 18, 10);
+  words.size = new Size(0, 164 * K + 18);
+  say(words, news.song.title, 24, "bold", p.ink, 3);
+  words.addSpacer(4);
+  say(words, news.song.artist, 16, "medium", p.ink2, 2);
+  words.addSpacer(8);
+  const below = words.addStack();
+  if (!songEnd(below, news, p, 15)) songLine(below, news, p, line);
+  below.addSpacer();
+  const look = (row) => {
+    const place = looks(row.addStack(), LOOK);
+    place.size = new Size(0, 66 * K + 7);
+    place.centerAlignContent();
+    place.setPadding(0, hasButtons ? 12 : 22, 0, 12);
+    const pill = place.addStack();
+    pill.centerAlignContent();
+    pill.spacing = 7;
+    pill.setPadding(8, 11, 8, 14);
+    pill.cornerRadius = 19;
+    pill.backgroundColor = p.paper;
+    symbol(pill, "arrow.clockwise", 15, p.ink);
+    const time = pill.addStack();
+    time.layoutVertically();
+    say(time, "Checked", 10.5, "medium", p.ink2);
+    say(time, clock(news.checkedAt), 13, "bold", p.ink);
+  };
+  if (hasButtons) musicButtons(left, p, news, { sizes: [52 * K, 66 * K], gap: 14, edge: 22, inTheRest: look });
+  else {
+    const row = left.addStack();
+    row.centerAlignContent();
+    look(row);
+    const rest = looks(row.addStack());
+    rest.size = new Size(0, 66 * K + 7);
+    rest.addSpacer();
+  }
+  filler(left);
+  if (!news.memory) return w;
+  const right = looks(halves.addStack(), aloud("Today's memory", news.memory.note));
+  right.layoutVertically();
+  right.addSpacer();
+  const inside = right.addStack();
+  inside.centerAlignContent();
+  put(inside, dashes(270, true, news.colour), 3 * K, 270 * K);
+  inside.addSpacer(18);
+  const memory = inside.addStack();
+  memory.layoutVertically();
+  memory.size = new Size(208 * K, 0);
+  put(memory, memoryPrint(news), 188 * K, 186 * K);
+  memory.addSpacer(8);
+  memoryWords(memory, news, p, 2);
+  inside.addSpacer(18);
+  right.addSpacer();
   return w;
 }
 // The Lock Screen shows no memory: other people can read it.
@@ -931,6 +1076,7 @@ function build(family, news) {
   if (family === "accessoryInline") return lockLine(news);
   if (family === "small") return small(news, p);
   if (family === "medium") return medium(news, p);
+  if (family === "extraLarge") return wide(news, p);
   return large(news, p);
 }
 

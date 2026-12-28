@@ -27,22 +27,24 @@ async function checkIn(name, engine) {
     const run = (options) => page.evaluate(async (given) => {
       try {
         const result = await window.renderWidget({ family: 'medium', ...given, feed: typeof given.feed === 'string' ? FEED[given.feed] : given.feed });
-        let cut = [], over = [];
+        let cut = [], over = [], small = [];
         if (result.node) {
           const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0'; box.append(result.node); document.body.append(box);
           cut = window.fitText(result.node);
           const rect = result.node.getBoundingClientRect();
+          small = [...result.node.querySelectorAll('[role=button]')].filter((b) => /^(Back|Pause|Play|Next)$/.test(b.getAttribute('aria-label')) && Math.min(b.offsetWidth, b.offsetHeight) < 44).map((b) => `${b.getAttribute('aria-label')} ${b.offsetWidth} x ${b.offsetHeight}`);
           for (const part of result.node.querySelectorAll('.txt, .pic, .sym')) { const p = part.getBoundingClientRect(); if (p.left < rect.left - 1 || p.top < rect.top - 1 || p.right > rect.right + 1 || p.bottom > rect.bottom + 1) over.push(part.textContent || part.className); }
           box.remove();
         }
         const text = result.node ? [...result.node.querySelectorAll('.txt')].map((t) => t.textContent).join(' | ') : '';
-        const labels = result.node ? [...result.node.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label')) : [];
-        return { ...result, node: undefined, text, labels, cut, over, buttons: labels.length, signs: result.node ? result.node.querySelectorAll('.sym').length : 0 };
+        const labels = result.node ? [...result.node.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label')).filter((name) => !name.endsWith('Refresh')) : []; // the places beside the buttons
+        const spoken = result.node ? [...result.node.querySelectorAll('[role=button]')].map((b) => b.getAttribute('aria-label')) : [], links = result.node ? [...result.node.querySelectorAll('[data-url]')].map((b) => b.dataset.url) : [];
+        return { ...result, node: undefined, text, labels, spoken, links, small, cut, over, buttons: labels.length, signs: result.node ? result.node.querySelectorAll('.sym').length : 0 };
       } catch (error) { return { text: `ERROR ${error.message}`, asked: [], requests: [], labels: [], cut: [], over: [] }; }
     }, options);
 
     let r = await run({ feed: 'playing' });
-    check('a song that plays', r.text.includes('3:00 | of 4:00') && r.buttons === 1, r);
+    check('a song that plays', r.text.includes('until | 9:42') && r.buttons === 1, r);
     check('the key goes in the header, never in the address', r.asked.length === 1 && r.asked[0].endsWith('/api/widget/feed Bearer test-key'), r.asked);
     check('the next look is not within 5 minutes', r.minutesToRefresh === 5, r.minutesToRefresh);
     r = await run({ feed: 'playing', now: '10:30' }); check('the song ended long ago', r.text.includes('Heard at 9:38'), r);
@@ -67,20 +69,34 @@ async function checkIn(name, engine) {
     r = await run({ feed: playingOn }); check('buttons on (playing): 4 buttons', r.buttons === 4 && ['Look for the song again', 'Back', 'Pause', 'Next'].every((n) => r.labels.includes(n)), r);
     r = await run({ feed: lastOn }); check('buttons on (last): Play button', r.buttons === 4 && r.labels.includes('Play'), r);
     r = await run({ family: 'large', feed: playingOn }); check('buttons on (large): 4 buttons', r.buttons === 4, r);
-    // The time in the song. iOS moves it by itself, and a phone that can't draw it shows the clock time.
-    for (const family of ['small', 'medium', 'large']) for (const buttons of ['on', 'off']) {
+    // Until when the song plays, and when the widget looked. iOS draws a card once and shows it for a long time, so each word on it stays true.
+    for (const family of ['small', 'medium', 'large', 'extraLarge']) for (const buttons of ['on', 'off']) {
       const where = `${family}, buttons ${buttons}`, feed = { ...playingOn, buttons };
-      const signs = (await run({ family, feed: { ...feed, song: { ...feed.song, endsAt: undefined } }, now: '9:40:32' })).signs;
-      r = await run({ family, feed, now: '9:40:32' }); check(`the time in the song: ${where}`, r.text.includes('2:32 | of 4:00') && !r.text.includes('Started at') && r.cut.length === 0 && r.over.length === 0, r);
-      r = await run({ family, feed, now: '9:40:32', noTimer: true }); check(`no moving time on this phone: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes('of 4:00') && r.text.includes('Started at 9:38') === (family !== 'small') && r.signs === signs, r);
-      r = await run({ family, feed: { ...feed, state: 'last', paused: true } }); check(`a paused song: ${where}`, !r.text.includes('of 4:00') && r.text.includes('Paused') && !r.text.includes('Heard'), r);
-      r = await run({ family, feed, now: '9:43' }); check(`a song that ended a minute ago: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes(' of ') && !r.text.includes('Paused'), r);
+      const until = (time) => (family === 'extraLarge' || (family !== 'small' && buttons === 'off') ? `until | ${time}` : 'Checked'), fits = () => r.cut.length === 0 && r.over.length === 0;
+      r = await run({ family, feed, now: '9:40:32' }); check(`a song that plays: ${where}`, r.text.includes(until('9:42')) && r.text.includes('9:40') && !r.text.includes('Started at') && fits(), r);
+      r = await run({ family, feed: { ...feed, state: 'last', paused: true } }); check(`a paused song: ${where}`, !r.text.includes('until') && r.text.includes('Paused') && !r.text.includes('Heard'), r);
+      r = await run({ family, feed, now: '9:43' }); check(`a song that ended a minute ago: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes('until') && !r.text.includes('Paused'), r);
       r = await run({ family, feed: { ...feed, state: 'last' }, now: '10:30' }); check(`the server says that it ran out: ${where}`, r.text.includes('Heard at 9:38') && !r.text.includes('Paused'), r);
-      r = await run({ family, feed, now: '10:30' }); check(`a song that ran out: ${where}`, !r.text.includes('of 4:00') && r.text.includes('Heard at 9:38') && !r.text.includes('Paused'), r);
+      r = await run({ family, feed, now: '10:30' }); check(`a song that ran out: ${where}`, !r.text.includes('until') && r.text.includes('Heard at 9:38') && !r.text.includes('Paused'), r);
       r = await run({ family, feed: { ...feed, state: 'last', paused: true, song: { ...feed.song, heardAt: new Date(Date.parse(at(9, 38)) - 2 * 864e5).toISOString() } } }); check(`a song of another day: ${where}`, r.text.includes('Heard on ') && !r.text.includes('Paused'), r);
-      for (const [what, endsAt] of [['no end', undefined], ['a bad end', 'soon'], ['an end before the start', at(9, 37)]]) { r = await run({ family, feed: { ...feed, song: { ...feed.song, endsAt } }, now: '9:38:20' }); check(`${what}: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes(' of '), r); }
-      r = await run({ family, feed: { ...feed, song: { ...feed.song, endsAt: at(10, 43) } }, now: '10:39:07' }); check(`a mix of more than an hour: ${where}`, r.text.includes('1:01:07 | of 1:05:00') && r.cut.length === 0 && r.over.length === 0, r);
+      for (const [what, endsAt] of [['no end', undefined], ['a bad end', 'soon'], ['an end before the start', at(9, 37)]]) { r = await run({ family, feed: { ...feed, song: { ...feed.song, endsAt } }, now: '9:38:20' }); check(`${what}: ${where}`, r.text.includes('Street Lamp Radio') && !r.text.includes('until'), r); }
+      r = await run({ family, feed: { ...feed, song: { ...feed.song, endsAt: at(10, 43) } }, now: '10:39:07' }); check(`a mix of more than an hour: ${where}`, r.text.includes(until('10:43')) && fits(), r);
+      // The same song after a tap: the time of the look is the sign that the tap worked.
+      await run({ family, feed: { ...feed, song: { ...feed.song, endsAt: at(10, 43) } }, now: '9:41' });
+      await run({ family, feed: { ...feed, song: { ...feed.song, endsAt: at(10, 43) } }, keepFiles: true, action: { id: 'refresh' }, now: '9:52' });
+      r = await run({ family, feed: null, keepFiles: true, now: '9:52:03' }); check(`a look with the same song shows its time: ${where}`, r.text.includes('Street Lamp Radio') && r.text.includes('9:52') && !r.text.includes('9:41'), r);
+      await run({ family, feed: null, keepFiles: true, action: { id: 'refresh' }, offline: true, now: '9:54' });
+      r = await run({ family, feed: null, keepFiles: true, now: '9:54:03' }); check(`a look without a network says so: ${where}`, r.text.includes('Street Lamp Radio') && r.text.includes('No connection, try again') && !r.text.includes('9:54') && fits(), r);
     }
+    r = await run({ feed: { ...playingOn, state: 'last', paused: true } }); check('nothing plays: the next look is in a quarter of an hour', r.minutesToRefresh === 15, r.minutesToRefresh);
+    r = await run({ family: 'extraLarge', feed: playingOn }); check('buttons on (widest): 4 buttons', r.buttons === 4 && ['Look for the song again', 'Back', 'Pause', 'Next'].every((n) => r.labels.includes(n)), r);
+    r = await run({ family: 'extraLarge', feed: { v: 1, state: 'nothing', memory: null } }); check('the widest size without a song', r.text.includes('What shall we play?'), r);
+    for (const family of ['small', 'medium', 'large', 'extraLarge']) {
+      r = await run({ family, feed: playingOn }); check(`VoiceOver reads the song: ${family}`, r.spoken.some((name) => name.includes('Street Lamp Radio') && name.includes('The Quiet Corner')), r.spoken);
+      check(`each button of the music has room for a finger: ${family}`, r.small.length === 0, r.small);
+    }
+    r = await run({ family: 'large', feed: { v: 1, state: 'nothing', memory: { note: 'Lake', dateLabel: 'Nov 2025', cover: null } } }); check('a memory without a song opens the memories', r.links.includes('https://punkrose.vercel.app/?screen=memories'), r.links);
+
     r = await run({ family: 'small', feed: playingOn }); check('buttons on (small playing): Pause button', r.buttons === 1 && r.labels[0] === 'Pause', r);
     r = await run({ family: 'small', feed: lastOn }); check('buttons on (small last): Play button', r.buttons === 1 && r.labels[0] === 'Play', r);
     r = await run({ feed: { v: 1, state: 'nothing', buttons: 'on', memory: null } }); check('buttons on without a song: no music buttons', r.buttons === 1 && r.labels[0] === 'Look for the song again', r);
@@ -132,6 +148,9 @@ async function checkIn(name, engine) {
     const over = await page.evaluate(() => window.checkAll());
     check('every size, state, look, iPhone and iPad fits', over.length === 0, over.slice(0, 12));
 
+    const names = await page.evaluate(() => [...window.USED]);
+    check('no time moves by itself: Scriptable has no way to stop it at the end of the song', names.length > 50 && !names.some((name) => name.endsWith('.addDate')), names.filter((name) => name.includes('Date')));
+
     // By hand, as a person does it.
     await page.getByRole('button', { name: 'Next' }).click();
     await page.waitForFunction(() => document.getElementById('said').textContent.includes('Next: the script ran again'));
@@ -139,6 +158,13 @@ async function checkIn(name, engine) {
     await page.getByRole('button', { name: 'Look for the song again' }).click();
     await page.waitForFunction(() => document.getElementById('said').textContent.includes('Look for the song again: the script ran again'));
     check('a tap on the round arrow runs the script again', true);
+    const card = await page.locator('#place .widget').boundingBox();
+    await page.mouse.click(card.x + card.width / 2 + 30, card.y + card.height - 3);
+    await page.waitForFunction(() => document.getElementById('said').textContent.includes('Refresh: the script ran again'));
+    check('a tap beside the buttons looks again too, and opens nothing', true);
+    await page.mouse.click(card.x + 60, card.y + card.height / 2);
+    await page.waitForFunction(() => document.getElementById('said').textContent.includes('This tap opens https://open.spotify.com/track/x'));
+    check('a tap on the cover opens the song', true);
     if (live) {
       const say = (path, method, body) => fetch(`${live}/api/widget/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
       const { key } = await (await say('key', 'POST')).json();
@@ -163,7 +189,7 @@ async function checkIn(name, engine) {
       await page.waitForFunction(() => document.getElementById('place').textContent.includes('Hello again'), null, { timeout: 15000 });
       check('after "turn off", the key no longer works', true);
     }
-    if (pictures) for (const [i, query] of ['family=small', 'family=medium', 'family=large', 'family=large&state=long&mode=dark', 'family=medium&state=last&mode=dark', 'family=small&state=nothing', 'family=medium&state=login', 'family=medium&state=offline', 'family=accessoryRectangular&mode=dark'].entries()) {
+    if (pictures) for (const [i, query] of ['family=small', 'family=medium', 'family=large', 'family=large&state=long&mode=dark', 'family=extraLarge', 'family=extraLarge&state=long&mode=dark', 'family=medium&state=last&mode=dark', 'family=small&state=nothing', 'family=medium&state=login', 'family=medium&state=offline', 'family=accessoryRectangular&mode=dark'].entries()) {
       await page.goto(`${lab}?${query}`); await page.waitForFunction(() => window.READY); await page.locator('#phone').screenshot({ path: join(pictures, `${name}-${i + 1}.png`) });
     }
     console.log(`${name}: ${total} checks are good`);
