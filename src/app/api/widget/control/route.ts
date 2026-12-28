@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       after(() => work); // a slow store ends its work after the answer
       await inTime(work, tap.phoneWaitsMs * SAVE_PART).catch(() => undefined);
     };
-    const lastKnown = async () => songAtRest(await readWidgetSong(userId).catch(() => null));
+    const lastKnown = async () => songAtRest(await readWidgetSong(userId).catch(() => null), tap.action !== 'pause');
     const shown = result.song ?? (await lastKnown());
     // An old song that nobody is sure about is not news: it is not kept.
     const [memory] = await Promise.all([memoryWork, result.song && !result.unsure ? keep(result.song) : null]);

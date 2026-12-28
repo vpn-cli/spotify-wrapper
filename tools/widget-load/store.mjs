@@ -42,6 +42,14 @@ export async function startStore(port) {
     expires.delete(key);
     return 1;
   }
+  /** The widget's song script (KEEP_NEWEST_SONG_LUA): a song that was heard earlier does not replace a later one. */
+  function keepNewestSong([, , key, song, heardAt, ttlSec]) {
+    const keptAt = isAlive(key) ? /"heardAt":"([^"]+)"/.exec(data.get(key))?.[1] : undefined;
+    if (keptAt && keptAt > heardAt) return 0;
+    data.set(key, song);
+    expires.set(key, Date.now() + Number(ttlSec) * 1000);
+    return 1;
+  }
   function set([key, value, ...opts]) {
     let onlyIfMissing = false;
     let ttlMs = null;
@@ -89,6 +97,7 @@ export async function startStore(port) {
       case 'eval': {
         const keyCount = Number(args[1]);
         if (keyCount === 1 && String(args[0]).includes("redis.call('del', KEYS[1])")) return unlock(args);
+        if (keyCount === 1 && String(args[0]).includes('"heardAt"')) return keepNewestSong(args);
         if (keyCount === 2) return limit(args);
         throw new Error(`The store does not know eval with ${keyCount} keys`);
       }

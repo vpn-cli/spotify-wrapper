@@ -29,7 +29,7 @@ export async function GET(request: Request) {
           song = live.player.song;
           await saveWidgetSong(userId, song).catch((error) => console.warn('[Widget] The song was not kept:', error));
         } else {
-          song = songAtRest(kept);
+          song = songAtRest(kept, live.playsOther || kept?.wasLeft);
         }
       } else if ('needs' in live && live.needs === 'login') {
         hasButtons = false;

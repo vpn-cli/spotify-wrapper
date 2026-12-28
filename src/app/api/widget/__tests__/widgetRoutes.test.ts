@@ -10,7 +10,18 @@ const redis = vi.hoisted(() => ({
   }),
   del: vi.fn(async (...keys: string[]) => keys.filter((key) => store.delete(key)).length),
   expire: vi.fn(async (key: string, _seconds: number) => (store.has(key) ? 1 : 0)),
-  eval: vi.fn(async () => [1, 0, 1, 1, '']),
+  eval: vi.fn(async (_script: string, [path]: string[], args: (number | string)[]): Promise<unknown> => {
+    if (path.startsWith('test:widget:person:')) {
+      const person = (store.get(path) ?? {}) as Record<string, string>; // the same step as SWAP_KEY_LUA
+      store.set(path, { ...person, [String(args[0])]: args[1] });
+      return person[String(args[0])] ?? null;
+    }
+    if (!path.startsWith('test:widget:song:')) return [1, 0, 1, 1, ''];
+    const kept = store.get(path) as { heardAt: string } | undefined; // the same rule as KEEP_NEWEST_SONG_LUA
+    if (kept && kept.heardAt > String(args[1])) return 0;
+    store.set(path, JSON.parse(String(args[0])));
+    return 1;
+  }),
 }));
 vi.mock('@/lib/server/spotifyAuthUser', () => ({ getAuthenticatedSpotifyUserId: vi.fn() }));
 vi.mock('@/lib/server/redis', async () => ({
@@ -126,6 +137,60 @@ describe('the iPhone widget on the server', () => {
     await DELETE(page('key', 'DELETE'));
     for (const key of [iphone, android]) expect((await feed(key)).status).toBe(401);
     expect(store.size).toBe(0);
+  });
+
+  it('two scripts made at the same moment: no key is left over that "Turn the widget off" can\'t find', async () => {
+    const keys = await Promise.all([newKey(), newKey()]);
+    expect((await Promise.all(keys.map(feed))).map((answer) => answer.status).sort()).toEqual([200, 401]);
+    await DELETE(page('key', 'DELETE'));
+    for (const key of keys) expect((await feed(key)).status).toBe(401);
+  });
+
+  it('an iPhone and an Android phone that connect at the same moment both work', async () => {
+    const [iphone, android] = await Promise.all([page('key', 'POST'), page('key?phone=android', 'POST')].map(async (call) => (await (await makeKey(call)).json()).key as string));
+    for (const key of [iphone, android]) expect((await feed(key)).status).toBe(200);
+  });
+
+  it('gives the new key also when the store fails at the end: the old one has stopped by then', async () => {
+    const old = await newKey();
+    redis.del.mockRejectedValueOnce(new Error('down'));
+    const key = await newKey(); // the old key could not be removed
+    expect([(await feed(old)).status, (await feed(key)).status]).toEqual([401, 200]);
+
+    const run = redis.eval.getMockImplementation()!;
+    redis.eval.mockImplementation(async (...call) => {
+      const answer = await run(...call);
+      if (call[1][0].startsWith('test:widget:person:')) throw new Error('late'); // it did its work, but the answer is lost
+      return answer;
+    });
+    const last = await newKey();
+    redis.eval.mockImplementation(run);
+    expect([(await feed(key)).status, (await feed(last)).status]).toEqual([401, 200]);
+  });
+
+  it('the store client sends the same step again after a cut connection: the new key works', async () => {
+    const run = redis.eval.getMockImplementation()!;
+    redis.eval.mockImplementation(async (...call) => {
+      await run(...call);
+      return run(...call);
+    });
+    const key = await newKey();
+    redis.eval.mockImplementation(run);
+    expect((await feed(key)).status).toBe(200);
+  });
+
+  it('a song whose way to the store was slow does not replace a newer one', async () => {
+    const key = await newKey();
+    const get = redis.get.getMockImplementation()!;
+    // The first song waits in front of the store, and the person jumps in the song in the meantime.
+    redis.get.mockImplementationOnce(async (path) => {
+      const person = await get(path);
+      vi.setSystemTime(new Date('2026-12-24T10:00:05Z'));
+      await sendSong(page('song', 'POST', song({ positionMs: 200_000 })));
+      return person;
+    });
+    expect(await (await sendSong(page('song', 'POST', song({ positionMs: 10_000 })))).json()).toEqual({ hasWidget: true });
+    expect((await (await feed(key)).json()).song.startedAt).toBe('2026-12-24T09:56:45.000Z');
   });
 
   it('keeps no song of a person without a widget', async () => {

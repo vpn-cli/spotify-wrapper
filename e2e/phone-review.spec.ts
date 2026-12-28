@@ -5358,6 +5358,26 @@ test.describe('Round 3 Checks', () => {
     }
   });
 
+  test('The search box stands in the middle of the computer header @phone-review', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The phone header has no buttons on the right');
+    await setupPhoneReviewRoutes(page);
+    const offMiddle = () =>
+      page.evaluate(() => {
+        const box = document.getElementById('global-search')!.getBoundingClientRect();
+        return Math.abs((box.left + box.right) / 2 - document.documentElement.clientWidth / 2);
+      });
+    for (const widgetButtons of [1, 0]) {
+      // A browser without small windows has no Widget button, so the right side is shorter.
+      if (!widgetButtons) await page.addInitScript(() => Object.defineProperty(window, 'documentPictureInPicture', { value: undefined }));
+      for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900]] as const) {
+        await loadHome(page, width, height);
+        const where = `${width}, ${widgetButtons ? 'with' : 'without'} the Widget button`;
+        await expect(page.locator('.mw-player-header').getByRole('button', { name: /Widget/ }), where).toHaveCount(widgetButtons);
+        await expect.poll(offMiddle, { message: `${where}: pixels between the search box and the middle` }).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   /**
    * The cover fills its cushion (review of 22 Dec 2026). The cover was the size of the card (156 or
    * 180px), 10px larger than the cushion, so the cushion cut 10px off its right and bottom edges: the
@@ -5388,6 +5408,7 @@ test.describe('Round 3 Checks', () => {
           }
           if (getComputedStyle(cover).display === 'grid') {
             mosaics += 1;
+            if (cover.children.length !== 4) problems.push(`card ${i + 1}: the mosaic has ${cover.children.length} tiles, not 4`);
             Array.from(cover.children).forEach((tile, j) => {
               const t = tile.getBoundingClientRect();
               if (Math.abs(t.width - c.width / 2) > 0.5 || Math.abs(t.height - c.height / 2) > 0.5) {

@@ -13,6 +13,8 @@ export interface WidgetSong {
   startedAt: string;
   endsAt: string;
   heardAt: string;
+  /** It stopped, but nobody paused it: a skip left it, or an ad or a podcast plays. */
+  wasLeft?: boolean;
 }
 export interface WidgetMemory {
   note: string;
@@ -71,15 +73,37 @@ export type WidgetPhone = 'iphone' | 'android';
 const SLOT = { iphone: 'keyHash', android: 'androidHash' } as const;
 const hashesOf = (person: PersonKeys | null) => [person?.keyHash, person?.androidHash].filter((hash) => hash !== undefined);
 
+/** Names the new key for one kind of phone and gives the old one back, in one step: another phone can connect at the same moment. */
+const SWAP_KEY_LUA = `
+local person = cjson.decode(redis.call('GET', KEYS[1]) or '{}')
+local old = person[ARGV[1]]
+person[ARGV[1]] = ARGV[2]
+redis.call('SET', KEYS[1], cjson.encode(person), 'EX', ARGV[3])
+return old
+`;
+async function swapKey(userId: string, slot: keyof PersonKeys, keyHash: string): Promise<string | null | undefined> {
+  const path = personPath(userId);
+  if (isSpotifyMockMode()) {
+    const person = mockStore().get(path) as PersonKeys | undefined;
+    mockStore().set(path, { ...person, [slot]: keyHash });
+    return person?.[slot];
+  }
+  return redis ? inTime(redis.eval<(string | number)[], string | null>(SWAP_KEY_LUA, [path], [slot, keyHash, KEY_LIFETIME_SEC])) : null;
+}
+
 /** Makes a new key and stops the old one of that kind of phone. Only its hash is kept, so nobody can read it here later. */
 export async function makeWidgetKey(userId: string, phone: WidgetPhone): Promise<string> {
   const key = randomBytes(32).toString('base64url');
   const keyHash = hashToken(key);
-  const person = await read<PersonKeys>(personPath(userId));
-  const old = person?.[SLOT[phone]];
   await write(keyPath(keyHash), { userId }, KEY_LIFETIME_SEC);
-  await write(personPath(userId), { ...person, [SLOT[phone]]: keyHash }, KEY_LIFETIME_SEC);
-  if (old) await remove(keyPath(old));
+  const old = await swapKey(userId, SLOT[phone], keyHash).catch(async (error) => {
+    // The answer is lost. When the store did it, the old key has stopped, so the person needs the new one.
+    if (await personOfKey(key)) return null;
+    throw error;
+  });
+  // The record does not name the old key any more, so it has stopped already. After a cut connection the store
+  // client sends the swap again: then the "old" key is the new one.
+  if (old && old !== keyHash) await remove(keyPath(old)).catch((error) => console.warn('[Widget] An old key was not removed:', error));
   return key;
 }
 
@@ -89,19 +113,34 @@ export async function dropWidgetKey(userId: string): Promise<void> {
   await remove(personPath(userId), songPath(userId), memoryPath(userId), ...hashesOf(person).map(keyPath));
 }
 
-/** Null for every wrong key. */
+/** Null for every wrong key, and for one that the person's own record does not name (two were made at the same moment). */
 export async function personOfKey(key: string): Promise<string | null> {
   if (!/^[\w-]{43}$/.test(key)) return null;
-  return (await read<{ userId: string }>(keyPath(hashToken(key))))?.userId ?? null;
+  const keyHash = hashToken(key);
+  const userId = (await read<{ userId: string }>(keyPath(keyHash)))?.userId;
+  return userId && hashesOf(await read<PersonKeys>(personPath(userId))).includes(keyHash) ? userId : null;
 }
 
 export const readWidgetSong = (userId: string) => read<WidgetSong>(songPath(userId));
+
+/** A slow write can end after a newer one. `heardAt` has always the same length, so the later one is the greater text. */
+const KEEP_NEWEST_SONG_LUA = `
+local kept = redis.call('GET', KEYS[1])
+local keptAt = kept and string.match(kept, '"heardAt":"([^"]+)"')
+if keptAt and keptAt > ARGV[2] then return 0 end
+redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[3])
+return 1
+`;
+async function keepNewestSong(path: string, song: WidgetSong): Promise<void> {
+  if (isSpotifyMockMode()) mockStore().set(path, song);
+  else if (redis) await inTime(redis.eval(KEEP_NEWEST_SONG_LUA, [path], [JSON.stringify(song), song.heardAt, SONG_LIFETIME_SEC]));
+}
 
 /** False when the person has no widget: then nothing is kept. */
 export async function saveWidgetSong(userId: string, song: WidgetSong): Promise<boolean> {
   const person = await read<PersonKeys>(personPath(userId));
   if (!person) return false;
-  await write(songPath(userId), song, SONG_LIFETIME_SEC);
+  await keepNewestSong(songPath(userId), song);
   try {
     const [isStillThere] = await Promise.all([personPath(userId), ...hashesOf(person).map(keyPath)].map((key) => renew(key, KEY_LIFETIME_SEC)));
     if (isStillThere) return true;

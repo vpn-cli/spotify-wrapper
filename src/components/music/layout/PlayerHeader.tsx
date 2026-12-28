@@ -60,7 +60,8 @@ export const PlayerHeader = React.memo(function PlayerHeader({
       aria-hidden={resolvedHidden ? true : undefined}
       className="mw-player-header relative z-(--z-chrome) flex h-[calc(3.5rem+env(safe-area-inset-top))] border-b-2 border-[var(--color-muted)] items-center px-3 sm:px-4 gap-2 sm:gap-3 justify-between shrink-0 bg-[var(--color-bg)]/95 backdrop-blur pt-[env(safe-area-inset-top)]"
     >
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      {/* On a computer both sides take the same width, so the search stands in the middle whatever they hold. */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0 sm:flex-1">
 
 
         {onGoHome && (
@@ -104,7 +105,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
         )}
         <span className="font-pixel text-body font-bold text-[var(--color-dark)] hidden xl:inline-block">{HEADER_TITLE}</span>
       </div>
-      <div className="mw-search flex-1 min-w-0 max-w-md sm:mx-2 relative">
+      <div className="mw-search flex-1 sm:flex-[4] min-w-0 max-w-md sm:mx-2 relative">
         <span aria-hidden="true" className="mw-search-halo" />
         <input
           id="global-search"
@@ -132,7 +133,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
           </button>
         )}
       </div>
-      <div className="flex items-center gap-2 sm:gap-4 text-[var(--color-dark)] font-bold text-title shrink-0">
+      <div className="flex items-center gap-2 sm:gap-4 text-[var(--color-dark)] font-bold text-title shrink-0 sm:flex-1 sm:justify-end">
         {(isStandalone || (canFloatHere && !isMobile)) && (
           <button
             // A small window that stays over all other programs. Where the browser has none, the app itself gets small.

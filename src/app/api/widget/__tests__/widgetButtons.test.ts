@@ -19,6 +19,19 @@ const redis = vi.hoisted(() => ({
   del: vi.fn(async (...keys: string[]) => keys.filter((key) => store.delete(key)).length),
   expire: vi.fn(async (key: string) => (store.has(key) ? 1 : 0)),
   eval: vi.fn(async (script: string, keys: string[], args: (number | string)[]) => {
+    if (keys[0].startsWith('test:widget:person:')) {
+      const person = (store.get(keys[0]) ?? {}) as Record<string, string>; // the same step as SWAP_KEY_LUA
+      store.set(keys[0], { ...person, [String(args[0])]: args[1] });
+      return person[String(args[0])] ?? null;
+    }
+    if (keys[0].startsWith('test:widget:song:')) {
+      const kept = store.get(keys[0]) as { heardAt: string } | undefined; // the same rule as KEEP_NEWEST_SONG_LUA
+      if (kept && kept.heardAt > String(args[1])) return 0;
+      store.set(keys[0], JSON.parse(String(args[0])));
+      ttls.set(keys[0], Number(args[2]));
+      ops.push(keys[0]);
+      return 1;
+    }
     if (script.includes("redis.call('get'")) {
       if (store.get(keys[0]) === args[0]) {
         store.delete(keys[0]);
@@ -513,6 +526,63 @@ describe('widget buttons on the server', () => {
     const later = await (await callFeed(key)).json();
     expect(later).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
     expect(later).not.toHaveProperty('paused');
+  });
+
+  it.each(['ad', 'episode'])('Spotify plays something else (%s): nobody paused the last song', async (kind) => {
+    const key = await readyToPress();
+    mockFetch.mockImplementation(async () => Response.json(spotifyPlayer({ currently_playing_type: kind, item: null })));
+    const seen = await (await callFeed(key)).json();
+    expect(seen).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    expect(seen).not.toHaveProperty('paused');
+    // It stands still too: then the person did pause.
+    mockFetch.mockImplementation(async () => Response.json(spotifyPlayer({ currently_playing_type: kind, item: null, is_playing: false })));
+    expect(await (await callFeed(key)).json()).toMatchObject({ state: 'last', paused: true });
+  });
+
+  it.each(['the song played until then', 'Spotify showed no song before'])('"next" and then no song (%s): nobody paused, so the widget does not say it', async (before) => {
+    const key = await readyToPress();
+    const wasPlaying = before === 'the song played until then';
+    mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
+    if (wasPlaying) mockFetch.mockResolvedValueOnce(Response.json(spotifyPlayer()));
+    const answer = await (await callControl(key, { do: 'next' })).json();
+    expect(answer).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    expect(answer).not.toHaveProperty('paused');
+    if (!wasPlaying) return;
+    vi.setSystemTime(Date.now() + 60_000); // the next look says the same
+    const later = await (await callFeed(key)).json();
+    expect(later).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    expect(later).not.toHaveProperty('paused');
+  });
+
+  it('"next" at the end of a list, then "play": the song plays, and it did not end', async () => {
+    const key = await readyToPress();
+    mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
+    mockFetch.mockResolvedValueOnce(Response.json(spotifyPlayer()));
+    await callControl(key, { do: 'next' });
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await (await callControl(key, { do: 'play' })).json()).toMatchObject({ state: 'playing', song: { title: 'Paper Boats' } });
+    vi.setSystemTime(Date.now() + 1_000);
+    const paused = await (await callControl(key, { do: 'pause' })).json(); // and this pause is a pause again
+    expect(paused).toMatchObject({ state: 'last', paused: true });
+  });
+
+  it('"next", and the open page tells the new song before Spotify does: the old song does not replace it', async () => {
+    const key = await readyToPress();
+    let calls = 0;
+    mockFetch.mockImplementation(async () => {
+      calls += 1;
+      if (calls === 1) return Response.json(spotifyPlayer());
+      if (calls === 3) {
+        vi.setSystemTime(Date.now() + 1_000);
+        await sendSong(page('song', 'POST', pageSong({ id: '99ZZ', title: 'Harbour Lights', positionMs: 0 })));
+        vi.setSystemTime(Date.now() + 1_000);
+      }
+      return new Response(null, { status: 204 });
+    });
+    const answer = await (await callControl(key, { do: 'next' })).json();
+    expect(answer).toMatchObject({ state: 'playing', song: { title: 'Harbour Lights' } });
+    mockFetch.mockRejectedValue(new TypeError('fetch failed')); // Spotify can't be read: the kept song shows
+    expect(await (await callFeed(key)).json()).toMatchObject({ state: 'playing', song: { title: 'Harbour Lights' } });
   });
 
   it('the end of a list: the last song rests', async () => {

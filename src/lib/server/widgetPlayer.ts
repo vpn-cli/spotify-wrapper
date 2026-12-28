@@ -16,7 +16,8 @@ export interface WidgetPlayerReading {
 }
 
 export type ReadPlayerResult =
-  | { ok: true; player: WidgetPlayerReading | null }
+  /** `playsOther`: no song, but Spotify plays, for example an ad or a podcast. */
+  | { ok: true; player: WidgetPlayerReading | null; playsOther?: boolean }
   | { ok: false; needs: 'login' }
   | { ok: false; waitSec: number }
   | { ok: false; reason: 'upstream' };
@@ -131,7 +132,7 @@ function changeKept(song: WidgetSong, isPlaying: boolean, pressedAt: number): Wi
   const heardAt = Date.parse(song.heardAt), at = Math.max(pressedAt, heardAt); // the kept song can be newer than the tap
   const rested = song.isPlaying ? 0 : at - heardAt;
   const later = (time: string) => new Date(Date.parse(time) + rested).toISOString();
-  return { ...song, isPlaying, startedAt: later(song.startedAt), endsAt: later(song.endsAt), heardAt: new Date(at).toISOString() };
+  return { ...song, isPlaying, wasLeft: false, startedAt: later(song.startedAt), endsAt: later(song.endsAt), heardAt: new Date(at).toISOString() };
 }
 
 type FetchResult =
@@ -229,7 +230,8 @@ export async function readPlayer(
 
   try {
     const data: unknown = await fetched.response.json();
-    return { ok: true, player: parsePlayer(data, kept, Date.now()) };
+    const player = parsePlayer(data, kept, Date.now());
+    return { ok: true, player, playsOther: !player && (data as { is_playing?: unknown } | null)?.is_playing === true };
   } catch {
     return { ok: false, reason: 'upstream' };
   }
@@ -384,5 +386,9 @@ export async function press(
     note('taken'),
   ]);
   if (look.sees === 'change') return { ok: true, song: look.song };
-  return look.sees === 'no song' ? { ok: true, song: null } : { ok: true, song: known, unsure: true };
+  if (look.sees !== 'no song') return { ok: true, song: known, unsure: true };
+  // Perhaps the open page has told the new song in the meantime. The old one keeps the time from before the tap, so it is older.
+  const told = await inTime(readWidgetSong(userId), LOCK_CHECK_MS).catch(() => null);
+  if (told && known && told.heardAt > known.heardAt) return { ok: true, song: told };
+  return { ok: true, song: known && { ...known, isPlaying: false, wasLeft: true } };
 }
