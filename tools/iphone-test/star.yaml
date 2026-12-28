@@ -1,0 +1,8 @@
+# One tap on the star in the player of punkrose, opened from its icon. The song can change meanwhile, so the eye looks for "Lyrics".
+appId: com.apple.springboard
+---
+- runFlow: open-icon.yaml
+- runFlow: { file: wait-seen.yaml, env: { TEXT: "Now Playing" } }
+- runFlow: { file: wait-seen.yaml, env: { TEXT: "Lyrics" } }
+- runFlow: { file: tap-beside.yaml, env: { X: "78", DY: "-30" } } # the star
+- takeScreenshot: star

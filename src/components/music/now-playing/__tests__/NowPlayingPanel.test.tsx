@@ -52,9 +52,6 @@ describe('NowPlayingPanel', () => {
           toggleShuffle={async () => {}}
           toggleRepeat={async () => {}}
           onExpandQueue={() => {}}
-          playQueueItem={async () => {}}
-          playTrack={async () => {}}
-          playContextTrack={async () => {}}
           handleAddToQueue={async () => {}}
         />
       </QueryClientProvider>
@@ -108,9 +105,6 @@ describe('NowPlayingPanel', () => {
           toggleShuffle={async () => {}}
           toggleRepeat={async () => {}}
           onExpandQueue={() => {}}
-          playQueueItem={async () => {}}
-          playTrack={async () => {}}
-          playContextTrack={async () => {}}
           handleAddToQueue={async () => {}}
         />
       </QueryClientProvider>

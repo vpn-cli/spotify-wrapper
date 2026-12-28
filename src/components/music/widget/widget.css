@@ -86,6 +86,26 @@
   .mw-widget-deck { padding: 1px 8px; }
 }
 
+/* The floating window made smaller by hand: first the cover shrinks, then the star, the cover and the bar go. */
+@media (max-width: 420px) and (max-height: 260px) {
+  .mw-widget { --art: min(33vw, calc(100vh - 34px)); grid-template-columns: calc(var(--art) + 6vw) minmax(0, 1fr) auto; column-gap: 8px; }
+}
+@media (max-width: 350px) and (max-height: 260px) {
+  .mw-widget { grid-template-areas: "art words expand" "art seek seek" "art deck deck"; }
+  .mw-widget-like { display: none; }
+}
+@media (max-width: 290px) and (max-height: 260px) {
+  .mw-widget { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 0; }
+  .mw-widget-art { display: none; }
+}
+@media (max-height: 135px) {
+  .mw-widget-seek { display: none; }
+}
+/* Snoopy rides where the artist's name would be. */
+@media (min-height: 136px) and (max-height: 165px) {
+  .mw-widget-words .text-body { display: none; }
+}
+
 /* A phone held upright: the cover on top, then the song, the bar and the big keys. */
 @media (orientation: portrait) and (min-height: 480px) {
   .mw-widget-page { padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }

@@ -4,6 +4,8 @@ import { ownAccessToken, setLoginCookies } from '@/lib/server/loginCookies';
 import { refreshSpotifyToken } from '@/lib/server/spotifyAuthServer';
 import { isSpotifyMockMode, MOCK_ACCESS_TOKEN, MOCK_REFRESH_TOKEN } from '@/mocks/spotify/config';
 
+const RENEW_BEFORE_END_MS = 10 * 60_000;
+
 export async function GET() {
   const cookieStore = await cookies();
   let accessToken = cookieStore.get('spotify_access_token')?.value;
@@ -47,8 +49,8 @@ export async function GET() {
   // A token without this app's own signature is not a login here. People from before the signature get a new token once.
   accessToken = ownAccessToken(cookieStore) ?? undefined;
 
-  // Refresh if token is missing or expires within 60 seconds
-  const isExpiringSoon = !expiresAt || (expiresAt - Date.now() <= 60_000);
+  // In good time: a weak network then has ten minutes to renew it, and the music never waits for a login.
+  const isExpiringSoon = !expiresAt || expiresAt - Date.now() <= RENEW_BEFORE_END_MS;
 
   if ((!accessToken || isExpiringSoon) && refreshToken) {
     const refreshResult = await refreshSpotifyToken(refreshToken);

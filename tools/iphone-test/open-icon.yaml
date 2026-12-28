@@ -1,0 +1,16 @@
+# Home, and then punkrose from its icon. iOS puts a new icon on the last page, and Home can go to the first one.
+appId: com.apple.springboard
+---
+- retry: # a swipe too many ends in the App Library, and Home leads out of it
+    maxRetries: 2
+    commands:
+      - pressKey: Home
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - extendedWaitUntil: { visible: "punkrose", timeout: 15000, optional: true } # a busy Mac shows the page late
+      - repeat:
+          times: 3
+          while: { notVisible: "punkrose" }
+          commands:
+            - swipe: { start: "85%,65%", end: "15%,65%" }
+            - waitForAnimationToEnd: { timeout: 5000 }
+      - tapOn: { text: "punkrose", retryTapIfNoChange: false }

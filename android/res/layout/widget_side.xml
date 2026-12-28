@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Look.java draws the pictures, and Board.java puts them in their places. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/side"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+    <FrameLayout android:id="@+id/card" android:layout_width="match_parent" android:layout_height="match_parent">
+        <ImageView android:id="@+id/card_lip" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:layout_marginLeft="7dp" android:layout_marginTop="13dp" android:layout_marginRight="7dp" android:layout_marginBottom="11dp"
+            android:src="@drawable/card_edge" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/card_edge" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:layout_marginLeft="7dp" android:layout_marginTop="9dp" android:layout_marginRight="7dp" android:layout_marginBottom="15dp"
+            android:src="@drawable/card_edge" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/card_face" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:layout_marginLeft="10dp" android:layout_marginTop="12dp" android:layout_marginRight="10dp" android:layout_marginBottom="18dp"
+            android:src="@drawable/card_face" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/card_light" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:layout_marginLeft="10dp" android:layout_marginTop="12dp" android:layout_marginRight="10dp" android:layout_marginBottom="18dp"
+            android:src="@drawable/card_light" android:scaleType="fitXY" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/block" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="center" android:clipChildren="false" android:clipToPadding="false">
+        <ImageView android:id="@+id/paper" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:adjustViewBounds="true" android:scaleType="fitCenter" />
+        <FrameLayout android:id="@+id/back_box" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+            <ImageView android:id="@+id/back" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:stateListAnimator="@animator/press" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/next_box" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+            <ImageView android:id="@+id/next" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:stateListAnimator="@animator/press" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/button_box" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false">
+            <ImageView android:id="@+id/button" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:stateListAnimator="@animator/press" />
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

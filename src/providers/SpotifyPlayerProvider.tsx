@@ -5,12 +5,15 @@ import React, {
   createContext, useContext, useEffect, useRef, useCallback, useMemo, useSyncExternalStore,
 } from "react";
 import { useSpotifySession } from "@/hooks/useSpotify";
-import { getFreshToken } from "@/lib/spotifyClient";
+import { keepLoginFresh, tokenForPlayer } from "@/lib/keepLogin";
 import {
   registerPlayerForRecovery,
   subscribeRecoveryState,
   markNeedsRecovery,
   clearNeedsRecovery,
+  getNeedsRecovery,
+  makeReadyQuietly,
+  noteConnect,
 } from "@/lib/spotifyRecovery";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { useToastStore } from "@/store/toastStore";
@@ -23,9 +26,29 @@ import {
   isWaitingForTappedSong,
   shouldIgnoreIncomingTrack,
 } from "@/components/music/playback/playbackHelpers";
+import {
+  isMusicWanted,
+  noteFault,
+  noteHeard,
+  noteOwnPause,
+  noteTakenAway,
+  resetKeepPlaying,
+  setLineCheck,
+} from "@/components/music/playback/keepPlaying";
+import { createPlayerLine, type PlayerLine } from "@/components/music/playback/playerLine";
 import { isPlayRequestRunning } from "@/components/music/playback/queueOrder";
+import { noteStop } from "@/components/music/playback/stopLog";
 import { createStaleReportWatch } from "@/components/music/playback/staleReportWatch";
-import { loadSpotifySDK, ownsNoLockScreen } from "./spotifySdkLoader";
+import {
+  lookAgain,
+  noteOwnPlayerLost,
+  noteOwnReport,
+  noteOwnSound,
+  rememberOwnDevice,
+  startFollowing,
+  useOtherDevice,
+} from "@/components/music/playback/otherDevice";
+import { loadSpotifySDK, ownsNoLockScreen, preloadSpotifySDK } from "./spotifySdkLoader";
 import { useAccountTier } from "@/hooks/useAccountTier";
 
 declare global {
@@ -49,6 +72,7 @@ export interface SpotifyPlayerContextValue {
 let sharedPlayer: any = null;
 let isInitializing = false;
 let sharedLatestState: any = null;
+let sharedLine: PlayerLine | null = null;
 let onPlayerStateChanged: ((state: any) => void) | null = null;
 const subscribers = new Set<(state: any) => void>();
 const playerListeners = new Set<() => void>();
@@ -77,6 +101,9 @@ export function disconnectSpotifyPlayer() {
     }
     sharedPlayer = null;
   }
+  sharedLine?.stop();
+  sharedLine = null;
+  resetKeepPlaying();
   isInitializing = false;
   sharedLatestState = null;
   onPlayerStateChanged = null;
@@ -165,6 +192,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
         console.log(
           `[${new Date().toISOString()}] [Spotify Health Check] Proactively reconnecting player (no transfer) because not_ready fired or deviceId is null.`
         );
+        noteConnect();
         p.connect().catch((err: any) => {
           console.warn(
             `[${new Date().toISOString()}] [Spotify Health Check] player.connect() error:`,
@@ -181,6 +209,10 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           console.log(
             `[${new Date().toISOString()}] [Spotify Health Check] player.getCurrentState() returned null (browser not active device). Setting needs-recovery flag.`
           );
+          needsRecoveryRef.current = true;
+          markNeedsRecovery();
+        } else if (state.paused && useOtherDevice.getState().device) {
+          // The player slept with the page and still tells its own old song. Another device plays by now.
           needsRecoveryRef.current = true;
           markNeedsRecovery();
         } else {
@@ -209,10 +241,14 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       if (document.visibilityState !== "visible" || performance.now() - lastReturnAt < 1000) return;
       lastReturnAt = performance.now();
       checkStateHealth();
+      sharedLine?.onReturn();
+      lookAgain();
     };
 
     const handleOnline = () => {
       checkStateHealth();
+      sharedLine?.onReturn();
+      lookAgain();
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -232,6 +268,26 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       disconnectSpotifyPlayer();
     }
   }, [token]);
+
+  // The song can play in the Spotify app or on a speaker. Spotify's player here says nothing about that.
+  const canFollow = Boolean(token) && accountTier === "premium";
+  // When nothing plays anywhere, a page that came back gets ready at once, and the first press on Play does not wait.
+  useEffect(() => {
+    if (!canFollow) return;
+    return startFollowing(() => {
+      void makeReadyQuietly().then((isReady) => {
+        if (isReady) needsRecoveryRef.current = false;
+      });
+    });
+  }, [canFollow]);
+
+  // The login lasts an hour. It is new again before that, so the music never waits for it.
+  const loginEndsAt = token ? sessionData?.expiresAt : undefined;
+  useEffect(() => keepLoginFresh(loginEndsAt, isMusicWanted), [loginEndsAt]);
+
+  useEffect(() => {
+    if (token && accountTier === "unknown") preloadSpotifySDK();
+  }, [token, accountTier]);
 
   // Create player once when logged in with a Premium-capable session
   useEffect(() => {
@@ -255,7 +311,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
         name: "punkrose.fm",
         getOAuthToken: async (cb: (token: string) => void) => {
           try {
-            const freshToken = await getFreshToken();
+            const freshToken = await tokenForPlayer(() => sharedPlayer === spotifyPlayer);
             if (freshToken) {
               cb(freshToken);
             }
@@ -279,14 +335,25 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
 
       registerPlayerForRecovery(spotifyPlayer, deviceIdRef, notReadyFiredRef);
 
+      const line = createPlayerLine(
+        () => void spotifyPlayer.connect()?.catch?.(() => {}),
+        () => !document.hidden || isMusicWanted()
+      );
+      sharedLine = line;
+      setLineCheck(line.isCut);
+
       spotifyPlayer.addListener("ready", ({ device_id }: { device_id: string }) => {
         console.log(
           `[${new Date().toISOString()}] [Spotify SDK Event: ready] Device ID: ${device_id}`
         );
+        if (line.isCut()) noteStop("line back");
+        line.onReady();
         deviceIdRef.current = device_id;
+        rememberOwnDevice(device_id);
         notReadyFiredRef.current = false;
         useSpotifyPlayerStore.getState().setDeviceId(device_id);
         useSpotifyPlayerStore.getState().setIsReady(true);
+        if (getNeedsRecovery()) lookAgain(); // It came back after a sleep: get ready now, not at the next press.
         const initialVol = getPersistedVolume();
         if (typeof spotifyPlayer.setVolume === "function") {
           spotifyPlayer.setVolume(initialVol).catch((err: unknown) => {
@@ -328,7 +395,16 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
       });
 
       const handlePlayerState = (reported: any) => {
-        if (!reported) return;
+        if (!reported) {
+          // Another device took the song, or everything stopped.
+          latestStateRef.current = null;
+          sharedLatestState = null;
+          noteTakenAway();
+          noteOwnPlayerLost();
+          return;
+        }
+        noteOwnReport(reported.paused);
+        if (reported.paused) noteOwnPause();
         const state = staleWatch.onReport(reported);
         latestStateRef.current = state;
         sharedLatestState = state;
@@ -384,7 +460,14 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
 
       onPlayerStateChanged = handlePlayerState;
       spotifyPlayer.addListener("player_state_changed", handlePlayerState);
-      spotifyPlayer.addListener("progress", staleWatch.onProgress);
+      spotifyPlayer.addListener("progress", (event: { position?: number }) => {
+        noteOwnSound();
+        const uri = sharedLatestState?.track_window?.current_track?.uri;
+        if (uri && !sharedLatestState.paused && typeof event?.position === "number") {
+          noteHeard({ uri, positionMs: event.position, durationMs: sharedLatestState.duration ?? 0 });
+        }
+        staleWatch.onProgress(event);
+      });
 
       ["initialization_error", "authentication_error", "playback_error"].forEach((evt) => {
         spotifyPlayer.addListener(evt, ({ message }: { message: string }) => {
@@ -394,6 +477,13 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
           }
           console.error(`[Spotify SDK ${evt}] ${message}`);
           useSpotifyPlayerStore.getState().setError(message);
+          // "Invalid token scopes" has the same name, and no new connect repairs that.
+          if (evt === "authentication_error" && /authentication failed/i.test(message)) {
+            if (!line.isCut()) noteStop("line cut");
+            line.onSignInFailed();
+            noteFault();
+          }
+          if (evt === "playback_error") noteFault(true);
         });
       });
       // The browser refused to start the sound without a tap (phones, most often an iPhone).
@@ -407,6 +497,7 @@ export function SpotifyPlayerProvider({ children }: { children: React.ReactNode 
         disconnectSpotifyPlayer();
       });
 
+      noteConnect();
       spotifyPlayer.connect();
     };
 

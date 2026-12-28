@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { proxyFetch, onLoginRequired, spotifyQueue, registerDeviceRecoveryHandler, getFreshToken, getSpotifySession, clearClientSpotifyLock } from '../spotifyClient';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 
+/** A clock that jumps to the next timer by itself: the wait before the retry of the session takes no real time. */
+const jumpingClock = () => vi.useFakeTimers().setTimerTickMode('nextTimerAsync');
+
 describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
   beforeEach(() => {
     vi.useRealTimers();
@@ -235,6 +238,7 @@ describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
   });
 
   it('401 then 200 on retry resolves successfully', async () => {
+    jumpingClock();
     let callCount = 0;
     (global.fetch as any).mockImplementation(async (url: string) => {
       if (url === '/api/spotify/session') {
@@ -574,6 +578,7 @@ describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
   describe('multi-subscriber callback registry (regression: callback clobbering)', () => {
     it('with two onLoginRequired subscribers registered, unsubscribing one leaves the other receiving callbacks', async () => {
       const { onLoginRequired, getFreshToken } = await import('../spotifyClient');
+      jumpingClock();
       const cb1 = vi.fn();
       const cb2 = vi.fn();
 
@@ -630,6 +635,7 @@ describe('spotifyClient (Fail-Safe API Proxy with Unified Recovery)', () => {
 
     it('one throwing subscriber does not block subsequent subscribers from running', async () => {
       const { onLoginRequired, getFreshToken } = await import('../spotifyClient');
+      jumpingClock();
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const throwingCb = vi.fn(() => {

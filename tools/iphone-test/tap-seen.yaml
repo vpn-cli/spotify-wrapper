@@ -1,0 +1,7 @@
+# Taps TEXT where a person sees it. The tester knows the names on Safari's share sheet, but places them wrong:
+# it counts from the corner of the sheet, so a tap by name hits the page behind, and the sheet closes.
+appId: com.apple.mobilesafari
+---
+- runScript: look.js
+- assertTrue: "${output.point != ''}"
+- tapOn: { point: "${output.point}", retryTapIfNoChange: false }

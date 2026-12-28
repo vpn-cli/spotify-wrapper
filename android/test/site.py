@@ -1,11 +1,17 @@
-"""A tiny punkrose for the emulator: one page that makes sound, and the feed that the widget reads."""
+"""A tiny punkrose for the emulator: a page that makes sound, and the feed that the widget reads."""
 import json, math, struct, sys, zlib
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KEY = "k" * 43
-SONGS = [("Street Lamp Radio", "The Quiet Corner", (245, 133, 177)), ("Paper Boats", "Lake Day", (90, 160, 220))]
-seen = {"song": 0, "paused": None, "feeds": 0, "refused": 0, "opened": 0}
+SONGS = [("Street Lamp Radio", "The Quiet Corner", (109, 95, 179), "#f585b1"), ("Paper Boats", "Lake Day", (90, 160, 220), "#1f7f88")]
+MEMORY = {"note": "Golden hour walk around the lake.", "dateLabel": "Nov 2025", "cover": "http://10.0.2.2:8000/cover1.png"}
+SONG_MS = 180_000
+seen = {"song": 0, "paused": None, "at": 40_000, "since": None, "stopped": None, "feeds": 0, "refused": 0, "opened": 0, "from": None}
+
+
+def now():
+    return datetime.now(timezone.utc)
 
 
 def wav(seconds=20, rate=8000):
@@ -20,14 +26,22 @@ def png(colour, size=300):
 
 
 SOUND = wav()
-PAGE = """<!doctype html><title>Test punkrose</title><meta name=viewport content="width=device-width"><h1>Test punkrose</h1>
-<button id=p style="font-size:40px">Start music</button> <a id=c style="font-size:40px" href="intent://connect#Intent;scheme=punkrose;package=fm.punkrose.widget.test;S.key=%s;end">Connect</a>
+# As in punkrose, the song goes to the server a moment after a change, and the page answers the media keys.
+PAGE = """<!doctype html><title>Test punkrose</title><meta name=viewport content="width=device-width"><meta name=theme-color content="#FAEDF2">
+<body style="background:#FAEDF2"><h1>Test punkrose</h1><button id=p style="font-size:40px;display:block">Start music</button>
+<a id=c style="font-size:40px;display:block;margin-top:40px" href="intent://connect#Intent;scheme=punkrose;package=fm.punkrose.app;S.key=%s;end">Add the widget</a>
 <audio id=a loop src=/sound.wav></audio><script>
-const tell = () => fetch('/told?paused=' + a.paused);
-p.onclick = () => a.play(); a.onplay = a.onpause = tell;
-navigator.mediaSession.metadata = new MediaMetadata({ title: 'Street Lamp Radio', artist: 'The Quiet Corner' });
-navigator.mediaSession.setActionHandler('play', () => a.play()); navigator.mediaSession.setActionHandler('pause', () => a.pause());
+const s = navigator.mediaSession, tell = (more = '') => fetch('/told?paused=' + a.paused + more), late = () => setTimeout(tell, 1500);
+fetch('/told?paused=true&from=' + encodeURIComponent(document.referrer));
+p.onclick = () => a.play(); a.onplay = a.onpause = late;
+const name = (title, artist) => { s.metadata = new MediaMetadata({ title, artist }); };
+name('Street Lamp Radio', 'The Quiet Corner');
+s.setActionHandler('play', () => a.play()); s.setActionHandler('pause', () => a.pause());
+s.setActionHandler('nexttrack', () => { name('Paper Boats', 'Lake Day'); setTimeout(() => tell('&song=1'), 1500); });
+s.setActionHandler('previoustrack', () => { name('Street Lamp Radio', 'The Quiet Corner'); setTimeout(() => tell('&song=0'), 1500); });
 </script>""" % KEY
+# Another app with sound. It never tells punkrose.
+OTHER = "<!doctype html><title>Another app</title><h1>Another app</h1><button style='font-size:40px' onclick='a.play()'>Play a video</button><audio id=a loop src=/sound.wav></audio>"
 
 
 class Site(BaseHTTPRequestHandler):
@@ -41,29 +55,52 @@ class Site(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def told(self):
+        parts = dict(part.split("=", 1) for part in self.path.split("?")[1].split("&"))
+        if "from" in parts:
+            seen["from"] = parts["from"]
+        if "song" in parts and int(parts["song"]) != seen["song"]:
+            seen.update(song=int(parts["song"]), at=0, since=now())
+        paused = parts["paused"] == "true"
+        if paused and seen["since"]:
+            seen.update(at=seen["at"] + (now() - seen["since"]).total_seconds() * 1000, since=None)
+        elif not paused and not seen["since"]:
+            seen["since"] = now()
+        if paused and not seen["paused"]:
+            seen["stopped"] = now()
+        seen["paused"] = paused
+
+    def feed(self):
+        seen["feeds"] += 1
+        title, artist, _, colour = SONGS[seen["song"]]
+        clock = lambda time: time.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        if seen["since"] and (now() - seen["since"]).total_seconds() * 1000 + seen["at"] > SONG_MS - 20_000:
+            seen.update(at=0, since=now())  # it starts again
+        heard = seen["since"] or seen["stopped"] or now()
+        started = heard - timedelta(milliseconds=seen["at"])
+        song = {"title": title, "artist": artist, "cover": f"http://10.0.2.2:8000/cover{seen['song']}.png", "url": "https://open.spotify.com/track/1",
+                "startedAt": clock(started), "endsAt": clock(started + timedelta(milliseconds=SONG_MS)), "heardAt": clock(heard)}
+        return {"v": 1, "state": "last" if seen["paused"] in (True, None) else "playing", "colour": colour, "song": song, "memory": MEMORY}
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/":
             seen["opened"] += 1
             return self.answer(200, "text/html", PAGE.encode())
+        if path == "/other":
+            return self.answer(200, "text/html", OTHER.encode())
         if path == "/sound.wav":
             return self.answer(200, "audio/wav", SOUND)
         if path == "/told":
-            seen["paused"] = "true" in self.path
-        elif path == "/next":
-            seen["song"] = 1
+            self.told()
         elif path.startswith("/cover"):
             return self.answer(200, "image/png", png(SONGS[int(path[6])][2]))
         elif path == "/api/widget/feed":
             if self.headers.get("Authorization") != "Bearer " + KEY:
                 seen["refused"] += 1
                 return self.answer(401, "application/json", b"{}")
-            seen["feeds"] += 1
-            title, artist, _ = SONGS[seen["song"]]
-            ends = (datetime.now(timezone.utc) + timedelta(minutes=3)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-            song = {"title": title, "artist": artist, "cover": f"http://10.0.2.2:8000/cover{seen['song']}.png", "endsAt": ends}
-            return self.answer(200, "application/json", json.dumps({"v": 1, "state": "playing", "song": song}).encode())
-        self.answer(200, "application/json", json.dumps(seen).encode())
+            return self.answer(200, "application/json", json.dumps(self.feed()).encode())
+        self.answer(200, "application/json", json.dumps(seen, default=str).encode())
 
 
 ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Site).serve_forever()

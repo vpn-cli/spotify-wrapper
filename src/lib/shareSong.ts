@@ -100,6 +100,21 @@ async function copyLink(url: Promise<string>, isReady: boolean): Promise<void> {
   await navigator.clipboard.writeText(await url);
 }
 
+/**
+ * WhatsApp on a computer may show no preview when the picture of the link comes late. So the server draws it
+ * when the link is copied, before anybody pastes it. The next one who asks gets the ready picture.
+ */
+async function drawPreviewEarly(url: string): Promise<void> {
+  if (new URL(url).origin !== window.location.origin) return;
+  try {
+    const page = await (await fetch(url)).text();
+    const picture = /<meta property="og:image" content="([^"]+)"/.exec(page)?.[1];
+    if (picture) await (await fetch(picture)).arrayBuffer();
+  } catch {
+    // The link works without this.
+  }
+}
+
 const sharing = new Set<string>();
 
 /**
@@ -141,6 +156,7 @@ async function share(song: SharedSong, trackId: string, spotifyUrl: string): Pro
   try {
     await copyLink(url, isReady);
     showToast({ message: 'Link copied' });
+    void drawPreviewEarly(await url);
   } catch {
     showToast({ message: "Couldn't copy the link" });
   }

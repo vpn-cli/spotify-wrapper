@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
+import { useOtherDevice } from "./otherDevice";
 import { getSharedPositionMs, subscribeToClockJumps } from "./playbackClock";
 
 export interface MediaSessionProps {
@@ -36,9 +37,15 @@ export function useMediaSession({ togglePlay, prevTrack, nextTrack, seek }: Medi
   const currentTrack = useSpotifyPlayerStore((s) => s.currentTrack);
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
   const duration = useSpotifyPlayerStore((s) => s.duration);
+  // The Spotify app then has the lock screen for its own song. A second card of this page would be in its way.
+  const isElsewhere = useOtherDevice((s) => s.device !== null);
 
   useEffect(() => {
     if (!("mediaSession" in navigator) || !currentTrack) return;
+    if (isElsewhere) {
+      navigator.mediaSession.metadata = null;
+      return;
+    }
 
     const metadata = {
       title: currentTrack.name || "Unknown Track",
@@ -48,11 +55,15 @@ export function useMediaSession({ togglePlay, prevTrack, nextTrack, seek }: Medi
     };
     navigator.mediaSession.metadata =
       typeof MediaMetadata === "undefined" ? (metadata as unknown as MediaMetadata) : new MediaMetadata(metadata);
-  }, [currentTrack]);
+  }, [currentTrack, isElsewhere]);
 
   // The browser counts the time itself, so it needs the position only after a jump.
   useEffect(() => {
     if (!("mediaSession" in navigator) || !currentTrack) return;
+    if (isElsewhere) {
+      navigator.mediaSession.playbackState = "none";
+      return;
+    }
     navigator.mediaSession.playbackState = isPaused ? "paused" : "playing";
 
     const reportPosition = () => {
@@ -69,7 +80,7 @@ export function useMediaSession({ togglePlay, prevTrack, nextTrack, seek }: Medi
     };
     reportPosition();
     return subscribeToClockJumps(reportPosition);
-  }, [currentTrack, isPaused, duration]);
+  }, [currentTrack, isPaused, duration, isElsewhere]);
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;

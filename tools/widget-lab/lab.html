@@ -63,42 +63,54 @@ const memory = { note: 'Golden hour walk around the lake.', dateLabel: 'Nov 2025
 const song = { title: 'Street Lamp Radio', artist: 'The Quiet Corner', cover: null, url: 'https://open.spotify.com/track/x', startedAt: at(9, 38), endsAt: at(9, 42), heardAt: at(9, 38) };
 window.FEED = {
   playing: { v: 1, state: 'playing', colour: '#f585b1', song, memory },
-  last: { v: 1, state: 'last', colour: '#1f7f88', song: { ...song, heardAt: at(7, 5) }, memory },
+  last: { v: 1, state: 'last', paused: true, colour: '#1f7f88', song: { ...song, heardAt: at(7, 5) }, memory },
   long: { v: 1, state: 'playing', colour: '#7d5fb8', song: { ...song, title: 'A Very Long Song Name That Never Seems to End (Live at the Lake)', artist: 'A Band With a Rather Long Name Too' }, memory: { ...memory, note: 'We missed the last bus, so we walked home and played this one again and again until the sun came up over the bridge.' } },
   nothing: { v: 1, state: 'nothing', memory: null },
 };
 const CHOICES = {
   state: ['State', { playing: 'Playing', last: 'Last played', long: 'Long names', nothing: 'Nothing yet', login: 'Key taken back', offline: 'No internet', demo: 'Demo, no key', live: 'The real feed' }],
   family: ['Size', { small: 'Small', medium: 'Medium', large: 'Large', accessoryCircular: 'Lock, round', accessoryRectangular: 'Lock, wide', accessoryInline: 'Lock, line' }],
+  buttons: ['Buttons', { on: 'On', off: 'Off' }],
   mode: ['Look', { light: 'Light', dark: 'Dark' }],
   phone: ['iPhone', { normal: 'Normal', se: 'Small (SE)', max: 'Big (Pro Max)' }],
 };
 const SCREENS = { normal: [393, 852], se: [375, 667], max: [430, 932] };
-const start = { state: 'playing', family: 'medium', mode: 'light', phone: 'normal', ...Object.fromEntries(new URLSearchParams(location.search)) };
+/** Apple's iPads: the screen, the height of a small and a medium widget, and the width of a medium one. A large one is a square of that width. */
+const IPADS = { 'iPad mini': [[744, 1133], 141, 305.5], 'iPad 10.2': [[810, 1080], 146, 320.5], 'iPad 10.5': [[834, 1112], 150, 327.5], 'iPad 11': [[820, 1180], 155, 342], 'iPad Pro 11': [[954, 1373], 162, 350], 'iPad 13': [[1024, 1366], 170, 378.5], 'iPad 13, more space': [[1192, 1590], 188, 412] };
+const start = { state: 'playing', family: 'medium', buttons: 'on', mode: 'light', phone: 'normal', ...Object.fromEntries(new URLSearchParams(location.search)) };
 const form = document.getElementById('form'), said = document.getElementById('said'), phone = document.getElementById('phone');
 form.innerHTML = Object.entries(CHOICES).map(([name, [title, all]]) => `<fieldset><legend>${title}</legend><div class="choices">${Object.entries(all).map(([value, label]) => `<label><input type="radio" name="${name}" value="${value}" ${start[name] === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>`).join('')
   + '<label id="keybox" hidden><b>Your widget key</b><input id="key" autocomplete="off" spellcheck="false" placeholder="Paste the key, or the whole script"></label>';
 
 /** What the script gets for each state. */
-window.optionsFor = ({ state, family, mode, phone }) => ({
-  family, mode, screen: SCREENS[phone], ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 5), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
-  ...({ login: { status: 401 }, offline: { offline: true }, demo: {}, live: {} }[state] ?? { feed: FEED[state] }),
+window.optionsFor = ({ state, family, buttons = 'on', mode, phone }) => ({
+  family, mode, screen: SCREENS[phone] ?? IPADS[phone][0], ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 8), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
+  ...({ login: { status: 401 }, offline: { offline: true }, demo: {}, live: {} }[state] ?? { feed: { ...FEED[state], buttons } }),
 });
 let turn = 0;
-async function show(tapped) {
+async function show(tapped, keepFiles = false) {
   const mine = ++turn, now = Object.fromEntries(new FormData(form));
   document.getElementById('keybox').hidden = now.state !== 'live';
   said.className = ''; said.textContent = tapped ?? '';
   try {
-    const result = await window.renderWidget(window.optionsFor(now));
+    const result = await window.renderWidget({ ...window.optionsFor(now), keepFiles });
     if (mine !== turn) return;
     document.getElementById('place').replaceChildren(result.node); window.fitText(result.node);
     phone.className = `phone ${now.mode} ${now.phone} ${now.family.startsWith('accessory') ? 'locked' : ''} ${now.family === 'accessoryInline' ? 'line' : ''}`;
     const time = now.state === 'live' ? new Date().toTimeString().slice(0, 5) : '9:41';
     for (const place of phone.querySelectorAll('.time, .big')) place.textContent = time;
-    result.node.onclick = (event) => {
+    result.node.onclick = async (event) => {
       const button = event.target.closest('[role=button]'), linked = event.target.closest('[data-url]');
-      if (button) return void show(`${button.getAttribute('aria-label')}: the script ran again at ${new Date().toLocaleTimeString()}.`);
+      if (button) {
+        const label = button.getAttribute('aria-label'), id = button.dataset.action;
+        said.className = ''; said.textContent = `${label}...`;
+        try {
+          await window.renderWidget({ ...window.optionsFor(now), keepFiles: true, action: { id } });
+          if (mine !== turn) return;
+          await show(`${label}: the script ran again at ${new Date().toLocaleTimeString()}.`, true);
+        } catch (error) { said.className = 'fault'; said.textContent = `The script stopped: ${error.message}`; }
+        return;
+      }
       said.textContent = `This tap opens ${linked?.dataset.url ?? result.url}`;
     };
     said.textContent = `${tapped ? tapped + '\n' : ''}iOS may look again after ${result.minutesToRefresh} minutes.`;
@@ -106,14 +118,18 @@ async function show(tapped) {
 }
 form.addEventListener('input', () => show()); form.addEventListener('submit', (event) => event.preventDefault());
 
-/** Every size, state, look and iPhone: it draws, and nothing leaves the box where iOS would cut it. Gives back the faults. */
+/** Every size, state, look, iPhone and iPad: it draws, and nothing leaves the box where iOS would cut it. Gives back the faults. */
 window.checkAll = async () => {
   const found = [], place = document.createElement('div'); place.style.cssText = 'position:absolute;left:0;top:0'; document.body.append(place);
-  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const phone of Object.keys(SCREENS)) for (const mode of ['light', 'dark']) {
-    if (state === 'live') continue;
-    const where = `${family} ${state} ${phone} ${mode}`;
+  // The iPhone simulator is slow and draws its own sizes. The iPads are for check.mjs, with letters that are a little too wide.
+  const devices = [...Object.keys(SCREENS), ...(isReport ? [] : Object.keys(IPADS))];
+  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const buttons of ['on', 'off']) for (const phone of devices) for (const mode of ['light', 'dark']) {
+    if (state === 'live' || (buttons === 'off' && !['playing', 'last', 'long'].includes(state))) continue;
+    if (IPADS[phone] && (mode === 'dark' || family.startsWith('accessory'))) continue; // the same places as in the light look
+    const where = `${family} ${state} ${buttons} ${phone} ${mode}`;
     try {
-      const { node } = await window.renderWidget(window.optionsFor({ state, family, mode, phone })); place.replaceChildren(node);
+      const { node } = await window.renderWidget(window.optionsFor({ state, family, buttons, mode, phone })); place.replaceChildren(node);
+      if (IPADS[phone]) { const [, low, wide] = IPADS[phone]; Object.assign(node.style, { width: `${family === 'small' ? low : wide}px`, height: `${family === 'large' ? wide : low}px` }); }
       const cut = window.fitText(node); if (cut.length && state !== 'long') found.push(`${where}: words cut: ${cut}`);
       const box = node.getBoundingClientRect();
       for (const part of node.querySelectorAll('.txt, .pic, .sym')) { const p = part.getBoundingClientRect(); if (p.left < box.left - 1 || p.top < box.top - 1 || p.right > box.right + 1 || p.bottom > box.bottom + 1) found.push(`${where}: over the edge: ${part.textContent || part.className}`); }
@@ -128,8 +144,8 @@ window.checkNetwork = async () => {
   const run = async (options) => {
     try {
       const result = await window.renderWidget({ family: 'medium', ...options });
-      return { text: [...result.node.querySelectorAll('.txt')].map((t) => t.textContent).join(' | '), took: result.took, asked: result.asked, covers: result.asked.filter((address) => address.includes('/image/')).length };
-    } catch (error) { return { text: `ERROR ${error.message}`, took: 0, asked: [], covers: -1 }; }
+      return { text: [...result.node.querySelectorAll('.txt')].map((t) => t.textContent).join(' | '), took: result.took, asked: result.asked, calls: result.requests, minutesToRefresh: result.minutesToRefresh, covers: result.asked.filter((address) => address.includes('/image/')).length };
+    } catch (error) { return { text: `ERROR ${error.message}`, took: 0, asked: [], calls: [], covers: -1 }; }
   };
   const check = (what, isGood, seen) => { if (!isGood) found.push(`${what}: ${JSON.stringify(seen)}`); };
   const cover = (name) => `https://i.scdn.co/image/test-${name}`, withMemory = { note: 'Lake', dateLabel: 'Nov 2025', cover: cover('m') };
@@ -139,6 +155,86 @@ window.checkNetwork = async () => {
   r = await run({ feed: feed(2), keepFiles: true, feedTakes: 90, hurry }); check('a feed that drips for 90 seconds: the last song, in time', r.text.includes('Song 1') && r.took < IN_TIME, r);
   r = await run({ feed: feed(4), keepFiles: true, picturesTake: 90, hurry }); check('a cover that drips for 90 seconds: the new song without it, in time', r.text.includes('Song 4') && r.took < IN_TIME, r);
   r = await run({ feed: feed(3, withMemory), family: 'large', feedTakes: 6, picturesTake: 5, hurry }); check('a slow network that still works: all pictures, in time', r.text.includes('Song 3') && r.covers === 2 && r.took < IN_TIME, r);
+  // A hotel's Wi-Fi answers every call with its own login page, and says "200, all is well".
+  const hotel = '<!DOCTYPE html><html><body>Welcome to the hotel. Please log in.</body></html>', half = JSON.stringify(feed(8)).slice(0, 90);
+  await run({ feed: feed(5) });
+  for (const [what, raw] of [['the login page of a hotel', hotel], ['an answer that breaks off in the middle', half], ['an empty answer', '']]) {
+    r = await run({ feed: feed(8), raw, keepFiles: true }); check(`${what}: the last song stays`, r.text.includes('Song 5'), r);
+    await run({ action: { id: 'next' }, controlRaw: raw, feed: feed(5), raw, keepFiles: true, now: '9:41:20' });
+    r = await run({ feed: feed(5), keepFiles: true, now: '9:41:21' }); check(`${what} after a tap: the song stays, with a word about it`, r.text.includes('Song 5') && r.text.includes('try again'), r);
+  }
+  // The tap reaches punkrose, and only the answer is lost. The widget sends the same tap again, and punkrose knows its number.
+  const punkrose = (at, { loses = 0, unsure = 0, isAway = false, thenFault = 0 } = {}) => {
+    const seen = new Set(), it = { presses: 0, calls: 0, control: async (body) => {
+      it.calls++;
+      if (isAway) throw new Error('The connection was lost');
+      if (!/^[\w-]{8,40}$/.test(body.tap)) throw new Error('A tap without a number');
+      if (!seen.has(body.tap)) { seen.add(body.tap); it.presses++; }
+      if (loses-- > 0) throw new Error('The connection was lost');
+      if (thenFault && it.calls > 1) return { httpStatus: thenFault, error: 'Too many calls' };
+      return unsure-- > 0 ? { ...feed(at), unsure: true } : feed(at + it.presses);
+    } };
+    return it;
+  };
+  const next = (given) => run({ action: { id: 'next' }, keepFiles: true, ...given });
+  const draw = (now, n) => run({ feed: feed(n), keepFiles: true, now });
+  const tapOn = async (server) => { await run({ feed: feed(5), now: '9:40' }); await next({ control: server.control, now: '9:40:10' }); return draw('9:40:11', 5); };
+  let server = punkrose(5, { loses: 1 });
+  r = await tapOn(server); check('the answer to a tap is lost: the new song comes, and one tap skips one song', r.text.includes('Song 6') && !r.text.includes('try again') && server.presses === 1 && server.calls === 2, [r, server]);
+  server = punkrose(5, { loses: 9 });
+  r = await tapOn(server); check('both answers are lost: the widget says so, and stops', r.text.includes('Song 5') && r.text.includes('try again') && server.presses === 1 && server.calls === 2, [r, server]);
+  server = punkrose(5, { isAway: true });
+  r = await tapOn(server); check('the tap never arrives: the widget says so', r.text.includes('Song 5') && r.text.includes('try again'), [r, server]);
+  for (const family of ['small', 'large']) {
+    r = await run({ feed: feed(5), keepFiles: true, now: '9:40:12', family }); check(`the ${family} widget beside it says it too, because iOS draws all of them`, r.text.includes('Song 5') && r.text.includes('try again'), r);
+  }
+  r = await draw('9:41', 5); check('a minute later the word is gone', r.text.includes('Song 5') && !r.text.includes('try again'), r);
+  await next({ control: punkrose(5).control, now: '9:41:12' });
+  r = await draw('9:41:13', 5); check('the word of an earlier tap does not stand on the new song', r.text.includes('Song 6') && !r.text.includes('try again'), r);
+  server = punkrose(5, { unsure: 1 });
+  r = await tapOn(server); check('punkrose is not sure: the widget asks once more, and has the new song', r.text.includes('Song 6') && !r.text.includes('soon') && server.presses === 1, [r, server]);
+  server = punkrose(5, { unsure: 9 });
+  r = await tapOn(server); check('and when it is still the old song, it says what happens, and looks again soon', r.text.includes('Song 5') && r.text.includes('The song changes soon') && r.minutesToRefresh === 0 && server.presses === 1, [r, server]);
+  for (const fault of [429, 503]) {
+    server = punkrose(5, { unsure: 1, thenFault: fault });
+    r = await tapOn(server); check(`Spotify took the tap, and the second try gets a ${fault}: no "try again", because one more tap would skip one more song`, r.text.includes('The song changes soon') && !r.text.includes('try again') && server.calls === 2, [r, server]);
+  }
+  await run({ feed: feed(4), now: '9:40' });
+  await next({ control: punkrose(5, { unsure: 9 }).control, now: '9:40:10' });
+  r = await draw('9:40:11', 5); check('not sure, but newer than the song on the phone', r.text.includes('Song 5') && r.text.includes('soon'), r);
+  // The time: iOS gives a widget about 30 seconds, with the pictures.
+  await run({ feed: feed(5), now: '9:40' });
+  r = await next({ controlTakes: 90, control: feed(6), feed: feed(5), now: '9:40:10', hurry }); check('a tap on a network that only drips: an end in time', r.took < IN_TIME, r);
+  r = await draw('9:40:11', 5); check('and a word about it', r.text.includes('Song 5') && r.text.includes('try again'), r);
+  r = await next({ controlRaw: 'silent', feed: feed(6), feedTakes: 6, controlTakes: 0, now: '9:40:30', hurry }); check('iOS itself gives up after 15 seconds: no second try, because the time is over', r.took < IN_TIME && r.calls.length === 1, r);
+  r = await next({ controlTakes: 6, control: feed(6), now: '9:40:50', hurry }); check('a tap on a slow network that still works', r.text.includes('Song 6') && r.took < IN_TIME, r);
+  // Two runs at the same time.
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 5, control: feed(6), now: '9:40:10', hurry }), next({ controlTakes: 1, control: feed(7), now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('two quick taps: the newer song stays, also when the older answer comes later', r.text.includes('Song 7'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([run({ feed: feed(5), feedTakes: 5, keepFiles: true, now: '9:40:10', hurry }), next({ controlTakes: 1, control: feed(8), now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 8); check('a look that was under way does not undo a tap', r.text.includes('Song 8'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 5, control: feed(8), now: '9:40:10', hurry }), run({ feed: feed(5), feedTakes: 1, keepFiles: true, now: '9:40:11', hurry })]);
+  r = await run({ offline: true, keepFiles: true, now: '9:40:30' }); check('a quick look during a slow tap does not undo it', r.text.includes('Song 8'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 2, control: punkrose(5, { isAway: true }).control, now: '9:40:10', hurry }), next({ controlTakes: 1, control: feed(7), now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('one of two quick taps fails: the song of the other one, without a word', r.text.includes('Song 7') && !r.text.includes('try again'), r);
+  // The first tap gets lost on the way, a second one works, and then the first one goes out again: Spotify did it last.
+  const heardAt = (n, seconds) => ({ ...feed(n), song: { ...feed(n).song, heardAt: new Date(Date.parse(song.heardAt) + seconds * 1000).toISOString() } });
+  let tries = 0;
+  const lostFirst = async () => { if (!tries++) throw new Error('The connection was lost'); return heardAt(7, 3); };
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 1, control: lostFirst, now: '9:40:10', hurry }), next({ controlTakes: 2, control: heardAt(6, 1), now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('an older tap that Spotify did last: its song is right', r.text.includes('Song 7') && tries === 2, [r, tries]);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([next({ controlTakes: 1, control: feed(6), now: '9:40:10', hurry }), next({ controlTakes: 2, control: { ...feed(6), unsure: true }, now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 6); check('two quick taps, and the second is not sure yet: a word about it', r.text.includes('Song 6') && r.text.includes('soon'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await next({ control: { v: 1, state: 'nothing', memory: null, buttons: 'on', unsure: true }, now: '9:40:10' });
+  r = await draw('9:40:11', 5); check('not sure, and punkrose knows no song: the last one stays', r.text.includes('Song 5') && r.text.includes('soon'), r);
+  await run({ feed: feed(3) });
   window.damageFiles();
   r = await run({ feed: feed(3), keepFiles: true }); check('a damaged cover loads again', r.covers === 1, r);
   window.damageFiles();
@@ -167,14 +263,22 @@ async function startHome() {
     const key = localStorage.getItem('widget-key');
     if (!key) { words.textContent = 'Not connected yet: this page needs your widget key.'; return; }
     isDrawing = true;
-    const now = new Date().toTimeString().slice(0, 5), mode = new FormData(look).get('mode');
+    const now = new Date().toTimeString().slice(0, 8), mode = new FormData(look).get('mode');
     try {
       for (const place of page.querySelectorAll(isOnly ? '[aria-label="Home Screen"] [data-size]' : '[data-size]')) {
         const { node } = await window.renderWidget({ family: place.dataset.size, mode, key, now, keepFiles: true });
+        node.onclick = async (event) => {
+          const button = event.target.closest('[role=button]');
+          if (!button || isDrawing) return;
+          isDrawing = true;
+          try { await window.renderWidget({ family: place.dataset.size, mode, key, now: new Date().toTimeString().slice(0, 8), keepFiles: true, action: { id: button.dataset.action } }); }
+          finally { isDrawing = false; }
+          await drawAll();
+        };
         place.replaceChildren(node); window.fitText(node);
       }
       for (const phone of page.querySelectorAll('.phone')) phone.classList.toggle('dark', mode === 'dark');
-      for (const place of page.querySelectorAll('.time, .big')) place.textContent = now;
+      for (const place of page.querySelectorAll('.time, .big')) place.textContent = now.slice(0, 5);
       if (isReport) await fetch('/report', { method: 'POST', body: JSON.stringify({ shown: [...page.querySelectorAll('.txt')].map((t) => t.textContent) }) });
       words.textContent = `Connected to your punkrose. Looked at ${new Date().toLocaleTimeString()}, and again every 15 seconds. A real iPhone looks only now and then, about every 15 to 60 minutes.`;
     } catch (error) { words.textContent = `The script stopped: ${error.message}`; }

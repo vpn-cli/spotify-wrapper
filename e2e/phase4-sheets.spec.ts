@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
-import { waitForHydration } from './helpers/layout';
+import { waitForHydration, waitForSheetStill } from './helpers/layout';
+import { sameElsewhere } from './helpers/devices';
 
 async function loadMobileApp(page: Page) {
   await setupMockE2ERoutes(page);
@@ -230,6 +231,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
   });
 
   test('Pending states: CreatePlaylistModal cannot be dismissed while mutation is in flight', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only sheet check');
     await loadMobileApp(page);
 
@@ -270,6 +272,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
   });
 
   test('iOS zoom guard: all mobile text fields have computed fontSize >= 16px and CSS bottom offset is synced', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(testInfo.project.name === 'desktop', 'Mobile-only check');
     await loadMobileApp(page);
 
@@ -456,15 +459,11 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.locator('.mw-content-column').getByRole('button', { name: /My Favorites/i }).first().click();
     await expect(page.getByRole('button', { name: 'Back to playlists' })).toBeVisible({ timeout: 10_000 });
 
-    if (testInfo.project.name !== 'desktop') {
-      await page.getByRole('button', { name: 'Playlist actions' }).click();
-    }
+    await page.getByRole('button', { name: 'Playlist actions' }).click();
     await page.getByRole('button', { name: 'Edit Playlist' }).click();
     const editDialog = page.getByRole('dialog', { name: 'EDIT PLAYLIST' });
     await expect(editDialog).toBeVisible();
-    if (testInfo.project.name !== 'desktop') {
-      await page.waitForTimeout(300);
-    }
+    await page.waitForTimeout(300);
     await expect.poll(() =>
       page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
     ).toBe(true);
@@ -473,15 +472,11 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     await page.keyboard.press('Escape');
     await expect(editDialog).toBeHidden({ timeout: 5_000 });
 
-    if (testInfo.project.name !== 'desktop') {
-      await page.getByRole('button', { name: 'Playlist actions' }).click();
-    }
+    await page.getByRole('button', { name: 'Playlist actions' }).click();
     await page.getByRole('button', { name: 'Delete Playlist' }).click();
     const removeDialog = page.getByRole('dialog', { name: 'REMOVE PLAYLIST?' });
     await expect(removeDialog).toBeVisible();
-    if (testInfo.project.name !== 'desktop') {
-      await page.waitForTimeout(300);
-    }
+    await page.waitForTimeout(300);
     await expect.poll(() =>
       page.evaluate(() => Boolean(document.querySelector('.mw-content-column')?.closest('[inert]')))
     ).toBe(true);
@@ -660,6 +655,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       const actionsBtn = page.getByRole('button', { name: 'Playlist actions' });
       await expect(actionsBtn).toBeVisible({ timeout: 10_000 });
       await actionsBtn.click();
+      await waitForSheetStill(page.getByRole('dialog'));
     }
     const editBtn = page.getByRole('button', { name: 'Edit Playlist' });
     await expect(editBtn).toBeVisible({ timeout: 10_000 });
@@ -826,7 +822,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     const dialogs: { label: string; open: () => Promise<void>; before?: () => Promise<void> }[] = [
       {
         label: 'Queue',
-        open: () => page.locator('.mw-now-playing-panel').getByRole('button', { name: 'Open Queue' }).click(),
+        open: () => page.getByTestId('np-queue-strip').getByRole('button', { name: /^Queue/ }).click(),
       },
       {
         label: 'Edit Playlist',
@@ -868,6 +864,8 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     type Run = { prop: string; duration: number; from: string; to: string };
     type Held = { scale: string; runs: Run[]; background: string; restingBackground: string };
     const unscaled = /^(none|1)$/;
+    // Under reduced motion the scale never changes: a few reads are enough, and `runs` keeps every start of a shrink.
+    let reads = 20;
     /**
      * Holds the mouse down on the button and returns the `scale` transitions it started and its scale while
      * held. The scale is read again for up to 2 s until it changes: Docker draws the desktop page at about
@@ -914,7 +912,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
         restingBackground,
       });
       let held = await read();
-      for (let tries = 0; tries < 20 && unscaled.test(held.scale); tries++) {
+      for (let tries = 0; tries < reads && unscaled.test(held.scale); tries++) {
         await page.waitForTimeout(100);
         held = await read();
       }
@@ -961,7 +959,8 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
     };
     const withQueue = async (fn: (queue: Locator) => Promise<void>) => {
       await openNowPlaying();
-      await np.getByRole('button', { name: 'Open Queue' }).click();
+      // The button at the top is only on phones (Vipin, 27 Dec 2026).
+      await (project === 'desktop' ? page.getByTestId('np-queue-strip').getByRole('button', { name: /^Queue/ }) : np.getByRole('button', { name: 'Open Queue' })).click();
       const queue = page.getByRole('dialog', { name: /Queue/i });
       await expect(queue).toBeVisible();
       await page.waitForTimeout(700);
@@ -988,6 +987,7 @@ test.describe('Phase 4: Sheets, Overlays & Focus', () => {
       if (reduced) {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.waitForTimeout(300);
+        reads = 3;
       }
       if (project === 'pixel') {
         // The phone press-ins that were missing: a bottom bar tab, a row and the detail page's Back text.

@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LOGIN_COOKIES, setLoginCookies } from '@/lib/server/loginCookies';
+import { finishWidgetLogin, WIDGET_STATE_PREFIX } from '@/lib/server/widgetLogin';
 
 const SPOTIFY_CLIENT_ID = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || "";
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
+  if (url.searchParams.get('state')?.startsWith(WIDGET_STATE_PREFIX)) {
+    return finishWidgetLogin(request);
+  }
   const host = request.headers.get('host') || url.host;
   const protocol = request.headers.get('x-forwarded-proto')
     ? `${request.headers.get('x-forwarded-proto')}:`

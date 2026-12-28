@@ -3,7 +3,10 @@
 import { useSyncExternalStore } from "react";
 import { haptic } from "@/lib/haptics";
 import { useToastStore } from "@/store/toastStore";
+import { isInAndroidApp } from "./androidApp";
 import type { InstallPromptEvent } from "./earlyInstallPrompt";
+import { installGuideFor } from "./installSteps";
+import { openWidgetGuide, widgetPhoneOf } from "./widgetSetup";
 
 /**
  * One place that knows if punkrose can be installed. The browser offers its install prompt once, at a time
@@ -37,6 +40,15 @@ function runsInstalled(): boolean {
   );
 }
 
+/**
+ * On Android, punkrose is one app of its own with the widgets in it, not the browser's small web app beside a
+ * second app for the widget. The browser inside another app (Instagram) can't load it: there the steps lead to Chrome.
+ */
+export function hasAndroidApp(): boolean {
+  const { userAgent } = window.navigator;
+  return widgetPhoneOf(userAgent) === "android" && !installGuideFor(userAgent).intro;
+}
+
 const INSTALLED_KEY = "punkrose_installed";
 
 /** A normal tab can't see the installed app, so this browser remembers that it installed it. */
@@ -50,6 +62,7 @@ function rememberInstalled(isInstalled: boolean): void {
 }
 
 function hasInstalled(): boolean {
+  if (hasAndroidApp()) return isInAndroidApp();
   if (runsInstalled()) {
     rememberInstalled(true);
     return true;
@@ -102,6 +115,10 @@ export function closeInstallGuide(): void {
 
 /** Shows the browser's install prompt, or the steps where the browser has no prompt. Call it from a tap. */
 export async function installApp(): Promise<void> {
+  if (hasAndroidApp()) {
+    openWidgetGuide();
+    return;
+  }
   const { prompt } = state;
   if (!prompt) {
     set({ isGuideOpen: true });

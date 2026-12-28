@@ -2,7 +2,6 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueueModal } from "../QueueModal";
-import { QueuePanel } from "../now-playing/QueuePanel";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 
 const track = (i: number) => ({ id: `t${i}`, uri: `spotify:track:${i}`, name: `Song ${i}`, artists: [{ name: `Artist ${i}` }], duration_ms: 200000 });
@@ -88,22 +87,9 @@ describe("Hold a song in Up next and move it", () => {
     expect(document.querySelector("[data-lifted]")).toBeNull();
   });
 
-  const panel = (
-    <QueuePanel onExpand={vi.fn()} playQueueItem={vi.fn()} playTrack={vi.fn()} playContextTrack={vi.fn()} handleAddToQueue={vi.fn()} token="t" />
-  );
-
-  it("the docked queue does the same with a finger", () => {
-    render(panel);
-    dragBy("Song 3", ROW);
-    expect(order()).toEqual(["t0", "t1", "t2", "t4", "t3"]);
-  });
-
-  it.each([
-    ["the docked queue", () => panel],
-    ["the Queue window", () => modal()],
-  ])("%s on a computer: a mouse drags at once, without a hold", (_name, ui) => {
+  it("the Queue window on a computer: a mouse drags at once, without a hold", () => {
     setMedia((query) => /min-width|reduce/.test(query));
-    render(ui());
+    render(modal());
     const title = screen.getByText("Song 2");
     const mouse = { pointerType: "mouse", button: 0, clientX: 100 };
     fireEvent.pointerDown(title, { ...mouse, clientY: 300 });

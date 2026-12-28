@@ -122,6 +122,10 @@ export function isNewestPlay(ticket: number): boolean {
   return ticket === newestTicket;
 }
 
+export function getNewestTicket(): number {
+  return newestTicket;
+}
+
 export function noteSpotifyShuffle(on: boolean | undefined): void {
   if (typeof on === 'boolean') spotifySide.shuffle = on;
 }

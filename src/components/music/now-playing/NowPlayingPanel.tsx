@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   animate,
@@ -34,7 +34,7 @@ import './rest.css';
 import { ProgressBar, ProgressBarHandle } from './ProgressBar';
 import { PlaybackControls } from './PlaybackControls';
 import { VolumeButton } from './VolumeButton';
-import { QueuePanel } from './QueuePanel';
+import { QueueStrip } from './QueueStrip';
 import { NowPlayingLyricLine } from './NowPlayingLyricLine';
 import { NextSongTicket } from './NextSongTicket';
 import { SnoopyMenu } from './SnoopyMenu';
@@ -44,9 +44,8 @@ import { TrackActionsMenu } from '../TrackActionsMenu';
 import { SongLikeButton } from '../SongLikeButton';
 import { IconSwap } from '../motion/IconSwap';
 import { SongSwap } from '../motion/SongSwap';
-import { VinylRecord } from './VinylRecord';
+import { LikedRecord, LikedWaves, startLikeRide } from './likeRide';
 import { RestingRecord } from './recordParts';
-import { SoundWaves } from './SoundWaves';
 import { useSwipeDown } from './useSwipeDown';
 import { FALLBACK_COVER_URL } from '@/lib/spotify/images';
 
@@ -68,9 +67,6 @@ export interface NowPlayingPanelProps {
   toggleShuffle: () => Promise<void>;
   toggleRepeat: () => Promise<void>;
   onExpandQueue: (tab: 'queue' | 'recent') => void;
-  playQueueItem: (index: number) => Promise<void>;
-  playTrack: (uri: string, contextUri?: string, trackObj?: unknown) => Promise<void>;
-  playContextTrack: (contextUri: string, trackUri: string) => Promise<void>;
   handleAddToQueue: (trackOrUri: unknown, contextUri?: string) => Promise<void>;
   onAddToPlaylist?: (uri: string) => void;
   onAddMemory?: (entity: any, type: 'track' | 'artist' | 'playlist') => void;
@@ -130,9 +126,6 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   toggleShuffle,
   toggleRepeat,
   onExpandQueue,
-  playQueueItem,
-  playTrack,
-  playContextTrack,
   handleAddToQueue,
   onAddToPlaylist,
   onAddMemory,
@@ -149,7 +142,6 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
   const isPaused = useSpotifyPlayerStore((s) => s.isPaused);
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
   const isFree = accountTier === 'free';
-  const [likeTrigger, setLikeTrigger] = useState(0);
 
   const isMobile = useIsMobile();
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -600,8 +592,7 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
 
   const handleToggleLike = useCallback(
     (save: boolean) => {
-      // The record joins in at once, but after the star: a transition never holds up the tap.
-      if (save) startTransition(() => setLikeTrigger((n) => n + 1));
+      if (save) startLikeRide();
       return toggleSaveTrack(save);
     },
     [toggleSaveTrack]
@@ -799,15 +790,18 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                     <IconSwap isSecond={showLyrics} first={<QuoteIcon size={12} />} second={<ChevronDownIcon size={12} />} /> Lyrics
                   </button>
                 )}
-                <button
-                  onClick={() => onExpandQueue('queue')}
-                  className="font-pixel text-caption sm:text-meta min-h-[44px] lg:min-h-[32px] min-w-[44px] lg:min-w-[32px] px-3 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 font-bold text-[var(--color-dark)] mw-btn mw-paper-btn mw-paper-hot mw-frame-press"
-                  title="Open Queue"
-                  aria-label="Open Queue"
-                >
-                  <MusicNoteIcon size={12} />
-                  <span>Queue</span>
-                </button>
+                {/* Phones only: on computers Queue is under the player (Vipin, 27 Dec 2026). */}
+                {isMobile && (
+                  <button
+                    onClick={() => onExpandQueue('queue')}
+                    className="font-pixel text-caption sm:text-meta min-h-[44px] min-w-[44px] px-3 sm:px-3.5 py-1 rounded-full flex items-center justify-center gap-1.5 font-bold text-[var(--color-dark)] mw-btn mw-paper-btn mw-paper-hot mw-frame-press"
+                    title="Open Queue"
+                    aria-label="Open Queue"
+                  >
+                    <MusicNoteIcon size={12} />
+                    <span>Queue</span>
+                  </button>
+                )}
               </div>
             </div>
           </m.div>
@@ -819,10 +813,9 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
               <span aria-hidden="true" className="mw-deck-tape mw-np-stage-tape absolute rounded-[2px]" />
               <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-[19px]">
                 {/* Sound Waves behind record */}
-                <SoundWaves
+                <LikedWaves
                   currentTrack={currentTrack}
                   isPaused={isPaused || !currentTrack}
-                  likeTrigger={likeTrigger}
                   isPanelInactive={isPanelInactive}
                   // The picture of the resting water waits until the player is gone: at the tap it held up the close.
                   isCovered={isCovered || displayPhase === 'closing'}
@@ -830,11 +823,10 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
                 {/* Record: always square, also when the box is lower than it is wide (short phones) */}
                 <div className="mw-np-turntable">
                   {currentTrack ? (
-                    <VinylRecord
+                    <LikedRecord
                       currentTrack={currentTrack}
                       isPaused={isPaused}
                       onAddMemory={onAddMemory}
-                      likeTrigger={likeTrigger}
                       isPanelInactive={isPanelInactive}
                       isCovered={isCovered}
                       morphTargetRef={recordTargetRef}
@@ -1002,19 +994,8 @@ export const NowPlayingPanel = memo(function NowPlayingPanel({
           </div>
         </div>
 
-        {/* Queue Panel: the desktop side panel only. On phones the Queue opens from the top bar and from Snoopy's menu (PR-11). */}
-        {!isMobile && (
-          <div className="flex flex-col flex-1 min-h-0">
-            <QueuePanel
-              onExpand={onExpandQueue}
-              playQueueItem={playQueueItem}
-              playTrack={playTrack}
-              playContextTrack={playContextTrack}
-              handleAddToQueue={handleAddToQueue}
-              token={token}
-            />
-          </div>
-        )}
+        {/* Queue and Recent: computers only. On phones the Queue opens from the top bar and from Snoopy's menu (PR-11). */}
+        {!isMobile && <QueueStrip onExpand={onExpandQueue} />}
       </m.div>
 
       {isMobile &&

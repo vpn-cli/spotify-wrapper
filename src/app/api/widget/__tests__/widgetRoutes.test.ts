@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = vi.hoisted(() => new Map<string, unknown>());
@@ -41,6 +42,10 @@ const newKey = async () => (await (await makeKey(page('key', 'POST'))).json()).k
 const feed = (key: string) => GET(new Request('https://music.example/api/widget/feed', { headers: { Authorization: `Bearer ${key}` } }));
 const song = (more: object = {}) => ({ id: '63OQ', title: 'Paper Boats', artist: 'Lake Day', cover: COVER, colour: '#1f7f88', durationMs: 240_000, positionMs: 60_000, isPlaying: true, ...more });
 
+/** A clock that jumps to the next timer by itself: a time limit runs out at once, and `performance` tells how long it was. */
+const jumpingClock = () =>
+  vi.useFakeTimers({ now: new Date('2026-12-24T10:00:00Z'), toFake: ['Date', 'setTimeout', 'clearTimeout', 'performance'] }).setTimerTickMode('nextTimerAsync');
+
 describe('the iPhone widget on the server', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-24T10:00:00Z'), toFake: ['Date'] });
@@ -81,6 +86,17 @@ describe('the iPhone widget on the server', () => {
     await sendSong(page('song', 'POST', song()));
     vi.setSystemTime(new Date('2026-12-24T10:04:00Z'));
     expect((await (await feed(key)).json()).state).toBe('last');
+  });
+
+  it('says "paused" only for a song that was paused, not for one that ran out', async () => {
+    const key = await newKey();
+    await sendSong(page('song', 'POST', song({ isPlaying: false })));
+    expect(await (await feed(key)).json()).toMatchObject({ state: 'last', paused: true });
+    await sendSong(page('song', 'POST', song({ isPlaying: false, positionMs: 240_000 }))); // it ended on another device
+    expect(await (await feed(key)).json()).not.toHaveProperty('paused');
+    await sendSong(page('song', 'POST', song()));
+    vi.setSystemTime(new Date('2026-12-24T10:04:00Z'));
+    expect(await (await feed(key)).json()).not.toHaveProperty('paused');
   });
 
   it('keeps only the hash of a key', async () => {
@@ -154,6 +170,7 @@ describe('the iPhone widget on the server', () => {
     rows.all = new Promise((resolve) => { answer = resolve; });
     const key = await newKey();
     await sendSong(page('song', 'POST', song()));
+    jumpingClock();
     const started = performance.now();
     const shown = await (await feed(key)).json();
     expect(performance.now() - started).toBeLessThan(3_000);
@@ -202,6 +219,7 @@ describe('the iPhone widget on the server', () => {
 
   it('tells the page to try later when the login check hangs', async () => {
     vi.mocked(getAuthenticatedSpotifyUserId).mockReturnValueOnce(new Promise(() => {}));
+    jumpingClock();
     const started = performance.now();
     expect((await sendSong(page('song', 'POST', song()))).status).toBe(503);
     expect(performance.now() - started).toBeLessThan(8_000);

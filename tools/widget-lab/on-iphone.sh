@@ -4,10 +4,7 @@
 #   open_page <address>   shows a page on the phone
 #   picture <name>        takes a picture of its screen
 # tools/widget-lab/on-iphone.sh is loaded with `source` by .github/workflows/iphone.yml.
-APP=${APP:-http://127.0.0.1:3000} LAB=${LAB:-http://127.0.0.1:3210}
-faults=0
-song() { curl -s -m 60 -o /dev/null -X POST "$APP/api/widget/song" -H 'Content-Type: application/json' -d "{\"id\":\"abc\",\"title\":\"$1\",\"artist\":\"Lake Day\",\"cover\":null,\"colour\":\"${2:-#f585b1}\",\"durationMs\":240000,\"positionMs\":5000,\"isPlaying\":true}"; }
-network() { curl -s -m 20 -X POST "$LAB/network" -d "$1"; echo; }
+source "$(dirname "${BASH_SOURCE[0]}")/punkrose.sh"
 # Both widgets on the Home Screen, the wide one and the small one.
 shows() { [ "$(grep -oF "$1" "$REPORT" 2>/dev/null | wc -l)" -ge 2 ]; }
 # seen <song> <seconds> <what this proves>
@@ -19,7 +16,7 @@ seen() {
 rm -f "$REPORT"
 network good
 song "Paper Boats"
-key=$(curl -s -m 60 -X POST "$APP/api/widget/key" | sed -E 's/.*"key":"([^"]+)".*/\1/')
+key=$(new_key)
 song "Paper Boats" # with a widget, the server keeps it
 open_page "$LAB/?home&only&report#key=$key"
 seen "Paper Boats" 120 "the song of punkrose is on the iPhone"

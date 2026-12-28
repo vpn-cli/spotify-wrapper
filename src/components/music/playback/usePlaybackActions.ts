@@ -31,6 +31,7 @@ import {
   playQueueItemGlobal,
   setSpotifyShuffle,
 } from './globalPlaybackActions';
+import { useOtherDevice } from './otherDevice';
 import {
   buildUriRequest,
   getSpotifyShuffle,
@@ -352,10 +353,11 @@ export function usePlaybackActions({
     if (!tokenRef.current) return;
     sfx.select();
     const store = useSpotifyPlayerStore.getState();
-    const targetDevice = optionsRef.current.selectedDevice || store.deviceId;
+    const { device: other } = useOtherDevice.getState();
+    const targetDevice = other?.id || optionsRef.current.selectedDevice || store.deviceId;
     const nextShuffle = !store.isShuffle;
     // A list of the app: the app puts it in a new order, so the queue on screen shows what plays next.
-    if (store.queue.length > 0) {
+    if (store.queue.length > 0 && !other) {
       store.setShuffleOrder(nextShuffle);
       return;
     }
@@ -377,7 +379,7 @@ export function usePlaybackActions({
     if (!tokenRef.current) return;
     sfx.select();
     const store = useSpotifyPlayerStore.getState();
-    const targetDevice = optionsRef.current.selectedDevice || store.deviceId;
+    const targetDevice = useOtherDevice.getState().device?.id || optionsRef.current.selectedDevice || store.deviceId;
     const prevMode = store.repeatMode;
     const nextMode = getNextRepeatMode(prevMode);
 

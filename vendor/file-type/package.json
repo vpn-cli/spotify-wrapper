@@ -1,0 +1,8 @@
+{
+  "name": "jimp-file-type",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimal magic-byte image type detector for @jimp/core 0.22.",
+  "main": "index.js",
+  "type": "commonjs"
+}

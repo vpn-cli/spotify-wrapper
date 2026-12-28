@@ -25,12 +25,6 @@ export async function getPlayerQueue(isPolling?: boolean) {
   }
 }
 
-export async function addTrackToPlayerQueue(uri: string, device_id?: string) {
-  let url = `/me/player/queue?uri=${encodeURIComponent(uri)}`;
-  if (device_id) url += `&device_id=${encodeURIComponent(device_id)}`;
-  return await proxyFetch(url, { method: 'POST' });
-}
-
 export async function getRelevantTracks(track: any, limit: number = 10): Promise<any[]> {
   if (!track) return [];
   const artistName = track.artists?.[0]?.name;

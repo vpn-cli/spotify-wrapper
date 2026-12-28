@@ -20,7 +20,13 @@ import {
   shouldIgnoreIncomingTrack,
   setDeferredApplyCallback,
 } from "../playback/playbackHelpers";
-import { nextTrackGlobal, playQueueItemGlobal, setSpotifyShuffle } from "../playback/globalPlaybackActions";
+import {
+  nextTrackGlobal,
+  playQueueItemGlobal,
+  playTrackGlobal,
+  setSpotifyShuffle,
+} from "../playback/globalPlaybackActions";
+import { hasHeardTheEnd, isAtEnd, noteFault, setGoOn, type HeardSong } from "../playback/keepPlaying";
 import { computeNextQueueIndex } from "../playback/playbackHelpers";
 import {
   getSpotifyShuffle,
@@ -34,6 +40,7 @@ import {
   takePlayTicket,
 } from "../playback/queueOrder";
 import { setLiveQueueReader } from "../playback/liveQueue";
+import { hasOwnPlayerLostSong, seekOnOther, subscribeToFollowedSong, useOtherDevice } from "../playback/otherDevice";
 import { isUnconfirmedEmpty, type SpotifyQueue } from "../now-playing/useNextSong";
 import { getPlayerQueue } from "@/lib/spotify/player";
 
@@ -106,7 +113,9 @@ export function usePlayerStateSync({
   const handleSeek = useCallback(
     (targetMs: number) => {
       const activePlayer = playerRef.current;
-      if (activePlayer && typeof activePlayer.seek === "function") {
+      if (useOtherDevice.getState().device) {
+        void seekOnOther(targetMs);
+      } else if (activePlayer && typeof activePlayer.seek === "function") {
         if (typeof activePlayer.getCurrentState === "function") {
           void activePlayer
             .getCurrentState()
@@ -180,6 +189,25 @@ export function usePlayerStateSync({
     }, 1500);
   }, [queryClient]);
 
+  // The song plays on another device: show it here, and start nothing here when it ends.
+  useEffect(() => {
+    return subscribeToFollowedSong(({ track, positionMs, durationMs, isPaused: paused, isNewSong }) => {
+      for (const ref of [takeoverTimerRef, advanceRecoveryTimerRef]) {
+        if (ref.current) clearTimeout(ref.current);
+        ref.current = null;
+      }
+      lastSeenRef.current = null;
+      lastTrackRef.current = null;
+      lastActiveTrackIdRef.current = null;
+      if (isNewSong) {
+        queryClient.setQueryData(['spotify', 'playerQueue'], { currently_playing: track, queue: [], isUnconfirmed: true });
+        refreshLiveQueueSoon();
+      }
+      progressBarRef.current?.applyState({ positionMs, durationMs, paused });
+      lyricsViewRef.current?.resync(positionMs);
+    });
+  }, [queryClient, refreshLiveQueueSoon, progressBarRef, lyricsViewRef]);
+
   /** Nothing is left in the list: go on with songs like the last one. */
   const playSimilarSongs = useCallback(
     async (track: any) => {
@@ -190,7 +218,11 @@ export function usePlayerStateSync({
         const { getRelevantTracks } = await import("@/lib/spotify/player");
         const relevant = await getRelevantTracks(track, 10);
         // The listener can press a song during the search.
-        if (relevant.length === 0 || !isNewestPlay(ticket)) return;
+        if (!isNewestPlay(ticket)) return;
+        if (relevant.length === 0) {
+          noteFault(); // The search says "nothing" on a lost network too, so it is asked again.
+          return;
+        }
         const targetDevice = selectedDevice || deviceIdRef?.current || deviceId;
         const autoPayload = {
           uris: relevant.map((t: any) => t.uri),
@@ -208,6 +240,7 @@ export function usePlayerStateSync({
         setQueueIndex(0);
       } catch (e) {
         console.error("Autoplay error:", e);
+        noteFault();
       } finally {
         setTimeout(() => {
           isAutoplayingRef.current = false;
@@ -229,6 +262,26 @@ export function usePlayerStateSync({
     }
   }, [playSimilarSongs]);
 
+  /** The network stopped the music, and it is back. */
+  const goOn = useCallback(
+    async (song: HeardSong) => {
+      const { queue, queueIndex, repeatMode, currentTrack: shown } = useSpotifyPlayerStore.getState();
+      const index = locateInQueue(queue, { uri: song.uri }, queueIndex);
+      if (isAtEnd(song)) {
+        const nextIndex = computeNextQueueIndex(repeatMode, queue.length, index === -1 ? queueIndex : index);
+        return nextIndex === null ? playSimilarSongs(shown) : playQueueItemGlobal(nextIndex, { positionMs: 0 });
+      }
+      if (index !== -1) return playQueueItemGlobal(index, { positionMs: song.positionMs });
+      if (shown?.uri === song.uri) return playTrackGlobal(song.uri, undefined, shown, { positionMs: song.positionMs });
+      await playerRef.current?.resume?.();
+    },
+    [playSimilarSongs]
+  );
+  useEffect(() => {
+    setGoOn(goOn);
+    return () => setGoOn(null);
+  }, [goOn]);
+
   const planTakeover = useCallback(() => {
     if (takeoverTimerRef.current) {
       clearTimeout(takeoverTimerRef.current);
@@ -244,7 +297,7 @@ export function usePlayerStateSync({
     const wait = Math.max(0, seen.duration - getSharedPositionMs() - lead);
     takeoverTimerRef.current = setTimeout(() => {
       takeoverTimerRef.current = null;
-      if (isPlayRequestRunning() || lastSeenRef.current?.uri !== seen.uri) return;
+      if (isPlayRequestRunning() || hasOwnPlayerLostSong() || lastSeenRef.current?.uri !== seen.uri) return;
       playShownNext();
     }, wait);
   }, [playShownNext]);
@@ -421,10 +474,11 @@ export function usePlayerStateSync({
 
       // Continuous playback: if playback legitimately ended (track was playing and reached end)
       const didReachEnd =
-        hasActuallyPlayedRef.current &&
-        state.duration > 0 &&
-        (prevPositionRef.current >= state.duration - 3000 ||
-          (state.position === 0 && prevPositionRef.current >= state.duration * 0.85));
+        hasHeardTheEnd(lastActiveTrackUriRef.current) ||
+        (hasActuallyPlayedRef.current &&
+          state.duration > 0 &&
+          (prevPositionRef.current >= state.duration - 3000 ||
+            (state.position === 0 && prevPositionRef.current >= state.duration * 0.85)));
 
       if (!state.paused && state.position < state.duration - 3000) userPausedRef.current = false;
       const isEnded =

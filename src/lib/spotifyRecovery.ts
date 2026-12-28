@@ -1,4 +1,7 @@
 let activeRecoveryPromise: Promise<string> | null = null;
+let isActiveRecoveryQuiet = false;
+let connectStartedAt = -Infinity;
+let lastQuietAt = -Infinity;
 let registeredPlayer: any = null;
 let registeredDeviceIdRef: { current: string | null } | null = null;
 let registeredNotReadyFiredRef: { current: boolean } | null = null;
@@ -22,6 +25,8 @@ export function registerPlayerForRecovery(
   registeredDeviceIdRef = deviceIdRef;
   registeredNotReadyFiredRef = notReadyFiredRef || null;
   internalNotReadyFired = false;
+  connectStartedAt = -Infinity;
+  lastQuietAt = -Infinity;
 
   if (player && typeof player.addListener === 'function') {
     try {
@@ -96,6 +101,38 @@ export function clearNeedsRecovery() {
   needsRecoveryFlag = false;
 }
 
+/** The page has just told the player to connect. A press in the next seconds waits for that and does not start again. */
+export function noteConnect() {
+  connectStartedAt = Date.now();
+}
+
+/** A connect that has not finished by then counts as stuck, and a press starts a new one. */
+const CONNECT_MS = 5_000;
+/** Shorter waits show no bar: it would only flash. */
+const BAR_AFTER_MS = 600;
+/** Spotify needs a moment after a transfer. The player's own report ends the wait sooner. */
+const SETTLE_MS = 600;
+/** A return to the page can come many times a minute. */
+const QUIET_EVERY_MS = 60_000;
+
+/** Waits for one event of the player. `null` when it did not come in time. */
+function waitForPlayer(player: any, event: string, ms: number): Promise<any> {
+  return new Promise((resolve) => {
+    const finish = (value: any) => {
+      clearTimeout(timer);
+      try {
+        player.removeListener?.(event, onEvent);
+      } catch {}
+      resolve(value);
+    };
+    const onEvent = (value: any) => {
+      if (value) finish(value);
+    };
+    const timer = setTimeout(() => finish(null), ms);
+    player.addListener?.(event, onEvent);
+  });
+}
+
 export const USER_RECOVERY_ERROR_MESSAGE = "Couldn't connect to Spotify. Try again.";
 export const POST_READY_RETRY_DELAYS = [400, 800, 1600];
 
@@ -152,28 +189,72 @@ export async function transferPlaybackWithRetry(
   throw new Error(USER_RECOVERY_ERROR_MESSAGE);
 }
 
-export async function recoverPlaybackDevice(reason: string = 'unspecified'): Promise<string> {
+/**
+ * Makes this browser Spotify's device before the first press, so that Play has nothing to wait for. Call it only
+ * when nothing plays anywhere: it must never take a song from another device. It shows no bar and no error.
+ * True when the player is ready.
+ */
+export async function makeReadyQuietly(): Promise<boolean> {
+  if (!needsRecoveryFlag || !registeredDeviceIdRef?.current || isNotReadyFired() || activeRecoveryPromise) return false;
+  if (Date.now() - lastQuietAt < QUIET_EVERY_MS) return false;
+  lastQuietAt = Date.now();
+  try {
+    await recoverPlaybackDevice('nothing plays anywhere', { isQuiet: true });
+    return true;
+  } catch {
+    return false; // The next press tries it again, and says it when that fails too.
+  }
+}
+
+export async function recoverPlaybackDevice(
+  reason: string = 'unspecified',
+  { isQuiet = false }: { isQuiet?: boolean } = {}
+): Promise<string> {
   console.log(
     `[${new Date().toISOString()}] [Spotify Device Recovery] recoverPlaybackDevice called. Reason: ${reason}`
   );
 
   // Only one recovery runs at a time; concurrent callers wait for it.
-  if (activeRecoveryPromise) {
+  while (activeRecoveryPromise) {
     console.log(`[${new Date().toISOString()}] [Spotify Device Recovery] Reusing ongoing recovery promise.`);
-    return await activeRecoveryPromise;
+    if (!isActiveRecoveryQuiet) return await activeRecoveryPromise;
+    const bar = setTimeout(() => notifyReconnecting(true), BAR_AFTER_MS);
+    try {
+      return await activeRecoveryPromise;
+    } catch {
+      // The quiet one failed without a word. This press tries it itself.
+    } finally {
+      clearTimeout(bar);
+      notifyReconnecting(false);
+    }
   }
 
+  isActiveRecoveryQuiet = isQuiet;
   activeRecoveryPromise = (async () => {
-    notifyReconnecting(true);
-    notifyRecoveryError(null);
+    const bar = isQuiet ? undefined : setTimeout(() => notifyReconnecting(true), BAR_AFTER_MS);
+    if (!isQuiet) notifyRecoveryError(null);
     try {
       const player = registeredPlayer;
       if (!player) {
         throw new Error("Spotify player is not initialized.");
       }
 
-      const existingDeviceId = registeredDeviceIdRef?.current;
-      const notReady = isNotReadyFired();
+      let existingDeviceId = registeredDeviceIdRef?.current;
+      let notReady = isNotReadyFired();
+
+      // 0. The page connects by itself when it opens and when it comes back. A press in that moment waits for the
+      // end of it: a new start would throw the work of the first one away.
+      const connectLeftMs = connectStartedAt + CONNECT_MS - Date.now();
+      if ((!existingDeviceId || notReady) && connectLeftMs > 0) {
+        const ready = await waitForPlayer(player, 'ready', connectLeftMs);
+        if (ready?.device_id) {
+          existingDeviceId = ready.device_id as string;
+          notReady = false;
+          notifyDeviceId(existingDeviceId);
+          // The play request names this device, and that is enough. Only a song on another device needs a transfer.
+          if (!needsRecoveryFlag) return existingDeviceId;
+        }
+      }
 
       let needsFullReconnect = false;
 
@@ -185,10 +266,8 @@ export async function recoverPlaybackDevice(reason: string = 'unspecified'): Pro
 
         if (transferRes.ok) {
           notifyDeviceId(existingDeviceId);
-          await new Promise((r) => setTimeout(r, 600));
+          await waitForPlayer(player, 'player_state_changed', SETTLE_MS);
           clearNeedsRecovery();
-          notifyRecoveryError(null);
-          notifyReconnecting(false);
           return existingDeviceId;
         }
 
@@ -272,22 +351,20 @@ export async function recoverPlaybackDevice(reason: string = 'unspecified'): Pro
 
         await transferPlaybackWithRetry(newDeviceId);
 
-        // Wait a moment for Spotify to propagate transfer
-        await new Promise((r) => setTimeout(r, 600));
+        await waitForPlayer(player, 'player_state_changed', SETTLE_MS);
 
         clearNeedsRecovery();
-        notifyRecoveryError(null);
-        notifyReconnecting(false);
         return newDeviceId;
       }
 
       throw new Error("Playback recovery ended unexpectedly.");
     } catch (err: any) {
       console.error(`[${new Date().toISOString()}] [Spotify Device Recovery Failed]`, err);
-      notifyRecoveryError(USER_RECOVERY_ERROR_MESSAGE);
-      notifyReconnecting(false);
+      if (!isQuiet) notifyRecoveryError(USER_RECOVERY_ERROR_MESSAGE);
       throw err;
     } finally {
+      clearTimeout(bar);
+      if (!isQuiet) notifyReconnecting(false);
       activeRecoveryPromise = null;
     }
   })();

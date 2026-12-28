@@ -15,6 +15,7 @@ This document describes the complete UI hierarchy, layout breakpoints, design to
   - Renders `<MusicWorld />`
 - `src/components/music/MusicWorld.tsx`
   - Checks `useMusicView().isWidgetView` → if `?view=widget`, renders `<WidgetPlayer />`
+  - `<FloatingPlayerHost />` draws the same `WidgetPlayer` in a small window over all programs (Document Picture-in-Picture; the Widget button in PlayerHeader opens it on computers)
   - Otherwise locks outer viewport (`h-[100dvh] max-h-[100dvh] overflow-clip`) and renders:
     - Ambient background layer: 2 blurred orbs (`animate-pulse`, 8s & 12s), retro radial dot grid (`24px`), and 25 randomized floating music notes (`animate-float`, `10–30s`)
     - `<m.main>` with an entrance from `opacity: 0, y: 20` on the `spring.entrance` preset (no entrance under reduced motion)
@@ -62,7 +63,7 @@ SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 │   │       ├── Track meta: title, artists, LikeButton, TrackActionsMenu
 │   │       ├── ProgressBar (GPU scaleX fill + Snoopy scooter thumb)
 │   │       ├── PlaybackControls (Shuffle, Prev, Play/Pause, Next, Repeat) on a taped paper strip (.mw-deck); Play is a cushion sticker (.mw-deck-play)
-│   │       └── QueuePanel (.mw-queue-panel-container, Up Next / Recent tabs + drag/arrow reorder)
+│   │       └── QueueStrip (computers only: Queue and Recent open QueueModal on their part; phones have the Open Queue button)
 │   └── LyricsView (overlay: fixed inset-0 z-50 on < lg; covers center content on >= lg)
 │       ├── Header: Close button
 │       ├── Lyrics content: LyricsLoadingView / LyricsErrorView / LyricLines / LyricsInstrumentalView / LyricsPlainView / LyricsNotFoundView

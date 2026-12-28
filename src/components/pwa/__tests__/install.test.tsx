@@ -141,6 +141,48 @@ describe('the install buttons', () => {
   });
 });
 
+describe('the install button on Android', () => {
+  const load = async (userAgent: string, referrer = '') => {
+    vi.resetModules();
+    window.sessionStorage.clear();
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer);
+    const [link, setup, store] = await Promise.all([import('../InstallLink'), import('../widgetSetup'), import('../installStore')]);
+    render(<link.InstallLink />);
+    return { setup, store };
+  };
+  afterEach(() => {
+    window.__mwInstallPrompt = null;
+    window.localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('leads to the one app, not to the web app that the browser offers', async () => {
+    const early = offer('accepted');
+    window.__mwInstallPrompt = early as never;
+    const { setup } = await load(ANDROID);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Install punkrose' })); });
+    expect(early.prompt).not.toHaveBeenCalled();
+    expect(setup.useWidgetSetup.getState().isGuideOpen).toBe(true);
+  });
+
+  it('still shows for a person with the old web app, and not in the new app', async () => {
+    window.localStorage.setItem('punkrose_installed', '1');
+    await load(ANDROID);
+    expect(screen.getByRole('button', { name: 'Install punkrose' })).toBeInTheDocument();
+    document.body.innerHTML = '';
+    await load(ANDROID, 'android-app://fm.punkrose.app/');
+    expect(screen.queryByRole('button', { name: 'Install punkrose' })).toBeNull();
+  });
+
+  it('sends the browser inside another app to Chrome first', async () => {
+    const { store, setup } = await load(ANDROID.replace('K)', 'K; wv)'));
+    expect(store.hasAndroidApp()).toBe(false);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Install punkrose' })); });
+    expect(setup.useWidgetSetup.getState().isGuideOpen).toBe(false);
+  });
+});
+
 describe('the Vibration row', () => {
   const origMatchMedia = window.matchMedia;
   const setDevice = (touch: boolean, vibrate: unknown) => {

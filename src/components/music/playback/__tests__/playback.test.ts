@@ -31,6 +31,8 @@ describe('playbackHelpers pure functions', () => {
       expect(isValidContextUri(null)).toBe(false);
       expect(isValidContextUri(undefined)).toBe(false);
       expect(isValidContextUri(12345)).toBe(false);
+      expect(isValidContextUri('37i9dQZF1DXcBWIGoYBM5M')).toBe(false);
+      expect(isValidContextUri({ uri: 'spotify:playlist:123' })).toBe(false);
     });
   });
 

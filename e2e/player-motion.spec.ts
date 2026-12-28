@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupMockE2ERoutes } from './helpers/mockRoutes';
+import { sameElsewhere } from './helpers/devices';
 
 /** What the player answers with: the size of its record, the star, the change of song and the queue rows. */
 
@@ -45,6 +46,7 @@ const takePlayed = (page: Page, id: string) =>
 
 test.describe('Player motion', () => {
   test('phones: the record box is as wide as the controls bar, on short screens too', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     test.skip(isDesktop(testInfo.project.name), 'the docked panel has its own size');
     await openPlayer(page, false);
     for (const [width, height] of [[360, 640], [360, 705], [390, 664], [390, 844]]) {
@@ -70,6 +72,7 @@ test.describe('Player motion', () => {
   });
 
   test('the star fills before Spotify answers, and empties when Spotify refuses', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
     await openPlayer(page, isDesktop(testInfo.project.name));
     let answer: (status: number) => void = () => {};
     const status = new Promise<number>((resolve) => {
@@ -85,6 +88,49 @@ test.describe('Player motion', () => {
     answer(403);
     await expect(star).toHaveAttribute('aria-label', before);
     await expect(page.getByRole('status').filter({ hasText: "Couldn't" })).toBeVisible();
+  });
+
+  // Vipin, 26 Dec 2026, on a phone in battery saver: "the snoopy never appeared even though i unliked and liked it again".
+  test('a like brings Snoopy to the record at once, on a slow phone too', async ({ page }, testInfo) => {
+    test.skip(isReduced(testInfo.project.name), 'he stays away under reduced motion');
+    await openPlayer(page, isDesktop(testInfo.project.name));
+    const star = panel(page).getByRole('button', { name: /(Save to|Remove from) Liked Songs/ }).first();
+    if ((await star.getAttribute('aria-label'))?.startsWith('Remove')) await star.click();
+    await expect(star).toHaveAttribute('aria-label', 'Save to Liked Songs');
+    // No other sticker of an earlier tap.
+    const snoopy = panel(page).locator('.vinyl-orbit-rotator img');
+    await expect(snoopy).toHaveCount(0, { timeout: 6_000 });
+    if (testInfo.project.name === 'pixel') {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    }
+    await star.click();
+    await expect(snoopy).toBeVisible({ timeout: 1_500 });
+    expect(await snoopy.evaluate((img: HTMLImageElement) => img.naturalWidth), 'his picture is there').toBeGreaterThan(0);
+  });
+
+  test('a like that finds no network stays, and goes out again by itself', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
+    await page.clock.install();
+    await openPlayer(page, isDesktop(testInfo.project.name));
+    let calls = 0;
+    await page.route(/\/me\/library\?uris=/, async (route) => {
+      calls += 1;
+      if (calls === 1) await route.abort('internetdisconnected');
+      else await route.fulfill({ status: 200, json: {} });
+    });
+    const star = panel(page).getByRole('button', { name: /(Save to|Remove from) Liked Songs/ }).first();
+    const before = (await star.getAttribute('aria-label')) ?? '';
+    const after = before.startsWith('Save') ? 'Remove from Liked Songs' : 'Save to Liked Songs';
+    await star.click();
+    await expect(star).toHaveAttribute('aria-label', after);
+    await expect.poll(() => calls).toBeGreaterThan(0);
+    await expect.poll(async () => {
+      await page.clock.runFor(500);
+      return calls;
+    }, { timeout: 8_000 }).toBe(2);
+    await expect(star).toHaveAttribute('aria-label', after);
+    await expect(page.getByRole('status').filter({ hasText: "Couldn't" })).toHaveCount(0);
   });
 
   test('a skip moves the old song out to the left', async ({ page }, testInfo) => {
@@ -109,7 +155,7 @@ test.describe('Player motion', () => {
   test('a song that leaves the Queue slides out, and the others close the gap', async ({ page }, testInfo) => {
     await openPlayer(page, isDesktop(testInfo.project.name));
     if (isDesktop(testInfo.project.name)) {
-      await panel(page).getByRole('button', { name: 'Open Queue' }).click();
+      await page.getByTestId('np-queue-strip').getByRole('button', { name: /^Queue/ }).click();
     } else {
       await panel(page).getByRole('button', { name: 'Queue menu' }).click();
       await page.getByRole('menuitem', { name: 'Queue' }).click();

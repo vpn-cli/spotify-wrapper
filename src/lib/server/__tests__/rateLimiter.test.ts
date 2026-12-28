@@ -82,6 +82,7 @@ import {
   SPOTIFY_RATE_LIMIT_LUA,
   clearRateLimitKeys,
   getRateLimitConfig,
+  getSpotifyLockKey,
   keyPrefix,
 } from '../redis';
 
@@ -138,14 +139,17 @@ describe('Server-Side Sliding-Window Rate Limiter (redis.ts with SPOTIFY_RATE_LI
       // 1. Unset: defaults to 'dev:'
       delete process.env.REDIS_KEY_PREFIX;
       expect(keyPrefix()).toBe('dev:');
+      expect(getSpotifyLockKey()).toBe('dev:spotify_api_lock');
 
       // 2. Empty string: returns '' (used in production to keep keys untouched)
       process.env.REDIS_KEY_PREFIX = '';
       expect(keyPrefix()).toBe('');
+      expect(getSpotifyLockKey()).toBe('spotify_api_lock');
 
       // 3. Set to a custom value: returns that value as-is
       process.env.REDIS_KEY_PREFIX = 'staging:';
       expect(keyPrefix()).toBe('staging:');
+      expect(getSpotifyLockKey()).toBe('staging:spotify_api_lock');
 
       process.env.REDIS_KEY_PREFIX = 'custom_prefix_';
       expect(keyPrefix()).toBe('custom_prefix_');

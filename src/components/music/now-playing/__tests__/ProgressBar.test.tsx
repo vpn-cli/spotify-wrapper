@@ -93,8 +93,6 @@ describe('ProgressBar', () => {
       },
     };
     vi.doMock('../../stickerConfig', () => mockConfig);
-    vi.doMock('../stickerConfig', () => mockConfig);
-    vi.doMock('./stickerConfig', () => mockConfig);
     vi.doMock('@/components/music/stickerConfig', () => mockConfig);
 
     const { ProgressBar: FallbackProgressBar } = await import('../ProgressBar');
@@ -118,8 +116,6 @@ describe('ProgressBar', () => {
     expect(thumbImg?.style.transformOrigin).toBe('center center');
 
     vi.doUnmock('../../stickerConfig');
-    vi.doUnmock('../stickerConfig');
-    vi.doUnmock('./stickerConfig');
     vi.doUnmock('@/components/music/stickerConfig');
     vi.resetModules();
   });

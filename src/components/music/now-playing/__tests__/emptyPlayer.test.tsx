@@ -33,9 +33,6 @@ function openPlayer(currentTrack: typeof SONG | null) {
         toggleShuffle={later}
         toggleRepeat={later}
         onExpandQueue={nothing}
-        playQueueItem={later}
-        playTrack={later}
-        playContextTrack={later}
         handleAddToQueue={later}
       />
     </QueryClientProvider>

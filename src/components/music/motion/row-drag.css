@@ -29,12 +29,6 @@
   rotate: -1.1deg;
   transition: scale var(--spring-pop), rotate var(--spring-pop);
 }
-/* The docked queue cuts off all that goes over its sides, so the strip stays a little inside. */
-.mw-queue-panel-container [data-row-drag][data-row-drag] > .mw-row[data-lifted][data-lifted] {
-  --paper-edge: 0px;
-  scale: 0.975;
-}
-.mw-queue-panel-container [data-row-drop][data-row-drag] > .mw-row[data-lifted][data-lifted],
 [data-row-drop][data-row-drag] > .mw-row[data-lifted][data-lifted] {
   scale: 1;
   rotate: none;
@@ -63,7 +57,6 @@
   .mw-drop-slot.mw-drop-slot {
     transition: none;
   }
-  .mw-queue-panel-container [data-row-drag][data-row-drag] > .mw-row[data-lifted][data-lifted],
   [data-row-drag][data-row-drag] > .mw-row[data-lifted][data-lifted] {
     scale: 1;
     rotate: none;
