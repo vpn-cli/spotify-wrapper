@@ -168,6 +168,17 @@ describe('the iPhone widget on the server', () => {
     expect([(await feed(key)).status, (await feed(last)).status]).toEqual([401, 200]);
   });
 
+  it('the store client sends the same step again after a cut connection: the new key works', async () => {
+    const run = redis.eval.getMockImplementation()!;
+    redis.eval.mockImplementation(async (...call) => {
+      await run(...call);
+      return run(...call);
+    });
+    const key = await newKey();
+    redis.eval.mockImplementation(run);
+    expect((await feed(key)).status).toBe(200);
+  });
+
   it('a song whose way to the store was slow does not replace a newer one', async () => {
     const key = await newKey();
     const get = redis.get.getMockImplementation()!;

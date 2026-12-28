@@ -99,8 +99,9 @@ export async function makeWidgetKey(userId: string, phone: WidgetPhone): Promise
     if (await personOfKey(key)) return null;
     throw error;
   });
-  // The record does not name the old key any more, so it has stopped already.
-  if (old) await remove(keyPath(old)).catch((error) => console.warn('[Widget] An old key was not removed:', error));
+  // The record does not name the old key any more, so it has stopped already. After a cut connection the store
+  // client sends the swap again: then the "old" key is the new one.
+  if (old && old !== keyHash) await remove(keyPath(old)).catch((error) => console.warn('[Widget] An old key was not removed:', error));
   return key;
 }
 
