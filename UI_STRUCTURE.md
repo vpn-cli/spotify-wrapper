@@ -35,7 +35,7 @@ This document describes the complete UI hierarchy, layout breakpoints, design to
 SpotifyPlayerUI (w-full h-[100dvh] flex flex-col overflow-hidden)
 ├── PaletteBackground (2 cross-fading color layers driven by album art vibrant palette)
 ├── PlayerOverlays (SpotifyRestingBanner, FreeTierNotice, Reconnecting/Error pills, Connect/Session Expired dialog)
-├── PlayerHeader (sticky top bar: sticker + search input + InstallAppButton + Widget/Mode badge)
+├── PlayerHeader (sticky top bar: sticker + search input + Widget button + InstallAppButton)
 ├── Body (flex flex-1 min-h-0 overflow-hidden)
 │   ├── PlayerSidebar (hidden lg:flex, --sidebar-width: 256px / 296px at xl)
 │   │   ├── Brand card (StickerIcon "kawaiiCard" + SIDEBAR_CARD_TITLE/SUBTITLE), a taped sticker card (.mw-side-card)
