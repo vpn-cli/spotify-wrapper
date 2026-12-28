@@ -31,6 +31,7 @@ html[data-launch='1'] :is(.mw-snow-fall, .mw-snow-sway) { animation-play-state: 
 .mw-season-words { position: absolute; left: 18px; top: 16px; display: grid; gap: 2px; }
 [data-season='christmas'] .mw-season-words { top: 32px; }
 [data-season='newyear'] .mw-season-btn { top: 52px; }
+.mw-season .mw-pal { --pal-wait: 1200ms; }
 .mw-season-title { font-size: clamp(19px, 5.4vw, 22px); line-height: 1.15; font-weight: 600; }
 .mw-season-line { font-size: 14px; font-weight: 600; opacity: 0.85; }
 .mw-season-friend { width: auto; max-width: none; user-select: none; }
@@ -75,6 +76,8 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-midnight-year { font-size: clamp(88px, 27vw, 190px); line-height: 0.95; font-weight: 600; color: #ffd98a; animation: mw-midnight-pop 700ms var(--ease-out) 140ms both; }
 .mw-midnight-friends { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; animation: mw-midnight-pop 700ms var(--ease-out) 320ms both; }
 @keyframes mw-midnight-pop { from { transform: translateY(26px) scale(0.86); opacity: 0; } }
+/* The friend jumps five times while the show runs. Her picture has room around it, so she moves closer to the Snoopys. */
+.mw-midnight-friends .mw-pal { margin: 0 -12px; --pal-wait: 1100ms; --pal-jumps: 5; --pal-high: -18%; }
 
 /* A phone on its side is low: the words and the friends get smaller, so that all of them fit. */
 @media (max-height: 520px) {
@@ -83,21 +86,51 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-midnight-year { font-size: 88px; }
   .mw-midnight-friends { margin-top: 10px; }
   .mw-midnight-friends img { width: auto; height: 25vh; }
+  /* The size comes from the component, so only an important rule can make it smaller here. */
+  .mw-midnight-friends .mw-pal { --pal-h: 27vh !important; }
+  .mw-midnight-friends .mw-pal-poses { height: 100%; }
 }
-/* A small card on New Year's Eve: a friend far away has the new year already. The sun behind Snoopy stays red with each album. */
+/* A small card on New Year's Eve: a friend far away has the new year already. The sun behind the friend stays red with each album. */
 .mw-friend { position: relative; display: grid; align-content: center; min-height: 84px; padding: 12px 16px 12px 104px; border-radius: var(--radius-card, 24px); background: var(--color-paper); color: var(--color-dark); overflow: hidden; animation: mw-friend-in 620ms var(--ease-out) both; }
 .mw-friend-sun { position: absolute; left: 18px; top: calc(50% - 34px); width: 68px; height: 68px; border-radius: 50%; background: #e2475b; }
-.mw-friend-snoopy { position: absolute; left: 18px; top: calc(50% - 22px); width: auto; max-width: none; height: 60px; user-select: none; animation: mw-friend-hop 520ms var(--ease-out) 560ms 3 alternate both; }
+.mw-friend-sticker { position: absolute; left: 24px; top: calc(50% - 41px); --pal-wait: 620ms; --pal-high: -8%; }
 .mw-friend-title { font-size: clamp(17px, 4.900vw, 20px); line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
 .mw-friend-line { font-size: 14px; font-weight: 600; color: var(--color-text-muted); }
 @keyframes mw-friend-in { from { transform: translateY(-22px) scale(0.94); opacity: 0; } }
-@keyframes mw-friend-hop { from { transform: none; } to { transform: translateY(-5px) rotate(-2deg); } }
+/* The friend's sticker. Six poses of one jump lie side by side in its picture, each with its own face, and one is in view:
+   rest, crouch, going up, top, falling, landing. One round is a jump and then a rest of the same length. */
+/* The width is worked out here: a box that only has a ratio would grow as wide as the whole picture. */
+.mw-pal { display: inline-block; flex: none; width: calc(var(--pal-h) * 357 / 480); height: var(--pal-h); user-select: none; }
+.mw-pal-jump, .mw-pal-frame { display: block; height: 100%; }
+.mw-pal-jump { transform-origin: 50% 96%; animation: mw-pal-jump 2400ms linear var(--pal-wait, 900ms) var(--pal-jumps, 2) both; }
+.mw-pal-frame { overflow: hidden; }
+.mw-pal-poses { display: block; width: auto; max-width: none; height: 100%; animation: mw-pal-poses 2400ms step-end var(--pal-wait, 900ms) var(--pal-jumps, 2) both; }
+@keyframes mw-pal-jump {
+  0% { transform: none; animation-timing-function: ease-out; }
+  6% { transform: scale(1.03, 0.97); animation-timing-function: ease-in; }
+  11% { transform: translateY(calc(var(--pal-high, -16%) * 0.5)) scale(0.97, 1.04); animation-timing-function: ease-out; }
+  23% { transform: translateY(var(--pal-high, -16%)); animation-timing-function: ease-in; }
+  35% { transform: translateY(calc(var(--pal-high, -16%) * 0.12)) scale(0.98, 1.03); }
+  38% { transform: scale(1.07, 0.93); animation-timing-function: ease-out; }
+  44% { transform: scale(0.99, 1.02); animation-timing-function: ease-in-out; }
+  50%, 100% { transform: none; }
+}
+/* Each pose is one sixth of the picture. */
+@keyframes mw-pal-poses {
+  0% { transform: none; }
+  2.5% { transform: translateX(-16.6667%); }
+  7.5% { transform: translateX(-33.3333%); }
+  17% { transform: translateX(-50%); }
+  28% { transform: translateX(-66.6667%); }
+  36.5% { transform: translateX(-83.3333%); }
+  46%, 100% { transform: none; }
+}
 
 @media (min-width: 1024px) {
   .mw-season { height: 172px; }
   .mw-season-title { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-friend-snoopy { animation: none; }
+  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-jump, .mw-pal-poses { animation: none; }
   .mw-midnight { transition: none; }
 }

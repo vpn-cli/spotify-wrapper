@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { haptic } from '@/lib/haptics';
 import { runFireworks } from './fireworks';
+import { FriendSticker } from './FriendSticker';
 import { useOwnName } from './newYearFriend';
 
 const SHOW_MS = 14_000;
@@ -71,7 +72,12 @@ export function MidnightShow({ count, year, onClose }: MidnightShowProps) {
             <span className="mw-midnight-year">{year}</span>
             <span className="mw-midnight-friends" aria-hidden="true">
               <img src="/stickers/snoopy-winter/pompoms.webp" alt="" width={112} height={100} />
-              <img src="/stickers/snoopy-winter/happy-dance.webp" alt="" width={74} height={121} />
+              {/* Who is greeted by name stands between the two Snoopys, in place of the dancing one. */}
+              {ownName ? (
+                <FriendSticker height={140} />
+              ) : (
+                <img src="/stickers/snoopy-winter/happy-dance.webp" alt="" width={74} height={121} />
+              )}
               <img src="/stickers/snoopy-winter/birthday-cake.webp" alt="" width={99} height={120} />
             </span>
           </>

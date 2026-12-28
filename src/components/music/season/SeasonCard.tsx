@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { daysToNewYear, nextNewYear, seasonNow, type Season } from '@/lib/season';
 import { haptic } from '@/lib/haptics';
 import { Snowflake } from './Snowflake';
+import { FriendSticker } from './FriendSticker';
 import { useOwnName } from './newYearFriend';
 import { useSeasonStore } from './seasonStore';
 import './season.css';
@@ -125,7 +126,11 @@ export function SeasonCard({ season }: { season: Season }) {
       {season === 'newyear' && (
         <>
           <Sticker file="pompoms" height={66} className="mw-season-left" />
-          <Sticker file="happy-dance" height={72} className="mw-season-middle" />
+          {ownName ? (
+            <FriendSticker height={90} className="mw-season-middle" />
+          ) : (
+            <Sticker file="happy-dance" height={72} className="mw-season-middle" />
+          )}
         </>
       )}
       {season !== 'eve' && (

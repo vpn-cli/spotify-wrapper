@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
 import * as spotifyClient from '@/lib/spotifyClient';
 import { FriendCard } from '../FriendCard';
-import { askForFriend, isNewYearThere, useNewYearFriend } from '../newYearFriend';
+import { askForFriend, FRIEND_STICKER, isNewYearThere, useNewYearFriend } from '../newYearFriend';
 import { SeasonCard } from '../SeasonCard';
 import { SeasonLayer } from '../SeasonLayer';
 
@@ -16,6 +16,9 @@ const at = (time: number | Date) => {
 };
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+/** The friend's own sticker, and the dancing Snoopy that stands there for everybody else. */
+const stickers = () => document.querySelectorAll(`.mw-pal img[src="${FRIEND_STICKER}"]`).length;
+const dancers = () => document.querySelectorAll('img[src$="happy-dance.webp"]').length;
 
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SEASON', '');
@@ -52,6 +55,7 @@ describe('the friend at New Year', () => {
     await pass(1_100);
     expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
     expect(screen.getByText('It’s 2027 in Japan now')).toBeTruthy();
+    expect(stickers()).toBe(1);
     vi.mocked(Date.prototype.getFullYear).mockRestore();
   });
 
@@ -65,7 +69,7 @@ describe('the friend at New Year', () => {
     }
   });
 
-  it('greets the friend by name in the fireworks and on Home', async () => {
+  it('greets the friend by name in the fireworks and on Home, with the sticker of the friend', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: { name: 'Mika' } })));
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
@@ -73,6 +77,9 @@ describe('the friend at New Year', () => {
     expect(screen.getByRole('status').textContent).toBe('Happy New YearMika!2027');
     expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
     expect(vi.mocked(fetch).mock.calls[0]).toEqual(['/api/new-year']);
+    // In the fireworks and on the Home card, in place of the dancing Snoopy.
+    expect(stickers()).toBe(2);
+    expect(dancers()).toBe(0);
   });
 
   it('keeps the plain greeting on the phone that has the card', async () => {
@@ -81,6 +88,8 @@ describe('the friend at New Year', () => {
     render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
     expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
     expect(screen.getByRole('heading').textContent).toBe('Happy New Year 2027');
+    expect(stickers()).toBe(0);
+    expect(dancers()).toBe(2);
   });
 
   it('asks only at New Year, and asks again after a minute when there was no answer', async () => {
