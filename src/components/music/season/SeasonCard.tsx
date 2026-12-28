@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { daysToNewYear, nextNewYear, seasonNow, type Season } from '@/lib/season';
 import { haptic } from '@/lib/haptics';
 import { Snowflake } from './Snowflake';
+import { useOwnName } from './newYearFriend';
 import { useSeasonStore } from './seasonStore';
 import './season.css';
 
@@ -90,6 +91,7 @@ export function SeasonCard({ season }: { season: Season }) {
   const letItSnow = useSeasonStore((s) => s.letItSnow);
   const startShow = useSeasonStore((s) => s.startShow);
   const flurry = useSeasonStore((s) => s.flurry);
+  const ownName = useOwnName();
   const today = seasonNow();
   const days = daysToNewYear(today);
 
@@ -105,7 +107,7 @@ export function SeasonCard({ season }: { season: Season }) {
       </div>
       <div className="mw-season-words">
         <h2 className="mw-season-title">
-          {season === 'christmas' ? 'Merry Christmas' : season === 'eve' ? 'New Year in' : `Happy New Year ${today.getFullYear()}`}
+          {season === 'christmas' ? 'Merry Christmas' : season === 'eve' ? 'New Year in' : `Happy New Year ${ownName ? `${ownName}!` : today.getFullYear()}`}
         </h2>
         {season === 'christmas' && <p className="mw-season-line">New Year in {days} {days === 1 ? 'day' : 'days'}</p>}
         {season === 'eve' && <Countdown />}

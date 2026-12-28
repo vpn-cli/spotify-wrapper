@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { haptic } from '@/lib/haptics';
 import { runFireworks } from './fireworks';
+import { useOwnName } from './newYearFriend';
 
 const SHOW_MS = 14_000;
 /** Warm gold next to the album's own colors: it is the one color of the night that each album gets. */
@@ -21,6 +22,7 @@ export function MidnightShow({ count, year, onClose }: MidnightShowProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isLeaving, setIsLeaving] = useState(false);
   const isParty = count === 0;
+  const ownName = useOwnName();
 
   useEffect(() => {
     haptic('tap');
@@ -60,10 +62,12 @@ export function MidnightShow({ count, year, onClose }: MidnightShowProps) {
   return (
     <button type="button" data-testid="midnight-show" className="mw-midnight font-pixel" data-leaving={isLeaving || undefined} onClick={onClose} aria-label="Close the New Year show">
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full" />
-      <span role="status" className="mw-midnight-words">
+      {/* The name can come a moment after the show has begun. Then all the words pop up once more, and nothing jumps. */}
+      <span key={isParty ? ownName : null} role="status" className="mw-midnight-words">
         {isParty ? (
           <>
             <span className="mw-midnight-hello">Happy New Year</span>
+            {ownName && <span className="mw-midnight-name">{ownName}!</span>}
             <span className="mw-midnight-year">{year}</span>
             <span className="mw-midnight-friends" aria-hidden="true">
               <img src="/stickers/snoopy-winter/pompoms.webp" alt="" width={112} height={100} />

@@ -1,0 +1,53 @@
+import { create } from 'zustand';
+import { askWithLogin } from '@/lib/askWithLogin';
+import { getLastSessionFailureReason } from '@/lib/spotifyClient';
+
+/** A friend in another country, for the small card on this phone. */
+export interface FarFriend {
+  name: string;
+  /** Such as "Japan". */
+  place: string;
+  /** Such as "Asia/Tokyo". */
+  zone: string;
+}
+/** Without a zone it is the person who holds this phone. */
+type NewYearFriend = FarFriend | { name: string };
+
+/** `undefined` until the server has answered. */
+export const useNewYearFriend = create<{ friend: NewYearFriend | null | undefined }>(() => ({ friend: undefined }));
+
+/** The name for the greeting on this phone, or nothing. */
+export const useOwnName = () => useNewYearFriend((s) => (s.friend && !('zone' in s.friend) ? s.friend.name : null));
+
+const RETRY_MS = 60_000;
+
+/** Asks the server once whom to greet. Without a network it asks again each minute. */
+export function askForFriend(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let isStopped = false;
+  const ask = async () => {
+    if (useNewYearFriend.getState().friend !== undefined) return;
+    try {
+      const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const answer = await askWithLogin(() => fetch(`/api/new-year?zone=${encodeURIComponent(zone)}`));
+      if (answer.ok) return useNewYearFriend.setState({ friend: (await answer.json()).friend ?? null });
+      // Nobody is logged in: the page loads again after a login. A login that only could not be renewed now is still there.
+      const isLoggedOut = answer.status === 401 && getLastSessionFailureReason() !== 'unavailable';
+      if (isLoggedOut || answer.status === 403) return;
+    } catch {
+      // No network. The show works without a name too.
+    }
+    if (!isStopped) timer = setTimeout(ask, RETRY_MS);
+  };
+  void ask();
+  return () => {
+    isStopped = true;
+    clearTimeout(timer);
+  };
+}
+
+/** True while the friend's zone already has the new year and this phone does not. */
+export function isNewYearThere(zone: string, now: Date): boolean {
+  const year = new Intl.DateTimeFormat('en-u-ca-gregory-nu-latn', { timeZone: zone, year: 'numeric' }).format(now);
+  return Number(year) > now.getFullYear();
+}

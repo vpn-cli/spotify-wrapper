@@ -33,6 +33,7 @@ import { useSeason } from "@/lib/season";
 
 // Loaded only on the holidays. The empty card keeps the place, so the page does not jump.
 const SeasonCard = dynamic(() => import("../season/SeasonCard").then((m) => m.SeasonCard), { ssr: false, loading: () => <div className="h-[160px] lg:h-[172px]" /> });
+const FriendCard = dynamic(() => import("../season/FriendCard").then((m) => m.FriendCard), { ssr: false });
 
 export interface HomeTabProps {
   token?: string | null;
@@ -148,6 +149,7 @@ export const HomeTab = React.memo(function HomeTab({
         togglePlay={togglePlay}
       />
 
+      {season === "eve" && <FriendCard />}
       {season && <SeasonCard season={season} />}
 
       <section className="flex flex-col lg:gap-3">
