@@ -387,6 +387,8 @@ export async function press(
   ]);
   if (look.sees === 'change') return { ok: true, song: look.song };
   if (look.sees !== 'no song') return { ok: true, song: known, unsure: true };
-  // It keeps the time from before the tap, so a new song that the open page tells in the meantime is newer.
+  // Perhaps the open page has told the new song in the meantime. The old one keeps the time from before the tap, so it is older.
+  const told = await inTime(readWidgetSong(userId), LOCK_CHECK_MS).catch(() => null);
+  if (told && known && told.heardAt > known.heardAt) return { ok: true, song: told };
   return { ok: true, song: known && { ...known, isPlaying: false, wasLeft: true } };
 }

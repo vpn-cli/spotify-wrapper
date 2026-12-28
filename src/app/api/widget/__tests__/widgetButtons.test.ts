@@ -579,7 +579,8 @@ describe('widget buttons on the server', () => {
       }
       return new Response(null, { status: 204 });
     });
-    await callControl(key, { do: 'next' });
+    const answer = await (await callControl(key, { do: 'next' })).json();
+    expect(answer).toMatchObject({ state: 'playing', song: { title: 'Harbour Lights' } });
     mockFetch.mockRejectedValue(new TypeError('fetch failed')); // Spotify can't be read: the kept song shows
     expect(await (await callFeed(key)).json()).toMatchObject({ state: 'playing', song: { title: 'Harbour Lights' } });
   });
