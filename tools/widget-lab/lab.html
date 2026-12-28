@@ -27,13 +27,14 @@ h1 { font-size: 26px; line-height: 1.15; } h1 + p { margin: 8px 0 20px; }
 .widget { overflow: hidden; flex: none; border-radius: 24px; width: 158px; height: 158px; box-shadow: 0 6px 18px -6px rgb(30 16 40 / .28); }
 .widget.medium { width: 338px; } .widget.large { width: 338px; height: 354px; } .widget .txt { overflow-wrap: anywhere; font-family: ui-rounded, Fredoka, sans-serif; } /* Safari on an iPhone has Apple's round letters */
 .widget.se { width: 148px; height: 148px; } .widget.se.medium { width: 321px; } .widget.se.large { width: 321px; height: 324px; } .widget.max { width: 170px; height: 170px; } .widget.max.medium { width: 364px; } .widget.max.large { width: 364px; height: 382px; }
+.widget.extraLarge { width: 715px; height: 342px; } .phone.pad { width: 780px; } .phone.pad .slot { left: 32px; }
 .widget.accessoryCircular, .widget.accessoryRectangular, .widget.accessoryInline { box-shadow: none; background: none !important; color: #fff; }
 .widget.accessoryCircular { width: 72px; height: 72px; border-radius: 50%; } .widget.round { background: rgb(255 255 255 / .2) !important; }
 .widget.accessoryRectangular { width: 160px; height: 72px; border-radius: 0; }
 .widget.accessoryInline { width: auto; height: 26px; border-radius: 0; flex-direction: row !important; align-items: center !important; gap: 5px; }
 .accessoryInline .txt { font-size: 16px; font-weight: 600; } .accessoryInline .sym { width: 16px !important; height: 16px !important; }
-/* Without Apple's letters: they are up to 0.025em wider per letter (measured on the iPhone simulator), so this is a little strict. */
-.wider .widget .txt { letter-spacing: .04em; }
+/* Without Apple's letters: they are up to 0.025em wider per letter (measured on the iPhone simulator), and "10:38 PM" is wider still, so this is a little strict. */
+.wider .widget .txt { letter-spacing: .06em; } .wider .widget[class*=accessory] .txt { letter-spacing: .04em; }
 /* ?only: just the phone, for a picture on a real iPhone screen */
 .only { padding: 0; } .only .panel { display: none; } .only .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; } .only .icons, .only .phone > .time { display: none; }
 /* ?home: the real song on a Home Screen, a second page and the Lock Screen */
@@ -65,17 +66,18 @@ window.FEED = {
   playing: { v: 1, state: 'playing', colour: '#f585b1', song, memory },
   last: { v: 1, state: 'last', paused: true, colour: '#1f7f88', song: { ...song, heardAt: at(7, 5) }, memory },
   long: { v: 1, state: 'playing', colour: '#7d5fb8', song: { ...song, title: 'A Very Long Song Name That Never Seems to End (Live at the Lake)', artist: 'A Band With a Rather Long Name Too' }, memory: { ...memory, note: 'We missed the last bus, so we walked home and played this one again and again until the sun came up over the bridge.' } },
+  over: { v: 1, state: 'last', colour: '#1f7f88', song: { ...song, startedAt: at(7, 1), endsAt: at(7, 5), heardAt: at(7, 5) }, memory },
   nothing: { v: 1, state: 'nothing', memory: null },
 };
 const CHOICES = {
-  state: ['State', { playing: 'Playing', last: 'Last played', long: 'Long names', nothing: 'Nothing yet', login: 'Key taken back', offline: 'No internet', demo: 'Demo, no key', live: 'The real feed' }],
-  family: ['Size', { small: 'Small', medium: 'Medium', large: 'Large', accessoryCircular: 'Lock, round', accessoryRectangular: 'Lock, wide', accessoryInline: 'Lock, line' }],
+  state: ['State', { playing: 'Playing', last: 'Last played', over: 'It ran out', long: 'Long names', nothing: 'Nothing yet', login: 'Key taken back', offline: 'No internet', demo: 'Demo, no key', live: 'The real feed' }],
+  family: ['Size', { small: 'Small', medium: 'Medium', large: 'Large', extraLarge: 'Widest, iPad only', accessoryCircular: 'Lock, round', accessoryRectangular: 'Lock, wide', accessoryInline: 'Lock, line' }],
   buttons: ['Buttons', { on: 'On', off: 'Off' }],
   mode: ['Look', { light: 'Light', dark: 'Dark' }],
   phone: ['iPhone', { normal: 'Normal', se: 'Small (SE)', max: 'Big (Pro Max)' }],
 };
 const SCREENS = { normal: [393, 852], se: [375, 667], max: [430, 932] };
-/** Apple's iPads: the screen, the height of a small and a medium widget, and the width of a medium one. A large one is a square of that width. */
+/** Apple's iPads: the screen, the height of a small and a medium widget, and the width of a medium one. A large one is a square of that width, and the widest is two medium ones with the gap between them. */
 const IPADS = { 'iPad mini': [[744, 1133], 141, 305.5], 'iPad 10.2': [[810, 1080], 146, 320.5], 'iPad 10.5': [[834, 1112], 150, 327.5], 'iPad 11': [[820, 1180], 155, 342], 'iPad Pro 11': [[954, 1373], 162, 350], 'iPad 13': [[1024, 1366], 170, 378.5], 'iPad 13, more space': [[1192, 1590], 188, 412] };
 const start = { state: 'playing', family: 'medium', buttons: 'on', mode: 'light', phone: 'normal', ...Object.fromEntries(new URLSearchParams(location.search)) };
 const form = document.getElementById('form'), said = document.getElementById('said'), phone = document.getElementById('phone');
@@ -83,9 +85,9 @@ form.innerHTML = Object.entries(CHOICES).map(([name, [title, all]]) => `<fieldse
   + '<label id="keybox" hidden><b>Your widget key</b><input id="key" autocomplete="off" spellcheck="false" placeholder="Paste the key, or the whole script"></label>';
 
 /** What the script gets for each state. */
-window.optionsFor = ({ state, family, buttons = 'on', mode, phone }) => ({
-  family, mode, screen: SCREENS[phone] ?? IPADS[phone][0], ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 8), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
-  ...({ login: { status: 401 }, offline: { offline: true }, demo: {}, live: {} }[state] ?? { feed: { ...FEED[state], buttons } }),
+window.optionsFor = ({ state, family, buttons = 'on', mode, phone, evening = false }) => ({
+  family, mode, screen: (family === 'extraLarge' ? null : SCREENS[phone]) ?? (IPADS[phone] ?? IPADS['iPad 11'])[0], ...(evening ? { twelve: true, now: '22:41' } : {}), ...(state === 'live' ? { now: new Date().toTimeString().slice(0, 8), key: (/KEY = "([^"]+)"/.exec(document.getElementById('key').value) ?? [, document.getElementById('key').value.trim()])[1] } : {}),
+  ...({ login: { status: 401 }, offline: { offline: true }, demo: {}, live: {} }[state] ?? { feed: { ...FEED[state], buttons, ...(evening ? { song: { ...FEED[state].song, startedAt: at(22, 38), endsAt: at(22, state === 'over' ? 39 : 42), heardAt: at(22, 38) } } : {}) } }),
 });
 let turn = 0;
 async function show(tapped, keepFiles = false) {
@@ -96,11 +98,11 @@ async function show(tapped, keepFiles = false) {
     const result = await window.renderWidget({ ...window.optionsFor(now), keepFiles });
     if (mine !== turn) return;
     document.getElementById('place').replaceChildren(result.node); window.fitText(result.node);
-    phone.className = `phone ${now.mode} ${now.phone} ${now.family.startsWith('accessory') ? 'locked' : ''} ${now.family === 'accessoryInline' ? 'line' : ''}`;
+    phone.className = `phone ${now.mode} ${now.phone} ${now.family.startsWith('accessory') ? 'locked' : ''} ${now.family === 'accessoryInline' ? 'line' : ''} ${now.family === 'extraLarge' ? 'pad' : ''}`;
     const time = now.state === 'live' ? new Date().toTimeString().slice(0, 5) : '9:41';
     for (const place of phone.querySelectorAll('.time, .big')) place.textContent = time;
     result.node.onclick = async (event) => {
-      const button = event.target.closest('[role=button]'), linked = event.target.closest('[data-url]');
+      const hit = event.target.closest('[role=button], [data-url]'), button = hit?.matches('[role=button]') && hit;
       if (button) {
         const label = button.getAttribute('aria-label'), id = button.dataset.action;
         said.className = ''; said.textContent = `${label}...`;
@@ -111,28 +113,50 @@ async function show(tapped, keepFiles = false) {
         } catch (error) { said.className = 'fault'; said.textContent = `The script stopped: ${error.message}`; }
         return;
       }
-      said.textContent = `This tap opens ${linked?.dataset.url ?? result.url}`;
+      said.textContent = `This tap opens ${hit?.dataset.url ?? result.url}`;
     };
     said.textContent = `${tapped ? tapped + '\n' : ''}iOS may look again after ${result.minutesToRefresh} minutes.`;
   } catch (error) { said.className = 'fault'; said.textContent = `The script stopped: ${error.message}`; }
 }
 form.addEventListener('input', () => show()); form.addEventListener('submit', (event) => event.preventDefault());
 
+/**
+ * A tap on a card with a song never opens the browser by accident: each place is a button, or the cover, which opens the song.
+ * And no picture lies on the words. Gives back the faults of one widget that is on the page.
+ */
+window.checkTaps = (node) => {
+  const faults = [], box = node.getBoundingClientRect(), at = (x, y) => { const hit = document.elementFromPoint(x, y); return hit && node.contains(hit) ? hit : null; };
+  const places = [...node.querySelectorAll('[role=button], [data-url]')].map((part) => part.getBoundingClientRect());
+  let holes = 0, first = '';
+  for (let y = box.top + 1.5; y < box.bottom - 1; y += 3) for (let x = box.left + 1.5; x < box.right - 1; x += 3) {
+    if (!places.some((r) => x >= r.left - 0.5 && x <= r.right + 0.5 && y >= r.top - 0.5 && y <= r.bottom + 0.5) && !holes++) first = `${Math.round(x - box.left)}, ${Math.round(y - box.top)}`;
+  }
+  if (holes) faults.push(`${holes} places where a tap opens the browser, the first at ${first}`);
+  for (const part of node.querySelectorAll('[role=button] [role=button], [role=button] [data-url], [data-url]:not(.widget) [role=button]')) faults.push(`a button in a button: ${part.getAttribute('aria-label')}`);
+  for (const words of node.querySelectorAll('.txt')) {
+    const r = words.getBoundingClientRect();
+    for (const part of [0.1, 0.5, 0.9]) { const hit = at(r.left + r.width * part, r.top + r.height / 2); if (hit && hit !== words) { faults.push(`something lies on the words: ${words.textContent}`); break; } }
+  }
+  return faults;
+};
 /** Every size, state, look, iPhone and iPad: it draws, and nothing leaves the box where iOS would cut it. Gives back the faults. */
 window.checkAll = async () => {
-  const found = [], place = document.createElement('div'); place.style.cssText = 'position:absolute;left:0;top:0'; document.body.append(place);
+  const found = [], place = document.createElement('div'); place.style.cssText = 'position:absolute;left:0;top:0;z-index:9'; document.body.append(place); scrollTo(0, 0);
   // The iPhone simulator is slow and draws its own sizes. The iPads are for check.mjs, with letters that are a little too wide.
   const devices = [...Object.keys(SCREENS), ...(isReport ? [] : Object.keys(IPADS))];
-  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const buttons of ['on', 'off']) for (const phone of devices) for (const mode of ['light', 'dark']) {
-    if (state === 'live' || (buttons === 'off' && !['playing', 'last', 'long'].includes(state))) continue;
-    if (IPADS[phone] && (mode === 'dark' || family.startsWith('accessory'))) continue; // the same places as in the light look
+  for (const family of Object.keys(CHOICES.family[1])) for (const state of Object.keys(CHOICES.state[1])) for (const buttons of ['on', 'off']) for (const phone of devices) for (const mode of ['light', 'dark', 'evening']) {
+    if (state === 'live' || (buttons === 'off' && !['playing', 'last', 'over', 'long'].includes(state))) continue;
+    if (IPADS[phone] ? mode === 'dark' || family.startsWith('accessory') : family === 'extraLarge') continue; // dark has the same places as light
+    const evening = mode === 'evening', hasSong = Boolean(FEED[state]?.song) || state === 'demo';
+    if (evening && !FEED[state]?.song) continue; // a phone that says 10:41 PM: the longest time
     const where = `${family} ${state} ${buttons} ${phone} ${mode}`;
     try {
-      const { node } = await window.renderWidget(window.optionsFor({ state, family, buttons, mode, phone })); place.replaceChildren(node);
-      if (IPADS[phone]) { const [, low, wide] = IPADS[phone]; Object.assign(node.style, { width: `${family === 'small' ? low : wide}px`, height: `${family === 'large' ? wide : low}px` }); }
+      const { node } = await window.renderWidget(window.optionsFor({ state, family, buttons, mode: evening ? 'light' : mode, phone, evening })); place.replaceChildren(node);
+      if (IPADS[phone]) { const [, low, wide] = IPADS[phone]; Object.assign(node.style, { width: `${{ small: low, extraLarge: wide * 2 + 22 }[family] ?? wide}px`, height: `${/large$/i.test(family) ? wide : low}px` }); }
       const cut = window.fitText(node); if (cut.length && state !== 'long') found.push(`${where}: words cut: ${cut}`);
       const box = node.getBoundingClientRect();
       for (const part of node.querySelectorAll('.txt, .pic, .sym')) { const p = part.getBoundingClientRect(); if (p.left < box.left - 1 || p.top < box.top - 1 || p.right > box.right + 1 || p.bottom > box.bottom + 1) found.push(`${where}: over the edge: ${part.textContent || part.className}`); }
+      if (hasSong && !family.startsWith('accessory')) for (const fault of window.checkTaps(node)) found.push(`${where}: ${fault}`);
     } catch (error) { found.push(`${where}: ${error.message}`); }
   }
   place.remove(); return found;
@@ -221,6 +245,19 @@ window.checkNetwork = async () => {
   await run({ feed: feed(5), now: '9:40' });
   await Promise.all([next({ controlTakes: 2, control: punkrose(5, { isAway: true }).control, now: '9:40:10', hurry }), next({ controlTakes: 1, control: feed(7), now: '9:40:11', hurry })]);
   r = await draw('9:40:12', 7); check('one of two quick taps fails: the song of the other one, without a word', r.text.includes('Song 7') && !r.text.includes('try again'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  const look = (given) => run({ action: { id: 'refresh' }, keepFiles: true, hurry, ...given });
+  await Promise.all([look({ feedTakes: 3, feed: feed(5), raw: hotel, now: '9:40:10' }), look({ feedTakes: 1, feed: feed(7), now: '9:40:11' })]);
+  r = await draw('9:40:12', 7); check('two quick taps on the round arrow, and the first one fails: the new song, without a word', r.text.includes('Song 7') && !r.text.includes('try again'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([look({ feedTakes: 1, feed: feed(5), raw: hotel, now: '9:40:10' }), look({ feedTakes: 3, feed: feed(7), now: '9:40:11' })]);
+  r = await draw('9:40:12', 7); check('two quick taps on the round arrow, and the one that fails is ready first: the new song, without a word', r.text.includes('Song 7') && !r.text.includes('try again'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([look({ feedTakes: 3, feed: feed(5), raw: hotel, now: '9:40:10' }), run({ feed: feed(7), feedTakes: 1, keepFiles: true, now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('iOS looked by itself while a tap failed: its song, and no third call on a bad network', r.text.includes('Song 7') && !r.text.includes('try again') && r.calls.length === 0, r);
+  await run({ feed: { v: 1, state: 'nothing', memory: null }, now: '9:40' });
+  await look({ raw: hotel, feed: feed(5), now: '9:40:10' });
+  r = await draw('9:40:11', 5); check('no song yet, and the round arrow finds no network: the widget says so', r.text.includes('No connection'), r);
   // The first tap gets lost on the way, a second one works, and then the first one goes out again: Spotify did it last.
   const heardAt = (n, seconds) => ({ ...feed(n), song: { ...feed(n).song, heardAt: new Date(Date.parse(song.heardAt) + seconds * 1000).toISOString() } });
   let tries = 0;
