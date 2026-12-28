@@ -89,10 +89,12 @@ export async function dropWidgetKey(userId: string): Promise<void> {
   await remove(personPath(userId), songPath(userId), memoryPath(userId), ...hashesOf(person).map(keyPath));
 }
 
-/** Null for every wrong key. */
+/** Null for every wrong key, and for one that the person's own record does not name (two were made at the same moment). */
 export async function personOfKey(key: string): Promise<string | null> {
   if (!/^[\w-]{43}$/.test(key)) return null;
-  return (await read<{ userId: string }>(keyPath(hashToken(key))))?.userId ?? null;
+  const keyHash = hashToken(key);
+  const userId = (await read<{ userId: string }>(keyPath(keyHash)))?.userId;
+  return userId && hashesOf(await read<PersonKeys>(personPath(userId))).includes(keyHash) ? userId : null;
 }
 
 export const readWidgetSong = (userId: string) => read<WidgetSong>(songPath(userId));

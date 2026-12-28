@@ -128,6 +128,13 @@ describe('the iPhone widget on the server', () => {
     expect(store.size).toBe(0);
   });
 
+  it('two scripts made at the same moment: no key is left over that "Turn the widget off" can\'t find', async () => {
+    const keys = await Promise.all([newKey(), newKey()]);
+    expect((await Promise.all(keys.map(feed))).map((answer) => answer.status).sort()).toEqual([200, 401]);
+    await DELETE(page('key', 'DELETE'));
+    for (const key of keys) expect((await feed(key)).status).toBe(401);
+  });
+
   it('keeps no song of a person without a widget', async () => {
     expect(await (await sendSong(page('song', 'POST', song()))).json()).toEqual({ hasWidget: false });
     expect(store.size).toBe(0);
