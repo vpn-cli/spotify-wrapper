@@ -26,10 +26,10 @@ The rules for both reviewers are in [REVIEW.md](REVIEW.md). The settings of Code
 
 **Security repairs take another way.** The repo is public, and so are each pull request and each comment of CodeRabbit. `main` takes nothing without a pull request, so open one, but late and without details:
 
-1. Do step 1 above, and get the repair ready on this PC. Everybody can read the code from the push on.
+1. Do step 1 above, and get the repair ready on this PC. Write no details in the commit messages: everybody can read them and the code from the push on.
 2. Tell Vipin in the chat what was wrong and what the repair does, and ask for the push, the merge and the upload together. That typed yes is the approval; it does not stand in the pull request.
-3. Push, and open the pull request with a neutral title and no details. Do not ask CodeRabbit.
-4. Merge as soon as the checks are green, and upload at once. Keep the details out of commit messages and of the pull request until the repair is live.
+3. Look at each commit message of the branch again. Then push, and open the pull request with a neutral title and no details. Do not ask CodeRabbit.
+4. Merge as soon as the checks are green, and upload at once. The details can stand in the repo when the repair is live.
 
 ## Design skills: which one, and its limits
 
