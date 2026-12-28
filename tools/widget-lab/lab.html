@@ -33,8 +33,8 @@ h1 { font-size: 26px; line-height: 1.15; } h1 + p { margin: 8px 0 20px; }
 .widget.accessoryRectangular { width: 160px; height: 72px; border-radius: 0; }
 .widget.accessoryInline { width: auto; height: 26px; border-radius: 0; flex-direction: row !important; align-items: center !important; gap: 5px; }
 .accessoryInline .txt { font-size: 16px; font-weight: 600; } .accessoryInline .sym { width: 16px !important; height: 16px !important; }
-/* Without Apple's letters: they are up to 0.025em wider per letter (measured on the iPhone simulator), so this is a little strict. */
-.wider .widget .txt { letter-spacing: .04em; }
+/* Without Apple's letters: they are up to 0.025em wider per letter (measured on the iPhone simulator), and "10:38 PM" is wider still, so this is a little strict. */
+.wider .widget .txt { letter-spacing: .06em; } .wider .widget[class*=accessory] .txt { letter-spacing: .04em; }
 /* ?only: just the phone, for a picture on a real iPhone screen */
 .only { padding: 0; } .only .panel { display: none; } .only .phone { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; } .only .icons, .only .phone > .time { display: none; }
 /* ?home: the real song on a Home Screen, a second page and the Lock Screen */
@@ -249,6 +249,15 @@ window.checkNetwork = async () => {
   const look = (given) => run({ action: { id: 'refresh' }, keepFiles: true, hurry, ...given });
   await Promise.all([look({ feedTakes: 3, feed: feed(5), raw: hotel, now: '9:40:10' }), look({ feedTakes: 1, feed: feed(7), now: '9:40:11' })]);
   r = await draw('9:40:12', 7); check('two quick taps on the round arrow, and the first one fails: the new song, without a word', r.text.includes('Song 7') && !r.text.includes('try again'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([look({ feedTakes: 1, feed: feed(5), raw: hotel, now: '9:40:10' }), look({ feedTakes: 3, feed: feed(7), now: '9:40:11' })]);
+  r = await draw('9:40:12', 7); check('two quick taps on the round arrow, and the one that fails is ready first: the new song, without a word', r.text.includes('Song 7') && !r.text.includes('try again'), r);
+  await run({ feed: feed(5), now: '9:40' });
+  await Promise.all([look({ feedTakes: 3, feed: feed(5), raw: hotel, now: '9:40:10' }), run({ feed: feed(7), feedTakes: 1, keepFiles: true, now: '9:40:11', hurry })]);
+  r = await draw('9:40:12', 7); check('iOS looked by itself while a tap failed: its song, and no third call on a bad network', r.text.includes('Song 7') && !r.text.includes('try again') && r.calls.length === 0, r);
+  await run({ feed: { v: 1, state: 'nothing', memory: null }, now: '9:40' });
+  await look({ raw: hotel, feed: feed(5), now: '9:40:10' });
+  r = await draw('9:40:11', 5); check('no song yet, and the round arrow finds no network: the widget says so', r.text.includes('No connection'), r);
   // The first tap gets lost on the way, a second one works, and then the first one goes out again: Spotify did it last.
   const heardAt = (n, seconds) => ({ ...feed(n), song: { ...feed(n).song, heardAt: new Date(Date.parse(song.heardAt) + seconds * 1000).toISOString() } });
   let tries = 0;

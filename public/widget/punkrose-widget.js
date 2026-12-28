@@ -461,13 +461,16 @@ async function readFeed(key, isTap) {
       return { state: "login" };
     }
     if (code !== 200) throw new Error("no answer");
-    return keepAnswer(JSON.parse(text), isTap);
+    const kept = keepAnswer(JSON.parse(text), isTap);
+    if (isTap) forgetTapNote(); // a quicker tap failed
+    return kept;
   } catch (error) {
-    const other = isTap && cameMeanwhile();
-    if (other) return other; // a quicker look worked
+    // A quicker look worked: its song, and the drawing after this tap does not ask again.
+    if (isTap && cameMeanwhile()) return keepSong(null, {});
     // No connection: show the last answer again, with the time at which it was true.
     const last = readLast(), isYoung = last && Date.now() - last.checkedAt.getTime() <= KEEP_FOR_DAYS * 864e5;
-    if (isTap) return isYoung ? keepSong("No connection, try again", {}) : keepSong(null, { state: "offline" }); // the drawing after it does not wait again
+    // The drawing after a tap does not wait again. Without a song there is no line for a word, so the whole card says it.
+    if (isTap) return isYoung && last.song && !EMPTY[last.state] ? keepSong("No connection, try again", {}) : keepSong(null, { state: "offline" });
     return isYoung ? last : { state: "offline" };
   }
 }
@@ -868,7 +871,7 @@ function songPart(parent, news, p, pad, height) {
     const isPaused = line === "Paused", isTapped = Date.now() - (news.tappedAt || 0) < TAP_MS;
     const isPlain = !news.note && !isPaused && (news.state === "playing" || isTapped);
     if (!isPlain) songLine(below, news, p, line);
-    if (isPlain || K >= (news.note ? 1 : 0.9)) { // on a small screen the words need the whole line
+    if (isPlain || (K >= 1 && !news.note)) { // longer words, and a small screen, need the whole line
       const arrow = below.addStack();
       arrow.size = new Size(20, 20);
       arrow.cornerRadius = 10;
