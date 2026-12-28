@@ -66,7 +66,8 @@ export async function POST(request: Request) {
     const shown = result.song ?? (await lastKnown());
     // An old song that nobody is sure about is not news: it is not kept.
     const [memory] = await Promise.all([memoryWork, result.song && !result.unsure ? keep(result.song) : null]);
-    return feedResponse(shown, memory, true, result.unsure ? { unsure: true } : {});
+    const nobodyPaused = !result.song && tap.action !== 'pause';
+    return feedResponse(shown, memory, true, { nobodyPaused, ...(result.unsure ? { unsure: true } : {}) });
   } catch (error) {
     console.warn('[Widget] The control did not answer:', error);
     return refuse(503, 'Widgets are not available');

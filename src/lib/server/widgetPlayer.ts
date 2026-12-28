@@ -16,7 +16,8 @@ export interface WidgetPlayerReading {
 }
 
 export type ReadPlayerResult =
-  | { ok: true; player: WidgetPlayerReading | null }
+  /** `playsOther`: no song, but Spotify plays, for example an ad or a podcast. */
+  | { ok: true; player: WidgetPlayerReading | null; playsOther?: boolean }
   | { ok: false; needs: 'login' }
   | { ok: false; waitSec: number }
   | { ok: false; reason: 'upstream' };
@@ -229,7 +230,8 @@ export async function readPlayer(
 
   try {
     const data: unknown = await fetched.response.json();
-    return { ok: true, player: parsePlayer(data, kept, Date.now()) };
+    const player = parsePlayer(data, kept, Date.now());
+    return { ok: true, player, playsOther: !player && (data as { is_playing?: unknown } | null)?.is_playing === true };
   } catch {
     return { ok: false, reason: 'upstream' };
   }

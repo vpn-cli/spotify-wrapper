@@ -523,6 +523,25 @@ describe('widget buttons on the server', () => {
     expect(later).not.toHaveProperty('paused');
   });
 
+  it.each(['ad', 'episode'])('Spotify plays something else (%s): nobody paused the last song', async (kind) => {
+    const key = await readyToPress();
+    mockFetch.mockImplementation(async () => Response.json(spotifyPlayer({ currently_playing_type: kind, item: null })));
+    const seen = await (await callFeed(key)).json();
+    expect(seen).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    expect(seen).not.toHaveProperty('paused');
+    // It stands still too: then the person did pause.
+    mockFetch.mockImplementation(async () => Response.json(spotifyPlayer({ currently_playing_type: kind, item: null, is_playing: false })));
+    expect(await (await callFeed(key)).json()).toMatchObject({ state: 'last', paused: true });
+  });
+
+  it('"next" and then no song: nobody paused, so the widget does not say it', async () => {
+    const key = await readyToPress();
+    mockFetch.mockImplementation(async () => new Response(null, { status: 204 }));
+    const answer = await (await callControl(key, { do: 'next' })).json();
+    expect(answer).toMatchObject({ state: 'last', song: { title: 'Paper Boats' } });
+    expect(answer).not.toHaveProperty('paused');
+  });
+
   it('the end of a list: the last song rests', async () => {
     const key = await readyToPress();
     const none = () => new Response(null, { status: 204 });
