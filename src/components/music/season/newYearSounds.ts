@@ -18,7 +18,8 @@ const LATE_MS = 350;
 
 let isOn = false;
 let hasTapped = false;
-let isListening = false;
+/** Ends the listeners for taps and for the return to the app. */
+let endListening: (() => void) | null = null;
 let shouts: AudioBuffer | null = null;
 let loading: Promise<void> | null = null;
 
@@ -55,18 +56,31 @@ function wake(): void {
 /**
  * Turns the sounds on for this person and loads the shouts, long before midnight. From now on every tap, and
  * every return to the app, keeps the sound line awake: so the countdown can shout, also when her last tap was
- * long before and the phone was locked in between.
+ * long before and the phone was locked in between. The answer ends that listening: call it when the look of
+ * the night is gone.
  */
-export function readyNewYearSounds(): void {
+export function readyNewYearSounds(): () => void {
   isOn = true;
   loadShouts();
-  if (isListening || typeof document === 'undefined') return;
-  isListening = true;
+  if (endListening || typeof document === 'undefined') return () => {};
+  const onReturn = () => {
+    if (document.visibilityState === 'visible') wake();
+  };
   // A finger counts when it leaves the screen, a mouse when it clicks.
-  for (const name of ['touchend', 'click']) document.addEventListener(name, unlockNewYearSounds, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+  for (const name of TAPS) document.addEventListener(name, unlockNewYearSounds, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', onReturn);
   window.addEventListener('online', loadShouts);
+  const end = () => {
+    if (endListening !== end) return;
+    endListening = null;
+    for (const name of TAPS) document.removeEventListener(name, unlockNewYearSounds, true);
+    document.removeEventListener('visibilitychange', onReturn);
+    window.removeEventListener('online', loadShouts);
+  };
+  endListening = end;
+  return end;
 }
+const TAPS = ['touchend', 'click'] as const;
 
 /** A tap has come: from now on the sounds may play. Call it inside the tap. */
 export function unlockNewYearSounds(): void {
@@ -176,6 +190,7 @@ export function fireworkBang(): void {
 }
 
 export function _forgetNewYearSoundsForTesting() {
+  endListening?.();
   isOn = false;
   hasTapped = false;
   shouts = null;

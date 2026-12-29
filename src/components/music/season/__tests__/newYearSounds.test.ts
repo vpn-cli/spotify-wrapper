@@ -118,6 +118,23 @@ describe('the sounds of the New Year night', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it('stops listening for taps when the look of the night is gone', async () => {
+    const { context } = soundLine('suspended');
+    const line = context as unknown as { resume: () => Promise<void> };
+    line.resume = vi.fn(async () => {});
+    vi.spyOn(audio, 'getAudioContext').mockReturnValue(context);
+    const end = readyNewYearSounds();
+    // A second call while it listens adds nothing, and its answer ends nothing.
+    readyNewYearSounds()();
+    document.dispatchEvent(new Event('click'));
+    expect(line.resume).toHaveBeenCalledTimes(1);
+    end();
+    document.dispatchEvent(new Event('click'));
+    document.dispatchEvent(new Event('touchend'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(line.resume).toHaveBeenCalledTimes(1);
+  });
+
   it('wakes a sound line that the phone put to sleep, and plays only when that was quick', async () => {
     const { context, started } = soundLine('suspended');
     const line = context as unknown as { state: string; resume: () => Promise<void> };

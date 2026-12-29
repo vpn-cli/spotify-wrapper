@@ -128,6 +128,8 @@ test.describe('New Year on the phone of the friend in Japan', () => {
       await page.setViewportSize(size);
     }
     // Her show waits for her tap on the button, and a tap beside it does nothing. Escape closes it.
+    // The button comes 2.2 s after the fireworks begin, and after 6 s at the latest when Spotify's player is
+    // not there yet (GO_LATEST_MS). So this wait is longer than the usual 5 s.
     await expect(show.getByRole('button', { name: 'Tap for your surprise' })).toBeEnabled({ timeout: 10_000 });
     await page.mouse.click(8, 8);
     await expect(show.getByText('Mika!')).toBeVisible();

@@ -2,8 +2,7 @@ import { create } from 'zustand';
 import { askWithLogin } from '@/lib/askWithLogin';
 import { isFriendPreview } from '@/lib/season';
 import { getLastSessionFailureReason } from '@/lib/spotifyClient';
-import { loadNewYearSong, readySoundOnTap } from './newYearSong';
-import { readyNewYearSounds } from './newYearSounds';
+import { loadNewYearSong } from './newYearSong';
 
 /** A friend in another country, for the small card on this phone. */
 export interface FarFriend {
@@ -69,12 +68,10 @@ export function askForFriend(): () => void {
         const friend = friendFrom(await answer.json());
         // Her dance is one large picture. It loads now, so that it is there at midnight, also on a slow network.
         if (friend && typeof Image !== 'undefined') new Image().src = FRIEND_STICKER;
-        // The film of her dance, its song and the sounds of the night, only for her (and for a look before the night).
+        // The film of her dance and its song, only for her (and for a look before the night).
         if (friend && (!('zone' in friend) || isFriendPreview())) {
           void loadFriendDance();
           void loadNewYearSong();
-          readyNewYearSounds();
-          readySoundOnTap();
         }
         return useNewYearFriend.setState({ friend });
       }

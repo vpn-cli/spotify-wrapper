@@ -276,6 +276,50 @@ describe('the friend at New Year', () => {
     expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
 
+  it('closes the stage eight seconds after the length of the dance at the latest, whatever waits', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    // A first beat that is set far too late: the film would wait a minute for it.
+    const beat = vi.spyOn(songModule, 'firstBeatMs').mockReturnValue(60_000);
+    vi.spyOn(songModule, 'startNewYearSong').mockResolvedValue(() => 0);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(22_300);
+    expect(play).not.toHaveBeenCalled();
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await pass(700);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    beat.mockRestore();
+  });
+
+  it('listens for her taps only while the look of the night is there', async () => {
+    const taps = () => vi.mocked(document.addEventListener).mock.calls.filter(([name]) => name === 'touchend').length;
+    const ended = () => vi.mocked(document.removeEventListener).mock.calls.filter(([name]) => name === 'touchend').length;
+    vi.spyOn(document, 'addEventListener');
+    vi.spyOn(document, 'removeEventListener');
+    // Nobody is greeted by name: no listener for the sounds.
+    useNewYearFriend.setState({ friend: null });
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    const other = render(<SeasonLayer season="newyear" />);
+    await pass(100);
+    expect(taps()).toBe(0);
+    other.unmount();
+    // For her: one for the sounds of the night and one for Spotify's player. Both end with the look.
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    localStorage.clear();
+    const hers = render(<SeasonLayer season="newyear" />);
+    await pass(100);
+    expect(taps()).toBe(2);
+    expect(ended()).toBe(0);
+    hers.unmount();
+    expect(ended()).toBe(2);
+    vi.mocked(document.addEventListener).mockRestore();
+    vi.mocked(document.removeEventListener).mockRestore();
+  });
+
   it('lets the fireworks last for her wait, also when her name comes after they began', async () => {
     let answer: (found: Response) => void = () => {};
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
