@@ -3,7 +3,7 @@ import * as audio from '@/lib/audio';
 import { _forgetNewYearSoundsForTesting, COUNTDOWN_FILE, fireworkBang, readyNewYearSounds, shoutCount, unlockNewYearSounds } from '../newYearSounds';
 
 /** A sound line that only writes down what it was asked to play. */
-function soundLine(state: 'running' | 'suspended' = 'running') {
+function soundLine(state: 'running' | 'suspended' | 'interrupted' = 'running') {
   const started: { offset?: number; length?: number; at?: number }[] = [];
   const node = () => ({ connect: (next: unknown) => next, gain: { value: 0, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }, frequency: { value: 0, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }, type: '' });
   const context = {
@@ -94,12 +94,65 @@ describe('the sounds of the New Year night', () => {
     expect(started.length).toBe(2);
   });
 
-  it('asks for the file again when it did not load', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }));
+  it('asks for the file again when it did not load: at a tap, and at a number of the countdown', async () => {
+    const { context, started } = soundLine();
+    vi.spyOn(audio, 'getAudioContext').mockReturnValue(context);
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 })).mockRejectedValueOnce(new Error('no network'));
     readyNewYearSounds();
     await flush();
-    readyNewYearSounds();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    unlockNewYearSounds();
     await flush();
     expect(fetch).toHaveBeenCalledTimes(2);
+    // Still no file at "ten": it is silent, and the file is asked for once more. "Nine" is shouted.
+    shoutCount(10);
+    expect(started).toEqual([]);
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(3);
+    shoutCount(9);
+    expect(started.map((s) => s.offset)).toEqual([1]);
+    // It is there now: nothing asks again.
+    unlockNewYearSounds();
+    readyNewYearSounds();
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('wakes a sound line that the phone put to sleep, and plays only when that was quick', async () => {
+    const { context, started } = soundLine('suspended');
+    const line = context as unknown as { state: string; resume: () => Promise<void> };
+    let wake = () => {};
+    line.resume = vi.fn(() => new Promise<void>((resolve) => {
+      wake = () => {
+        line.state = 'running';
+        resolve();
+      };
+    }));
+    vi.spyOn(audio, 'getAudioContext').mockReturnValue(context);
+    readyNewYearSounds();
+    await flush();
+    // Each tap in the app wakes the line, and so does a return to the app.
+    document.dispatchEvent(new Event('click'));
+    expect(line.resume).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(line.resume).toHaveBeenCalledTimes(2);
+
+    // The phone was locked since her last tap. The number wakes the line, and is shouted when it is awake at once.
+    shoutCount(5);
+    expect(started).toEqual([]);
+    wake();
+    await flush();
+    expect(started.map((s) => s.offset)).toEqual([5]);
+
+    // An iPhone after a call: the line wakes too late for this bang. It stays silent, and the next one sounds.
+    line.state = 'interrupted';
+    const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(1_000).mockReturnValueOnce(1_900);
+    fireworkBang();
+    wake();
+    await flush();
+    expect(started.length).toBe(1);
+    clock.mockRestore();
+    fireworkBang();
+    expect(started.length).toBe(3);
   });
 });

@@ -13,15 +13,19 @@ const SLOT_S = 1;
 const VOICE_LEVEL = 0.9;
 const BANG_LEVEL = 0.22;
 
+/** A shout that comes later than this is wrong: the next number is on the screen soon. */
+const LATE_MS = 350;
+
 let isOn = false;
 let hasTapped = false;
+let isListening = false;
 let shouts: AudioBuffer | null = null;
 let loading: Promise<void> | null = null;
 
-/** Turns the sounds on for this person and loads the shouts, long before midnight. */
-export function readyNewYearSounds(): void {
-  isOn = true;
-  loading ??= fetch(COUNTDOWN_FILE)
+/** Loads the shouts. A try that fails is forgotten, so the next call tries again. */
+function loadShouts(): void {
+  if (shouts || loading) return;
+  loading = fetch(COUNTDOWN_FILE)
     .then((answer) => (answer.ok ? answer.arrayBuffer() : null))
     .then((file) => {
       if (!file || typeof OfflineAudioContext === 'undefined') return null;
@@ -30,41 +34,84 @@ export function readyNewYearSounds(): void {
     })
     .then((sound) => {
       shouts = sound;
-      if (!sound) loading = null; // the next call tries again
     })
-    .catch(() => {
+    .catch(() => {})
+    .then(() => {
       loading = null;
     });
+}
+
+/** A phone puts the sound line to sleep when it is locked or another app is in front. This wakes it. */
+function wake(): void {
+  if (!isOn || !hasTapped) return;
+  try {
+    const context = getAudioContext();
+    if (context && context.state !== 'running') void context.resume().catch(() => {});
+  } catch {
+    // No sound is not a fault.
+  }
+}
+
+/**
+ * Turns the sounds on for this person and loads the shouts, long before midnight. From now on every tap, and
+ * every return to the app, keeps the sound line awake: so the countdown can shout, also when her last tap was
+ * long before and the phone was locked in between.
+ */
+export function readyNewYearSounds(): void {
+  isOn = true;
+  loadShouts();
+  if (isListening || typeof document === 'undefined') return;
+  isListening = true;
+  // A finger counts when it leaves the screen, a mouse when it clicks.
+  for (const name of ['touchend', 'click']) document.addEventListener(name, unlockNewYearSounds, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+  window.addEventListener('online', loadShouts);
 }
 
 /** A tap has come: from now on the sounds may play. Call it inside the tap. */
 export function unlockNewYearSounds(): void {
   if (!isOn) return;
   hasTapped = true;
-  getAudioContext();
+  loadShouts();
+  wake();
 }
 
-/** The sound line, when it may sound now. */
-function line(): AudioContext | null {
-  if (!isOn || !hasTapped) return null;
-  const context = getAudioContext();
-  return context && context.state === 'running' ? context : null;
+/**
+ * Plays on the sound line, when it may sound. A line that sleeps is woken first; the sound then comes only
+ * when that was quick, because a late shout or bang would be at the wrong moment.
+ */
+function onLine(play: (context: AudioContext) => void): void {
+  try {
+    if (!isOn || !hasTapped) return;
+    const context = getAudioContext();
+    if (!context) return;
+    if (context.state === 'running') return play(context);
+    const asked = performance.now();
+    void context
+      .resume()
+      .then(() => {
+        if (context.state === 'running' && performance.now() - asked < LATE_MS) play(context);
+      })
+      .catch(() => {});
+  } catch {
+    // No sound is not a fault.
+  }
 }
 
 /** Shouts one number of the countdown, 10 to 1. */
 export function shoutCount(count: number): void {
-  try {
-    const context = line();
-    if (!context || !shouts || !Number.isInteger(count) || count < 1 || count > 10) return;
+  if (!isOn || !Number.isInteger(count) || count < 1 || count > 10) return;
+  // The file did not load before: it may still be in time for the next number.
+  if (!shouts) return loadShouts();
+  const sound = shouts;
+  onLine((context) => {
     const source = context.createBufferSource();
-    source.buffer = shouts;
+    source.buffer = sound;
     const level = context.createGain();
     level.gain.value = VOICE_LEVEL;
     source.connect(level).connect(context.destination);
     source.start(0, (10 - count) * SLOT_S, SLOT_S - 0.02);
-  } catch {
-    // No sound is not a fault.
-  }
+  });
 }
 
 let bang: AudioBuffer | null = null;
@@ -85,9 +132,7 @@ function made(context: AudioContext): { bang: AudioBuffer; crackle: AudioBuffer 
 
 /** One firework goes off: a dull bang, a thump under it, and sparks that crackle after it. */
 export function fireworkBang(): void {
-  try {
-    const context = line();
-    if (!context) return;
+  onLine((context) => {
     const sounds = made(context);
     const now = context.currentTime;
     const size = 0.75 + Math.random() * 0.5;
@@ -127,9 +172,7 @@ export function fireworkBang(): void {
     sparksLevel.gain.value = 0.55;
     sparks.connect(bright).connect(sparksLevel).connect(out);
     sparks.start(now + 0.12);
-  } catch {
-    // No sound is not a fault.
-  }
+  });
 }
 
 export function _forgetNewYearSoundsForTesting() {
