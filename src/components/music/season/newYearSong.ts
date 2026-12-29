@@ -1,5 +1,5 @@
 import { proxyFetch } from '@/lib/spotifyClient';
-import { useSpotifyPlayerStore, type QueueItem } from '@/store/spotifyStore';
+import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { playQueueItemGlobal, playTrackGlobal } from '../playback/globalPlaybackActions';
 import { isRepairWaiting } from '../playback/keepPlaying';
 import { lookAtSpotify, useOtherDevice } from '../playback/otherDevice';
@@ -20,11 +20,6 @@ const FRESH_MS = 5000;
 const GIVE_UP_MS = 5000;
 /** The player answers at once. One that does not answer in this time counts as silent, so nothing waits on it for ever. */
 const HEAR_MS = 400;
-/**
- * Spotify may have taken a start that got no answer here (a weak network). So a start that did not sound is
- * looked at again this much later: the song leaves her list only when it is not the song of now by then.
- */
-const LEAVE_AFTER_MS = 6_000;
 /** The longest wait for a fresh look at another device. */
 const LOOK_MS = 1_200;
 
@@ -147,48 +142,10 @@ let run = 0;
 /** Takes back a start that has not sounded yet. */
 let takeBack: (() => void) | null = null;
 let giveUp: ReturnType<typeof setTimeout> | undefined;
-/** The song as this page put it into her list, until it sounds. Only this entry is ever taken out again. */
-let entry: QueueItem | null = null;
-let leaving: ReturnType<typeof setTimeout> | undefined;
-
-/** The start is over: nothing can take it back any more. */
-function endStart(): void {
+/** The song sounds, or its start was taken back: nothing can take it back any more. */
+function settle(): void {
   takeBack = null;
   clearTimeout(giveUp);
-}
-/** The song sounds: it stays in her list. */
-function settle(): void {
-  endStart();
-  clearTimeout(leaving);
-  leaving = undefined;
-  entry = null;
-}
-
-/** Is the entry the song of now, for the app or for Spotify's player? */
-function isSongOfNow(item: QueueItem): boolean {
-  const now = useSpotifyPlayerStore.getState();
-  return now.queue.indexOf(item) === now.queueIndex || isSameSong(now.currentTrack, item.track);
-}
-/**
- * The song did not start: it leaves her list again, so that it does not play later, alone, from its beginning.
- * Not when it is the song of now.
- */
-function leaveList(): void {
-  clearTimeout(leaving);
-  leaving = undefined;
-  const item = entry;
-  entry = null;
-  if (!item || isSongOfNow(item)) return;
-  const now = useSpotifyPlayerStore.getState();
-  const index = now.queue.indexOf(item);
-  if (index !== -1) now.removeFromQueue(index);
-}
-/**
- * A start was taken back while its request was on its way. Spotify may still have taken it (a weak network,
- * a lost answer), and then the song plays and belongs in her list. So the list is looked at a moment later.
- */
-function leaveListLater(): void {
-  if (entry && !leaving) leaving = setTimeout(leaveList, LEAVE_AFTER_MS);
 }
 
 /**
@@ -215,17 +172,18 @@ export function cancelNewYearSong(): void {
 /**
  * Puts the song into her list, right after the song that sounds now. So her list goes on after it, and the
  * app does not take the song for a wish from another device. Null when the app has no list of its own.
+ *
+ * The song stays there, also when its start fails. That is a choice: on a weak network Spotify can take a
+ * start whose answer never comes, and nobody can tell that from a start that was lost. A song that is in her
+ * list is right in both cases: it plays now, or it plays after her song. Taking it out again by a guess can
+ * cut her own song in the middle when the guess is wrong (found in review, 29 Dec 2026).
  */
 function putNext(track: Song): number | null {
-  // A new start takes over an entry that an older start left behind.
-  clearTimeout(leaving);
-  leaving = undefined;
   const { queue, queueIndex, editQueue } = useSpotifyPlayerStore.getState();
   if (queue.length === 0 || queueIndex < 0 || queueIndex >= queue.length) return null;
-  // The show ran before (the Fireworks button): the song is there already.
+  // The show ran before (the Fireworks button), or a start before this one failed: the song is there already.
   for (const index of [queueIndex, queueIndex + 1]) if (isSameSong(queue[index]?.track, track)) return index;
-  entry = { track };
-  editQueue([...queue.slice(0, queueIndex + 1), entry, ...queue.slice(queueIndex + 1)]);
+  editQueue([...queue.slice(0, queueIndex + 1), { track }, ...queue.slice(queueIndex + 1)]);
   return queueIndex + 1;
 }
 
@@ -234,15 +192,13 @@ function putNext(track: Song): number | null {
  * sounds. Gives null when it cannot or does not sound in time: then the dance goes without it.
  * It never throws. With a list of her own, the song comes into it as the next song, and the list goes on after it.
  *
- * A start that does not sound:
- * - not sent, or refused: the song leaves her list at once;
- * - taken back while its request was on its way: the song leaves her list 6 s later, unless it plays by then;
- * - and it is never sent again.
+ * A start that does not sound within 5 s, or when the show closes, is taken back: its request ends, and it is
+ * never sent again. The song then stays her next song (see `putNext`).
  */
 export async function startNewYearSong(): Promise<SongClock | null> {
   run += 1;
   const mine = run;
-  /** The show was closed, or a newer start came, while this one waited. */
+  /** The show was closed, or a newer start came, while this one got ready. */
   const isOvertaken = () => mine !== run;
   try {
     // While nothing plays, the page asks Spotify seldom, so "paused" on another device can be old. One fresh
@@ -255,23 +211,13 @@ export async function startNewYearSong(): Promise<SongClock | null> {
     const start = new AbortController();
     const index = putNext(track);
     takeBack = () => {
-      endStart();
+      settle();
       start.abort();
-      // On its way: Spotify may have it. Not sent yet: it leaves her list at once.
-      if (entry && isSongOfNow(entry)) leaveListLater();
-      else leaveList();
     };
     giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
     hasAsked = true;
     const automatic = { positionMs: songFromMs(), signal: start.signal };
-    const request = index === null ? playTrackGlobal(track.uri, undefined, track, automatic) : playQueueItemGlobal(index, automatic);
-    // The request has ended. When it failed, the place in her list has moved back by then.
-    void request.catch(() => {}).then(() => {
-      // The show was closed or a newer start came: the take-back has done what was needed.
-      if (isOvertaken()) return;
-      if (start.signal.aborted) leaveListLater();
-      else leaveList();
-    });
+    void (index === null ? playTrackGlobal(track.uri, undefined, track, automatic) : playQueueItemGlobal(index, automatic)).catch(() => {});
     const until = Date.now() + WAIT_MS;
     while (Date.now() < until && !start.signal.aborted) {
       await wait(80);
