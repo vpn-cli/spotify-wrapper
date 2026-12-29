@@ -2,7 +2,7 @@ import { proxyFetch } from '@/lib/spotifyClient';
 import { useSpotifyPlayerStore, type QueueItem } from '@/store/spotifyStore';
 import { playQueueItemGlobal, playTrackGlobal } from '../playback/globalPlaybackActions';
 import { isRepairWaiting } from '../playback/keepPlaying';
-import { useOtherDevice } from '../playback/otherDevice';
+import { lookAtSpotify, useOtherDevice } from '../playback/otherDevice';
 import { isSameSong } from '../playback/queueOrder';
 import { unlockNewYearSounds } from './newYearSounds';
 
@@ -20,6 +20,13 @@ const FRESH_MS = 5000;
 const GIVE_UP_MS = 5000;
 /** The player answers at once. One that does not answer in this time counts as silent, so nothing waits on it for ever. */
 const HEAR_MS = 400;
+/**
+ * Spotify may have taken a start that got no answer here (a weak network). So a start that did not sound is
+ * looked at again this much later: the song leaves her list only when it is not the song of now by then.
+ */
+const LEAVE_AFTER_MS = 6_000;
+/** The longest wait for a fresh look at another device. */
+const LOOK_MS = 1_200;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -66,19 +73,22 @@ export function readySoundNow(): void {
   isSoundReady = true;
 }
 /**
- * From now on each tap makes the sounds ready, until Spotify's player is ready too. So the countdown can
- * shout at midnight, also when her last tap was long before.
+ * From now on each tap makes Spotify's player ready for sound, until one tap has done it. So the song can
+ * start at midnight, also when her last tap was long before. The answer ends the wait for taps.
  */
-export function readySoundOnTap(): void {
-  if (isWaitingForTap || isSoundReady || typeof document === 'undefined') return;
+export function readySoundOnTap(): () => void {
+  if (isWaitingForTap || isSoundReady || typeof document === 'undefined') return () => {};
   isWaitingForTap = true;
-  const ready = () => {
-    readySoundNow();
-    if (!isSoundReady) return;
+  const end = () => {
     isWaitingForTap = false;
     for (const name of TAPS) document.removeEventListener(name, ready, true);
   };
+  const ready = () => {
+    readySoundNow();
+    if (isSoundReady) end();
+  };
   for (const name of TAPS) document.addEventListener(name, ready, { capture: true, passive: true });
+  return end;
 }
 /** A finger counts when it leaves the screen, a mouse when it clicks. */
 const TAPS = ['touchend', 'click'] as const;
@@ -182,29 +192,46 @@ function putNext(track: Song): { index: number; added: QueueItem | null } | null
  */
 export async function startNewYearSong(): Promise<SongClock | null> {
   try {
+    // While nothing plays, the page asks Spotify seldom, so "paused" on another device can be old. One fresh
+    // look: music that plays there now stays there.
+    if (useOtherDevice.getState().device) await Promise.race([lookAtSpotify().catch(() => {}), wait(LOOK_MS)]);
     if (!canPlayHere()) return null;
     const track = await Promise.race([loadNewYearSong(), wait(800).then(() => null)]);
     if (!track || !canPlayHere()) return null;
     takeBack?.();
     const start = new AbortController();
     const place = putNext(track);
-    /** It did not start: the song leaves her list again, so that it does not play later, alone, from its beginning. */
-    const leaveList = () => {
+    /** Is it the song of now, for the app or for Spotify's player? */
+    const isSongOfNow = () => {
       const now = useSpotifyPlayerStore.getState();
       const index = place?.added ? now.queue.indexOf(place.added) : -1;
-      if (index !== -1 && index !== now.queueIndex) now.removeFromQueue(index);
+      return index === now.queueIndex || isSameSong(now.currentTrack, track);
+    };
+    let leaving: ReturnType<typeof setTimeout> | undefined;
+    /**
+     * It did not start here. A moment later the song leaves her list, so that it does not play afterwards,
+     * alone, from its beginning. Not when it plays by then: Spotify had taken the start, and only its answer
+     * was lost.
+     */
+    const leaveListLater = () => {
+      if (!place?.added || isSongOfNow()) return;
+      leaving ??= setTimeout(() => {
+        const now = useSpotifyPlayerStore.getState();
+        const index = now.queue.indexOf(place.added!);
+        if (index !== -1 && !isSongOfNow()) now.removeFromQueue(index);
+      }, LEAVE_AFTER_MS);
     };
     takeBack = () => {
       settle();
       start.abort();
-      leaveList();
+      leaveListLater();
     };
     giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
     hasAsked = true;
     const automatic = { positionMs: songFromMs(), signal: start.signal };
     const request = place ? playQueueItemGlobal(place.index, automatic) : playTrackGlobal(track.uri, undefined, track, automatic);
     // A request that failed or was taken back has moved the place in her list back by then.
-    void request.catch(() => {}).then(leaveList);
+    void request.catch(() => {}).then(leaveListLater);
     const until = Date.now() + WAIT_MS;
     while (Date.now() < until && !start.signal.aborted) {
       await wait(80);
