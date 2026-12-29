@@ -1,0 +1,134 @@
+import { proxyFetch } from '@/lib/spotifyClient';
+import { useSpotifyPlayerStore } from '@/store/spotifyStore';
+import { playTrackGlobal } from '../playback/globalPlaybackActions';
+import { useOtherDevice } from '../playback/otherDevice';
+
+/** The song of the dance: "Disturbia" by Rihanna, 125 beats a minute. The dance in the film has the same beat. */
+const SONG_ID = process.env.NEXT_PUBLIC_NEW_YEAR_SONG || '2VOomzT6VavJOGBeySqaMc';
+/** When the first beat of the song comes. The dance starts on it. `?beat=` tries another number in a preview. */
+const FIRST_BEAT_MS = 0;
+/** The longest wait for the first sound. After it the dance goes without the song. */
+const WAIT_MS = 2000;
+/** A place later than this is not the new start: the same song played before, and the answer is an old one. */
+const FRESH_MS = 5000;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export function firstBeatMs(): number {
+  const tried = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('beat');
+  return tried !== null && Number.isFinite(Number(tried)) ? Number(tried) : FIRST_BEAT_MS;
+}
+
+let song: Promise<Song | null> | null = null;
+/** Asks Spotify for the song once, long before midnight. Nothing when Spotify does not know it here. */
+export function loadNewYearSong(): Promise<Song | null> {
+  song ??= Promise.resolve()
+    .then(() => proxyFetch(`/tracks/${SONG_ID}`))
+    .then((track) => (track && typeof track.uri === 'string' ? track : null))
+    .catch(() => null)
+    .then((track) => {
+      if (!track) song = null; // the next call asks again
+      return track;
+    });
+  return song;
+}
+export function _forgetNewYearSongForTesting() {
+  song = null;
+}
+
+let isWaitingForTap = false;
+let isSoundReady = false;
+/**
+ * A phone lets a page make sound only after a tap. From now on the next tap makes Spotify's player ready,
+ * without a sound: then the song can start by itself at midnight. A tap on the countdown is enough.
+ */
+export function readySoundOnTap(): void {
+  if (isWaitingForTap || isSoundReady || typeof document === 'undefined') return;
+  isWaitingForTap = true;
+  const ready = () => {
+    const { player } = useSpotifyPlayerStore.getState();
+    // No player yet: the next tap tries again.
+    if (typeof player?.activateElement !== 'function') return;
+    void Promise.resolve(player.activateElement()).catch(() => {});
+    isSoundReady = true;
+    isWaitingForTap = false;
+    for (const name of TAPS) document.removeEventListener(name, ready, true);
+  };
+  for (const name of TAPS) document.addEventListener(name, ready, { capture: true, passive: true });
+}
+/** A finger counts when it leaves the screen, a mouse when it clicks. */
+const TAPS = ['touchend', 'click'] as const;
+export function _forgetSoundForTesting() {
+  isSoundReady = false;
+  hasAsked = false;
+}
+
+/**
+ * May this page start a song by itself? Only when the music plays here already, or a tap has made the player
+ * ready: a phone lets a page make sound only then. Music on another device stays there, untouched.
+ */
+function canPlayHere(): boolean {
+  const { accountTier, player, deviceId, isPaused, currentTrack } = useSpotifyPlayerStore.getState();
+  if (accountTier !== 'premium' || !player || !deviceId) return false;
+  if (useOtherDevice.getState().device) return false;
+  const isListening = Boolean(currentTrack) && !isPaused;
+  return isListening || isSoundReady;
+}
+
+/** The place in the song now, in ms. It goes on by itself from the last time the player was asked. */
+export type SongClock = () => number;
+
+type Song = { id: string; uri: string; name?: string };
+
+/**
+ * Asks the player once where the song is. Null when the song does not sound: another song, a pause, a song that
+ * still loads, or no player. `freshOnly` also refuses a place far into the song (an old answer of the player).
+ */
+async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> {
+  const { player } = useSpotifyPlayerStore.getState();
+  const state = await Promise.resolve(player?.getCurrentState?.()).catch(() => null);
+  const now = state?.track_window?.current_track;
+  // Spotify may give the same song under another number in another country.
+  const isTheSong = now && (now.id === track.id || now.uri === track.uri || now.linked_from?.id === track.id || (track.name && now.name === track.name));
+  const position = Number(state?.position) || 0;
+  // A place of zero says only that the song is chosen. It sounds when the place has moved.
+  if (!state || state.paused || state.loading || !isTheSong || position <= 0) return null;
+  if (freshOnly && position > FRESH_MS) return null;
+  const at = performance.now();
+  return () => position + performance.now() - at;
+}
+
+let hasAsked = false;
+/**
+ * Where the song of the dance is now: asked again from the player, to keep the film on the beat.
+ * Null when this page did not start the song.
+ */
+export async function hearNewYearSong(): Promise<SongClock | null> {
+  if (!hasAsked) return null;
+  const track = await loadNewYearSong();
+  return track ? hear(track, false) : null;
+}
+
+/**
+ * Starts the song of the dance, as a tap on that song does. Gives the place in the song as soon as it really
+ * sounds. Gives null when it cannot or does not sound in time: then the dance goes without it.
+ * It never throws, and it leaves the list of the person as it is: after this song her list goes on.
+ */
+export async function startNewYearSong(): Promise<SongClock | null> {
+  try {
+    if (!canPlayHere()) return null;
+    const track = await Promise.race([loadNewYearSong(), wait(800).then(() => null)]);
+    if (!track) return null;
+    hasAsked = true;
+    void playTrackGlobal(track.uri, undefined, track, { positionMs: 0 }).catch(() => {});
+    const until = Date.now() + WAIT_MS;
+    while (Date.now() < until) {
+      await wait(80);
+      const clock = await hear(track, true);
+      if (clock) return clock;
+    }
+  } catch {
+    // Without the song the dance still runs.
+  }
+  return null;
+}
