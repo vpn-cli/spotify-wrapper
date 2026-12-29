@@ -29,7 +29,7 @@ import {
   runPlayRequest,
   takePlayTicket,
 } from "./queueOrder";
-import { noteFault } from "./keepPlaying";
+import { noteFault, noteOwnStartLost } from "./keepPlaying";
 import { seekSharedClock, updateSharedPlaybackState } from "./playbackClock";
 import { seekOnOther, setOtherPaused, skipOnOther, useOtherDevice } from "./otherDevice";
 
@@ -106,7 +106,10 @@ export async function playTrackGlobal(
   if (!automatic) sfx.select();
   const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(uri);
-  if (targetDevice === null || !isNewestPlay(ticket) || isTakenBack(automatic)) return;
+  if (targetDevice === null || !isNewestPlay(ticket) || isTakenBack(automatic)) {
+    if (automatic) noteOwnStartLost(ticket);
+    return;
+  }
 
   const goBack = showStart(trackObj, automatic);
   try {
@@ -139,6 +142,7 @@ export async function playTrackGlobal(
     );
   } catch (e: any) {
     if (!isNewestPlay(ticket)) return;
+    if (automatic) noteOwnStartLost(ticket);
     if (!isTakenBack(automatic)) console.error("[playTrackGlobal] Error playing track:", e);
     if (goBack && !goBack()) return;
     if (isTakenBack(automatic)) return;
@@ -178,7 +182,10 @@ export async function playQueueItemGlobal(index: number, automatic?: AutomaticSt
   if (!automatic) sfx.select();
   const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(item.track?.uri);
-  if (targetDevice === null || !isNewestPlay(ticket) || isTakenBack(automatic)) return;
+  if (targetDevice === null || !isNewestPlay(ticket) || isTakenBack(automatic)) {
+    if (automatic) noteOwnStartLost(ticket);
+    return;
+  }
 
   const before = { queueIndex: store.queueIndex, orderChanged: store.orderChanged };
   store.setQueueIndex(index);
@@ -216,6 +223,7 @@ export async function playQueueItemGlobal(index: number, automatic?: AutomaticSt
   } catch (e: any) {
     if (!isTakenBack(automatic)) console.error("[playQueueItemGlobal] Error playing track:", e);
     if (!isNewestPlay(ticket)) return;
+    if (automatic) noteOwnStartLost(ticket);
     if (goBack && !goBack()) {
       noteSentPart(useContext ? [] : queue, index);
       return;

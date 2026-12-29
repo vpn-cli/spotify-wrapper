@@ -5,6 +5,7 @@ import {
   isRepairWaiting,
   noteFault,
   noteHeard,
+  noteOwnStartLost,
   noteOwnPause,
   noteTakenAway,
   resetKeepPlaying,
@@ -64,19 +65,54 @@ describe('music that a lost network stopped', () => {
     expect(kinds()).toEqual(['silent', 'goes on']);
   });
 
-  it('waits for its repair only while the music is silent', async () => {
+  it('waits for its repair while the music is silent or the line is away', async () => {
     await hear(5_000);
     expect(isRepairWaiting()).toBe(false);
-    isCut = true;
     noteFault();
-    // The song still plays from what is loaded: nothing waits yet, and another start is no loss.
+    // A small fault, and the song plays on with a line: nothing waits, and another start is no loss.
     await hear(3_000, 93_000);
     expect(isRepairWaiting()).toBe(false);
+    // The line is away, and the song only plays on from what is loaded: another start would fail.
+    isCut = true;
+    expect(isRepairWaiting()).toBe(true);
+    isCut = false;
+    isOnline = false;
+    expect(isRepairWaiting()).toBe(true);
+    isOnline = true;
+    expect(isRepairWaiting()).toBe(false);
+    // Silent.
     await vi.advanceTimersByTimeAsync(3_000);
     expect(isRepairWaiting()).toBe(true);
     // The music is back by itself.
     await hear(1_000, 94_000);
     expect(isRepairWaiting()).toBe(false);
+  });
+
+  it('still brings the music back after a start by the app itself that did not play', async () => {
+    await hear(10_000);
+    isCut = true;
+    noteFault();
+    // The app starts a song by itself (the song of the New Year dance). It fails, or it is taken back.
+    noteOwnStartLost(takePlayTicket());
+    await hear(20_000, 110_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    isCut = false;
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(goOn).toHaveBeenCalledTimes(1);
+    expect(goOn).toHaveBeenCalledWith({ ...SONG, positionMs: 110_000 });
+  });
+
+  it('gives the repair up when a person has started a song, also when a start by the app follows', async () => {
+    await hear(10_000);
+    isCut = true;
+    noteFault();
+    takePlayTicket(); // A tap on a song.
+    noteOwnStartLost(takePlayTicket());
+    await hear(20_000, 110_000);
+    await vi.advanceTimersByTimeAsync(60_000);
+    isCut = false;
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(goOn).not.toHaveBeenCalled();
   });
 
   it('is left alone when the player repairs itself', async () => {
