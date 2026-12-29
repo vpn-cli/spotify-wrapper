@@ -178,16 +178,15 @@ describe('the song of the dance', () => {
     expect(uris()).toEqual([OWN.uri, NEXT.uri]);
     expect(place()).toBe(0);
 
-    // Taken back before the request was sent: the same.
+    // Taken back before the request was sent: Spotify cannot have it, and the song leaves her list at once.
     vi.mocked(actions.playQueueItemGlobal).mockImplementationOnce(() => new Promise(() => {}));
     const early = startNewYearSong();
     await vi.advanceTimersByTimeAsync(100);
     expect(uris()).toEqual([OWN.uri, SONG.uri, NEXT.uri]);
     cancelNewYearSong();
+    expect(uris()).toEqual([OWN.uri, NEXT.uri]);
     await vi.advanceTimersByTimeAsync(100);
     expect(await early).toBeNull();
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(uris()).toEqual([OWN.uri, NEXT.uri]);
 
     // Without a list, and nobody closes anything: after five seconds without a sound the start is taken back.
     useSpotifyPlayerStore.setState({ queue: [], queueIndex: -1 });
@@ -206,12 +205,55 @@ describe('the song of the dance', () => {
     const start = startNewYearSong();
     await vi.advanceTimersByTimeAsync(100);
     expect(uris()).toEqual([OWN.uri, SONG.uri, NEXT.uri]);
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(await start).toBeNull();
-    expect(place()).toBe(0);
-    await vi.advanceTimersByTimeAsync(3_500);
+    // A refusal is an answer: the song leaves her list at once, so it cannot be her next song.
+    await vi.advanceTimersByTimeAsync(200);
     expect(uris()).toEqual([OWN.uri, NEXT.uri]);
     expect(place()).toBe(0);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await start).toBeNull();
+    // Nothing takes anything out later.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(uris()).toEqual([OWN.uri, NEXT.uri]);
+  });
+
+  it('takes the song out also when she starts the show again while the first start is still looked at', async () => {
+    withList();
+    spotify = 'never answers';
+    const first = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(300);
+    cancelNewYearSong();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await first).toBeNull();
+    // Four seconds later she starts the show again. The song is still in her list, and it is used again.
+    await vi.advanceTimersByTimeAsync(3_600);
+    const second = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(uris()).toEqual([OWN.uri, SONG.uri, NEXT.uri]);
+    expect(place()).toBe(1);
+    // The look after the first start does not touch the song while the second start is on its way.
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(uris()).toEqual([OWN.uri, SONG.uri, NEXT.uri]);
+    expect(await second).toBeNull();
+    // The second start is taken back too (five seconds without an answer). Then the song leaves her list.
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(place()).toBe(0);
+    await vi.advanceTimersByTimeAsync(6_100);
+    expect(uris()).toEqual([OWN.uri, NEXT.uri]);
+  });
+
+  it('sends no start when the show is closed while it still gets ready', async () => {
+    useOtherDevice.setState({ device: { id: 'her-laptop', name: 'Laptop', hasPlayed: true } });
+    useSpotifyPlayerStore.setState({ isPaused: true });
+    readySoundNow();
+    // The fresh look at the other device takes a moment, and she closes the show in that time.
+    vi.spyOn(otherDevice, 'lookAtSpotify').mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(300);
+    cancelNewYearSong();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await start).toBeNull();
+    expect(actions.playTrackGlobal).not.toHaveBeenCalled();
+    expect(actions.playQueueItemGlobal).not.toHaveBeenCalled();
   });
 
   it('keeps the song in her list when Spotify took a start whose answer was lost', async () => {
