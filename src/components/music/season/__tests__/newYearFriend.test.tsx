@@ -204,6 +204,52 @@ describe('the friend at New Year', () => {
     expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
 
+  it('allows more time for a jump only at the look right after a jump, not for a stutter later in the dance', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
+    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
+    const filmAt = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get');
+    let songStart = 0;
+    const song = () => 250 + Date.now() - songStart;
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      songStart = Date.now();
+      return song;
+    });
+    vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
+    /** How far past the song the last jump went. Each look runs 50 ms before its `pass` ends. */
+    const pastTheSong = () => jump.mock.calls[jump.mock.calls.length - 1][0] * 1000 - song() + 50;
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(350);
+    expect(jump).toHaveBeenCalledTimes(1);
+
+    // First look: the film is 400 ms late. It jumps 90 ms past the song, the time a jump takes.
+    filmAt.mockImplementation(() => (song() - 400) / 1000);
+    await pass(900);
+    expect(jump).toHaveBeenCalledTimes(2);
+    expect(pastTheSong()).toBeCloseTo(90, 0);
+    // The look right after that jump: still 200 ms late. This phone needs 290 ms for a jump.
+    filmAt.mockImplementation(() => (song() - 200) / 1000);
+    await pass(2_000);
+    expect(jump).toHaveBeenCalledTimes(3);
+    expect(pastTheSong()).toBeCloseTo(290, 0);
+    // Now it is on the beat.
+    filmAt.mockImplementation(() => song() / 1000);
+    await pass(4_000);
+    expect(jump).toHaveBeenCalledTimes(3);
+    // Much later the phone stutters, and the film is 300 ms late. That is not the time of a jump:
+    // the jump still allows 290 ms. With 590 ms the film would run ahead of the song to the end.
+    filmAt.mockImplementation(() => (song() - 300) / 1000);
+    await pass(8_000);
+    expect(jump).toHaveBeenCalledTimes(4);
+    expect(pastTheSong()).toBeCloseTo(290, 0);
+  });
+
   it('takes the dance to the beat of a song that starts after the film', async () => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');

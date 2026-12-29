@@ -66,22 +66,25 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
      */
     const stayOnTheBeat = async () => {
       let jumpMs = JUMP_MS;
-      let hasJumped = false;
+      let isAfterJump = false;
       for (const ms of BEAT_CHECKS_MS) {
         await wait(ms);
         if (isOver || !video || video.paused) return;
         const song = await hearNewYearSong();
         if (isOver) return;
+        const wasJump = isAfterJump;
+        isAfterJump = false;
         // She stopped the song or chose another one: the film goes on as it is.
         if (!song) continue;
         const apart = video.currentTime * 1000 - filmFor(song);
         if (Math.abs(apart) < OFF_BEAT_MS) continue;
-        // Still off after a jump: this phone needs more (or less) time for a jump than the last one allowed.
-        if (hasJumped) jumpMs = Math.min(600, Math.max(0, jumpMs - apart));
+        // Still off at the look right after a jump: this phone needs more (or less) time for a jump than the last one
+        // allowed. Off at a later look has another cause (the phone stuttered), and the time for a jump stays.
+        if (wasJump) jumpMs = Math.min(600, Math.max(0, jumpMs - apart));
         const place = (filmFor(song) + jumpMs) / 1000;
         if (place <= 0 || place >= DANCE_MS / 1000) continue;
         video.currentTime = place;
-        hasJumped = true;
+        isAfterJump = true;
         finishIn(DANCE_MS - place * 1000 + 200);
       }
     };
