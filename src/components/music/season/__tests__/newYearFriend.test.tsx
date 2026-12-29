@@ -238,6 +238,120 @@ describe('the friend at New Year', () => {
     expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
 
+  it('waits for a film that is still on its way at her tap, and begins it at the place of the song', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    // A slow network: the film arrives five seconds after her tap.
+    vi.spyOn(friendModule, 'loadFriendDance').mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('blob:the-film'), 5_000)));
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
+    let songStart = 0;
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      songStart = Date.now();
+      return () => Date.now() - songStart;
+    });
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(4_900);
+    // Her first picture stands and waits: no sticker takes the place of the film.
+    expect(play).not.toHaveBeenCalled();
+    expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
+    await pass(200);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(jump.mock.calls[0][0]).toBeGreaterThanOrEqual(5);
+    expect(jump.mock.calls[0][0]).toBeLessThan(5.2);
+    expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
+  });
+
+  it('keeps the screen on while she dances, and lets it go after the dance', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const lock = { released: false, release: vi.fn(async () => void (lock.released = true)) };
+    const request = vi.fn(async () => lock);
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+    try {
+      at(new Date(2027, 0, 1, 0, 0, 1));
+      render(<SeasonLayer season="newyear" />);
+      await pass(6_100);
+      // The greeting waits for her as long as she likes: only the dance holds the screen.
+      expect(request).not.toHaveBeenCalled();
+      await tapGo();
+      await pass(100);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledWith('screen');
+      expect(lock.release).not.toHaveBeenCalled();
+      await pass(DANCE_MS + 1_000);
+      expect(screen.queryByTestId('midnight-show')).toBeNull();
+      expect(lock.release).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (navigator as { wakeLock?: unknown }).wakeLock;
+    }
+  });
+
+  it('goes on with a film that the phone stopped while she was out of the app, at the place of the song', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const paused = vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
+    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
+    let songStart = 0;
+    const song = () => Date.now() - songStart;
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      songStart = Date.now();
+      return song;
+    });
+    vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => song() / 1000);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(100);
+    expect(play).toHaveBeenCalledTimes(1);
+    // A film that runs is left alone when the app comes to the front.
+    await pass(5_000);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(play).toHaveBeenCalledTimes(1);
+
+    // A call takes her out of the app. The phone stops the film, the song plays on. She is back four seconds later.
+    paused.mockReturnValue(true);
+    await pass(4_000);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(play).toHaveBeenCalledTimes(2);
+    const place = jump.mock.calls[jump.mock.calls.length - 1][0] * 1000;
+    expect(place).toBeGreaterThanOrEqual(9_000);
+    expect(place).toBeLessThan(9_300);
+    paused.mockReturnValue(false);
+    // The rest of the dance plays, and then the show closes.
+    await pass(DANCE_MS - 9_100 - 600);
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await pass(1_600);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('closes the stage when a stopped film cannot go on: no still picture stays', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const paused = vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
+    vi.spyOn(songModule, 'startNewYearSong').mockResolvedValue(null);
+    vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(3_000);
+    expect(play).toHaveBeenCalledTimes(1);
+    paused.mockReturnValue(true);
+    play.mockRejectedValue(new DOMException('not allowed', 'NotAllowedError'));
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    await pass(1_000);
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
   it('lets her sticker dance on the stage when the film cannot play or did not load', async () => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
     const film = vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');

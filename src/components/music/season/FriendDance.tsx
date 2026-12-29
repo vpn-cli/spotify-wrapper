@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import React, { useEffect, useRef, useState } from 'react';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { FriendSticker } from './FriendSticker';
 import { FRIEND_DANCE_FIRST, loadFriendDance } from './newYearFriend';
 import { cancelNewYearSong, firstBeatMs, hearNewYearSong, startNewYearSong, type SongClock } from './newYearSong';
@@ -8,8 +9,11 @@ import { cancelNewYearSong, firstBeatMs, hearNewYearSong, startNewYearSong, type
 export const DANCE_MS = 30_720;
 /** The small sticker dances the first, short dance of 30 beats. `season.css` has the same length. */
 const STICKER_DANCE_MS = 14_400;
-/** The longest wait for the film. After it the small sticker dances in its place. */
-const FILM_WAIT_MS = 3_000;
+/**
+ * The longest wait for the film. After it the small sticker dances in its place. The film is 3.3 MB and loads when
+ * the app opens. On a slow network it can still be on its way at her tap: it then begins at the place of the song.
+ */
+const FILM_WAIT_MS = 6_000;
 /** The song says within two seconds whether it sounds. Should it never answer, the dance goes without it. */
 const SONG_WAIT_MS = 3_600;
 /** Whatever happens, the stage closes after this time: she cannot close it by hand on a phone. */
@@ -30,6 +34,8 @@ const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => res
  */
 export function FriendDance({ onEnd }: { onEnd: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Nobody touches the screen for half a minute: without this a phone dims and locks it before the dance ends.
+  useKeepScreenOn(true);
   const [isSticker, setIsSticker] = useState(false);
   const [height] = useState(() => Math.round(Math.min(window.innerHeight * 0.52, window.innerWidth * 1.05, 520)));
   const onEndRef = useRef(onEnd);
@@ -46,6 +52,7 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
       end = setTimeout(finish, ms);
     };
     const video = videoRef.current;
+    let hasBegun = false;
     /** Where the film must be now, in ms, for a song at this place. */
     const filmFor = (song: SongClock) => song() - firstBeatMs();
 
@@ -93,6 +100,7 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
           // A phone that saves power refuses here. A film that never starts counts as refused too.
           await Promise.race([video.play(), wait(1_500).then(() => Promise.reject(new Error('the film did not start')))]);
           if (isOver) return;
+          hasBegun = true;
           finishIn(DANCE_MS - place + 200);
           // Also without a song yet: it may start late, and then the dance goes to its beat.
           void stayOnTheBeat();
@@ -105,11 +113,32 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
       setIsSticker(true);
       finishIn(STICKER_DANCE_MS + 200);
     };
+    /**
+     * She left the app for a moment (a call, another app), and the phone stopped the film. Back in the app the film
+     * goes on: at the place of the song, or where it stopped when the song is silent. A film that cannot go on ends
+     * the stage: no still picture stays that she cannot close.
+     */
+    const comeBack = async () => {
+      if (document.visibilityState !== 'visible' || isOver || !hasBegun || !video?.paused) return;
+      const song = await hearNewYearSong();
+      if (isOver || !video.paused) return;
+      const place = Math.max(0, song ? filmFor(song) : video.currentTime * 1000);
+      if (place >= DANCE_MS) return void finish();
+      try {
+        if (song) video.currentTime = place / 1000;
+        await video.play();
+      } catch {
+        return void finish();
+      }
+      if (!isOver) finishIn(DANCE_MS - place + 200);
+    };
+    document.addEventListener('visibilitychange', comeBack);
     finishIn(LAST_END_MS);
     void dance();
     return () => {
       isOver = true;
       clearTimeout(end);
+      document.removeEventListener('visibilitychange', comeBack);
       // The show is closed before the song sounds: its start is taken back.
       cancelNewYearSong();
     };
