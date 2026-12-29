@@ -21,7 +21,7 @@ export const nextNewYear = (now: Date) => new Date(now.getFullYear() + 1, 0, 1);
 export const daysToNewYear = (now: Date) =>
   Math.round((nextNewYear(now).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
 
-/** `?season=christmas|eve|friend|midnight|dance|newyear|off` shows a look on another day. It moves only this clock.
+/** `?season=christmas|eve|friend|midnight|dance|night|newyear|off` shows a look on another day. It moves only this clock.
     The tests set NEXT_PUBLIC_SEASON=off, so they give the same answer in December and in June. */
 function previewOffset(now: Date): number {
   if (typeof window === 'undefined') return 0;
@@ -34,6 +34,9 @@ function previewOffset(now: Date): number {
     midnight: new Date(nextNewYear(now).getTime() - 16_000),
     // Three seconds before midnight, and as the friend sees it (see isFriendPreview).
     dance: new Date(nextNewYear(now).getTime() - 3_500),
+    // Her whole night, as the friend sees it: ten seconds for one tap, then the countdown from 10. The tap lets
+    // a phone shout the numbers, so this is the look for a test of the sounds on a real phone.
+    night: new Date(nextNewYear(now).getTime() - 20_000),
     newyear: new Date(year + 1, 0, 1, 10, 0),
     off: new Date(year, 5, 1),
   };
@@ -48,8 +51,10 @@ export function seasonNow(): Date {
   return new Date(now.getTime() + offset);
 }
 
-/** `?season=dance` shows the friend's own New Year to the one other person who knows the name: a look before the night. */
-export const isFriendPreview = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('season') === 'dance';
+/** `?season=dance` and `?season=night` show the friend's own New Year to the one other person who knows the name: a look before the night. */
+const FRIEND_PREVIEWS = ['dance', 'night'];
+export const isFriendPreview = () =>
+  typeof window !== 'undefined' && FRIEND_PREVIEWS.includes(new URLSearchParams(window.location.search).get('season') ?? '');
 
 /** A look that `?season=` shows must not use up the real show of the new year. */
 export const isSeasonPreview = () => offset !== null && offset !== 0;

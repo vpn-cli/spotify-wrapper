@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { daysToNewYear, nextNewYear, seasonAt } from '../season';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { _resetSeasonForTesting, daysToNewYear, isFriendPreview, isSeasonPreview, nextNewYear, seasonAt, seasonNow } from '../season';
 
 const day = (month: number, date: number, hour = 12, year = 2026) => new Date(year, month - 1, date, hour);
 
@@ -33,5 +33,42 @@ describe('the way to the New Year', () => {
 
   it('ends at 00:00 on 1 January', () => {
     expect(nextNewYear(day(12, 31, 23)).getTime()).toBe(new Date(2027, 0, 1, 0, 0, 0, 0).getTime());
+  });
+});
+
+describe('a look before the night (`?season=`)', () => {
+  /** Opens the app at this address, two days before the end of the year. Gives the ms that are left to midnight. */
+  const leftAt = (address: string) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 29, 21, 0));
+    window.history.replaceState(null, '', address);
+    _resetSeasonForTesting();
+    const now = seasonNow();
+    return nextNewYear(now).getTime() - now.getTime();
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    window.history.replaceState(null, '', '/');
+    _resetSeasonForTesting();
+  });
+
+  it('opens `night` ten seconds before the countdown from 10: time for the one tap that lets a phone shout', () => {
+    expect(leftAt('/?season=night')).toBe(20_000);
+    expect(seasonAt(seasonNow())).toBe('eve');
+    expect(isSeasonPreview()).toBe(true);
+  });
+
+  it('opens `dance` three seconds before midnight, and `midnight` sixteen', () => {
+    expect(leftAt('/?season=dance')).toBe(3_500);
+    expect(leftAt('/?season=midnight')).toBe(16_000);
+  });
+
+  it('shows the friend’s own night only with `dance` and `night`', () => {
+    for (const [look, isHers] of [['dance', true], ['night', true], ['midnight', false], ['eve', false], ['newyear', false], ['nights', false]] as const) {
+      leftAt(`/?season=${look}`);
+      expect(isFriendPreview(), look).toBe(isHers);
+    }
+    leftAt('/');
+    expect(isFriendPreview()).toBe(false);
   });
 });
