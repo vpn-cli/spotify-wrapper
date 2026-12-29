@@ -21,6 +21,15 @@ export const useOwnName = () => useNewYearFriend((s) => (s.friend && !('zone' in
 
 const RETRY_MS = 60_000;
 
+/** Only an answer of the right shape gives a name. Anything else is "nobody", so a wrong answer cannot break the page. */
+function friendFrom(answer: unknown): NewYearFriend | null {
+  const friend = answer && typeof answer === 'object' ? (answer as { friend?: unknown }).friend : null;
+  if (!friend || typeof friend !== 'object') return null;
+  const { name, place, zone } = friend as Record<string, unknown>;
+  if (typeof name !== 'string' || !name) return null;
+  return typeof place === 'string' && typeof zone === 'string' ? { name, place, zone } : { name };
+}
+
 /** Asks the server once whom to greet. Without a network it asks again each minute. */
 export function askForFriend(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -29,7 +38,7 @@ export function askForFriend(): () => void {
     if (useNewYearFriend.getState().friend !== undefined) return;
     try {
       const answer = await askWithLogin(() => fetch('/api/new-year'));
-      if (answer.ok) return useNewYearFriend.setState({ friend: (await answer.json()).friend ?? null });
+      if (answer.ok) return useNewYearFriend.setState({ friend: friendFrom(await answer.json()) });
       // Nobody is logged in: the page loads again after a login. A login that only could not be renewed now is still there.
       const isLoggedOut = answer.status === 401 && getLastSessionFailureReason() !== 'unavailable';
       if (isLoggedOut || answer.status === 403) return;
