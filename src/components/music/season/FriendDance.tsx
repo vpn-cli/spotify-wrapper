@@ -46,13 +46,17 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
   useEffect(() => {
     let isOver = false;
     let end: ReturnType<typeof setTimeout> | undefined;
-    const finish = () => !isOver && onEndRef.current();
+    let hasEnded = false;
+    const finish = () => {
+      if (isOver || hasEnded) return;
+      hasEnded = true;
+      onEndRef.current();
+    };
     const finishIn = (ms: number) => {
       clearTimeout(end);
       end = setTimeout(finish, ms);
     };
     const video = videoRef.current;
-    let hasBegun = false;
     /** Where the film must be now, in ms, for a song at this place. */
     const filmFor = (song: SongClock) => song() - firstBeatMs();
 
@@ -100,7 +104,6 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
           // A phone that saves power refuses here. A film that never starts counts as refused too.
           await Promise.race([video.play(), wait(1_500).then(() => Promise.reject(new Error('the film did not start')))]);
           if (isOver) return;
-          hasBegun = true;
           finishIn(DANCE_MS - place + 200);
           // Also without a song yet: it may start late, and then the dance goes to its beat.
           void stayOnTheBeat();
@@ -114,31 +117,16 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
       finishIn(STICKER_DANCE_MS + 200);
     };
     /**
-     * She left the app for a moment (a call, another app), and the phone stopped the film. Back in the app the film
-     * goes on: at the place of the song, or where it stopped when the song is silent. A film that cannot go on ends
-     * the stage: no still picture stays that she cannot close.
+     * She leaves the app in the middle of the dance (a call, another app): the dance is over. A phone stops a film
+     * that nobody sees. A film that went on later would be off the beat, or a still picture that she cannot close.
      */
-    const comeBack = async () => {
-      if (document.visibilityState !== 'visible' || isOver || !hasBegun || !video?.paused) return;
-      const song = await hearNewYearSong();
-      if (isOver || !video.paused) return;
-      const place = Math.max(0, song ? filmFor(song) : video.currentTime * 1000);
-      if (place >= DANCE_MS) return void finish();
-      try {
-        if (song) video.currentTime = place / 1000;
-        await video.play();
-      } catch {
-        return void finish();
-      }
-      if (!isOver) finishIn(DANCE_MS - place + 200);
-    };
-    document.addEventListener('visibilitychange', comeBack);
+    document.addEventListener('visibilitychange', finish);
     finishIn(LAST_END_MS);
     void dance();
     return () => {
       isOver = true;
       clearTimeout(end);
-      document.removeEventListener('visibilitychange', comeBack);
+      document.removeEventListener('visibilitychange', finish);
       // The show is closed before the song sounds: its start is taken back.
       cancelNewYearSong();
     };

@@ -290,66 +290,31 @@ describe('the friend at New Year', () => {
     }
   });
 
-  it('goes on with a film that the phone stopped while she was out of the app, at the place of the song', async () => {
+  it('ends the dance when she leaves the app in the middle of it: no still picture waits for her', async () => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    const paused = vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
-    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
-    let songStart = 0;
-    const song = () => Date.now() - songStart;
-    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
-      songStart = Date.now();
-      return song;
-    });
-    vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
-    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => song() / 1000);
-    at(new Date(2027, 0, 1, 0, 0, 1));
-    render(<SeasonLayer season="newyear" />);
-    await pass(6_100);
-    await tapGo();
-    await pass(100);
-    expect(play).toHaveBeenCalledTimes(1);
-    // A film that runs is left alone when the app comes to the front.
-    await pass(5_000);
-    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(play).toHaveBeenCalledTimes(1);
-
-    // A call takes her out of the app. The phone stops the film, the song plays on. She is back four seconds later.
-    paused.mockReturnValue(true);
-    await pass(4_000);
-    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(play).toHaveBeenCalledTimes(2);
-    const place = jump.mock.calls[jump.mock.calls.length - 1][0] * 1000;
-    expect(place).toBeGreaterThanOrEqual(9_000);
-    expect(place).toBeLessThan(9_300);
-    paused.mockReturnValue(false);
-    // The rest of the dance plays, and then the show closes.
-    await pass(DANCE_MS - 9_100 - 600);
-    expect(screen.getByTestId('midnight-show')).toBeTruthy();
-    await pass(1_600);
-    expect(screen.queryByTestId('midnight-show')).toBeNull();
-  });
-
-  it('closes the stage when a stopped film cannot go on: no still picture stays', async () => {
-    useNewYearFriend.setState({ friend: { name: 'Mika' } });
-    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
-    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    const paused = vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
     vi.spyOn(songModule, 'startNewYearSong').mockResolvedValue(null);
     vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
-    await tapGo();
-    await pass(3_000);
-    expect(play).toHaveBeenCalledTimes(1);
-    paused.mockReturnValue(true);
-    play.mockRejectedValue(new DOMException('not allowed', 'NotAllowedError'));
+    // The greeting stays when the app goes to the back: only the dance ends.
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
     await pass(1_000);
-    expect(play).toHaveBeenCalledTimes(2);
+    expect(go()).toBeTruthy();
+    await tapGo();
+    await pass(5_000);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('friend-dance')).toBeTruthy();
+    // A call takes her out of the app, 25 seconds before the end of the film.
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    await pass(1_000);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+    // She comes back: nothing starts again.
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('friend-dance')).toBeNull();
   });
 
   it('lets her sticker dance on the stage when the film cannot play or did not load', async () => {
