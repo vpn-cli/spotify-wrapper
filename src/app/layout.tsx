@@ -12,8 +12,8 @@ import { HydrationMarker } from "@/components/HydrationMarker";
 import { LaunchOverlay, LaunchScript } from "@/components/pwa/LaunchOverlay";
 import "./globals.css";
 
-const TITLE = "punkrose.fm — Music World";
-const DESCRIPTION = "A cozy kawaii music player and memory scrapbook powered by Spotify.";
+const TITLE = "punkrose";
+const DESCRIPTION = "Music and memories.";
 const ADDRESS = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
 /** Chat apps show a shared link as a card: these words, and the picture `opengraph-image.jpg` (the start screen). */

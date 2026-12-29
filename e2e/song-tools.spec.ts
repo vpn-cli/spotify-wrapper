@@ -92,7 +92,7 @@ test.describe('Song tools', () => {
     await openApp(page);
     await expect(page).toHaveTitle('Karma Police by Radiohead');
     await page.keyboard.press('Space');
-    await expect(page).toHaveTitle(/punkrose\.fm/);
+    await expect(page).toHaveTitle('punkrose');
 
     const progress = panel(page).getByRole('slider', { name: 'Playback progress' });
     await page.keyboard.press('ArrowRight');
@@ -107,7 +107,7 @@ test.describe('Song tools', () => {
     await expect(search).toBeFocused();
     await page.keyboard.type('a b');
     await expect(search).toHaveValue('a b');
-    await expect(page).toHaveTitle(/punkrose\.fm/);
+    await expect(page).toHaveTitle('punkrose');
   });
 
   test('Memories: search, sort, and this day in an earlier year', async ({ page }, testInfo) => {
