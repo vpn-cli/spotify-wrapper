@@ -108,7 +108,7 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
     return () => {
       isOver = true;
       clearTimeout(end);
-      // The show is closed before the song sounds: it must not begin afterwards, alone.
+      // The show is closed before the song sounds: its start is taken back.
       cancelNewYearSong();
     };
   }, []);

@@ -16,7 +16,7 @@ const FIRST_BEAT_MS = 0;
 const WAIT_MS = 2000;
 /** A place later than this is not the new start: the same song played before, and the answer is an old one. */
 const FRESH_MS = 5000;
-/** A start that has not sounded after this time is taken back: a song that begins much later, alone, is a fault. */
+/** A start that has not sounded after this time is taken back: its request ends, so that it does not arrive much later. */
 const GIVE_UP_MS = 5000;
 /** The player answers at once. One that does not answer in this time counts as silent, so nothing waits on it for ever. */
 const HEAR_MS = 400;
@@ -161,8 +161,9 @@ export async function hearNewYearSong(): Promise<SongClock | null> {
 }
 
 /**
- * The show was closed, or the song took too long: a start that has not sounded yet is taken back, so that the
- * song does not begin later, without the dance. A song that sounds already goes on.
+ * The show was closed, or the song took too long: a start that has not sounded yet is taken back. Its request
+ * ends, and a start that still gets ready is not sent. A song that sounds already goes on. With a list of her
+ * own the song stays her next song (see `putNext`).
  */
 export function cancelNewYearSong(): void {
   run += 1;

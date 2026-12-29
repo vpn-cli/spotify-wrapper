@@ -67,11 +67,13 @@ describe('music that a lost network stopped', () => {
   it('tells that it waits from the fault on, also while the loaded part of the song still plays', async () => {
     await hear(5_000);
     expect(isRepairWaiting()).toBe(false);
-    isCut = true;
     noteFault();
-    // A start by the app itself (the song of the New Year dance) must not come now: it would end the repair.
+    // The music plays on, with a line, and the phone is online. A start by the app itself (the song of the
+    // New Year dance) must still not come now: it would end the repair, should the music stop after all.
     await hear(3_000, 93_000);
     expect(isRepairWaiting()).toBe(true);
+    // The line is away, and the loaded part of the song ends.
+    isCut = true;
     await vi.advanceTimersByTimeAsync(9_000);
     expect(isRepairWaiting()).toBe(true);
     // The line is back and the song goes on: the repair is done.
