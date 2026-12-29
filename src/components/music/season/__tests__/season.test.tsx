@@ -126,6 +126,19 @@ describe('SeasonLayer', () => {
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
   });
 
+  it('does not start the fireworks again at each return, when the phone cannot store that they were seen', () => {
+    const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage is blocked');
+    });
+    at(2027, 0, 1, 0, 0, 1);
+    render(<SeasonLayer season="newyear" />);
+    fireEvent.click(screen.getByTestId('midnight-show'));
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    refuse.mockRestore();
+  });
+
   it('keeps the fireworks until somebody looks, when the app is not in front at midnight', () => {
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     at(2027, 0, 1, 0, 0, 1);

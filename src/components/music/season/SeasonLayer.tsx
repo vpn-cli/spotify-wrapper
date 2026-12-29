@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isSeasonPreview, nextNewYear, seasonAt, seasonNow, waitBefore, type Season } from '@/lib/season';
 import { useIsMobile } from '@/hooks/useIsMobile';
@@ -42,11 +42,14 @@ export function SeasonLayer({ season }: { season: Season }) {
 
   // The fireworks of the new year, once. While another app is in front or the screen is off, nobody would see
   // them: they wait, and they are not counted as seen, until the app is in front again.
+  // A phone that cannot store anything still gets them only once while the app stays open.
+  const hasBegunRef = useRef(false);
   const begin = useCallback(() => {
     if (document.visibilityState === 'hidden') return;
     const year = seasonNow().getFullYear();
     // Seen before: no fireworks, and a last number of the countdown goes.
-    if (wasSeen(year)) return setCount(noNumber);
+    if (hasBegunRef.current || wasSeen(year)) return setCount(noNumber);
+    hasBegunRef.current = true;
     markSeen(year);
     setCount(0);
   }, []);
@@ -89,7 +92,6 @@ export function SeasonLayer({ season }: { season: Season }) {
   // The first time that the app opens, or comes to the front, in the new year.
   useEffect(() => {
     if (season !== 'newyear') return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the first look at the app in the new year starts the fireworks
     begin();
     document.addEventListener('visibilitychange', begin);
     return () => document.removeEventListener('visibilitychange', begin);
