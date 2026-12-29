@@ -167,7 +167,8 @@ jobs:
           show 2-small-player "http://127.0.0.1:3000/?view=widget" 15
           show 7-login-live "https://punkrose.vercel.app/" 15
           open_page "http://127.0.0.1:3210/?report&only&family=large"
-          for second in $(seq 90); do [ -f "$OUT/report.json" ] && break; sleep 1; done
+          # As long as the widget part waits: the check of all sizes has grown and takes more than 90 s here.
+          for second in $(seq 240); do [ -f "$OUT/report.json" ] && break; sleep 1; done
           xcrun simctl io "$PHONE" screenshot "$OUT/4-widget-large.png"
           show 5-widget-last-played "http://127.0.0.1:3210/?only&family=medium&state=last&mode=dark" 8
           show 6-widget-small "http://127.0.0.1:3210/?only&family=small" 8
