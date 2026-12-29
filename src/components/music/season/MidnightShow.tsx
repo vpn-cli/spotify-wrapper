@@ -51,16 +51,18 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
   useEffect(() => {
     hasDanceRef.current = hasDance;
   }, [hasDance]);
-  const stopFireworksRef = useRef(() => {});
 
   useEffect(() => {
     haptic('tap');
     if (count > 0) shoutCount(count);
   }, [count]);
 
+  // The fireworks. With a dance to come they last longer, because the greeting waits for her tap. Her name can
+  // come after they have begun (a first opening in the new year): then they begin again, with the longer time.
+  const beganRef = useRef(0);
   useEffect(() => {
-    if (!isParty) return;
-    const css = getComputedStyle(canvasRef.current ?? document.body);
+    if (!isParty || isDancing || reducedMotion || !canvasRef.current) return;
+    const css = getComputedStyle(canvasRef.current);
     const color = (name: string) => css.getPropertyValue(name).trim();
     // The canvas knows no color-mix(), so a hidden element works the colors out.
     const probe = document.createElement('i');
@@ -71,19 +73,25 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
     };
     const colors = [GOLD, color('--color-muted') && solid('var(--color-muted)'), solid('var(--color-paper)'), solid('color-mix(in srgb, var(--color-vibrant) 72%, white)')].filter(Boolean) as string[];
     probe.remove();
-    const began = performance.now();
     // The bangs sound as long as the fireworks of everybody last. After that she waits in a quiet sky.
-    const bang = () => performance.now() - began < SHOW_MS && fireworkBang();
-    const lasts = hasDanceRef.current ? WAITING_SHOW_MS : SHOW_MS - 2500;
-    const stop = reducedMotion || !canvasRef.current ? () => {} : runFireworks(canvasRef.current, colors, lasts, bang);
-    stopFireworksRef.current = stop;
-    // The show ends by itself. With a dance to come it waits for her tap on the button.
-    const leave = setTimeout(() => !hasDanceRef.current && setIsLeaving(true), SHOW_MS);
-    const end = setTimeout(() => !hasDanceRef.current && onClose(), SHOW_MS + LEAVE_MS);
+    const bang = () => performance.now() - beganRef.current < SHOW_MS && fireworkBang();
+    return runFireworks(canvasRef.current, colors, hasDance ? WAITING_SHOW_MS : SHOW_MS - 2500, bang);
+  }, [isParty, isDancing, reducedMotion, hasDance]);
+
+  useEffect(() => {
+    if (!isParty) return;
+    beganRef.current = performance.now();
+    let end: ReturnType<typeof setTimeout> | undefined;
+    // The show ends by itself. With a dance to come it waits for her tap on the button. This is decided once:
+    // a show that has faded always closes.
+    const leave = setTimeout(() => {
+      if (hasDanceRef.current) return;
+      setIsLeaving(true);
+      end = setTimeout(onClose, LEAVE_MS);
+    }, SHOW_MS);
     const go = setTimeout(() => setIsTimeToGo(true), GO_AFTER_MS);
     const latest = setTimeout(() => setIsLatestToGo(true), GO_LATEST_MS);
     return () => {
-      stop();
       clearTimeout(leave);
       clearTimeout(end);
       clearTimeout(go);
@@ -92,14 +100,13 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
       setIsTimeToGo(false);
       setIsLatestToGo(false);
     };
-  }, [isParty, reducedMotion, onClose]);
+  }, [isParty, onClose]);
 
   /** Her tap on the button. Inside it the phone is told that sound is wanted. */
   const startDance = useCallback((event: React.MouseEvent) => {
     event.stopPropagation();
     haptic('tap');
     readySoundNow();
-    stopFireworksRef.current();
     setIsDancing(true);
   }, []);
 

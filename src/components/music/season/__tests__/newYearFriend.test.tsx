@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
 import * as spotifyClient from '@/lib/spotifyClient';
+import * as fireworksModule from '../fireworks';
 import { FriendCard } from '../FriendCard';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import * as friendModule from '../newYearFriend';
@@ -253,6 +254,61 @@ describe('the friend at New Year', () => {
       expect(screen.queryByTestId('midnight-show')).toBeNull();
       cleanup();
     }
+  });
+
+  it('dances without the song when Spotify never answers, and the show still ends', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(songModule, 'startNewYearSong').mockReturnValue(new Promise(() => {}));
+    vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(3_500);
+    expect(play).not.toHaveBeenCalled();
+    await pass(200);
+    expect(play).toHaveBeenCalledTimes(1);
+    await pass(14_400);
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await pass(800);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('lets the fireworks last for her wait, also when her name comes after they began', async () => {
+    let answer: (found: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    const fireworks = vi.spyOn(fireworksModule, 'runFireworks');
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(3_000);
+    // Nobody is greeted by name yet: the fireworks of everybody, 11.5 s.
+    expect(fireworks.mock.calls.map((call) => call[2])).toEqual([11_500]);
+    await act(async () => answer(reply(200, { friend: { name: 'Mika' } })));
+    await pass(10);
+    // Her name is there: they begin again, for as long as the greeting may wait for her tap.
+    expect(fireworks.mock.calls.map((call) => call[2])).toEqual([11_500, 45_000]);
+    await pass(30_000);
+    expect(go()!.disabled).toBe(false);
+    // They stop when her dance begins.
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue(null);
+    await tapGo();
+    expect(fireworks).toHaveBeenCalledTimes(2);
+    fireworks.mockRestore();
+  });
+
+  it('closes a show that has begun to fade, also when her name comes in that moment', async () => {
+    let answer: (found: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(14_100);
+    expect(screen.getByTestId('midnight-show').getAttribute('data-leaving')).toBe('true');
+    await act(async () => answer(reply(200, { friend: { name: 'Mika' } })));
+    await pass(500);
+    // It did not stay there without a picture, in front of the app.
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
 
   it('keeps the dance for the friend: nobody else gets it, and only Escape closes it', async () => {

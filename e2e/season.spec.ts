@@ -122,9 +122,16 @@ test.describe('New Year on the phone of the friend in Japan', () => {
       const words = (await show.getByRole('status').boundingBox())!;
       expect(words.y, 'on its side: the first word is on the screen').toBeGreaterThanOrEqual(0);
       expect(words.y + words.height, 'on its side: the friends are on the screen').toBeLessThanOrEqual(size.width);
+      // Her button is on the screen too, on its side. Its place is kept before it shows.
+      const go = (await show.locator('.mw-midnight-go').boundingBox())!;
+      expect(go.y + go.height, 'on its side: her button is on the screen').toBeLessThanOrEqual(size.width);
       await page.setViewportSize(size);
     }
-    await show.click();
+    // Her show waits for her tap on the button, and a tap beside it does nothing. Escape closes it.
+    await expect(show.getByRole('button', { name: 'Tap for your surprise' })).toBeEnabled({ timeout: 10_000 });
+    await page.mouse.click(8, 8);
+    await expect(show.getByText('Mika!')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(show).toBeHidden();
     await expect(page.getByTestId('season-card').getByRole('heading', { name: 'Happy New Year Mika!' })).toBeVisible();
   });
