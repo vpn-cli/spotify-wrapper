@@ -75,8 +75,11 @@ export function hasHeardTheEnd(uri: string | null | undefined): boolean {
   return Boolean(heard && uri && heard.uri === uri && isAtEnd(heard) && msSinceSound() < SILENT_MS);
 }
 
-/** True while a fault waits for its repair. A new start by the app itself would end that repair. */
-export const isRepairWaiting = (): boolean => fault !== null;
+/**
+ * True while a fault waits for its repair and the music is silent. A new start by the app itself would end
+ * that repair. A fault after which the music plays again waits for nothing.
+ */
+export const isRepairWaiting = (): boolean => fault !== null && msSinceSound() > JUST_NOW_MS;
 
 export function noteFault(isFromPlayer = false): void {
   if (isFromPlayer) playerFaultAt = Date.now();
