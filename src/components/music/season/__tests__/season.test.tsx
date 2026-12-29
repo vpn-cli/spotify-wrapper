@@ -60,7 +60,7 @@ describe('SeasonLayer', () => {
     expect(screen.getByRole('status').textContent).toBe('4');
   });
 
-  it('goes from the last number to the fireworks, and a tap closes the fireworks', () => {
+  it('goes from the last number to the fireworks, and no tap closes the first fireworks', () => {
     at(2026, 11, 31, 23, 59, 57);
     const view = render(<SeasonLayer season="eve" />);
     expect(screen.getByRole('status').textContent).toBe('3');
@@ -75,6 +75,23 @@ describe('SeasonLayer', () => {
     view.rerender(<SeasonLayer season="newyear" />);
     expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
     expect(screen.getByTestId('midnight-show')).toBe(screenOfTheCountdown);
+    // A touch by accident must not cost the moment: the show ends by itself. Escape closes it.
+    fireEvent.click(screen.getByTestId('midnight-show'));
+    expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
+    expect(screen.getByTestId('midnight-show').getAttribute('aria-label')).toBe('The New Year show');
+    act(() => void vi.advanceTimersByTime(14_500));
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('closes with Escape the first time, and with a tap when the button on Home starts the show again', () => {
+    at(2027, 0, 1, 0, 0, 1);
+    render(<SeasonLayer season="newyear" />);
+    fireEvent.click(screen.getByTestId('midnight-show'));
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    act(() => useSeasonStore.getState().startShow());
+    expect(screen.getByTestId('midnight-show').getAttribute('aria-label')).toBe('Close the New Year show');
     fireEvent.click(screen.getByTestId('midnight-show'));
     expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
@@ -132,7 +149,7 @@ describe('SeasonLayer', () => {
     });
     at(2027, 0, 1, 0, 0, 1);
     render(<SeasonLayer season="newyear" />);
-    fireEvent.click(screen.getByTestId('midnight-show'));
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('midnight-show')).toBeNull();
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(screen.queryByTestId('midnight-show')).toBeNull();

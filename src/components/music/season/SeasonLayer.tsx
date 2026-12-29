@@ -36,6 +36,8 @@ export function SeasonLayer({ season }: { season: Season }) {
   const reducedMotion = usePrefersReducedMotion();
   const show = useSeasonStore((s) => s.show);
   const [count, setCount] = useState<number | null>(null);
+  // The show that comes by itself stays under a tap. The one that the button on Home starts again closes with a tap.
+  const [isAgain, setIsAgain] = useState(false);
 
   // Whom to greet at New Year. The answer is there long before midnight.
   useEffect(() => (season === 'christmas' ? undefined : askForFriend()), [season]);
@@ -51,6 +53,7 @@ export function SeasonLayer({ season }: { season: Season }) {
     if (hasBegunRef.current || wasSeen(year)) return setCount(noNumber);
     hasBegunRef.current = true;
     markSeen(year);
+    setIsAgain(false);
     setCount(0);
   }, []);
 
@@ -98,8 +101,10 @@ export function SeasonLayer({ season }: { season: Season }) {
   }, [season, begin]);
 
   useEffect(() => {
+    if (show === 0) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the button on Home asks for the show
-    if (show > 0) setCount(0);
+    setIsAgain(true);
+    setCount(0);
   }, [show]);
 
   const close = useCallback(() => setCount(null), []);
@@ -107,7 +112,7 @@ export function SeasonLayer({ season }: { season: Season }) {
   return createPortal(
     <>
       {!reducedMotion && season !== 'newyear' && <SeasonSnow count={isMobile ? 18 : 40} />}
-      {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} onClose={close} />}
+      {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} canClose={isAgain} onClose={close} />}
     </>,
     document.body,
   );

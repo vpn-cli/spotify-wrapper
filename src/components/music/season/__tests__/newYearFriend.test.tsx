@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
 import * as spotifyClient from '@/lib/spotifyClient';
@@ -213,7 +213,7 @@ describe('the friend at New Year', () => {
     }
   });
 
-  it('keeps the dance for the friend: nobody else gets it, and a tap closes it at once', async () => {
+  it('keeps the dance for the friend: nobody else gets it, and only Escape closes it', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: null })));
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
@@ -230,8 +230,15 @@ describe('the friend at New Year', () => {
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     expect(screen.getByTestId('friend-dance')).toBeTruthy();
+    // The first show stays under a tap. Escape closes it at once, and a song on its way is taken back.
+    const takeBack = vi.spyOn(songModule, 'cancelNewYearSong');
     await act(async () => screen.getByTestId('midnight-show').click());
+    expect(screen.getByTestId('friend-dance')).toBeTruthy();
+    expect(takeBack).not.toHaveBeenCalled();
+    await act(async () => void fireEvent.keyDown(window, { key: 'Escape' }));
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(takeBack).toHaveBeenCalledTimes(1);
+    takeBack.mockRestore();
   });
 
   it('shows no dance without motion: then she stands between the Snoopys', async () => {

@@ -67,7 +67,7 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 /* The last ten seconds and the fireworks. */
 .mw-midnight { position: fixed; inset: 0; z-index: var(--z-blocking); display: grid; place-items: center; width: 100%; border: 0; cursor: pointer; color: var(--color-paper); background: linear-gradient(color-mix(in srgb, var(--color-dark) 94%, black), color-mix(in srgb, var(--color-dark) 78%, var(--color-vibrant))); transition: opacity 400ms var(--ease-out); animation: mw-midnight-in 400ms var(--ease-out); }
 .mw-midnight[data-leaving] { opacity: 0; }
-.mw-midnight[data-counting] { cursor: default; }
+.mw-midnight[data-counting], .mw-midnight[aria-disabled] { cursor: default; }
 @keyframes mw-midnight-in { from { opacity: 0; } }
 .mw-midnight-words { position: relative; display: grid; justify-items: center; gap: 4px; pointer-events: none; }
 .mw-midnight-count { font-size: min(52vw, 300px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; animation: mw-midnight-count 900ms var(--ease-out) both; }

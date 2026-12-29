@@ -47,7 +47,7 @@ test.describe('Holiday looks', () => {
     await assertZeroSeriousCriticalAxe(page, 'New Year’s Eve');
   });
 
-  test('Midnight: the last seconds, then the fireworks; a tap closes them', async ({ page }) => {
+  test('Midnight: the last seconds, then the fireworks; a tap does not close them the first time', async ({ page }) => {
     await page.clock.install();
     await open(page, 'midnight');
     const show = page.getByTestId('midnight-show');
@@ -60,9 +60,19 @@ test.describe('Holiday looks', () => {
     await secondsUntil(() => show.isVisible());
     await secondsUntil(() => show.getByText('Happy New Year').isVisible());
     await assertNoHorizontalOverflow(page, 'midnight');
+    // A touch by accident must not cost the moment (Vipin, 29 Dec 2026). Escape still closes.
+    const size = page.viewportSize()!;
+    await page.mouse.click(size.width / 2, size.height / 2);
+    await expect(show.getByText('Happy New Year')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(show).toBeHidden();
+    // She asks for the show again: that one closes with a tap.
+    const again = page.getByTestId('season-card').getByRole('button', { name: 'Fireworks' });
+    await expect(again).toBeVisible();
+    await again.click();
+    await expect(show.getByText('Happy New Year')).toBeVisible();
     await show.click();
     await expect(show).toBeHidden();
-    await expect(page.getByTestId('season-card').getByRole('button', { name: 'Fireworks' })).toBeVisible();
   });
 
   test('On the other days nothing of it is there', async ({ page }, testInfo) => {

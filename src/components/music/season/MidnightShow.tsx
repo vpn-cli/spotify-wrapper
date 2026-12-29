@@ -18,13 +18,16 @@ export interface MidnightShowProps {
   /** 10 to 1 before midnight; 0 is the new year. */
   count: number;
   year: number;
+  /** False for the show that comes by itself: a touch by accident would cost the moment. True when she asked for it again. */
+  canClose?: boolean;
   onClose: () => void;
 }
 
 /** The whole screen for the last ten seconds and the fireworks. The countdown cannot be closed: a touch by
-    accident would cost the moment. A tap or Escape closes the fireworks. The music goes on all the time.
+    accident would cost the moment. The first fireworks of the year stay under a tap too (Vipin, 29 Dec 2026);
+    Escape closes them, and a tap closes the show that the Fireworks button on Home starts again.
     Who is greeted by name gets a second part: the Snoopys wish first, then she dances alone on the whole screen. */
-export function MidnightShow({ count, year, onClose }: MidnightShowProps) {
+export function MidnightShow({ count, year, canClose = false, onClose }: MidnightShowProps) {
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -90,7 +93,7 @@ export function MidnightShow({ count, year, onClose }: MidnightShowProps) {
   }, [onClose, isParty]);
 
   return (
-    <button type="button" data-testid="midnight-show" className="mw-midnight font-pixel" data-leaving={isLeaving || undefined} data-counting={isParty ? undefined : ''} onClick={isParty ? onClose : undefined} aria-disabled={!isParty || undefined} aria-label={isParty ? 'Close the New Year show' : 'The last seconds of the year'}>
+    <button type="button" data-testid="midnight-show" className="mw-midnight font-pixel" data-leaving={isLeaving || undefined} data-counting={isParty ? undefined : ''} onClick={isParty && canClose ? onClose : undefined} aria-disabled={!(isParty && canClose) || undefined} aria-label={!isParty ? 'The last seconds of the year' : canClose ? 'Close the New Year show' : 'The New Year show'}>
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full" />
       {/* The name can come a moment after the show has begun. Then all the words pop up once more, and nothing jumps. */}
       <span key={isParty ? ownName : null} role="status" className="mw-midnight-words">
