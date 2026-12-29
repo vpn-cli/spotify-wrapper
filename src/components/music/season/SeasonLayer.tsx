@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { isSeasonPreview, nextNewYear, seasonNow, waitBefore, type Season } from '@/lib/season';
+import { isSeasonPreview, nextNewYear, seasonAt, seasonNow, waitBefore, type Season } from '@/lib/season';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { MidnightShow } from './MidnightShow';
@@ -40,12 +40,26 @@ export function SeasonLayer({ season }: { season: Season }) {
   // Whom to greet at New Year. The answer is there long before midnight.
   useEffect(() => (season === 'christmas' ? undefined : askForFriend()), [season]);
 
+  // The fireworks of the new year, once. While another app is in front or the screen is off, nobody would see
+  // them: they wait, and they are not counted as seen, until the app is in front again.
+  const begin = useCallback(() => {
+    if (document.visibilityState === 'hidden') return;
+    const year = seasonNow().getFullYear();
+    // Seen before: no fireworks, and a last number of the countdown goes.
+    if (wasSeen(year)) return setCount(noNumber);
+    markSeen(year);
+    setCount(0);
+  }, []);
+
   // The last ten seconds of the year. One timer waits for them, so nothing runs before.
   useEffect(() => {
     if (season !== 'eve') return;
     let timer: ReturnType<typeof setTimeout>;
     const step = () => {
       const now = seasonNow();
+      // Midnight is past: the fireworks take the place of the "1" on the same dark screen. This does not wait
+      // until the look of the day changes: that has a timer of its own, which can be late.
+      if (seasonAt(now) === 'newyear') return begin();
       const left = nextNewYear(now).getTime() - now.getTime();
       const seconds = Math.ceil(left / 1000);
       if (seconds > LAST_SECONDS) {
@@ -67,28 +81,19 @@ export function SeasonLayer({ season }: { season: Season }) {
     return () => {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', look);
-      // The year is over: the last number goes, also when no fireworks follow it.
+      // The year is over: a last number goes, also when no fireworks follow it.
       setCount(noNumber);
     };
-  }, [season]);
+  }, [season, begin]);
 
-  // Midnight, or the first time that the app opens in the new year.
+  // The first time that the app opens, or comes to the front, in the new year.
   useEffect(() => {
     if (season !== 'newyear') return;
-    const year = seasonNow().getFullYear();
-    // While another app is in front or the screen is off, nobody would see the fireworks.
-    // They wait, and they are not counted as seen, until the app is in front again.
-    const start = () => {
-      if (document.visibilityState === 'hidden') return;
-      document.removeEventListener('visibilitychange', start);
-      if (wasSeen(year)) return;
-      markSeen(year);
-      setCount(0);
-    };
-    start();
-    if (document.visibilityState === 'hidden') document.addEventListener('visibilitychange', start);
-    return () => document.removeEventListener('visibilitychange', start);
-  }, [season]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the first look at the app in the new year starts the fireworks
+    begin();
+    document.addEventListener('visibilitychange', begin);
+    return () => document.removeEventListener('visibilitychange', begin);
+  }, [season, begin]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the button on Home asks for the show
