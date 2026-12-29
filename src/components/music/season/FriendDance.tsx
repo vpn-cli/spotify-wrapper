@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FriendSticker } from './FriendSticker';
 import { FRIEND_DANCE_FIRST, loadFriendDance } from './newYearFriend';
-import { firstBeatMs, hearNewYearSong, startNewYearSong, type SongClock } from './newYearSong';
+import { cancelNewYearSong, firstBeatMs, hearNewYearSong, startNewYearSong, type SongClock } from './newYearSong';
 
 /** The length of the dance, in the film and in the small sticker. */
 export const DANCE_MS = 14_400;
@@ -103,6 +103,8 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
     return () => {
       isOver = true;
       clearTimeout(end);
+      // The show is closed before the song sounds: it must not begin afterwards, alone.
+      cancelNewYearSong();
     };
   }, []);
 

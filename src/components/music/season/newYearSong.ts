@@ -1,7 +1,9 @@
 import { proxyFetch } from '@/lib/spotifyClient';
-import { useSpotifyPlayerStore } from '@/store/spotifyStore';
-import { playTrackGlobal } from '../playback/globalPlaybackActions';
+import { useSpotifyPlayerStore, type QueueItem } from '@/store/spotifyStore';
+import { playQueueItemGlobal, playTrackGlobal } from '../playback/globalPlaybackActions';
+import { isRepairWaiting } from '../playback/keepPlaying';
 import { useOtherDevice } from '../playback/otherDevice';
+import { isSameSong } from '../playback/queueOrder';
 
 /** The song of the dance: "Disturbia" by Rihanna, 125 beats a minute. The dance in the film has the same beat. */
 const SONG_ID = process.env.NEXT_PUBLIC_NEW_YEAR_SONG || '2VOomzT6VavJOGBeySqaMc';
@@ -11,6 +13,8 @@ const FIRST_BEAT_MS = 0;
 const WAIT_MS = 2000;
 /** A place later than this is not the new start: the same song played before, and the answer is an old one. */
 const FRESH_MS = 5000;
+/** A start that has not sounded after this time is taken back: a song that begins much later, alone, is a fault. */
+const GIVE_UP_MS = 5000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -61,6 +65,7 @@ const TAPS = ['touchend', 'click'] as const;
 export function _forgetSoundForTesting() {
   isSoundReady = false;
   hasAsked = false;
+  settle();
 }
 
 /**
@@ -71,6 +76,8 @@ function canPlayHere(): boolean {
   const { accountTier, player, deviceId, isPaused, currentTrack } = useSpotifyPlayerStore.getState();
   if (accountTier !== 'premium' || !player || !deviceId) return false;
   if (useOtherDevice.getState().device) return false;
+  // A weak network has just stopped her music, and the app waits to bring it back. A new start would end that.
+  if (isRepairWaiting()) return false;
   const isListening = Boolean(currentTrack) && !isPaused;
   return isListening || isSoundReady;
 }
@@ -99,6 +106,15 @@ async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> 
 }
 
 let hasAsked = false;
+/** Takes back a start that has not sounded yet. */
+let takeBack: (() => void) | null = null;
+/** The song sounds: its start is no longer a thing that can be taken back. */
+function settle(): void {
+  takeBack = null;
+  clearTimeout(giveUp);
+}
+let giveUp: ReturnType<typeof setTimeout> | undefined;
+
 /**
  * Where the song of the dance is now: asked again from the player, to keep the film on the beat.
  * Null when this page did not start the song.
@@ -106,26 +122,66 @@ let hasAsked = false;
 export async function hearNewYearSong(): Promise<SongClock | null> {
   if (!hasAsked) return null;
   const track = await loadNewYearSong();
-  return track ? hear(track, false) : null;
+  const clock = track ? await hear(track, false) : null;
+  if (clock) settle();
+  return clock;
+}
+
+/**
+ * The show was closed, or the song took too long: a start that has not sounded yet is taken back, so that the
+ * song does not begin later, without the dance. A song that sounds already goes on.
+ */
+export function cancelNewYearSong(): void {
+  takeBack?.();
+}
+
+/**
+ * Puts the song into her list, right after the song that sounds now. So her list goes on after it, and the
+ * app does not take the song for a wish from another device. Null when the app has no list of its own.
+ */
+function putNext(track: Song): { index: number; added: QueueItem | null } | null {
+  const { queue, queueIndex, editQueue } = useSpotifyPlayerStore.getState();
+  if (queue.length === 0 || queueIndex < 0 || queueIndex >= queue.length) return null;
+  // The show ran before (the Fireworks button): the song is there already.
+  for (const index of [queueIndex, queueIndex + 1]) if (isSameSong(queue[index]?.track, track)) return { index, added: null };
+  const added: QueueItem = { track };
+  editQueue([...queue.slice(0, queueIndex + 1), added, ...queue.slice(queueIndex + 1)]);
+  return { index: queueIndex + 1, added };
 }
 
 /**
  * Starts the song of the dance, as a tap on that song does. Gives the place in the song as soon as it really
  * sounds. Gives null when it cannot or does not sound in time: then the dance goes without it.
- * It never throws, and it leaves the list of the person as it is: after this song her list goes on.
+ * It never throws. With a list of her own, the song comes into it as the next song, and the list goes on after it.
  */
 export async function startNewYearSong(): Promise<SongClock | null> {
   try {
     if (!canPlayHere()) return null;
     const track = await Promise.race([loadNewYearSong(), wait(800).then(() => null)]);
-    if (!track) return null;
+    if (!track || !canPlayHere()) return null;
+    takeBack?.();
+    const start = new AbortController();
+    const place = putNext(track);
+    takeBack = () => {
+      settle();
+      start.abort();
+      // It never played: the song leaves her list again.
+      const now = useSpotifyPlayerStore.getState();
+      const index = place?.added ? now.queue.indexOf(place.added) : -1;
+      if (index !== -1 && index !== now.queueIndex) now.removeFromQueue(index);
+    };
+    giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
     hasAsked = true;
-    void playTrackGlobal(track.uri, undefined, track, { positionMs: 0 }).catch(() => {});
+    const automatic = { positionMs: 0, signal: start.signal };
+    void (place ? playQueueItemGlobal(place.index, automatic) : playTrackGlobal(track.uri, undefined, track, automatic)).catch(() => {});
     const until = Date.now() + WAIT_MS;
-    while (Date.now() < until) {
+    while (Date.now() < until && !start.signal.aborted) {
       await wait(80);
       const clock = await hear(track, true);
-      if (clock) return clock;
+      if (clock) {
+        settle();
+        return clock;
+      }
     }
   } catch {
     // Without the song the dance still runs.
