@@ -45,7 +45,7 @@ describe('SeasonCard', () => {
 });
 
 describe('SeasonLayer', () => {
-  it('shows the last ten seconds, and a tap closes them for good', () => {
+  it('shows the last ten seconds, and no tap or key closes them', () => {
     at(2026, 11, 31, 23, 59, 40);
     render(<SeasonLayer season="eve" />);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
@@ -54,7 +54,40 @@ describe('SeasonLayer', () => {
     act(() => void vi.advanceTimersByTime(3000));
     expect(screen.getByRole('status').textContent).toBe('7');
     fireEvent.click(screen.getByTestId('midnight-show'));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('status').textContent).toBe('7');
     act(() => void vi.advanceTimersByTime(3000));
+    expect(screen.getByRole('status').textContent).toBe('4');
+  });
+
+  it('goes from the last number to the fireworks, and a tap closes the fireworks', () => {
+    at(2026, 11, 31, 23, 59, 57);
+    const view = render(<SeasonLayer season="eve" />);
+    expect(screen.getByRole('status').textContent).toBe('3');
+    fireEvent.click(screen.getByTestId('midnight-show'));
+    act(() => void vi.advanceTimersByTime(3100));
+    view.rerender(<SeasonLayer season="newyear" />);
+    expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
+    fireEvent.click(screen.getByTestId('midnight-show'));
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('takes the last number away at midnight when the fireworks of this year were seen before', () => {
+    localStorage.setItem('newyear-show-2027', '1');
+    at(2026, 11, 31, 23, 59, 57);
+    const view = render(<SeasonLayer season="eve" />);
+    expect(screen.getByRole('status').textContent).toBe('3');
+    act(() => void vi.advanceTimersByTime(3100));
+    view.rerender(<SeasonLayer season="newyear" />);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('takes the number away when the clock is set back in the last seconds', () => {
+    at(2026, 11, 31, 23, 59, 55);
+    render(<SeasonLayer season="eve" />);
+    expect(screen.getByRole('status').textContent).toBe('5');
+    vi.setSystemTime(new Date(2026, 11, 31, 22, 0, 0));
+    act(() => void vi.advanceTimersByTime(1100));
     expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
 

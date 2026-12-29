@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isSeasonPreview, nextNewYear, seasonNow, waitBefore, type Season } from '@/lib/season';
 import { useIsMobile } from '@/hooks/useIsMobile';
@@ -10,6 +10,8 @@ import { useSeasonStore } from './seasonStore';
 import './season.css';
 
 const LAST_SECONDS = 10;
+/** Takes a number of the countdown away, and leaves the fireworks (0) alone. */
+const noNumber = (count: number | null) => (count ? null : count);
 const seenKey = (year: number) => `newyear-show-${year}`;
 const wasSeen = (year: number) => {
   if (isSeasonPreview()) return false;
@@ -34,8 +36,6 @@ export function SeasonLayer({ season }: { season: Season }) {
   const reducedMotion = usePrefersReducedMotion();
   const show = useSeasonStore((s) => s.show);
   const [count, setCount] = useState<number | null>(null);
-  // Who closes the countdown does not get the fireworks either.
-  const isDismissedRef = useRef(false);
 
   // Whom to greet at New Year. The answer is there long before midnight.
   useEffect(() => (season === 'christmas' ? undefined : askForFriend()), [season]);
@@ -49,10 +49,12 @@ export function SeasonLayer({ season }: { season: Season }) {
       const left = nextNewYear(now).getTime() - now.getTime();
       const seconds = Math.ceil(left / 1000);
       if (seconds > LAST_SECONDS) {
+        // The countdown cannot be closed by hand, so a number never stays when the clock was set back.
+        setCount(noNumber);
         timer = setTimeout(step, waitBefore(left - LAST_SECONDS * 1000 + 5, 60_000));
         return;
       }
-      if (!isDismissedRef.current) setCount(seconds);
+      setCount(seconds);
       timer = setTimeout(step, left % 1000 || 1000);
     };
     // Back in front after the phone slept: the old timer may be late, so it starts again from the clock.
@@ -65,6 +67,8 @@ export function SeasonLayer({ season }: { season: Season }) {
     return () => {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', look);
+      // The year is over: the last number goes, also when no fireworks follow it.
+      setCount(noNumber);
     };
   }, [season]);
 
@@ -79,7 +83,6 @@ export function SeasonLayer({ season }: { season: Season }) {
       document.removeEventListener('visibilitychange', start);
       if (wasSeen(year)) return;
       markSeen(year);
-      if (isDismissedRef.current) return;
       setCount(0);
     };
     start();
@@ -92,10 +95,7 @@ export function SeasonLayer({ season }: { season: Season }) {
     if (show > 0) setCount(0);
   }, [show]);
 
-  const close = useCallback(() => {
-    isDismissedRef.current = true;
-    setCount(null);
-  }, []);
+  const close = useCallback(() => setCount(null), []);
 
   return createPortal(
     <>

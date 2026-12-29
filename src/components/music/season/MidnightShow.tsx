@@ -16,7 +16,8 @@ export interface MidnightShowProps {
   onClose: () => void;
 }
 
-/** The whole screen for the last ten seconds and the fireworks. A tap or Escape closes it; the music goes on. */
+/** The whole screen for the last ten seconds and the fireworks. The countdown cannot be closed: a touch by
+    accident would cost the moment. A tap or Escape closes the fireworks. The music goes on all the time. */
 export function MidnightShow({ count, year, onClose }: MidnightShowProps) {
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -53,14 +54,14 @@ export function MidnightShow({ count, year, onClose }: MidnightShowProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && isParty) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, isParty]);
 
   return (
-    <button type="button" data-testid="midnight-show" className="mw-midnight font-pixel" data-leaving={isLeaving || undefined} onClick={onClose} aria-label="Close the New Year show">
+    <button type="button" data-testid="midnight-show" className="mw-midnight font-pixel" data-leaving={isLeaving || undefined} data-counting={isParty ? undefined : ''} onClick={isParty ? onClose : undefined} aria-disabled={!isParty || undefined} aria-label={isParty ? 'Close the New Year show' : 'The last seconds of the year'}>
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full" />
       {/* The name can come a moment after the show has begun. Then all the words pop up once more, and nothing jumps. */}
       <span key={isParty ? ownName : null} role="status" className="mw-midnight-words">
