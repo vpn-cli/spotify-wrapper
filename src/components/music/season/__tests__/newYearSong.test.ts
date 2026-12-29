@@ -13,8 +13,8 @@ const OWN = { id: 'own-1', uri: 'spotify:track:own-1', name: 'Her own song' };
 let heard: unknown = null;
 const player = { getCurrentState: vi.fn(async () => heard), activateElement: vi.fn(async () => {}) };
 const listening = () => useSpotifyPlayerStore.setState({ accountTier: 'premium', player, deviceId: 'this-page', currentTrack: OWN, isPaused: false, queue: [], queueIndex: -1 });
-/** The dance belongs to the part of the song from 0:47 on. */
-const FROM = 47_000;
+/** The dance belongs to the part of the song from 0:46.5 on. */
+const FROM = 46_500;
 const automatic = expect.objectContaining({ positionMs: FROM, signal: expect.any(AbortSignal) });
 const NEXT = { id: 'own-2', uri: 'spotify:track:own-2', name: 'Her next song' };
 /** She plays a list of her own: the first song sounds, one more waits. */
@@ -90,7 +90,7 @@ describe('the song of the dance', () => {
     const start = startNewYearSong();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(await start).toBeNull();
-    // The answer counts from the place where the dance began: 0:47.
+    // The answer counts from the place where the dance began: 0:46.5.
     const far = (await hearNewYearSong())!();
     expect(far).toBeGreaterThanOrEqual(91_000 - FROM);
     expect(far).toBeLessThan(91_000 - FROM + 200);

@@ -1,13 +1,19 @@
 /* eslint-disable @next/next/no-img-element */
 import React, { useEffect, useRef, useState } from 'react';
+import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
 import { FriendSticker } from './FriendSticker';
 import { FRIEND_DANCE_FIRST, loadFriendDance } from './newYearFriend';
 import { cancelNewYearSong, firstBeatMs, hearNewYearSong, startNewYearSong, type SongClock } from './newYearSong';
 
-/** The length of the dance, in the film and in the small sticker. */
-export const DANCE_MS = 14_400;
-/** The longest wait for the film. After it the small sticker dances in its place. */
-const FILM_WAIT_MS = 3_000;
+/** The length of the dance in the film: 64 beats of the song, 480 ms each. */
+export const DANCE_MS = 30_720;
+/** The small sticker dances the first, short dance of 30 beats. `season.css` has the same length. */
+const STICKER_DANCE_MS = 14_400;
+/**
+ * The longest wait for the film. After it the small sticker dances in its place. The film is 3.3 MB and loads when
+ * the app opens. On a slow network it can still be on its way at her tap: it then begins at the place of the song.
+ */
+const FILM_WAIT_MS = 6_000;
 /** The song says within two seconds whether it sounds. Should it never answer, the dance goes without it. */
 const SONG_WAIT_MS = 3_600;
 /** Whatever happens, the stage closes after this time: she cannot close it by hand on a phone. */
@@ -17,17 +23,19 @@ const JUMP_MS = 90;
 /** Further from the song than this, the eye sees it: the film jumps back onto the beat. */
 const OFF_BEAT_MS = 70;
 /** When the film looks at the song again, counted from one look to the next. */
-const BEAT_CHECKS_MS = [900, 2_000, 4_000];
+const BEAT_CHECKS_MS = [900, 2_000, 4_000, 8_000, 8_000];
 
 const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
 
 /**
  * The friend alone on the whole screen: her dance as a film, with its song when the music can start by itself.
  * The film starts on the beat of the song. When the film cannot play (no network at all, or a phone that saves
- * power and lets no film start by itself), her small sticker dances the same dance, large.
+ * power and lets no film start by itself), her small sticker dances its own, shorter dance, large.
  */
 export function FriendDance({ onEnd }: { onEnd: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Nobody touches the screen for half a minute: without this a phone dims and locks it before the dance ends.
+  useKeepScreenOn(true);
   const [isSticker, setIsSticker] = useState(false);
   const [height] = useState(() => Math.round(Math.min(window.innerHeight * 0.52, window.innerWidth * 1.05, 520)));
   const onEndRef = useRef(onEnd);
@@ -38,7 +46,12 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
   useEffect(() => {
     let isOver = false;
     let end: ReturnType<typeof setTimeout> | undefined;
-    const finish = () => !isOver && onEndRef.current();
+    let hasEnded = false;
+    const finish = () => {
+      if (isOver || hasEnded) return;
+      hasEnded = true;
+      onEndRef.current();
+    };
     const finishIn = (ms: number) => {
       clearTimeout(end);
       end = setTimeout(finish, ms);
@@ -53,22 +66,25 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
      */
     const stayOnTheBeat = async () => {
       let jumpMs = JUMP_MS;
-      let hasJumped = false;
+      let isAfterJump = false;
       for (const ms of BEAT_CHECKS_MS) {
         await wait(ms);
         if (isOver || !video || video.paused) return;
         const song = await hearNewYearSong();
         if (isOver) return;
+        const wasJump = isAfterJump;
+        isAfterJump = false;
         // She stopped the song or chose another one: the film goes on as it is.
         if (!song) continue;
         const apart = video.currentTime * 1000 - filmFor(song);
         if (Math.abs(apart) < OFF_BEAT_MS) continue;
-        // Still off after a jump: this phone needs more (or less) time for a jump than the last one allowed.
-        if (hasJumped) jumpMs = Math.min(600, Math.max(0, jumpMs - apart));
+        // Still off at the look right after a jump: this phone needs more (or less) time for a jump than the last one
+        // allowed. Off at a later look has another cause (the phone stuttered), and the time for a jump stays.
+        if (wasJump) jumpMs = Math.min(600, Math.max(0, jumpMs - apart));
         const place = (filmFor(song) + jumpMs) / 1000;
         if (place <= 0 || place >= DANCE_MS / 1000) continue;
         video.currentTime = place;
-        hasJumped = true;
+        isAfterJump = true;
         finishIn(DANCE_MS - place * 1000 + 200);
       }
     };
@@ -101,13 +117,19 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
       }
       if (isOver) return;
       setIsSticker(true);
-      finishIn(DANCE_MS + 200);
+      finishIn(STICKER_DANCE_MS + 200);
     };
+    /**
+     * She leaves the app in the middle of the dance (a call, another app): the dance is over. A phone stops a film
+     * that nobody sees. A film that went on later would be off the beat, or a still picture that she cannot close.
+     */
+    document.addEventListener('visibilitychange', finish);
     finishIn(LAST_END_MS);
     void dance();
     return () => {
       isOver = true;
       clearTimeout(end);
+      document.removeEventListener('visibilitychange', finish);
       // The show is closed before the song sounds: its start is taken back.
       cancelNewYearSong();
     };
