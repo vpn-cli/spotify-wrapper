@@ -8,6 +8,10 @@ import { cancelNewYearSong, firstBeatMs, hearNewYearSong, startNewYearSong, type
 export const DANCE_MS = 14_400;
 /** The longest wait for the film. After it the small sticker dances in its place. */
 const FILM_WAIT_MS = 3_000;
+/** The song says within two seconds whether it sounds. Should it never answer, the dance goes without it. */
+const SONG_WAIT_MS = 3_600;
+/** Whatever happens, the stage closes after this time: she cannot close it by hand on a phone. */
+const LAST_END_MS = DANCE_MS + 8_000;
 /** A running film takes about this long to go on after a jump to another place. Measured again after each jump. */
 const JUMP_MS = 90;
 /** Further from the song than this, the eye sees it: the film jumps back onto the beat. */
@@ -75,7 +79,7 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
         if (url && video && !isOver) video.src = url;
         return url;
       });
-      const [url, song] = await Promise.all([film, startNewYearSong()]);
+      const [url, song] = await Promise.all([film, Promise.race([startNewYearSong(), wait(SONG_WAIT_MS)])]);
       if (isOver) return;
       // The film is as far as the song: beat on beat. Before the first beat it waits.
       if (song && filmFor(song) < 0) await wait(-filmFor(song));
@@ -99,6 +103,7 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
       setIsSticker(true);
       finishIn(DANCE_MS + 200);
     };
+    finishIn(LAST_END_MS);
     void dance();
     return () => {
       isOver = true;

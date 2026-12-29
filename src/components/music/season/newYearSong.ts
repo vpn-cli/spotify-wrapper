@@ -18,6 +18,8 @@ const WAIT_MS = 2000;
 const FRESH_MS = 5000;
 /** A start that has not sounded after this time is taken back: a song that begins much later, alone, is a fault. */
 const GIVE_UP_MS = 5000;
+/** The player answers at once. One that does not answer in this time counts as silent, so nothing waits on it for ever. */
+const HEAR_MS = 400;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -94,7 +96,9 @@ export function _forgetSoundForTesting() {
 function canPlayHere(): boolean {
   const { accountTier, player, deviceId, isPaused, currentTrack } = useSpotifyPlayerStore.getState();
   if (accountTier !== 'premium' || !player || !deviceId) return false;
-  if (useOtherDevice.getState().device) return false;
+  // Music that plays on another device now stays there. A device that is only paused does not hold her tap back:
+  // the sound then starts here, as it does for a tap on a song.
+  if (useOtherDevice.getState().device && !isPaused) return false;
   // A weak network has just stopped her music, and the app waits to bring it back. A new start would end that.
   if (isRepairWaiting()) return false;
   const isListening = Boolean(currentTrack) && !isPaused;
@@ -115,7 +119,7 @@ type Song = { id: string; uri: string; name?: string };
  */
 async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> {
   const { player } = useSpotifyPlayerStore.getState();
-  const state = await Promise.resolve(player?.getCurrentState?.()).catch(() => null);
+  const state = await Promise.race([Promise.resolve(player?.getCurrentState?.()).catch(() => null), wait(HEAR_MS).then(() => null)]);
   const now = state?.track_window?.current_track;
   // Spotify may give the same song under another number in another country.
   const isTheSong = now && (now.id === track.id || now.uri === track.uri || now.linked_from?.id === track.id || (track.name && now.name === track.name));
@@ -184,18 +188,23 @@ export async function startNewYearSong(): Promise<SongClock | null> {
     takeBack?.();
     const start = new AbortController();
     const place = putNext(track);
-    takeBack = () => {
-      settle();
-      start.abort();
-      // It never played: the song leaves her list again.
+    /** It did not start: the song leaves her list again, so that it does not play later, alone, from its beginning. */
+    const leaveList = () => {
       const now = useSpotifyPlayerStore.getState();
       const index = place?.added ? now.queue.indexOf(place.added) : -1;
       if (index !== -1 && index !== now.queueIndex) now.removeFromQueue(index);
     };
+    takeBack = () => {
+      settle();
+      start.abort();
+      leaveList();
+    };
     giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
     hasAsked = true;
     const automatic = { positionMs: songFromMs(), signal: start.signal };
-    void (place ? playQueueItemGlobal(place.index, automatic) : playTrackGlobal(track.uri, undefined, track, automatic)).catch(() => {});
+    const request = place ? playQueueItemGlobal(place.index, automatic) : playTrackGlobal(track.uri, undefined, track, automatic);
+    // A request that failed or was taken back has moved the place in her list back by then.
+    void request.catch(() => {}).then(leaveList);
     const until = Date.now() + WAIT_MS;
     while (Date.now() < until && !start.signal.aborted) {
       await wait(80);
