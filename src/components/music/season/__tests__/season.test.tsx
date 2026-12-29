@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _resetSeasonForTesting } from '@/lib/season';
+import { _resetSeasonForTesting, NEAR_MIDNIGHT_MS, waitBefore } from '@/lib/season';
 import { SeasonCard } from '../SeasonCard';
 import { SeasonLayer } from '../SeasonLayer';
 import { useSeasonStore } from '../seasonStore';
@@ -69,6 +69,49 @@ describe('SeasonLayer', () => {
     expect(screen.queryByTestId('midnight-show')).toBeNull();
     act(() => useSeasonStore.getState().startShow());
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
+  });
+
+  it('keeps the fireworks until somebody looks, when the app is not in front at midnight', () => {
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    at(2027, 0, 1, 0, 0, 1);
+    render(<SeasonLayer season="newyear" />);
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(localStorage.getItem('newyear-show-2027')).toBeNull();
+    hidden.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
+    expect(localStorage.getItem('newyear-show-2027')).toBe('1');
+    hidden.mockRestore();
+  });
+
+  it('counts the last ten seconds on time after the phone slept shortly before midnight', () => {
+    at(2026, 11, 31, 23, 58, 15);
+    render(<SeasonLayer season="eve" />);
+    // The phone sleeps for a minute: the clock moves on, the waiting timer does not.
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 20));
+    act(() => void vi.advanceTimersByTime(30_100));
+    expect(screen.getByRole('status').textContent).toBe('10');
+    act(() => void vi.advanceTimersByTime(9000));
+    expect(screen.getByRole('status').textContent).toBe('1');
+  });
+
+  it('reads the clock again when the app comes back to the front', () => {
+    at(2026, 11, 31, 23, 50, 0);
+    render(<SeasonLayer season="eve" />);
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 54));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByRole('status').textContent).toBe('6');
+  });
+});
+
+describe('the wait before the clock is read again', () => {
+  it('is long when the moment is far, and at most a second in the last two minutes', () => {
+    expect(waitBefore(3 * 60 * 60 * 1000, 60 * 60 * 1000)).toBe(60 * 60 * 1000);
+    expect(waitBefore(NEAR_MIDNIGHT_MS + 5000, 60_000)).toBe(5000);
+    expect(waitBefore(90_000, 60_000)).toBe(1000);
+    expect(waitBefore(400, 60_000)).toBe(400);
+    expect(waitBefore(-20, 60_000)).toBe(1);
   });
 });
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { isSeasonPreview, nextNewYear, seasonNow, type Season } from '@/lib/season';
+import { isSeasonPreview, nextNewYear, seasonNow, waitBefore, type Season } from '@/lib/season';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { MidnightShow } from './MidnightShow';
@@ -49,24 +49,42 @@ export function SeasonLayer({ season }: { season: Season }) {
       const left = nextNewYear(now).getTime() - now.getTime();
       const seconds = Math.ceil(left / 1000);
       if (seconds > LAST_SECONDS) {
-        timer = setTimeout(step, Math.min(left - LAST_SECONDS * 1000 + 5, 60_000));
+        timer = setTimeout(step, waitBefore(left - LAST_SECONDS * 1000 + 5, 60_000));
         return;
       }
       if (!isDismissedRef.current) setCount(seconds);
       timer = setTimeout(step, left % 1000 || 1000);
     };
+    // Back in front after the phone slept: the old timer may be late, so it starts again from the clock.
+    const look = () => {
+      clearTimeout(timer);
+      step();
+    };
     step();
-    return () => clearTimeout(timer);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
   }, [season]);
 
   // Midnight, or the first time that the app opens in the new year.
   useEffect(() => {
     if (season !== 'newyear') return;
     const year = seasonNow().getFullYear();
-    if (wasSeen(year)) return;
-    markSeen(year);
-    if (isDismissedRef.current) return;
-    setCount(0);
+    // While another app is in front or the screen is off, nobody would see the fireworks.
+    // They wait, and they are not counted as seen, until the app is in front again.
+    const start = () => {
+      if (document.visibilityState === 'hidden') return;
+      document.removeEventListener('visibilitychange', start);
+      if (wasSeen(year)) return;
+      markSeen(year);
+      if (isDismissedRef.current) return;
+      setCount(0);
+    };
+    start();
+    if (document.visibilityState === 'hidden') document.addEventListener('visibilitychange', start);
+    return () => document.removeEventListener('visibilitychange', start);
   }, [season]);
 
   useEffect(() => {
