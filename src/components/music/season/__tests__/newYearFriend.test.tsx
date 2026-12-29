@@ -82,6 +82,21 @@ describe('the friend at New Year', () => {
     expect(dancers()).toBe(0);
   });
 
+  it('gives no name, and does not break, when the answer has a wrong shape', async () => {
+    for (const body of [{ friend: 'Mika' }, { friend: 7 }, { friend: { name: 0 } }, { friend: [] }, 'Mika', null]) {
+      useNewYearFriend.setState({ friend: undefined });
+      vi.stubGlobal('fetch', vi.fn(async () => reply(200, body)));
+      at(new Date(2027, 0, 1, 0, 0, 1));
+      localStorage.clear();
+      render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+      await pass(10);
+      expect(useNewYearFriend.getState().friend).toBeNull();
+      expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
+      expect(screen.getByRole('heading').textContent).toBe('Happy New Year 2027');
+      cleanup();
+    }
+  });
+
   it('keeps the plain greeting on the phone that has the card', async () => {
     useNewYearFriend.setState({ friend: JAPAN });
     at(new Date(2027, 0, 1, 0, 0, 1));
