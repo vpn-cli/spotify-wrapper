@@ -77,8 +77,8 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-midnight-year { font-size: clamp(88px, 27vw, 190px); line-height: 0.95; font-weight: 600; color: #ffd98a; animation: mw-midnight-pop 700ms var(--ease-out) 140ms both; }
 .mw-midnight-friends { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; animation: mw-midnight-pop 700ms var(--ease-out) 320ms both; }
 @keyframes mw-midnight-pop { from { transform: translateY(26px) scale(0.86); opacity: 0; } }
-/* The friend jumps five times while the show runs. Her picture has room around it, so she moves closer to the Snoopys. */
-.mw-midnight-friends .mw-pal { margin: 0 -12px; --pal-wait: 1100ms; --pal-jumps: 5; --pal-high: -18%; }
+/* The friend dances while the show runs. Her picture has room around it, so she moves closer to the Snoopys. */
+.mw-midnight-friends .mw-pal { margin: 0 -22px; --pal-wait: 700ms; --pal-high: -18%; }
 
 /* A phone on its side is low: the words and the friends get smaller, so that all of them fit. */
 @media (max-height: 520px) {
@@ -89,42 +89,143 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-midnight-friends img { width: auto; height: 25vh; }
   /* The size comes from the component, so only an important rule can make it smaller here. */
   .mw-midnight-friends .mw-pal { --pal-h: 27vh !important; }
-  .mw-midnight-friends .mw-pal-poses { height: 100%; }
 }
 /* A small card on New Year's Eve: a friend far away has the new year already. The sun behind the friend stays red with each album. */
 .mw-friend { position: relative; display: grid; align-content: center; min-height: 84px; padding: 12px 16px 12px 104px; border-radius: var(--radius-card, 24px); background: var(--color-paper); color: var(--color-dark); overflow: hidden; animation: mw-friend-in 620ms var(--ease-out) both; }
 .mw-friend-sun { position: absolute; left: 18px; top: calc(50% - 34px); width: 68px; height: 68px; border-radius: 50%; background: #e2475b; }
-.mw-friend-sticker { position: absolute; left: 24px; top: calc(50% - 41px); --pal-wait: 620ms; --pal-high: -8%; }
+.mw-friend-sticker { position: absolute; left: 19px; top: calc(50% - 41px); --pal-wait: 620ms; --pal-high: -8%; }
 .mw-friend-title { font-size: clamp(17px, 4.900vw, 20px); line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
 .mw-friend-line { font-size: 14px; font-weight: 600; color: var(--color-text-muted); }
 @keyframes mw-friend-in { from { transform: translateY(-22px) scale(0.94); opacity: 0; } }
-/* The friend's sticker. Six poses of one jump lie side by side in its picture, each with its own face, and one is in view:
-   rest, crouch, going up, top, falling, landing. One round is a jump and then a rest of the same length. */
+/* The friend's sticker: her dance. Its picture holds 24 poses in a grid, each with its own face, and one is in view:
+   a wave, steps, arms up, a point at the sky, a twist, kicks, claps, bunny paws, one big jump, and a kiss that stays. */
 /* The width is worked out here: a box that only has a ratio would grow as wide as the whole picture. */
-.mw-pal { display: inline-block; flex: none; width: calc(var(--pal-h) * 357 / 480); height: var(--pal-h); user-select: none; }
-.mw-pal-jump, .mw-pal-frame { display: block; height: 100%; }
-.mw-pal-jump { transform-origin: 50% 96%; animation: mw-pal-jump 2400ms linear var(--pal-wait, 900ms) var(--pal-jumps, 2) both; }
+.mw-pal { display: inline-block; flex: none; width: calc(var(--pal-h) * 248 / 280); height: var(--pal-h); user-select: none; }
+.mw-pal-move, .mw-pal-frame { display: block; height: 100%; }
+.mw-pal-move { transform-origin: 50% 96%; animation: mw-pal-move 12400ms linear var(--pal-wait, 900ms) both; }
 .mw-pal-frame { overflow: hidden; }
-.mw-pal-poses { display: block; width: auto; max-width: none; height: 100%; animation: mw-pal-poses 2400ms step-end var(--pal-wait, 900ms) var(--pal-jumps, 2) both; }
-@keyframes mw-pal-jump {
-  0% { transform: none; animation-timing-function: ease-out; }
-  6% { transform: scale(1.03, 0.97); animation-timing-function: ease-in; }
-  11% { transform: translateY(calc(var(--pal-high, -16%) * 0.5)) scale(0.97, 1.04); animation-timing-function: ease-out; }
-  23% { transform: translateY(var(--pal-high, -16%)); animation-timing-function: ease-in; }
-  35% { transform: translateY(calc(var(--pal-high, -16%) * 0.12)) scale(0.98, 1.03); }
-  38% { transform: scale(1.07, 0.93); animation-timing-function: ease-out; }
-  44% { transform: scale(0.99, 1.02); animation-timing-function: ease-in-out; }
-  50%, 100% { transform: none; }
+.mw-pal .mw-pal-poses { display: block; width: 600%; max-width: none; height: 400%; animation: mw-pal-poses 12400ms step-end var(--pal-wait, 900ms) both; }
+/* Made by dance.mjs (her dance: 38 steps, 12400 ms). */
+@keyframes mw-pal-move {
+  0% { transform: none; }
+  2.823% { transform: scale(1.035, 0.965); }
+  3.71% { transform: none; }
+  8.065% { transform: scale(1.035, 0.965); }
+  8.952% { transform: none; }
+  9.677% { transform: scale(1.035, 0.965); }
+  10.565% { transform: none; }
+  12.5% { transform: scale(1.035, 0.965); }
+  13.387% { transform: none; }
+  14.113% { transform: scale(1.035, 0.965); }
+  15% { transform: none; }
+  16.935% { transform: scale(1.035, 0.965); }
+  17.823% { transform: none; }
+  18.548% { transform: scale(1.035, 0.965); }
+  19.435% { transform: none; }
+  21.371% { transform: scale(1.035, 0.965); }
+  22.258% { transform: none; }
+  22.984% { transform: scale(1.035, 0.965); }
+  23.871% { transform: none; }
+  25.806% { transform: scale(1.035, 0.965); }
+  26.694% { transform: none; }
+  29.032% { transform: scale(1.035, 0.965); }
+  29.919% { transform: none; }
+  32.258% { transform: scale(1.035, 0.965); }
+  33.145% { transform: none; }
+  35.484% { transform: scale(1.035, 0.965); }
+  36.371% { transform: none; }
+  38.71% { transform: scale(1.035, 0.965); }
+  39.597% { transform: none; }
+  43.548% { transform: scale(1.035, 0.965); }
+  44.435% { transform: none; }
+  44.758% { transform: scale(1.035, 0.965); }
+  45.645% { transform: none; }
+  49.597% { transform: scale(1.035, 0.965); }
+  50.484% { transform: none; }
+  51.371% { transform: scale(1.035, 0.965); }
+  52.258% { transform: none; }
+  53.145% { transform: scale(1.035, 0.965); }
+  54.032% { transform: none; }
+  54.919% { transform: scale(1.035, 0.965); }
+  55.806% { transform: none; }
+  56.694% { transform: scale(1.03, 0.97); }
+  57.823% { transform: translateY(calc(var(--pal-high, -16%) * 0.22)) scale(0.99, 1.02); }
+  59.435% { transform: none; }
+  59.919% { transform: scale(1.03, 0.97); }
+  61.048% { transform: translateY(calc(var(--pal-high, -16%) * 0.22)) scale(0.99, 1.02); }
+  62.661% { transform: none; }
+  63.145% { transform: scale(1.035, 0.965); }
+  64.032% { transform: none; }
+  64.355% { transform: scale(1.035, 0.965); }
+  65.242% { transform: none; }
+  65.565% { transform: scale(1.035, 0.965); }
+  66.452% { transform: none; }
+  66.774% { transform: scale(1.035, 0.965); }
+  67.661% { transform: none; }
+  67.984% { transform: scale(1.035, 0.965); }
+  68.871% { transform: none; }
+  69.194% { transform: scale(1.035, 0.965); }
+  70.081% { transform: none; }
+  70.403% { transform: scale(1.035, 0.965); }
+  71.29% { transform: none; }
+  74.435% { transform: scale(1.035, 0.965); }
+  75.323% { transform: none; }
+  80.081% { transform: none; }
+  81.452% { transform: scale(1.05, 0.94); }
+  82.5% { transform: scale(1.02, 0.97); }
+  83.79% { transform: translateY(calc(var(--pal-high, -16%) * 0.5)) scale(0.97, 1.04); }
+  85.484% { transform: translateY(var(--pal-high, -16%)); }
+  87.339% { transform: translateY(calc(var(--pal-high, -16%) * 0.92)); }
+  88.79% { transform: translateY(calc(var(--pal-high, -16%) * 0.1)) scale(0.98, 1.03); }
+  89.194% { transform: scale(1.08, 0.92); }
+  90.323% { transform: scale(0.99, 1.02); }
+  91.371% { transform: none; }
+  91.371% { transform: scale(1.035, 0.965); }
+  92.258% { transform: none; }
+  97.016% { transform: scale(1.035, 0.965); }
+  97.903% { transform: none; }
+  100% { transform: none; }
 }
-/* Each pose is one sixth of the picture. */
+/* Each pose is one field of the picture: 6 in a row, 4 rows. */
 @keyframes mw-pal-poses {
   0% { transform: none; }
-  2.5% { transform: translateX(-16.6667%); }
-  7.5% { transform: translateX(-33.3333%); }
-  17% { transform: translateX(-50%); }
-  28% { transform: translateX(-66.6667%); }
-  36.5% { transform: translateX(-83.3333%); }
-  46%, 100% { transform: none; }
+  2.823% { transform: translate(-16.6667%, 0); }
+  8.065% { transform: translate(-33.3333%, 0); }
+  9.677% { transform: translate(-50%, 0); }
+  12.5% { transform: translate(-33.3333%, 0); }
+  14.113% { transform: translate(-66.6667%, 0); }
+  16.935% { transform: translate(-33.3333%, 0); }
+  18.548% { transform: translate(-50%, 0); }
+  21.371% { transform: translate(-33.3333%, 0); }
+  22.984% { transform: translate(-66.6667%, 0); }
+  25.806% { transform: translate(-83.3333%, 0); }
+  29.032% { transform: translate(0, -25%); }
+  32.258% { transform: translate(-83.3333%, 0); }
+  35.484% { transform: translate(0, -25%); }
+  38.71% { transform: translate(-16.6667%, -25%); }
+  43.548% { transform: translate(-33.3333%, 0); }
+  44.758% { transform: translate(-33.3333%, -25%); }
+  49.597% { transform: translate(-50%, -25%); }
+  51.371% { transform: translate(-66.6667%, -25%); }
+  53.145% { transform: translate(-50%, -25%); }
+  54.919% { transform: translate(-66.6667%, -25%); }
+  56.694% { transform: translate(-16.6667%, -50%); }
+  59.919% { transform: translate(-33.3333%, -50%); }
+  63.145% { transform: translate(0, -50%); }
+  64.355% { transform: translate(-83.3333%, -25%); }
+  65.565% { transform: translate(0, -50%); }
+  66.774% { transform: translate(-83.3333%, -25%); }
+  67.984% { transform: translate(0, -50%); }
+  69.194% { transform: translate(-83.3333%, -25%); }
+  70.403% { transform: translate(-50%, -50%); }
+  74.435% { transform: translate(-66.6667%, -50%); }
+  80.081% { transform: translate(-83.3333%, -50%); }
+  82.5% { transform: translate(0, -75%); }
+  83.79% { transform: translate(-16.6667%, -75%); }
+  87.339% { transform: translate(-33.3333%, -75%); }
+  88.79% { transform: translate(-50%, -75%); }
+  91.371% { transform: translate(-66.6667%, -75%); }
+  97.016%, 100% { transform: translate(-83.3333%, -75%); }
 }
 
 @media (min-width: 1024px) {
@@ -132,6 +233,6 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-season-title { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-jump, .mw-pal-poses { animation: none; }
+  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses { animation: none; }
   .mw-midnight { transition: none; }
 }

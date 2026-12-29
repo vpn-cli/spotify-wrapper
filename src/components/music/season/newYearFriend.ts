@@ -17,7 +17,7 @@ type NewYearFriend = FarFriend | { name: string };
 export const useNewYearFriend = create<{ friend: NewYearFriend | null | undefined }>(() => ({ friend: undefined }));
 
 /** The sticker of the friend. It shows only where the name of the friend shows. */
-export const FRIEND_STICKER = '/stickers/friend/bunny-ears.webp';
+export const FRIEND_STICKER = '/stickers/friend/bunny-dance.webp';
 
 /** The name for the greeting on this phone, or nothing. */
 export const useOwnName = () => useNewYearFriend((s) => (s.friend && !('zone' in s.friend) ? s.friend.name : null));
@@ -41,7 +41,12 @@ export function askForFriend(): () => void {
     if (useNewYearFriend.getState().friend !== undefined) return;
     try {
       const answer = await askWithLogin(() => fetch('/api/new-year'));
-      if (answer.ok) return useNewYearFriend.setState({ friend: friendFrom(await answer.json()) });
+      if (answer.ok) {
+        const friend = friendFrom(await answer.json());
+        // Her dance is one large picture. It loads now, so that it is there at midnight, also on a slow network.
+        if (friend && typeof Image !== 'undefined') new Image().src = FRIEND_STICKER;
+        return useNewYearFriend.setState({ friend });
+      }
       // Nobody is logged in: the page loads again after a login. A login that only could not be renewed now is still there.
       const isLoggedOut = answer.status === 401 && getLastSessionFailureReason() !== 'unavailable';
       if (isLoggedOut || answer.status === 403) return;

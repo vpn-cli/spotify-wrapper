@@ -128,6 +128,23 @@ describe('the friend at New Year', () => {
     stop();
   });
 
+  it('loads the picture of the dance as soon as the name is known, and nothing for anybody else', async () => {
+    const loaded: string[] = [];
+    vi.stubGlobal('Image', class { set src(value: string) { loaded.push(value); } });
+    vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: null })));
+    let stop = askForFriend();
+    await pass(10);
+    expect(loaded).toEqual([]);
+    stop();
+
+    useNewYearFriend.setState({ friend: undefined });
+    vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: { name: 'Mika' } })));
+    stop = askForFriend();
+    await pass(10);
+    expect(loaded).toEqual([FRIEND_STICKER]);
+    stop();
+  });
+
   it('asks again when the login could not be renewed without a network, and stops when nobody is logged in', async () => {
     vi.spyOn(spotifyClient, 'getFreshToken').mockResolvedValue(null);
     const reason = vi.spyOn(spotifyClient, 'getLastSessionFailureReason').mockReturnValue('unavailable');
