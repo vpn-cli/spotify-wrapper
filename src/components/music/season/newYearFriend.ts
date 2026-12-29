@@ -16,6 +16,9 @@ type NewYearFriend = FarFriend | { name: string };
 /** `undefined` until the server has answered. */
 export const useNewYearFriend = create<{ friend: NewYearFriend | null | undefined }>(() => ({ friend: undefined }));
 
+/** The sticker of the friend. It shows only where the name of the friend shows. */
+export const FRIEND_STICKER = '/stickers/friend/bunny-ears.webp';
+
 /** The name for the greeting on this phone, or nothing. */
 export const useOwnName = () => useNewYearFriend((s) => (s.friend && !('zone' in s.friend) ? s.friend.name : null));
 

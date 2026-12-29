@@ -1,6 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 import React, { useSyncExternalStore } from 'react';
 import { seasonNow } from '@/lib/season';
+import { FriendSticker } from './FriendSticker';
 import { isNewYearThere, useNewYearFriend, type FarFriend } from './newYearFriend';
 import './season.css';
 
@@ -28,7 +28,7 @@ function Card({ name, place, zone }: FarFriend) {
   return (
     <section data-testid="friend-card" aria-label={`New Year in ${place}`} className="mw-friend mw-paper-edge font-pixel">
       <span aria-hidden="true" className="mw-friend-sun" />
-      <img src="/stickers/snoopy-winter/pompoms.webp" alt="" aria-hidden="true" draggable={false} className="mw-friend-snoopy" />
+      <FriendSticker height={76} className="mw-friend-sticker" />
       <h2 className="mw-friend-title">Happy New Year {name}!</h2>
       <p className="mw-friend-line">It’s {seasonNow().getFullYear() + 1} in {place} now</p>
     </section>
