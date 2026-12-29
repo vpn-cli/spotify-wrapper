@@ -4,8 +4,10 @@ import { FriendSticker } from './FriendSticker';
 import { FRIEND_DANCE_FIRST, loadFriendDance } from './newYearFriend';
 import { cancelNewYearSong, firstBeatMs, hearNewYearSong, startNewYearSong, type SongClock } from './newYearSong';
 
-/** The length of the dance, in the film and in the small sticker. */
-export const DANCE_MS = 14_400;
+/** The length of the dance in the film: 64 beats of the song, 480 ms each. */
+export const DANCE_MS = 30_720;
+/** The small sticker dances the first, short dance of 30 beats. `season.css` has the same length. */
+const STICKER_DANCE_MS = 14_400;
 /** The longest wait for the film. After it the small sticker dances in its place. */
 const FILM_WAIT_MS = 3_000;
 /** The song says within two seconds whether it sounds. Should it never answer, the dance goes without it. */
@@ -17,14 +19,14 @@ const JUMP_MS = 90;
 /** Further from the song than this, the eye sees it: the film jumps back onto the beat. */
 const OFF_BEAT_MS = 70;
 /** When the film looks at the song again, counted from one look to the next. */
-const BEAT_CHECKS_MS = [900, 2_000, 4_000];
+const BEAT_CHECKS_MS = [900, 2_000, 4_000, 8_000, 8_000];
 
 const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
 
 /**
  * The friend alone on the whole screen: her dance as a film, with its song when the music can start by itself.
  * The film starts on the beat of the song. When the film cannot play (no network at all, or a phone that saves
- * power and lets no film start by itself), her small sticker dances the same dance, large.
+ * power and lets no film start by itself), her small sticker dances its own, shorter dance, large.
  */
 export function FriendDance({ onEnd }: { onEnd: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -101,7 +103,7 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
       }
       if (isOver) return;
       setIsSticker(true);
-      finishIn(DANCE_MS + 200);
+      finishIn(STICKER_DANCE_MS + 200);
     };
     finishIn(LAST_END_MS);
     void dance();

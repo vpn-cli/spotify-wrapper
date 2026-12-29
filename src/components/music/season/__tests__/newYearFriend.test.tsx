@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
 import * as spotifyClient from '@/lib/spotifyClient';
 import * as fireworksModule from '../fireworks';
+import { DANCE_MS } from '../FriendDance';
 import { FriendCard } from '../FriendCard';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import * as friendModule from '../newYearFriend';
@@ -132,7 +133,9 @@ describe('the friend at New Year', () => {
     expect(play).toHaveBeenCalledTimes(1);
     expect(dance.querySelector('.mw-pal')).toBeNull();
     expect(go()).toBeNull();
-    await pass(14_000);
+    // The film is 64 beats of the song long.
+    expect(DANCE_MS).toBe(64 * 480);
+    await pass(DANCE_MS - 400);
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
     await pass(1_200);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
@@ -197,7 +200,7 @@ describe('the friend at New Year', () => {
     expect(hear).toHaveBeenCalledTimes(3);
     expect(jump).toHaveBeenCalledTimes(2);
     // The show still ends with the dance.
-    await pass(8_500);
+    await pass(DANCE_MS - 5_900);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
 
@@ -229,7 +232,7 @@ describe('the friend at New Year', () => {
     expect(jump.mock.calls[0][0]).toBeGreaterThan(0.3);
     expect(jump.mock.calls[0][0]).toBeLessThan(0.7);
     // The whole dance still plays from there, and then the show closes.
-    await pass(13_000);
+    await pass(DANCE_MS - 1_400);
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
     await pass(1_600);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
@@ -250,7 +253,10 @@ describe('the friend at New Year', () => {
       await pass(100);
       expect(screen.getByTestId('friend-dance').querySelectorAll(`.mw-pal img[src="${FRIEND_STICKER}"]`).length).toBe(1);
       expect(screen.getByTestId('friend-dance').querySelector('video')).toBeNull();
-      await pass(15_200);
+      // The sticker has its own, shorter dance: the stage does not wait for the length of the film.
+      await pass(14_300);
+      expect(screen.getByTestId('midnight-show')).toBeTruthy();
+      await pass(900);
       expect(screen.queryByTestId('midnight-show')).toBeNull();
       cleanup();
     }
@@ -270,7 +276,7 @@ describe('the friend at New Year', () => {
     expect(play).not.toHaveBeenCalled();
     await pass(200);
     expect(play).toHaveBeenCalledTimes(1);
-    await pass(14_400);
+    await pass(DANCE_MS);
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
     await pass(800);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
@@ -287,7 +293,7 @@ describe('the friend at New Year', () => {
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     await tapGo();
-    await pass(22_300);
+    await pass(DANCE_MS + 7_900);
     expect(play).not.toHaveBeenCalled();
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
     await pass(700);

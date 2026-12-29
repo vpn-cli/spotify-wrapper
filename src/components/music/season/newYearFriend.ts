@@ -24,8 +24,11 @@ export const FRIEND_STICKER = '/stickers/friend/bunny-dance.webp';
 /** The name for the greeting on this phone, or nothing. */
 export const useOwnName = () => useNewYearFriend((s) => (s.friend && (!('zone' in s.friend) || isFriendPreview()) ? s.friend.name : null));
 
-/** The film of her dance on the whole screen, and its first picture. */
-export const FRIEND_DANCE = '/stickers/friend/dance.mp4';
+/**
+ * The film of her dance on the whole screen, and its first picture. A changed film gets a new name, because a phone
+ * keeps the file for a day. `dance.mp4` is the first, shorter film: it stays for a phone that still runs the older app.
+ */
+export const FRIEND_DANCE = '/stickers/friend/dance-64.mp4';
 export const FRIEND_DANCE_FIRST = '/stickers/friend/dance-first.webp';
 
 let film: Promise<string | null> | null = null;
