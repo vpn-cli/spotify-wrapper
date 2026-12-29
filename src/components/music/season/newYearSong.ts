@@ -8,9 +8,9 @@ import { unlockNewYearSounds } from './newYearSounds';
 
 /** The song of the dance: "Disturbia" by Rihanna, 125 beats a minute. The dance in the film has the same beat. */
 const SONG_ID = process.env.NEXT_PUBLIC_NEW_YEAR_SONG || '2VOomzT6VavJOGBeySqaMc';
-/** Where in the song the dance begins: the part from 0:47 on (Vipin, 29 Dec 2026). `?from=47.5` tries another second. */
-const SONG_FROM_MS = 47_000;
-/** How long after that place the first beat comes. The dance starts on it. `?beat=` tries another number of ms. */
+/** Where in the song the dance begins: 0:46.5, picked by ear (Vipin, 29 Dec 2026). `?from=47` tries another second. */
+const SONG_FROM_MS = 46_500;
+/** How long after that place the first beat comes: at once, by the same ear. The dance starts on it. `?beat=` tries another number of ms. */
 const FIRST_BEAT_MS = 0;
 /** The longest wait for the first sound. After it the dance goes without the song. */
 const WAIT_MS = 2000;
