@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _resetSeasonForTesting, NEAR_MIDNIGHT_MS, waitBefore } from '@/lib/season';
+import { _resetSeasonForTesting, NEAR_MIDNIGHT_MS, useSeason, waitBefore } from '@/lib/season';
 import { SeasonCard } from '../SeasonCard';
 import { SeasonLayer } from '../SeasonLayer';
 import { useSeasonStore } from '../seasonStore';
@@ -65,9 +65,16 @@ describe('SeasonLayer', () => {
     const view = render(<SeasonLayer season="eve" />);
     expect(screen.getByRole('status').textContent).toBe('3');
     fireEvent.click(screen.getByTestId('midnight-show'));
-    act(() => void vi.advanceTimersByTime(3100));
+    const screenOfTheCountdown = screen.getByTestId('midnight-show');
+    act(() => void vi.advanceTimersByTime(2990));
+    expect(screen.getByRole('status').textContent).toBe('1');
+    act(() => void vi.advanceTimersByTime(20));
+    // Midnight: the fireworks come by the countdown's own clock, before the look of the day has changed.
+    expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
+    expect(screen.getByTestId('midnight-show'), 'the same screen, not a new one that fades in').toBe(screenOfTheCountdown);
     view.rerender(<SeasonLayer season="newyear" />);
     expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
+    expect(screen.getByTestId('midnight-show')).toBe(screenOfTheCountdown);
     fireEvent.click(screen.getByTestId('midnight-show'));
     expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
@@ -78,8 +85,23 @@ describe('SeasonLayer', () => {
     const view = render(<SeasonLayer season="eve" />);
     expect(screen.getByRole('status').textContent).toBe('3');
     act(() => void vi.advanceTimersByTime(3100));
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
     view.rerender(<SeasonLayer season="newyear" />);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('keeps the fireworks for the return when the app goes to the back during the countdown', () => {
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    at(2026, 11, 31, 23, 59, 57);
+    render(<SeasonLayer season="eve" />);
+    hidden.mockReturnValue('hidden');
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(localStorage.getItem('newyear-show-2027')).toBeNull();
+    hidden.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
+    expect(localStorage.getItem('newyear-show-2027')).toBe('1');
+    hidden.mockRestore();
   });
 
   it('takes the number away when the clock is set back in the last seconds', () => {
@@ -135,6 +157,42 @@ describe('SeasonLayer', () => {
     vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 54));
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(screen.getByRole('status').textContent).toBe('6');
+  });
+});
+
+describe('the look of the day', () => {
+  function Look() {
+    return <output>{useSeason() ?? 'none'}</output>;
+  }
+
+  it('changes at midnight, also when the phone slept shortly before', () => {
+    at(2026, 11, 31, 23, 58, 30);
+    render(<Look />);
+    expect(screen.getByRole('status').textContent).toBe('eve');
+    // The phone sleeps: the clock moves on, the waiting timer does not.
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 45));
+    act(() => void vi.advanceTimersByTime(16_000));
+    expect(screen.getByRole('status').textContent).toBe('newyear');
+  });
+
+  it('is looked at again when the app comes back to the front, and the wait starts from the clock', () => {
+    at(2026, 11, 31, 20, 0, 0);
+    render(<Look />);
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 58));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByRole('status').textContent).toBe('eve');
+    act(() => void vi.advanceTimersByTime(2100));
+    expect(screen.getByRole('status').textContent).toBe('newyear');
+  });
+
+  it('does not wake each second on a night that changes nothing', () => {
+    at(2026, 5, 14, 23, 58, 30);
+    render(<Look />);
+    expect(vi.getTimerCount()).toBe(1);
+    const firstWait = vi.getTimerCount() && vi.getMockedSystemTime()!.getTime();
+    act(() => void vi.advanceTimersToNextTimer());
+    // One wait, to just after midnight: not ninety waits of a second.
+    expect(vi.getMockedSystemTime()!.getTime() - firstWait).toBeGreaterThan(89_000);
   });
 });
 

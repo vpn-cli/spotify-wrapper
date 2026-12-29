@@ -66,11 +66,14 @@ function subscribe(onChange: () => void) {
   let timer: ReturnType<typeof setTimeout>;
   const wait = () => {
     const now = seasonNow();
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const midnight = tomorrow.getTime() - now.getTime();
+    // The short waits are only for the few nights on which the look changes; on all other nights nothing would change.
+    const isChangeNight = seasonAt(tomorrow) !== seasonAt(now);
     timer = setTimeout(() => {
       onChange();
       wait();
-    }, waitBefore(midnight + 50, DAY_CHECK_MS));
+    }, isChangeNight ? waitBefore(midnight + 50, DAY_CHECK_MS) : Math.min(midnight + 50, DAY_CHECK_MS));
   };
   // Back in front: the old timer may be late, so it starts again from the clock.
   const look = () => {
