@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
 import * as spotifyClient from '@/lib/spotifyClient';
 import { FriendCard } from '../FriendCard';
+import * as friendModule from '../newYearFriend';
+import * as songModule from '../newYearSong';
 import { askForFriend, FRIEND_STICKER, isNewYearThere, useNewYearFriend } from '../newYearFriend';
 import { SeasonCard } from '../SeasonCard';
 import { SeasonLayer } from '../SeasonLayer';
@@ -28,6 +30,14 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  if (vi.isMockFunction(friendModule.loadFriendDance)) vi.mocked(friendModule.loadFriendDance).mockRestore();
+  if (vi.isMockFunction(HTMLMediaElement.prototype.play)) vi.mocked(HTMLMediaElement.prototype.play).mockRestore();
+  for (const name of ['startNewYearSong', 'hearNewYearSong'] as const) if (vi.isMockFunction(songModule[name])) vi.mocked(songModule[name]).mockRestore();
+  for (const name of ['currentTime', 'paused'] as const) {
+    const now = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, name);
+    if (now?.get && vi.isMockFunction(now.get)) vi.mocked(now.get).mockRestore();
+    if (now?.set && vi.isMockFunction(now.set)) vi.mocked(now.set).mockRestore();
+  }
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -77,9 +87,164 @@ describe('the friend at New Year', () => {
     expect(screen.getByRole('status').textContent).toBe('Happy New YearMika!2027');
     expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
     expect(vi.mocked(fetch).mock.calls[0]).toEqual(['/api/new-year']);
-    // In the fireworks and on the Home card, in place of the dancing Snoopy.
-    expect(stickers()).toBe(2);
-    expect(dancers()).toBe(0);
+    // The Snoopys wish first: she is on the Home card, and her own dance comes after the greeting.
+    expect(stickers()).toBe(1);
+    expect(dancers()).toBe(1);
+    expect(screen.queryByTestId('friend-dance')).toBeNull();
+  });
+
+  it('lets the friend dance alone on the whole screen after the greeting, as a film, and then closes the show', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: { name: 'Mika' } })));
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(5_900);
+    expect(screen.queryByTestId('friend-dance')).toBeNull();
+    await pass(200);
+    const dance = screen.getByTestId('friend-dance');
+    expect(dance.querySelector('video')?.getAttribute('src')).toBe('blob:the-film');
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(dance.querySelector('.mw-pal')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Happy New YearMika!2027');
+    await pass(14_000);
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await pass(1_200);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('starts the film at the place of the song, and brings it back onto the beat when it has left it', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
+    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
+    const filmAt = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get');
+    // The song sounds 300 ms after the dance screen came, and it is 250 ms far then.
+    let songStart = 0;
+    const song = () => 250 + Date.now() - songStart;
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      songStart = Date.now();
+      return song;
+    });
+    const hear = vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_000);
+    expect(jump).not.toHaveBeenCalled();
+    await pass(350);
+    // The film starts where the song is.
+    expect(jump).toHaveBeenCalledTimes(1);
+    expect(jump.mock.calls[0][0]).toBeGreaterThanOrEqual(0.25);
+    expect(jump.mock.calls[0][0]).toBeLessThan(0.36);
+
+    // First look: the film is on the beat. Nothing moves.
+    filmAt.mockImplementation(() => song() / 1000);
+    await pass(900);
+    expect(hear).toHaveBeenCalledTimes(1);
+    expect(jump).toHaveBeenCalledTimes(1);
+    // Second look: a slow phone, the film is 400 ms late. It jumps to the place of the song.
+    filmAt.mockImplementation(() => (song() - 400) / 1000);
+    await pass(2_000);
+    expect(jump).toHaveBeenCalledTimes(2);
+    // It jumps 90 ms further than the song, for the time a jump takes. This line runs 50 ms after the jump.
+    expect(jump.mock.calls[1][0] * 1000 - song()).toBeGreaterThan(0);
+    expect(jump.mock.calls[1][0] * 1000 - song()).toBeLessThanOrEqual(90);
+    // Third look: she stopped the song. The film goes on as it is.
+    hear.mockResolvedValue(null);
+    await pass(4_000);
+    expect(hear).toHaveBeenCalledTimes(3);
+    expect(jump).toHaveBeenCalledTimes(2);
+    // The show still ends with the dance.
+    await pass(8_500);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('takes the dance to the beat of a song that starts after the film', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
+    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
+    const filmStart = { at: 0 };
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => (Date.now() - filmStart.at) / 1000);
+    // No sound in time: the film starts without the song.
+    vi.spyOn(songModule, 'startNewYearSong').mockResolvedValue(null);
+    const hear = vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    filmStart.at = Date.now();
+    await pass(1_000);
+    expect(hear).toHaveBeenCalledTimes(1);
+    expect(jump).not.toHaveBeenCalled();
+    // The song begins 2.5 s after the film. At the next look the film goes back to the place of the song.
+    await pass(1_500);
+    const songStart = Date.now();
+    hear.mockResolvedValue(() => Date.now() - songStart);
+    await pass(500);
+    expect(jump).toHaveBeenCalledTimes(1);
+    expect(jump.mock.calls[0][0]).toBeGreaterThan(0.3);
+    expect(jump.mock.calls[0][0]).toBeLessThan(0.7);
+    // The whole dance still plays from there, and then the show closes.
+    await pass(13_000);
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await pass(1_600);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('lets her sticker dance on the stage when the film cannot play or did not load', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    const film = vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    // A phone that saves power lets no film start by itself.
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new DOMException('not allowed', 'NotAllowedError'));
+    for (const loaded of ['blob:the-film', null]) {
+      film.mockResolvedValue(loaded);
+      at(new Date(2027, 0, 1, 0, 0, 1));
+      localStorage.clear();
+      render(<SeasonLayer season="newyear" />);
+      await pass(6_200);
+      expect(screen.getByTestId('friend-dance').querySelectorAll(`.mw-pal img[src="${FRIEND_STICKER}"]`).length).toBe(1);
+      expect(screen.getByTestId('friend-dance').querySelector('video')).toBeNull();
+      await pass(15_200);
+      expect(screen.queryByTestId('midnight-show')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('keeps the dance for the friend: nobody else gets it, and a tap closes it at once', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: null })));
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(13_900);
+    expect(screen.queryByTestId('friend-dance')).toBeNull();
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await pass(700);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    cleanup();
+
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue(null);
+    localStorage.clear();
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    expect(screen.getByTestId('friend-dance')).toBeTruthy();
+    await act(async () => screen.getByTestId('midnight-show').click());
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('shows no dance without motion: then she stands between the Snoopys', async () => {
+    vi.mocked(window.matchMedia).mockImplementation((query) => ({ matches: query.includes('reduce'), media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() }));
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    expect(screen.queryByTestId('friend-dance')).toBeNull();
+    expect(stickers()).toBe(1);
+    await pass(8_500);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    vi.mocked(window.matchMedia).mockImplementation((query) => ({ matches: false, media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() }));
   });
 
   it('gives no name, and does not break, when the answer has a wrong shape', async () => {

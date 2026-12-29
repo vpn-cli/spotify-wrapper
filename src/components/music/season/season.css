@@ -77,8 +77,18 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-midnight-year { font-size: clamp(88px, 27vw, 190px); line-height: 0.95; font-weight: 600; color: #ffd98a; animation: mw-midnight-pop 700ms var(--ease-out) 140ms both; }
 .mw-midnight-friends { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; animation: mw-midnight-pop 700ms var(--ease-out) 320ms both; }
 @keyframes mw-midnight-pop { from { transform: translateY(26px) scale(0.86); opacity: 0; } }
-/* The friend dances while the show runs. Her picture has room around it, so she moves closer to the Snoopys. */
-.mw-midnight-friends .mw-pal { margin: 0 -22px; --pal-wait: 700ms; --pal-high: -18%; }
+/* Without motion the friend stands between the Snoopys. Her picture has room around it, so she moves closer to them. */
+.mw-midnight-friends .mw-pal { margin: 0 -22px; }
+/* Her dance on the whole screen, after the greeting: a film on its own stage. On a phone the film fills the screen. */
+.mw-dance { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: linear-gradient(#57243c, #7c3b57); animation: mw-dance-in 520ms var(--ease-out) both; }
+@keyframes mw-dance-in { from { opacity: 0; } }
+.mw-dance-film { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+/* A wide screen shows the whole film in the middle. Its sides fade into the stage color. */
+@media (min-aspect-ratio: 3/4) {
+  .mw-dance-film { object-fit: contain; -webkit-mask-image: linear-gradient(90deg, transparent calc(50% - 24vh), #000 calc(50% - 15vh), #000 calc(50% + 15vh), transparent calc(50% + 24vh)); mask-image: linear-gradient(90deg, transparent calc(50% - 24vh), #000 calc(50% - 15vh), #000 calc(50% + 15vh), transparent calc(50% + 24vh)); }
+}
+/* When the film cannot play, the small sticker dances the same dance, large. */
+.mw-dance-sticker { --pal-wait: 0ms; --pal-high: -18%; }
 
 /* A phone on its side is low: the words and the friends get smaller, so that all of them fit. */
 @media (max-height: 520px) {
@@ -98,134 +108,113 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-friend-line { font-size: 14px; font-weight: 600; color: var(--color-text-muted); }
 @keyframes mw-friend-in { from { transform: translateY(-22px) scale(0.94); opacity: 0; } }
 /* The friend's sticker: her dance. Its picture holds 24 poses in a grid, each with its own face, and one is in view:
-   a wave, steps, arms up, a point at the sky, a twist, kicks, claps, bunny paws, one big jump, and a kiss that stays. */
+   a wave, steps, arms up, a point at the sky, a twist, kicks, claps, bunny paws, one big jump, and a kiss that stays.
+   It is the same dance as the film on the whole screen, on the same beat. */
 /* The width is worked out here: a box that only has a ratio would grow as wide as the whole picture. */
 .mw-pal { display: inline-block; flex: none; width: calc(var(--pal-h) * 248 / 280); height: var(--pal-h); user-select: none; }
 .mw-pal-move, .mw-pal-frame { display: block; height: 100%; }
-.mw-pal-move { transform-origin: 50% 96%; animation: mw-pal-move 12400ms linear var(--pal-wait, 900ms) both; }
+.mw-pal-move { transform-origin: 50% 96%; animation: mw-pal-move 14400ms linear var(--pal-wait, 900ms) both; }
 .mw-pal-frame { overflow: hidden; }
-.mw-pal .mw-pal-poses { display: block; width: 600%; max-width: none; height: 400%; animation: mw-pal-poses 12400ms step-end var(--pal-wait, 900ms) both; }
-/* Made by dance.mjs (her dance: 38 steps, 12400 ms). */
+.mw-pal .mw-pal-poses { display: block; width: 600%; max-width: none; height: 400%; animation: mw-pal-poses 14400ms step-end var(--pal-wait, 900ms) both; }
+/* Made by dance.mjs from choreo.json (her dance: 31 poses in a row, 14400 ms, 125 beats a minute). */
 @keyframes mw-pal-move {
   0% { transform: none; }
-  2.823% { transform: scale(1.035, 0.965); }
-  3.71% { transform: none; }
-  8.065% { transform: scale(1.035, 0.965); }
-  8.952% { transform: none; }
-  9.677% { transform: scale(1.035, 0.965); }
-  10.565% { transform: none; }
-  12.5% { transform: scale(1.035, 0.965); }
-  13.387% { transform: none; }
-  14.113% { transform: scale(1.035, 0.965); }
-  15% { transform: none; }
-  16.935% { transform: scale(1.035, 0.965); }
-  17.823% { transform: none; }
-  18.548% { transform: scale(1.035, 0.965); }
-  19.435% { transform: none; }
-  21.371% { transform: scale(1.035, 0.965); }
-  22.258% { transform: none; }
-  22.984% { transform: scale(1.035, 0.965); }
-  23.871% { transform: none; }
-  25.806% { transform: scale(1.035, 0.965); }
-  26.694% { transform: none; }
-  29.032% { transform: scale(1.035, 0.965); }
-  29.919% { transform: none; }
-  32.258% { transform: scale(1.035, 0.965); }
-  33.145% { transform: none; }
-  35.484% { transform: scale(1.035, 0.965); }
-  36.371% { transform: none; }
-  38.71% { transform: scale(1.035, 0.965); }
-  39.597% { transform: none; }
-  43.548% { transform: scale(1.035, 0.965); }
-  44.435% { transform: none; }
-  44.758% { transform: scale(1.035, 0.965); }
-  45.645% { transform: none; }
-  49.597% { transform: scale(1.035, 0.965); }
-  50.484% { transform: none; }
-  51.371% { transform: scale(1.035, 0.965); }
-  52.258% { transform: none; }
-  53.145% { transform: scale(1.035, 0.965); }
-  54.032% { transform: none; }
-  54.919% { transform: scale(1.035, 0.965); }
-  55.806% { transform: none; }
-  56.694% { transform: scale(1.03, 0.97); }
-  57.823% { transform: translateY(calc(var(--pal-high, -16%) * 0.22)) scale(0.99, 1.02); }
-  59.435% { transform: none; }
-  59.919% { transform: scale(1.03, 0.97); }
-  61.048% { transform: translateY(calc(var(--pal-high, -16%) * 0.22)) scale(0.99, 1.02); }
-  62.661% { transform: none; }
-  63.145% { transform: scale(1.035, 0.965); }
-  64.032% { transform: none; }
-  64.355% { transform: scale(1.035, 0.965); }
-  65.242% { transform: none; }
-  65.565% { transform: scale(1.035, 0.965); }
-  66.452% { transform: none; }
-  66.774% { transform: scale(1.035, 0.965); }
-  67.661% { transform: none; }
-  67.984% { transform: scale(1.035, 0.965); }
-  68.871% { transform: none; }
-  69.194% { transform: scale(1.035, 0.965); }
-  70.081% { transform: none; }
-  70.403% { transform: scale(1.035, 0.965); }
-  71.29% { transform: none; }
-  74.435% { transform: scale(1.035, 0.965); }
-  75.323% { transform: none; }
-  80.081% { transform: none; }
-  81.452% { transform: scale(1.05, 0.94); }
-  82.5% { transform: scale(1.02, 0.97); }
-  83.79% { transform: translateY(calc(var(--pal-high, -16%) * 0.5)) scale(0.97, 1.04); }
-  85.484% { transform: translateY(var(--pal-high, -16%)); }
-  87.339% { transform: translateY(calc(var(--pal-high, -16%) * 0.92)); }
-  88.79% { transform: translateY(calc(var(--pal-high, -16%) * 0.1)) scale(0.98, 1.03); }
-  89.194% { transform: scale(1.08, 0.92); }
-  90.323% { transform: scale(0.99, 1.02); }
-  91.371% { transform: none; }
-  91.371% { transform: scale(1.035, 0.965); }
-  92.258% { transform: none; }
-  97.016% { transform: scale(1.035, 0.965); }
-  97.903% { transform: none; }
+  3.056% { transform: scale(1.035, 0.965); }
+  3.958% { transform: none; }
+  6.389% { transform: scale(1.035, 0.965); }
+  7.292% { transform: none; }
+  9.722% { transform: scale(1.035, 0.965); }
+  10.625% { transform: none; }
+  13.056% { transform: scale(1.035, 0.965); }
+  13.958% { transform: none; }
+  16.389% { transform: scale(1.035, 0.965); }
+  17.292% { transform: none; }
+  19.722% { transform: scale(1.035, 0.965); }
+  20.625% { transform: none; }
+  23.056% { transform: scale(1.035, 0.965); }
+  23.958% { transform: none; }
+  26.389% { transform: scale(1.035, 0.965); }
+  27.292% { transform: none; }
+  29.722% { transform: scale(1.035, 0.965); }
+  30.625% { transform: none; }
+  33.056% { transform: scale(1.035, 0.965); }
+  33.958% { transform: none; }
+  39.722% { transform: scale(1.035, 0.965); }
+  40.625% { transform: none; }
+  46.389% { transform: scale(1.035, 0.965); }
+  47.292% { transform: none; }
+  48.056% { transform: scale(1.035, 0.965); }
+  48.958% { transform: none; }
+  49.722% { transform: scale(1.035, 0.965); }
+  50.625% { transform: none; }
+  51.389% { transform: scale(1.035, 0.965); }
+  52.292% { transform: none; }
+  53.056% { transform: scale(1.035, 0.965); }
+  53.958% { transform: none; }
+  56.389% { transform: scale(1.035, 0.965); }
+  57.292% { transform: none; }
+  59.722% { transform: scale(1.035, 0.965); }
+  60.625% { transform: none; }
+  61.389% { transform: scale(1.035, 0.965); }
+  62.292% { transform: none; }
+  63.056% { transform: scale(1.035, 0.965); }
+  63.958% { transform: none; }
+  64.722% { transform: scale(1.035, 0.965); }
+  65.625% { transform: none; }
+  66.389% { transform: scale(1.035, 0.965); }
+  67.292% { transform: none; }
+  69.722% { transform: scale(1.035, 0.965); }
+  70.625% { transform: none; }
+  76.389% { transform: scale(1.035, 0.965); }
+  77.292% { transform: none; }
+  77.5% { transform: none; }
+  78.333% { transform: scale(1.05, 0.94); }
+  79.167% { transform: translateY(calc(var(--pal-high, -16%) * 0.5)) scale(0.97, 1.04); }
+  81.333% { transform: translateY(calc(var(--pal-high, -16%) * 1)); }
+  82.833% { transform: translateY(calc(var(--pal-high, -16%) * 0.9)); }
+  84.067% { transform: translateY(calc(var(--pal-high, -16%) * 0.1)) scale(0.98, 1.03); }
+  84.6% { transform: scale(1.08, 0.92); }
+  85.5% { transform: scale(0.99, 1.02); }
+  86.333% { transform: none; }
+  86.389% { transform: scale(1.035, 0.965); }
+  87.292% { transform: none; }
+  91.389% { transform: scale(1.035, 0.965); }
+  92.292% { transform: none; }
   100% { transform: none; }
 }
 /* Each pose is one field of the picture: 6 in a row, 4 rows. */
 @keyframes mw-pal-poses {
   0% { transform: none; }
-  2.823% { transform: translate(-16.6667%, 0); }
-  8.065% { transform: translate(-33.3333%, 0); }
-  9.677% { transform: translate(-50%, 0); }
-  12.5% { transform: translate(-33.3333%, 0); }
-  14.113% { transform: translate(-66.6667%, 0); }
-  16.935% { transform: translate(-33.3333%, 0); }
-  18.548% { transform: translate(-50%, 0); }
-  21.371% { transform: translate(-33.3333%, 0); }
-  22.984% { transform: translate(-66.6667%, 0); }
-  25.806% { transform: translate(-83.3333%, 0); }
-  29.032% { transform: translate(0, -25%); }
-  32.258% { transform: translate(-83.3333%, 0); }
-  35.484% { transform: translate(0, -25%); }
-  38.71% { transform: translate(-16.6667%, -25%); }
-  43.548% { transform: translate(-33.3333%, 0); }
-  44.758% { transform: translate(-33.3333%, -25%); }
-  49.597% { transform: translate(-50%, -25%); }
-  51.371% { transform: translate(-66.6667%, -25%); }
-  53.145% { transform: translate(-50%, -25%); }
-  54.919% { transform: translate(-66.6667%, -25%); }
-  56.694% { transform: translate(-16.6667%, -50%); }
-  59.919% { transform: translate(-33.3333%, -50%); }
-  63.145% { transform: translate(0, -50%); }
-  64.355% { transform: translate(-83.3333%, -25%); }
-  65.565% { transform: translate(0, -50%); }
-  66.774% { transform: translate(-83.3333%, -25%); }
-  67.984% { transform: translate(0, -50%); }
-  69.194% { transform: translate(-83.3333%, -25%); }
-  70.403% { transform: translate(-50%, -50%); }
-  74.435% { transform: translate(-66.6667%, -50%); }
-  80.081% { transform: translate(-83.3333%, -50%); }
-  82.5% { transform: translate(0, -75%); }
-  83.79% { transform: translate(-16.6667%, -75%); }
-  87.339% { transform: translate(-33.3333%, -75%); }
-  88.79% { transform: translate(-50%, -75%); }
-  91.371% { transform: translate(-66.6667%, -75%); }
-  97.016%, 100% { transform: translate(-83.3333%, -75%); }
+  2.5% { transform: translate(-16.6667%, 0); }
+  6.083% { transform: translate(-33.3333%, 0); }
+  9.3% { transform: translate(-50%, 0); }
+  12.633% { transform: translate(-66.6667%, 0); }
+  15.967% { transform: translate(-50%, 0); }
+  19.3% { transform: translate(-66.6667%, 0); }
+  22.633% { transform: translate(-83.3333%, 0); }
+  25.967% { transform: translate(0, -25%); }
+  29.3% { transform: translate(-83.3333%, 0); }
+  32.5% { transform: translate(-16.6667%, -25%); }
+  39.167% { transform: translate(-33.3333%, -25%); }
+  46.167% { transform: translate(-50%, -25%); }
+  47.833% { transform: translate(-66.6667%, -25%); }
+  49.5% { transform: translate(-50%, -25%); }
+  51.167% { transform: translate(-66.6667%, -25%); }
+  52.633% { transform: translate(-16.6667%, -50%); }
+  55.967% { transform: translate(-33.3333%, -50%); }
+  59.5% { transform: translate(-83.3333%, -25%); }
+  61.25% { transform: translate(0, -50%); }
+  62.917% { transform: translate(-83.3333%, -25%); }
+  64.583% { transform: translate(0, -50%); }
+  66.083% { transform: translate(-50%, -50%); }
+  69.333% { transform: translate(-66.6667%, -50%); }
+  75.833% { transform: translate(-83.3333%, -50%); }
+  78.25% { transform: translate(0, -75%); }
+  79.5% { transform: translate(-16.6667%, -75%); }
+  82.5% { transform: translate(-33.3333%, -75%); }
+  84% { transform: translate(-50%, -75%); }
+  86% { transform: translate(-66.6667%, -75%); }
+  90.833%, 100% { transform: translate(-83.3333%, -75%); }
 }
 
 @media (min-width: 1024px) {
@@ -233,6 +222,6 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-season-title { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses { animation: none; }
+  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses, .mw-dance { animation: none; }
   .mw-midnight { transition: none; }
 }
