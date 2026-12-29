@@ -1,2 +1,5 @@
 # Shell scripts run inside Playwright's Linux image; CRLF would break them.
 *.sh text eol=lf
+# The widget script goes to phones as it is here. With LF the live file is byte for byte the file that the tests read,
+# also when the upload comes from a Windows PC.
+public/widget/*.js text eol=lf
