@@ -21,7 +21,7 @@ export const nextNewYear = (now: Date) => new Date(now.getFullYear() + 1, 0, 1);
 export const daysToNewYear = (now: Date) =>
   Math.round((nextNewYear(now).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
 
-/** `?season=christmas|eve|friend|midnight|newyear|off` shows a look on another day. It moves only this clock.
+/** `?season=christmas|eve|friend|midnight|dance|newyear|off` shows a look on another day. It moves only this clock.
     The tests set NEXT_PUBLIC_SEASON=off, so they give the same answer in December and in June. */
 function previewOffset(now: Date): number {
   if (typeof window === 'undefined') return 0;
@@ -32,6 +32,8 @@ function previewOffset(now: Date): number {
     // In India it is 20:35 then, and in Japan the new year is five minutes old: the card about a friend there.
     friend: new Date(year, 11, 31, 20, 35),
     midnight: new Date(nextNewYear(now).getTime() - 16_000),
+    // Three seconds before midnight, and as the friend sees it (see isFriendPreview).
+    dance: new Date(nextNewYear(now).getTime() - 3_500),
     newyear: new Date(year + 1, 0, 1, 10, 0),
     off: new Date(year, 5, 1),
   };
@@ -45,6 +47,9 @@ export function seasonNow(): Date {
   offset ??= previewOffset(now);
   return new Date(now.getTime() + offset);
 }
+
+/** `?season=dance` shows the friend's own New Year to the one other person who knows the name: a look before the night. */
+export const isFriendPreview = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('season') === 'dance';
 
 /** A look that `?season=` shows must not use up the real show of the new year. */
 export const isSeasonPreview = () => offset !== null && offset !== 0;

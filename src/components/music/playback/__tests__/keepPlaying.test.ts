@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   hasHeardTheEnd,
   isMusicWanted,
+  isRepairWaiting,
   noteFault,
   noteHeard,
   noteOwnPause,
@@ -61,6 +62,26 @@ describe('music that a lost network stopped', () => {
     expect(goOn).toHaveBeenCalledTimes(1);
     expect(goOn).toHaveBeenCalledWith({ ...SONG, positionMs: 110_000 });
     expect(kinds()).toEqual(['silent', 'goes on']);
+  });
+
+  it('tells that it waits from the fault on, also while the loaded part of the song still plays', async () => {
+    await hear(5_000);
+    expect(isRepairWaiting()).toBe(false);
+    noteFault();
+    // The music plays on, with a line, and the phone is online. A start by the app itself (the song of the
+    // New Year dance) must still not come now: it would end the repair, should the music stop after all.
+    await hear(3_000, 93_000);
+    expect(isRepairWaiting()).toBe(true);
+    // The line is away, and the loaded part of the song ends.
+    isCut = true;
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(isRepairWaiting()).toBe(true);
+    // The line is back and the song goes on: the repair is done.
+    isCut = false;
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(goOn).toHaveBeenCalledTimes(1);
+    await hear(70_000, 180_000);
+    expect(isRepairWaiting()).toBe(false);
   });
 
   it('is left alone when the player repairs itself', async () => {

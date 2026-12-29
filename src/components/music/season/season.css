@@ -65,11 +65,15 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 @keyframes mw-season-light { from { opacity: 1; } to { opacity: 0.35; } }
 
 /* The last ten seconds and the fireworks. */
-.mw-midnight { position: fixed; inset: 0; z-index: var(--z-blocking); display: grid; place-items: center; width: 100%; border: 0; cursor: pointer; color: var(--color-paper); background: linear-gradient(color-mix(in srgb, var(--color-dark) 94%, black), color-mix(in srgb, var(--color-dark) 78%, var(--color-vibrant))); transition: opacity 400ms var(--ease-out); animation: mw-midnight-in 400ms var(--ease-out); }
+.mw-midnight { position: fixed; inset: 0; z-index: var(--z-blocking); display: grid; place-items: center; width: 100%; border: 0; cursor: pointer; text-align: center; color: var(--color-paper); background: linear-gradient(color-mix(in srgb, var(--color-dark) 94%, black), color-mix(in srgb, var(--color-dark) 78%, var(--color-vibrant))); transition: opacity 400ms var(--ease-out); animation: mw-midnight-in 400ms var(--ease-out); }
 .mw-midnight[data-leaving] { opacity: 0; }
-.mw-midnight[data-counting] { cursor: default; }
+.mw-midnight[data-counting], .mw-midnight[data-still] { cursor: default; }
 @keyframes mw-midnight-in { from { opacity: 0; } }
+.mw-midnight-stack { position: relative; display: grid; justify-items: center; gap: 20px; }
 .mw-midnight-words { position: relative; display: grid; justify-items: center; gap: 4px; pointer-events: none; }
+/* Her button under the Snoopys: her tap starts her dance, and lets the phone play the song. Its place is kept before it comes. */
+.mw-midnight-go { visibility: hidden; display: inline-flex; align-items: center; min-height: 50px; padding: 0 26px; border-radius: 999px; font-size: 19px; font-weight: 600; color: var(--color-dark); white-space: nowrap; cursor: pointer; }
+.mw-midnight-go[data-on] { visibility: visible; animation: mw-midnight-pop 520ms var(--ease-out) both; }
 .mw-midnight-count { font-size: min(52vw, 300px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; animation: mw-midnight-count 900ms var(--ease-out) both; }
 @keyframes mw-midnight-count { from { transform: scale(1.7); opacity: 0; } 35% { transform: scale(1); opacity: 1; } to { transform: scale(0.94); opacity: 0.9; } }
 .mw-midnight-hello { font-size: clamp(34px, 9.600vw, 64px); line-height: 1.1; font-weight: 600; animation: mw-midnight-pop 700ms var(--ease-out) both; }
@@ -77,8 +81,18 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-midnight-year { font-size: clamp(88px, 27vw, 190px); line-height: 0.95; font-weight: 600; color: #ffd98a; animation: mw-midnight-pop 700ms var(--ease-out) 140ms both; }
 .mw-midnight-friends { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; animation: mw-midnight-pop 700ms var(--ease-out) 320ms both; }
 @keyframes mw-midnight-pop { from { transform: translateY(26px) scale(0.86); opacity: 0; } }
-/* The friend jumps five times while the show runs. Her picture has room around it, so she moves closer to the Snoopys. */
-.mw-midnight-friends .mw-pal { margin: 0 -12px; --pal-wait: 1100ms; --pal-jumps: 5; --pal-high: -18%; }
+/* Without motion the friend stands between the Snoopys. Her picture has room around it, so she moves closer to them. */
+.mw-midnight-friends .mw-pal { margin: 0 -22px; }
+/* Her dance on the whole screen, after the greeting: a film on its own stage. On a phone the film fills the screen. */
+.mw-dance { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: linear-gradient(#57243c, #7c3b57); animation: mw-dance-in 520ms var(--ease-out) both; }
+@keyframes mw-dance-in { from { opacity: 0; } }
+.mw-dance-film { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+/* A wide screen shows the whole film in the middle. Its sides fade into the stage color. */
+@media (min-aspect-ratio: 3/4) {
+  .mw-dance-film { object-fit: contain; -webkit-mask-image: linear-gradient(90deg, transparent calc(50% - 24vh), #000 calc(50% - 15vh), #000 calc(50% + 15vh), transparent calc(50% + 24vh)); mask-image: linear-gradient(90deg, transparent calc(50% - 24vh), #000 calc(50% - 15vh), #000 calc(50% + 15vh), transparent calc(50% + 24vh)); }
+}
+/* When the film cannot play, the small sticker dances the same dance, large. */
+.mw-dance-sticker { --pal-wait: 0ms; --pal-high: -18%; }
 
 /* A phone on its side is low: the words and the friends get smaller, so that all of them fit. */
 @media (max-height: 520px) {
@@ -86,45 +100,127 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-midnight-name { font-size: 56px; }
   .mw-midnight-year { font-size: 88px; }
   .mw-midnight-friends { margin-top: 10px; }
+  .mw-midnight-stack { gap: 8px; }
+  .mw-midnight-go { min-height: 44px; font-size: 16px; }
   .mw-midnight-friends img { width: auto; height: 25vh; }
   /* The size comes from the component, so only an important rule can make it smaller here. */
   .mw-midnight-friends .mw-pal { --pal-h: 27vh !important; }
-  .mw-midnight-friends .mw-pal-poses { height: 100%; }
 }
 /* A small card on New Year's Eve: a friend far away has the new year already. The sun behind the friend stays red with each album. */
 .mw-friend { position: relative; display: grid; align-content: center; min-height: 84px; padding: 12px 16px 12px 104px; border-radius: var(--radius-card, 24px); background: var(--color-paper); color: var(--color-dark); overflow: hidden; animation: mw-friend-in 620ms var(--ease-out) both; }
 .mw-friend-sun { position: absolute; left: 18px; top: calc(50% - 34px); width: 68px; height: 68px; border-radius: 50%; background: #e2475b; }
-.mw-friend-sticker { position: absolute; left: 24px; top: calc(50% - 41px); --pal-wait: 620ms; --pal-high: -8%; }
+.mw-friend-sticker { position: absolute; left: 19px; top: calc(50% - 41px); --pal-wait: 620ms; --pal-high: -8%; }
 .mw-friend-title { font-size: clamp(17px, 4.900vw, 20px); line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
 .mw-friend-line { font-size: 14px; font-weight: 600; color: var(--color-text-muted); }
 @keyframes mw-friend-in { from { transform: translateY(-22px) scale(0.94); opacity: 0; } }
-/* The friend's sticker. Six poses of one jump lie side by side in its picture, each with its own face, and one is in view:
-   rest, crouch, going up, top, falling, landing. One round is a jump and then a rest of the same length. */
+/* The friend's sticker: her dance. Its picture holds 24 poses in a grid, each with its own face, and one is in view:
+   a wave, steps, arms up, a point at the sky, a twist, kicks, claps, bunny paws, one big jump, and a kiss that stays.
+   It is the same dance as the film on the whole screen, on the same beat. */
 /* The width is worked out here: a box that only has a ratio would grow as wide as the whole picture. */
-.mw-pal { display: inline-block; flex: none; width: calc(var(--pal-h) * 357 / 480); height: var(--pal-h); user-select: none; }
-.mw-pal-jump, .mw-pal-frame { display: block; height: 100%; }
-.mw-pal-jump { transform-origin: 50% 96%; animation: mw-pal-jump 2400ms linear var(--pal-wait, 900ms) var(--pal-jumps, 2) both; }
+.mw-pal { display: inline-block; flex: none; width: calc(var(--pal-h) * 248 / 280); height: var(--pal-h); user-select: none; }
+.mw-pal-move, .mw-pal-frame { display: block; height: 100%; }
+.mw-pal-move { transform-origin: 50% 96%; animation: mw-pal-move 14400ms linear var(--pal-wait, 900ms) both; }
 .mw-pal-frame { overflow: hidden; }
-.mw-pal-poses { display: block; width: auto; max-width: none; height: 100%; animation: mw-pal-poses 2400ms step-end var(--pal-wait, 900ms) var(--pal-jumps, 2) both; }
-@keyframes mw-pal-jump {
-  0% { transform: none; animation-timing-function: ease-out; }
-  6% { transform: scale(1.03, 0.97); animation-timing-function: ease-in; }
-  11% { transform: translateY(calc(var(--pal-high, -16%) * 0.5)) scale(0.97, 1.04); animation-timing-function: ease-out; }
-  23% { transform: translateY(var(--pal-high, -16%)); animation-timing-function: ease-in; }
-  35% { transform: translateY(calc(var(--pal-high, -16%) * 0.12)) scale(0.98, 1.03); }
-  38% { transform: scale(1.07, 0.93); animation-timing-function: ease-out; }
-  44% { transform: scale(0.99, 1.02); animation-timing-function: ease-in-out; }
-  50%, 100% { transform: none; }
+.mw-pal .mw-pal-poses { display: block; width: 600%; max-width: none; height: 400%; animation: mw-pal-poses 14400ms step-end var(--pal-wait, 900ms) both; }
+/* Made by dance.mjs from choreo.json (her dance: 31 poses in a row, 14400 ms, 125 beats a minute). */
+@keyframes mw-pal-move {
+  0% { transform: none; }
+  3.056% { transform: scale(1.035, 0.965); }
+  3.958% { transform: none; }
+  6.389% { transform: scale(1.035, 0.965); }
+  7.292% { transform: none; }
+  9.722% { transform: scale(1.035, 0.965); }
+  10.625% { transform: none; }
+  13.056% { transform: scale(1.035, 0.965); }
+  13.958% { transform: none; }
+  16.389% { transform: scale(1.035, 0.965); }
+  17.292% { transform: none; }
+  19.722% { transform: scale(1.035, 0.965); }
+  20.625% { transform: none; }
+  23.056% { transform: scale(1.035, 0.965); }
+  23.958% { transform: none; }
+  26.389% { transform: scale(1.035, 0.965); }
+  27.292% { transform: none; }
+  29.722% { transform: scale(1.035, 0.965); }
+  30.625% { transform: none; }
+  33.056% { transform: scale(1.035, 0.965); }
+  33.958% { transform: none; }
+  39.722% { transform: scale(1.035, 0.965); }
+  40.625% { transform: none; }
+  46.389% { transform: scale(1.035, 0.965); }
+  47.292% { transform: none; }
+  48.056% { transform: scale(1.035, 0.965); }
+  48.958% { transform: none; }
+  49.722% { transform: scale(1.035, 0.965); }
+  50.625% { transform: none; }
+  51.389% { transform: scale(1.035, 0.965); }
+  52.292% { transform: none; }
+  53.056% { transform: scale(1.035, 0.965); }
+  53.958% { transform: none; }
+  56.389% { transform: scale(1.035, 0.965); }
+  57.292% { transform: none; }
+  59.722% { transform: scale(1.035, 0.965); }
+  60.625% { transform: none; }
+  61.389% { transform: scale(1.035, 0.965); }
+  62.292% { transform: none; }
+  63.056% { transform: scale(1.035, 0.965); }
+  63.958% { transform: none; }
+  64.722% { transform: scale(1.035, 0.965); }
+  65.625% { transform: none; }
+  66.389% { transform: scale(1.035, 0.965); }
+  67.292% { transform: none; }
+  69.722% { transform: scale(1.035, 0.965); }
+  70.625% { transform: none; }
+  76.389% { transform: scale(1.035, 0.965); }
+  77.292% { transform: none; }
+  77.5% { transform: none; }
+  78.333% { transform: scale(1.05, 0.94); }
+  79.167% { transform: translateY(calc(var(--pal-high, -16%) * 0.5)) scale(0.97, 1.04); }
+  81.333% { transform: translateY(calc(var(--pal-high, -16%) * 1)); }
+  82.833% { transform: translateY(calc(var(--pal-high, -16%) * 0.9)); }
+  84.067% { transform: translateY(calc(var(--pal-high, -16%) * 0.1)) scale(0.98, 1.03); }
+  84.6% { transform: scale(1.08, 0.92); }
+  85.5% { transform: scale(0.99, 1.02); }
+  86.333% { transform: none; }
+  86.389% { transform: scale(1.035, 0.965); }
+  87.292% { transform: none; }
+  91.389% { transform: scale(1.035, 0.965); }
+  92.292% { transform: none; }
+  100% { transform: none; }
 }
-/* Each pose is one sixth of the picture. */
+/* Each pose is one field of the picture: 6 in a row, 4 rows. */
 @keyframes mw-pal-poses {
   0% { transform: none; }
-  2.5% { transform: translateX(-16.6667%); }
-  7.5% { transform: translateX(-33.3333%); }
-  17% { transform: translateX(-50%); }
-  28% { transform: translateX(-66.6667%); }
-  36.5% { transform: translateX(-83.3333%); }
-  46%, 100% { transform: none; }
+  2.5% { transform: translate(-16.6667%, 0); }
+  6.083% { transform: translate(-33.3333%, 0); }
+  9.3% { transform: translate(-50%, 0); }
+  12.633% { transform: translate(-66.6667%, 0); }
+  15.967% { transform: translate(-50%, 0); }
+  19.3% { transform: translate(-66.6667%, 0); }
+  22.633% { transform: translate(-83.3333%, 0); }
+  25.967% { transform: translate(0, -25%); }
+  29.3% { transform: translate(-83.3333%, 0); }
+  32.5% { transform: translate(-16.6667%, -25%); }
+  39.167% { transform: translate(-33.3333%, -25%); }
+  46.167% { transform: translate(-50%, -25%); }
+  47.833% { transform: translate(-66.6667%, -25%); }
+  49.5% { transform: translate(-50%, -25%); }
+  51.167% { transform: translate(-66.6667%, -25%); }
+  52.633% { transform: translate(-16.6667%, -50%); }
+  55.967% { transform: translate(-33.3333%, -50%); }
+  59.5% { transform: translate(-83.3333%, -25%); }
+  61.25% { transform: translate(0, -50%); }
+  62.917% { transform: translate(-83.3333%, -25%); }
+  64.583% { transform: translate(0, -50%); }
+  66.083% { transform: translate(-50%, -50%); }
+  69.333% { transform: translate(-66.6667%, -50%); }
+  75.833% { transform: translate(-83.3333%, -50%); }
+  78.25% { transform: translate(0, -75%); }
+  79.5% { transform: translate(-16.6667%, -75%); }
+  82.5% { transform: translate(-33.3333%, -75%); }
+  84% { transform: translate(-50%, -75%); }
+  86% { transform: translate(-66.6667%, -75%); }
+  90.833%, 100% { transform: translate(-83.3333%, -75%); }
 }
 
 @media (min-width: 1024px) {
@@ -132,6 +228,6 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-season-title { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-jump, .mw-pal-poses { animation: none; }
+  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses, .mw-dance, .mw-midnight-go[data-on] { animation: none; }
   .mw-midnight { transition: none; }
 }

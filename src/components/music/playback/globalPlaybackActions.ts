@@ -77,7 +77,11 @@ export async function ensurePlaybackDevice(fallbackUri?: string): Promise<string
 /** A start without a person, after a fault: from this place in the song, without a sound and without a message. */
 export interface AutomaticStart {
   positionMs: number;
+  /** Takes the start back: it is not sent then, or its request ends. A start that was taken back is not a fault. */
+  signal?: AbortSignal;
 }
+
+const isTakenBack = (automatic?: AutomaticStart): boolean => Boolean(automatic?.signal?.aborted);
 
 /** The song is on screen already, so only its time changes. A new song shows from its start. */
 function showStart(track: any, automatic?: AutomaticStart): (() => boolean) | null {
@@ -102,7 +106,7 @@ export async function playTrackGlobal(
   if (!automatic) sfx.select();
   const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(uri);
-  if (targetDevice === null || !isNewestPlay(ticket)) return;
+  if (targetDevice === null || !isNewestPlay(ticket) || isTakenBack(automatic)) return;
 
   const goBack = showStart(trackObj, automatic);
   try {
@@ -129,13 +133,15 @@ export async function playTrackGlobal(
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal: automatic?.signal,
       }),
       ticket
     );
   } catch (e: any) {
     if (!isNewestPlay(ticket)) return;
-    console.error("[playTrackGlobal] Error playing track:", e);
+    if (!isTakenBack(automatic)) console.error("[playTrackGlobal] Error playing track:", e);
     if (goBack && !goBack()) return;
+    if (isTakenBack(automatic)) return;
     noteFault();
     sayNotPlayed(automatic);
   }
@@ -172,7 +178,7 @@ export async function playQueueItemGlobal(index: number, automatic?: AutomaticSt
   if (!automatic) sfx.select();
   const ticket = takePlayTicket();
   const targetDevice = await ensurePlaybackDevice(item.track?.uri);
-  if (targetDevice === null || !isNewestPlay(ticket)) return;
+  if (targetDevice === null || !isNewestPlay(ticket) || isTakenBack(automatic)) return;
 
   const before = { queueIndex: store.queueIndex, orderChanged: store.orderChanged };
   store.setQueueIndex(index);
@@ -202,12 +208,13 @@ export async function playQueueItemGlobal(index: number, automatic?: AutomaticSt
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal: automatic?.signal,
       }),
       ticket
     );
     if (isNewestPlay(ticket)) noteSentPart(useContext ? [] : queue, index);
   } catch (e: any) {
-    console.error("[playQueueItemGlobal] Error playing track:", e);
+    if (!isTakenBack(automatic)) console.error("[playQueueItemGlobal] Error playing track:", e);
     if (!isNewestPlay(ticket)) return;
     if (goBack && !goBack()) {
       noteSentPart(useContext ? [] : queue, index);
@@ -217,6 +224,7 @@ export async function playQueueItemGlobal(index: number, automatic?: AutomaticSt
     const now = useSpotifyPlayerStore.getState();
     if (now.queue === queue && now.queueIndex === index) now.setQueueIndex(before.queueIndex);
     if (before.orderChanged) now.setOrderChanged(true);
+    if (isTakenBack(automatic)) return;
     noteFault();
     sayNotPlayed(automatic);
   }

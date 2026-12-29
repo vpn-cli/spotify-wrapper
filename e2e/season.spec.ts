@@ -47,7 +47,7 @@ test.describe('Holiday looks', () => {
     await assertZeroSeriousCriticalAxe(page, 'New Year’s Eve');
   });
 
-  test('Midnight: the last seconds, then the fireworks; a tap closes them', async ({ page }) => {
+  test('Midnight: the last seconds, then the fireworks; a tap does not close them the first time', async ({ page }) => {
     await page.clock.install();
     await open(page, 'midnight');
     const show = page.getByTestId('midnight-show');
@@ -60,9 +60,19 @@ test.describe('Holiday looks', () => {
     await secondsUntil(() => show.isVisible());
     await secondsUntil(() => show.getByText('Happy New Year').isVisible());
     await assertNoHorizontalOverflow(page, 'midnight');
+    // A touch by accident must not cost the moment (Vipin, 29 Dec 2026). Escape still closes.
+    const size = page.viewportSize()!;
+    await page.mouse.click(size.width / 2, size.height / 2);
+    await expect(show.getByText('Happy New Year')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(show).toBeHidden();
+    // She asks for the show again: that one closes with a tap.
+    const again = page.getByTestId('season-card').getByRole('button', { name: 'Fireworks' });
+    await expect(again).toBeVisible();
+    await again.click();
+    await expect(show.getByText('Happy New Year')).toBeVisible();
     await show.click();
     await expect(show).toBeHidden();
-    await expect(page.getByTestId('season-card').getByRole('button', { name: 'Fireworks' })).toBeVisible();
   });
 
   test('On the other days nothing of it is there', async ({ page }, testInfo) => {
@@ -112,9 +122,18 @@ test.describe('New Year on the phone of the friend in Japan', () => {
       const words = (await show.getByRole('status').boundingBox())!;
       expect(words.y, 'on its side: the first word is on the screen').toBeGreaterThanOrEqual(0);
       expect(words.y + words.height, 'on its side: the friends are on the screen').toBeLessThanOrEqual(size.width);
+      // Her button is on the screen too, on its side. Its place is kept before it shows.
+      const go = (await show.locator('.mw-midnight-go').boundingBox())!;
+      expect(go.y + go.height, 'on its side: her button is on the screen').toBeLessThanOrEqual(size.width);
       await page.setViewportSize(size);
     }
-    await show.click();
+    // Her show waits for her tap on the button, and a tap beside it does nothing. Escape closes it.
+    // The button comes 2.2 s after the fireworks begin, and after 6 s at the latest when Spotify's player is
+    // not there yet (GO_LATEST_MS). So this wait is longer than the usual 5 s.
+    await expect(show.getByRole('button', { name: 'Tap for your surprise' })).toBeEnabled({ timeout: 10_000 });
+    await page.mouse.click(8, 8);
+    await expect(show.getByText('Mika!')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(show).toBeHidden();
     await expect(page.getByTestId('season-card').getByRole('heading', { name: 'Happy New Year Mika!' })).toBeVisible();
   });

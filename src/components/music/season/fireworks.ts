@@ -13,8 +13,8 @@ function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.fill();
 }
 
-/** Fireworks of paper dots and stars on one canvas. It ends by itself; the answer stops it earlier. */
-export function runFireworks(canvas: HTMLCanvasElement, colors: string[], durationMs: number): () => void {
+/** Fireworks of paper dots and stars on one canvas. It ends by itself; the answer stops it earlier. `onBurst` hears each one go off. */
+export function runFireworks(canvas: HTMLCanvasElement, colors: string[], durationMs: number, onBurst?: () => void): () => void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -33,6 +33,7 @@ export function runFireworks(canvas: HTMLCanvasElement, colors: string[], durati
   let frame = 0;
 
   const burst = (r: Rocket) => {
+    onBurst?.();
     const kind = launched % 3;
     const count = kind === 1 ? 30 : 38;
     const second = colors[(launched * 3 + 1) % colors.length];

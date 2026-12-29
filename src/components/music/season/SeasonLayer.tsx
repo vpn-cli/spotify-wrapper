@@ -4,7 +4,9 @@ import { isSeasonPreview, nextNewYear, seasonAt, seasonNow, waitBefore, type Sea
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { MidnightShow } from './MidnightShow';
-import { askForFriend } from './newYearFriend';
+import { askForFriend, useOwnName } from './newYearFriend';
+import { readySoundOnTap } from './newYearSong';
+import { readyNewYearSounds } from './newYearSounds';
 import { SeasonSnow } from './SeasonSnow';
 import { useSeasonStore } from './seasonStore';
 import './season.css';
@@ -36,9 +38,24 @@ export function SeasonLayer({ season }: { season: Season }) {
   const reducedMotion = usePrefersReducedMotion();
   const show = useSeasonStore((s) => s.show);
   const [count, setCount] = useState<number | null>(null);
+  // The show that comes by itself stays under a tap. The one that the button on Home starts again closes with a tap.
+  const [isAgain, setIsAgain] = useState(false);
 
   // Whom to greet at New Year. The answer is there long before midnight.
   useEffect(() => (season === 'christmas' ? undefined : askForFriend()), [season]);
+
+  // The sounds of the night are only for the person who is greeted by name. Her taps keep the phone ready
+  // for them, for as long as the look of the night is there.
+  const ownName = useOwnName();
+  useEffect(() => {
+    if (!ownName) return;
+    const endSounds = readyNewYearSounds();
+    const endTaps = readySoundOnTap();
+    return () => {
+      endSounds();
+      endTaps();
+    };
+  }, [ownName]);
 
   // The fireworks of the new year, once. While another app is in front or the screen is off, nobody would see
   // them: they wait, and they are not counted as seen, until the app is in front again.
@@ -51,6 +68,7 @@ export function SeasonLayer({ season }: { season: Season }) {
     if (hasBegunRef.current || wasSeen(year)) return setCount(noNumber);
     hasBegunRef.current = true;
     markSeen(year);
+    setIsAgain(false);
     setCount(0);
   }, []);
 
@@ -98,8 +116,10 @@ export function SeasonLayer({ season }: { season: Season }) {
   }, [season, begin]);
 
   useEffect(() => {
+    if (show === 0) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the button on Home asks for the show
-    if (show > 0) setCount(0);
+    setIsAgain(true);
+    setCount(0);
   }, [show]);
 
   const close = useCallback(() => setCount(null), []);
@@ -107,7 +127,7 @@ export function SeasonLayer({ season }: { season: Season }) {
   return createPortal(
     <>
       {!reducedMotion && season !== 'newyear' && <SeasonSnow count={isMobile ? 18 : 40} />}
-      {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} onClose={close} />}
+      {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} canClose={isAgain} onClose={close} />}
     </>,
     document.body,
   );
