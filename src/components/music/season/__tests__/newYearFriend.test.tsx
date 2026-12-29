@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
 import * as spotifyClient from '@/lib/spotifyClient';
 import { FriendCard } from '../FriendCard';
+import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import * as friendModule from '../newYearFriend';
 import * as songModule from '../newYearSong';
 import { askForFriend, FRIEND_STICKER, isNewYearThere, useNewYearFriend } from '../newYearFriend';
@@ -21,12 +22,16 @@ const reply = (status: number, body: unknown) => new Response(JSON.stringify(bod
 /** The friend's own sticker, and the dancing Snoopy that stands there for everybody else. */
 const stickers = () => document.querySelectorAll(`.mw-pal img[src="${FRIEND_STICKER}"]`).length;
 const dancers = () => document.querySelectorAll('img[src$="happy-dance.webp"]').length;
+/** Her button under the Snoopys, and a tap on it. */
+const go = () => screen.queryByText('Tap for your surprise') as HTMLButtonElement | null;
+const tapGo = () => act(async () => void fireEvent.click(go()!));
 
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SEASON', '');
   vi.useFakeTimers();
   localStorage.clear();
   useNewYearFriend.setState({ friend: undefined });
+  useSpotifyPlayerStore.setState({ deviceId: null });
 });
 afterEach(() => {
   cleanup();
@@ -93,24 +98,57 @@ describe('the friend at New Year', () => {
     expect(screen.queryByTestId('friend-dance')).toBeNull();
   });
 
-  it('lets the friend dance alone on the whole screen after the greeting, as a film, and then closes the show', async () => {
+  it('waits with the greeting for her tap on the button, then she dances alone, as a film, and the show closes', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: { name: 'Mika' } })));
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const ready = vi.spyOn(songModule, 'readySoundNow');
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
-    await pass(5_900);
+    // The button has its place from the start, so nothing jumps. It comes when the words have landed.
+    await pass(2_000);
+    expect(go()!.disabled).toBe(true);
+    await pass(300);
+    // Spotify's player is not there yet: the button waits for it a little, so that her tap can start the song.
+    expect(go()!.disabled).toBe(true);
+    act(() => useSpotifyPlayerStore.setState({ deviceId: 'this-page' }));
+    expect(go()!.disabled).toBe(false);
+    // No tap: the greeting stays, long after the fireworks of everybody else are over.
+    await pass(30_000);
+    expect(screen.getByRole('status').textContent).toBe('Happy New YearMika!2027');
     expect(screen.queryByTestId('friend-dance')).toBeNull();
-    await pass(200);
+    // A tap beside the button does nothing.
+    fireEvent.click(screen.getByTestId('midnight-show'));
+    expect(screen.queryByTestId('friend-dance')).toBeNull();
+    expect(ready).not.toHaveBeenCalled();
+
+    await tapGo();
+    // Inside her tap the phone is told that sound is wanted.
+    expect(ready).toHaveBeenCalledTimes(1);
+    await pass(100);
     const dance = screen.getByTestId('friend-dance');
     expect(dance.querySelector('video')?.getAttribute('src')).toBe('blob:the-film');
     expect(play).toHaveBeenCalledTimes(1);
     expect(dance.querySelector('.mw-pal')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('Happy New YearMika!2027');
+    expect(go()).toBeNull();
     await pass(14_000);
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
     await pass(1_200);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+    ready.mockRestore();
+  });
+
+  it('shows her button after six seconds at the latest, also when Spotify has no player here', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(5_900);
+    expect(go()!.disabled).toBe(true);
+    await pass(200);
+    expect(go()!.disabled).toBe(false);
+    await tapGo();
+    expect(screen.getByTestId('friend-dance')).toBeTruthy();
   });
 
   it('starts the film at the place of the song, and brings it back onto the beat when it has left it', async () => {
@@ -131,7 +169,8 @@ describe('the friend at New Year', () => {
     const hear = vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
-    await pass(6_000);
+    await pass(6_100);
+    await tapGo();
     expect(jump).not.toHaveBeenCalled();
     await pass(350);
     // The film starts where the song is.
@@ -175,6 +214,7 @@ describe('the friend at New Year', () => {
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
+    await tapGo();
     filmStart.at = Date.now();
     await pass(1_000);
     expect(hear).toHaveBeenCalledTimes(1);
@@ -204,7 +244,9 @@ describe('the friend at New Year', () => {
       at(new Date(2027, 0, 1, 0, 0, 1));
       localStorage.clear();
       render(<SeasonLayer season="newyear" />);
-      await pass(6_200);
+      await pass(6_100);
+      await tapGo();
+      await pass(100);
       expect(screen.getByTestId('friend-dance').querySelectorAll(`.mw-pal img[src="${FRIEND_STICKER}"]`).length).toBe(1);
       expect(screen.getByTestId('friend-dance').querySelector('video')).toBeNull();
       await pass(15_200);
@@ -229,6 +271,7 @@ describe('the friend at New Year', () => {
     localStorage.clear();
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
+    await tapGo();
     expect(screen.getByTestId('friend-dance')).toBeTruthy();
     // The first show stays under a tap. Escape closes it at once, and a song on its way is taken back.
     const takeBack = vi.spyOn(songModule, 'cancelNewYearSong');
@@ -248,6 +291,7 @@ describe('the friend at New Year', () => {
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     expect(screen.queryByTestId('friend-dance')).toBeNull();
+    expect(go()).toBeNull();
     expect(stickers()).toBe(1);
     await pass(8_500);
     expect(screen.queryByTestId('midnight-show')).toBeNull();

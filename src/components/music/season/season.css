@@ -65,11 +65,15 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 @keyframes mw-season-light { from { opacity: 1; } to { opacity: 0.35; } }
 
 /* The last ten seconds and the fireworks. */
-.mw-midnight { position: fixed; inset: 0; z-index: var(--z-blocking); display: grid; place-items: center; width: 100%; border: 0; cursor: pointer; color: var(--color-paper); background: linear-gradient(color-mix(in srgb, var(--color-dark) 94%, black), color-mix(in srgb, var(--color-dark) 78%, var(--color-vibrant))); transition: opacity 400ms var(--ease-out); animation: mw-midnight-in 400ms var(--ease-out); }
+.mw-midnight { position: fixed; inset: 0; z-index: var(--z-blocking); display: grid; place-items: center; width: 100%; border: 0; cursor: pointer; text-align: center; color: var(--color-paper); background: linear-gradient(color-mix(in srgb, var(--color-dark) 94%, black), color-mix(in srgb, var(--color-dark) 78%, var(--color-vibrant))); transition: opacity 400ms var(--ease-out); animation: mw-midnight-in 400ms var(--ease-out); }
 .mw-midnight[data-leaving] { opacity: 0; }
-.mw-midnight[data-counting], .mw-midnight[aria-disabled] { cursor: default; }
+.mw-midnight[data-counting], .mw-midnight[data-still] { cursor: default; }
 @keyframes mw-midnight-in { from { opacity: 0; } }
+.mw-midnight-stack { position: relative; display: grid; justify-items: center; gap: 20px; }
 .mw-midnight-words { position: relative; display: grid; justify-items: center; gap: 4px; pointer-events: none; }
+/* Her button under the Snoopys: her tap starts her dance, and lets the phone play the song. Its place is kept before it comes. */
+.mw-midnight-go { visibility: hidden; display: inline-flex; align-items: center; min-height: 50px; padding: 0 26px; border-radius: 999px; font-size: 19px; font-weight: 600; color: var(--color-dark); white-space: nowrap; cursor: pointer; }
+.mw-midnight-go[data-on] { visibility: visible; animation: mw-midnight-pop 520ms var(--ease-out) both; }
 .mw-midnight-count { font-size: min(52vw, 300px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; animation: mw-midnight-count 900ms var(--ease-out) both; }
 @keyframes mw-midnight-count { from { transform: scale(1.7); opacity: 0; } 35% { transform: scale(1); opacity: 1; } to { transform: scale(0.94); opacity: 0.9; } }
 .mw-midnight-hello { font-size: clamp(34px, 9.600vw, 64px); line-height: 1.1; font-weight: 600; animation: mw-midnight-pop 700ms var(--ease-out) both; }
@@ -96,6 +100,8 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-midnight-name { font-size: 56px; }
   .mw-midnight-year { font-size: 88px; }
   .mw-midnight-friends { margin-top: 10px; }
+  .mw-midnight-stack { gap: 8px; }
+  .mw-midnight-go { min-height: 44px; font-size: 16px; }
   .mw-midnight-friends img { width: auto; height: 25vh; }
   /* The size comes from the component, so only an important rule can make it smaller here. */
   .mw-midnight-friends .mw-pal { --pal-h: 27vh !important; }
@@ -222,6 +228,6 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-season-title { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses, .mw-dance { animation: none; }
+  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses, .mw-dance, .mw-midnight-go[data-on] { animation: none; }
   .mw-midnight { transition: none; }
 }

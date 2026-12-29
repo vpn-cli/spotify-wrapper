@@ -12,7 +12,9 @@ const OWN = { id: 'own-1', uri: 'spotify:track:own-1', name: 'Her own song' };
 let heard: unknown = null;
 const player = { getCurrentState: vi.fn(async () => heard), activateElement: vi.fn(async () => {}) };
 const listening = () => useSpotifyPlayerStore.setState({ accountTier: 'premium', player, deviceId: 'this-page', currentTrack: OWN, isPaused: false, queue: [], queueIndex: -1 });
-const automatic = expect.objectContaining({ positionMs: 0, signal: expect.any(AbortSignal) });
+/** The dance belongs to the part of the song from 0:47 on. */
+const FROM = 47_000;
+const automatic = expect.objectContaining({ positionMs: FROM, signal: expect.any(AbortSignal) });
 const NEXT = { id: 'own-2', uri: 'spotify:track:own-2', name: 'Her next song' };
 /** She plays a list of her own: the first song sounds, one more waits. */
 const withList = () => useSpotifyPlayerStore.setState({ queue: [{ track: OWN }, { track: NEXT }], queueIndex: 0 });
@@ -48,12 +50,12 @@ describe('the song of the dance', () => {
     // She played this very song before: an old answer, far into the song, is not the new start.
     heard = { paused: false, position: 91_000, track_window: { current_track: SONG } };
     await vi.advanceTimersByTimeAsync(300);
-    // The song is chosen, but it still loads, or it stands at zero: no sound yet.
-    heard = { paused: false, loading: true, position: 120, track_window: { current_track: SONG } };
+    // The song is chosen, but it still loads, or it stands at its start: no sound yet.
+    heard = { paused: false, loading: true, position: FROM + 120, track_window: { current_track: SONG } };
     await vi.advanceTimersByTimeAsync(200);
-    heard = { paused: false, position: 0, track_window: { current_track: SONG } };
+    heard = { paused: false, position: FROM, track_window: { current_track: SONG } };
     await vi.advanceTimersByTimeAsync(200);
-    heard = { paused: false, position: 310, track_window: { current_track: { id: 'other-number', linked_from: { id: SONG.id } } } };
+    heard = { paused: false, position: FROM + 310, track_window: { current_track: { id: 'other-number', linked_from: { id: SONG.id } } } };
     await vi.advanceTimersByTimeAsync(100);
     const clock = await start;
     const first = clock!();
@@ -72,7 +74,10 @@ describe('the song of the dance', () => {
     const start = startNewYearSong();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(await start).toBeNull();
-    expect((await hearNewYearSong())!()).toBeGreaterThanOrEqual(91_000);
+    // The answer counts from the place where the dance began: 0:47.
+    const far = (await hearNewYearSong())!();
+    expect(far).toBeGreaterThanOrEqual(91_000 - FROM);
+    expect(far).toBeLessThan(91_000 - FROM + 200);
     heard = { paused: true, position: 91_000, track_window: { current_track: SONG } };
     expect(await hearNewYearSong()).toBeNull();
     heard = { paused: false, position: 5_000, track_window: { current_track: OWN } };
@@ -83,7 +88,7 @@ describe('the song of the dance', () => {
 
   it('gives up after a short wait when the song does not sound, and never throws', async () => {
     const start = startNewYearSong();
-    heard = { paused: true, position: 0, track_window: { current_track: SONG } };
+    heard = { paused: true, position: FROM, track_window: { current_track: SONG } };
     await vi.advanceTimersByTimeAsync(3_000);
     expect(await start).toBeNull();
 
@@ -102,7 +107,7 @@ describe('the song of the dance', () => {
     expect(uris()).toEqual([OWN.uri, SONG.uri, NEXT.uri]);
     expect(actions.playQueueItemGlobal).toHaveBeenCalledWith(1, automatic);
     expect(actions.playTrackGlobal).not.toHaveBeenCalled();
-    heard = { paused: false, position: 200, track_window: { current_track: SONG } };
+    heard = { paused: false, position: FROM + 200, track_window: { current_track: SONG } };
     useSpotifyPlayerStore.setState({ queueIndex: 1 });
     await vi.advanceTimersByTimeAsync(200);
     expect(await start).not.toBeNull();
@@ -187,7 +192,7 @@ describe('the song of the dance', () => {
     expect(player.activateElement).toHaveBeenCalledTimes(1);
 
     const start = startNewYearSong();
-    heard = { paused: false, position: 40, track_window: { current_track: SONG } };
+    heard = { paused: false, position: FROM + 40, track_window: { current_track: SONG } };
     await vi.advanceTimersByTimeAsync(200);
     expect((await start)!()).toBeGreaterThanOrEqual(40);
   });

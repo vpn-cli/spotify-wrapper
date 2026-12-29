@@ -4,10 +4,13 @@ import { playQueueItemGlobal, playTrackGlobal } from '../playback/globalPlayback
 import { isRepairWaiting } from '../playback/keepPlaying';
 import { useOtherDevice } from '../playback/otherDevice';
 import { isSameSong } from '../playback/queueOrder';
+import { unlockNewYearSounds } from './newYearSounds';
 
 /** The song of the dance: "Disturbia" by Rihanna, 125 beats a minute. The dance in the film has the same beat. */
 const SONG_ID = process.env.NEXT_PUBLIC_NEW_YEAR_SONG || '2VOomzT6VavJOGBeySqaMc';
-/** When the first beat of the song comes. The dance starts on it. `?beat=` tries another number in a preview. */
+/** Where in the song the dance begins: the part from 0:47 on (Vipin, 29 Dec 2026). `?from=47.5` tries another second. */
+const SONG_FROM_MS = 47_000;
+/** How long after that place the first beat comes. The dance starts on it. `?beat=` tries another number of ms. */
 const FIRST_BEAT_MS = 0;
 /** The longest wait for the first sound. After it the dance goes without the song. */
 const WAIT_MS = 2000;
@@ -18,9 +21,15 @@ const GIVE_UP_MS = 5000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export function firstBeatMs(): number {
-  const tried = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('beat');
-  return tried !== null && Number.isFinite(Number(tried)) ? Number(tried) : FIRST_BEAT_MS;
+const tried = (name: string): number | null => {
+  const value = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(name);
+  return value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+};
+export const firstBeatMs = (): number => tried('beat') ?? FIRST_BEAT_MS;
+/** The place in the song, in ms, where the song starts for the dance. */
+export function songFromMs(): number {
+  const seconds = tried('from');
+  return seconds !== null && seconds >= 0 ? Math.round(seconds * 1000) : SONG_FROM_MS;
 }
 
 let song: Promise<Song | null> | null = null;
@@ -43,18 +52,27 @@ export function _forgetNewYearSongForTesting() {
 let isWaitingForTap = false;
 let isSoundReady = false;
 /**
- * A phone lets a page make sound only after a tap. From now on the next tap makes Spotify's player ready,
- * without a sound: then the song can start by itself at midnight. A tap on the countdown is enough.
+ * A tap is here, now: it makes Spotify's player and the sounds of the night ready, without a sound.
+ * Call it inside the tap. A phone lets a page make sound only after one.
+ */
+export function readySoundNow(): void {
+  unlockNewYearSounds();
+  const { player } = useSpotifyPlayerStore.getState();
+  // No player yet: a later tap tries again.
+  if (typeof player?.activateElement !== 'function') return;
+  void Promise.resolve(player.activateElement()).catch(() => {});
+  isSoundReady = true;
+}
+/**
+ * From now on each tap makes the sounds ready, until Spotify's player is ready too. So the countdown can
+ * shout at midnight, also when her last tap was long before.
  */
 export function readySoundOnTap(): void {
   if (isWaitingForTap || isSoundReady || typeof document === 'undefined') return;
   isWaitingForTap = true;
   const ready = () => {
-    const { player } = useSpotifyPlayerStore.getState();
-    // No player yet: the next tap tries again.
-    if (typeof player?.activateElement !== 'function') return;
-    void Promise.resolve(player.activateElement()).catch(() => {});
-    isSoundReady = true;
+    readySoundNow();
+    if (!isSoundReady) return;
     isWaitingForTap = false;
     for (const name of TAPS) document.removeEventListener(name, ready, true);
   };
@@ -69,8 +87,9 @@ export function _forgetSoundForTesting() {
 }
 
 /**
- * May this page start a song by itself? Only when the music plays here already, or a tap has made the player
- * ready: a phone lets a page make sound only then. Music on another device stays there, untouched.
+ * May this page start the song? Only when the music plays here already, or a tap has made the player ready
+ * (her tap on the button of the greeting does that): a phone lets a page make sound only then.
+ * Music on another device stays there, untouched.
  */
 function canPlayHere(): boolean {
   const { accountTier, player, deviceId, isPaused, currentTrack } = useSpotifyPlayerStore.getState();
@@ -82,7 +101,10 @@ function canPlayHere(): boolean {
   return isListening || isSoundReady;
 }
 
-/** The place in the song now, in ms. It goes on by itself from the last time the player was asked. */
+/**
+ * How far the song is into its part for the dance, in ms: 0 is the place where it started for the dance.
+ * It goes on by itself from the last time the player was asked.
+ */
 export type SongClock = () => number;
 
 type Song = { id: string; uri: string; name?: string };
@@ -97,12 +119,12 @@ async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> 
   const now = state?.track_window?.current_track;
   // Spotify may give the same song under another number in another country.
   const isTheSong = now && (now.id === track.id || now.uri === track.uri || now.linked_from?.id === track.id || (track.name && now.name === track.name));
-  const position = Number(state?.position) || 0;
-  // A place of zero says only that the song is chosen. It sounds when the place has moved.
-  if (!state || state.paused || state.loading || !isTheSong || position <= 0) return null;
-  if (freshOnly && position > FRESH_MS) return null;
+  const into = (Number(state?.position) || 0) - songFromMs();
+  // The place of the start says only that the song is chosen. It sounds when the place has moved.
+  if (!state || state.paused || state.loading || !isTheSong || into <= 0) return null;
+  if (freshOnly && into > FRESH_MS) return null;
   const at = performance.now();
-  return () => position + performance.now() - at;
+  return () => into + performance.now() - at;
 }
 
 let hasAsked = false;
@@ -172,7 +194,7 @@ export async function startNewYearSong(): Promise<SongClock | null> {
     };
     giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
     hasAsked = true;
-    const automatic = { positionMs: 0, signal: start.signal };
+    const automatic = { positionMs: songFromMs(), signal: start.signal };
     void (place ? playQueueItemGlobal(place.index, automatic) : playTrackGlobal(track.uri, undefined, track, automatic)).catch(() => {});
     const until = Date.now() + WAIT_MS;
     while (Date.now() < until && !start.signal.aborted) {
