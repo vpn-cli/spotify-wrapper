@@ -75,22 +75,8 @@ export function hasHeardTheEnd(uri: string | null | undefined): boolean {
   return Boolean(heard && uri && heard.uri === uri && isAtEnd(heard) && msSinceSound() < SILENT_MS);
 }
 
-/**
- * True while a fault waits for its repair: the music is silent, or the line is away and the song only plays
- * on from what is loaded. A new start by the app itself would fail then. A fault after which the music plays
- * again, with a line, waits for nothing.
- */
-export const isRepairWaiting = (): boolean =>
-  fault !== null && (msSinceSound() > JUST_NOW_MS || navigator.onLine === false || isLineCut());
-
-/**
- * A start by the app itself did not play: it failed, or it was taken back. It was no wish of the person, so
- * a repair that waited right before it goes on, as if that start had never been. `ticket` is the ticket of
- * that start.
- */
-export function noteOwnStartLost(ticket: number): void {
-  if (fault && fault.ticket === ticket - 1 && getNewestTicket() === ticket) fault.ticket = ticket;
-}
+/** True while a fault waits for its repair. A new start by the app itself would end that repair. */
+export const isRepairWaiting = (): boolean => fault !== null;
 
 export function noteFault(isFromPlayer = false): void {
   if (isFromPlayer) playerFaultAt = Date.now();
