@@ -54,22 +54,38 @@ export function _resetSeasonForTesting() {
 }
 
 const DAY_CHECK_MS = 60 * 60 * 1000;
+/** A phone that sleeps holds a waiting timer back by the time it slept. So close to midnight the waits are one
+    second long: then the clock is read again at most a second after the phone wakes up. */
+export const NEAR_MIDNIGHT_MS = 2 * 60 * 1000;
+/** How long to wait before the clock is read again, when something comes in `left` ms. */
+export const waitBefore = (left: number, longest: number) =>
+  left > NEAR_MIDNIGHT_MS ? Math.min(left - NEAR_MIDNIGHT_MS, longest) : Math.max(1, Math.min(left, 1000));
+
 /** Looks again at midnight, each hour, and when the app comes back to the front (a phone stops timers). */
 function subscribe(onChange: () => void) {
   let timer: ReturnType<typeof setTimeout>;
   const wait = () => {
     const now = seasonNow();
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const midnight = tomorrow.getTime() - now.getTime();
+    // The short waits are only for the few nights on which the look changes; on all other nights nothing would change.
+    const isChangeNight = seasonAt(tomorrow) !== seasonAt(now);
     timer = setTimeout(() => {
       onChange();
       wait();
-    }, Math.min(midnight + 50, DAY_CHECK_MS));
+    }, isChangeNight ? waitBefore(midnight + 50, DAY_CHECK_MS) : Math.min(midnight + 50, DAY_CHECK_MS));
+  };
+  // Back in front: the old timer may be late, so it starts again from the clock.
+  const look = () => {
+    clearTimeout(timer);
+    onChange();
+    wait();
   };
   wait();
-  document.addEventListener('visibilitychange', onChange);
+  document.addEventListener('visibilitychange', look);
   return () => {
     clearTimeout(timer);
-    document.removeEventListener('visibilitychange', onChange);
+    document.removeEventListener('visibilitychange', look);
   };
 }
 
