@@ -18,34 +18,78 @@ type NewYearFriend = FarFriend | { name: string };
 /** `undefined` until the server has answered. */
 export const useNewYearFriend = create<{ friend: NewYearFriend | null | undefined }>(() => ({ friend: undefined }));
 
-/** The sticker of the friend. It shows only where the name of the friend shows. */
-export const FRIEND_STICKER = '/stickers/friend/bunny-dance.webp';
+/**
+ * The sticker of the friend. It shows only where the name of the friend shows. She wears the dress of the film.
+ * `bunny-dance.webp` is the sticker in her first clothes: it stays for a phone that still runs an older app.
+ */
+export const FRIEND_STICKER = '/stickers/friend/bunny-dance-rose.webp';
 
 /** The name for the greeting on this phone, or nothing. */
 export const useOwnName = () => useNewYearFriend((s) => (s.friend && (!('zone' in s.friend) || isFriendPreview()) ? s.friend.name : null));
 
 /**
  * The film of her dance on the whole screen, and its first picture. A changed film gets a new name, because a phone
- * keeps the file for a day. `dance.mp4` is the first, shorter film: it stays for a phone that still runs the older app.
+ * keeps the file for a day. `dance.mp4` and `dance-64.mp4` are the earlier films, and `dance-first.webp` is their
+ * first picture: they stay for a phone that still runs an older app.
+ *
+ * The film has 60 pictures a second, and a full picture every half second. The stage moves the film onto the beat of
+ * the song (`stayOnTheBeat`): a film can only go on from a full picture, so with one every 8 s it stood still for a
+ * quarter of a second at each move. Now it is 30 ms.
+ *
+ * On its beat 3 she stands in her start pose, the pose in which her warm-up ends. Then she goes into a short
+ * crouch and springs into the dance on beat 4: `FriendDance` lets this film take over from the warm-up there.
  */
-export const FRIEND_DANCE = '/stickers/friend/dance-64.mp4';
-export const FRIEND_DANCE_FIRST = '/stickers/friend/dance-first.webp';
+export const FRIEND_DANCE = '/stickers/friend/dance-rose-6.mp4';
+export const FRIEND_DANCE_FIRST = '/stickers/friend/dance-first-rose.webp';
+/**
+ * Her warm-up before the dance, a film of 7.7 s. She stretches with her arms up and her eyes shut (0.6 s), comes
+ * down into her start pose, knees bent and fists up, and looks at you (ready 1.1 s after its start). There she
+ * breathes until the film of the dance takes over, in the same pose. Vipin, 30 Dec 2026: "the pre edit section
+ * should be as if she's preparing for the nice dance", and: "as if like she's warming up for the dance [...] there
+ * should also be a transition from the warming up to the specific dance".
+ *
+ * It begins when the song comes in, not at her tap: `FriendDance` holds it at its first picture until then (Vipin,
+ * 31 Dec 2026: "when the song is getting loaded, she would not do anything"). From there to the take-over she has
+ * about 1.4 s, so this cut is in its start pose after 1.1 s. The cut before took 1.8 s, for a warm-up that ran
+ * from her tap on.
+ *
+ * The cuts before had a cheer, a hop and a wave, or a lean in which the dance cut in. She moves evenly and never
+ * stands fully still while she warms up: a cut that trembled and stood still between its moves looked like jitter
+ * to him.
+ */
+export const FRIEND_WARM_UP = '/stickers/friend/dance-warm-rose-8.mp4';
 
-let film: Promise<string | null> | null = null;
-/** The film, kept in memory: at midnight it then plays at once, also when the network is gone. Nothing when it did not load. */
+/** A film, kept in memory: at midnight it then plays at once, also when the network is gone. Nothing when it did not load. */
+function keptFilm(file: string) {
+  let film: Promise<string | null> | null = null;
+  return {
+    load(): Promise<string | null> {
+      film ??= fetch(file)
+        .then((answer) => (answer.ok ? answer.blob() : null))
+        .then((blob) => (blob && blob.size > 0 ? URL.createObjectURL(blob) : null))
+        .catch(() => null)
+        .then((url) => {
+          if (!url) film = null; // the next call tries again
+          return url;
+        });
+      return film;
+    },
+    forget(): void {
+      film = null;
+    },
+  };
+}
+const dance = keptFilm(FRIEND_DANCE);
+const warmUp = keptFilm(FRIEND_WARM_UP);
 export function loadFriendDance(): Promise<string | null> {
-  film ??= fetch(FRIEND_DANCE)
-    .then((answer) => (answer.ok ? answer.blob() : null))
-    .then((blob) => (blob && blob.size > 0 ? URL.createObjectURL(blob) : null))
-    .catch(() => null)
-    .then((url) => {
-      if (!url) film = null; // the next call tries again
-      return url;
-    });
-  return film;
+  return dance.load();
+}
+export function loadFriendWarmUp(): Promise<string | null> {
+  return warmUp.load();
 }
 export function _forgetFriendDanceForTesting() {
-  film = null;
+  dance.forget();
+  warmUp.forget();
 }
 
 const RETRY_MS = 60_000;
@@ -74,6 +118,7 @@ export function askForFriend(): () => void {
         // The film of her dance and its song, only for her (and for a look before the night).
         if (friend && (!('zone' in friend) || isFriendPreview())) {
           void loadFriendDance();
+          void loadFriendWarmUp();
           void loadNewYearSong();
         }
         return useNewYearFriend.setState({ friend });

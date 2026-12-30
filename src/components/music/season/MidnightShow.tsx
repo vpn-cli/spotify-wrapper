@@ -20,6 +20,14 @@ const GO_LATEST_MS = 6_000;
 const LEAVE_MS = 450;
 /** Warm gold next to the album's own colors: it is the one color of the night that each album gets. */
 const GOLD = '#ffd98a';
+/**
+ * Hello Kitty comes with each number of the countdown, each second from another side (Vipin, 30 Dec 2026: "Hello
+ * Kitty stickers at every single countdown second"). At an even number she looks over an edge of the screen, at an
+ * odd one her head pops up beside the number. The start screen shows both pictures, so a phone has them already.
+ */
+const KITTY_LOOKS = '/stickers/hello-kitty/hello-kitty-peeking.webp';
+const KITTY_HEAD = '/images/hello-kitty-header.webp';
+export const COUNTDOWN_KITTY = [KITTY_LOOKS, KITTY_HEAD];
 
 export interface MidnightShowProps {
   /** 10 to 1 before midnight; 0 is the new year. */
@@ -102,11 +110,19 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
     };
   }, [isParty, onClose]);
 
-  /** Her tap on the button. Inside it the phone is told that sound is wanted. */
+  /**
+   * Her tap on the button. Inside it the phone is told that sound is wanted.
+   *
+   * One firework goes off with the tap. The song needs about 1.3 s from her tap until it sounds (0.9 to 1.8 s in
+   * ten starts, 30 Dec 2026): 0.4 s for the request to Spotify, the rest for Spotify's player. Without the bang
+   * her stage opened in silence for that time (Vipin: "there is a slight bit of delay in the start. Like a delay for
+   * the audio specifically, not the video").
+   */
   const startDance = useCallback((event: React.MouseEvent) => {
     event.stopPropagation();
     haptic('tap');
     readySoundNow();
+    fireworkBang();
     setIsDancing(true);
   }, []);
 
@@ -143,6 +159,16 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
       aria-label={!isParty ? 'The last seconds of the year' : closesOnTap ? 'Close the New Year show' : 'The New Year show'}
     >
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full" />
+      {/* She stands before the number in the page, so the number is drawn over her. */}
+      {!isParty && (
+        <span key={count} className="mw-midnight-kitty" data-spot={count} data-way={count % 2 ? 'pop' : 'look'} aria-hidden="true">
+          {count % 2 ? (
+            <img src={KITTY_HEAD} alt="" width={350} height={253} draggable={false} />
+          ) : (
+            <img src={KITTY_LOOKS} alt="" width={275} height={214} draggable={false} />
+          )}
+        </span>
+      )}
       <span className="mw-midnight-stack">
         {/* The name can come a moment after the show has begun. Then all the words pop up once more, and nothing jumps. */}
         <span key={isParty ? ownName : null} role="status" className="mw-midnight-words">

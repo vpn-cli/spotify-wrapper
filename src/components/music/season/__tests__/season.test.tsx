@@ -60,6 +60,30 @@ describe('SeasonLayer', () => {
     expect(screen.getByRole('status').textContent).toBe('4');
   });
 
+  it('brings Hello Kitty with each number, each second from another side, and not with the fireworks', () => {
+    at(2026, 11, 31, 23, 59, 49);
+    render(<SeasonLayer season="eve" />);
+    act(() => void vi.advanceTimersByTime(1_100));
+    const kitty = () => document.querySelector('.mw-midnight-kitty');
+    const spots = new Set<string>();
+    for (let count = 10; count >= 1; count--) {
+      expect(screen.getByRole('status').textContent).toBe(String(count));
+      expect(document.querySelectorAll('.mw-midnight-kitty').length).toBe(1);
+      expect(kitty()!.getAttribute('data-spot')).toBe(String(count));
+      // At an even number she looks over an edge of the screen, at an odd one her head pops up.
+      expect(kitty()!.getAttribute('data-way')).toBe(count % 2 ? 'pop' : 'look');
+      expect(kitty()!.querySelector('img')!.getAttribute('src')).toContain('hello-kitty');
+      // She is a picture beside the number: a screen reader hears the number alone.
+      expect(kitty()!.getAttribute('aria-hidden')).toBe('true');
+      spots.add(kitty()!.getAttribute('data-spot')!);
+      act(() => void vi.advanceTimersByTime(1_000));
+    }
+    expect(spots.size).toBe(10);
+    // Midnight: the fireworks, without her.
+    expect(screen.getByRole('status').textContent).toContain('Happy New Year');
+    expect(kitty()).toBeNull();
+  });
+
   it('goes from the last number to the fireworks, and no tap closes the first fireworks', () => {
     at(2026, 11, 31, 23, 59, 57);
     const view = render(<SeasonLayer season="eve" />);

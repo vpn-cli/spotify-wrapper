@@ -76,6 +76,26 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-midnight-go[data-on] { visibility: visible; animation: mw-midnight-pop 520ms var(--ease-out) both; }
 .mw-midnight-count { font-size: min(52vw, 300px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; animation: mw-midnight-count 900ms var(--ease-out) both; }
 @keyframes mw-midnight-count { from { transform: scale(1.7); opacity: 0; } 35% { transform: scale(1); opacity: 1; } to { transform: scale(0.94); opacity: 0.9; } }
+/* Hello Kitty comes with each number, each second from another side. "look": she comes up behind an edge of the screen, and her box cuts her off there. "pop": her head pops up beside the number. */
+.mw-midnight-kitty { --kitty: min(40vw, 190px, 30vh); position: absolute; width: var(--kitty); pointer-events: none; }
+.mw-midnight-kitty img { display: block; width: 100%; height: auto; }
+.mw-midnight-kitty[data-way="look"] { overflow: hidden; }
+.mw-midnight-kitty[data-way="look"] img { animation: mw-kitty-look 900ms var(--ease-out) both; }
+.mw-midnight-kitty[data-way="pop"] { --kitty: min(34vw, 160px, 26vh); }
+.mw-midnight-kitty[data-way="pop"] img { animation: mw-kitty-pop 900ms var(--ease-out) both; }
+@keyframes mw-kitty-look { from { transform: translateY(102%); } 42% { transform: translateY(0); } 62% { transform: translateY(8%); } to { transform: translateY(0); } }
+@keyframes mw-kitty-pop { from { transform: scale(0.3) rotate(-20deg); opacity: 0; } 42% { transform: scale(1.12) rotate(6deg); opacity: 1; } 66% { transform: scale(0.96) rotate(-3deg); } to { transform: scale(1) rotate(0deg); } }
+.mw-midnight-kitty[data-spot="10"] { bottom: 0; left: calc(50% - var(--kitty) / 2); }
+.mw-midnight-kitty[data-spot="9"] { top: 13%; left: 7%; transform: rotate(-12deg); }
+/* On her side at the left or right edge: her box is wider than high, so it moves out by half of the difference. */
+.mw-midnight-kitty[data-spot="8"] { top: 20%; right: calc(var(--kitty) * -0.111); transform: rotate(-90deg); }
+.mw-midnight-kitty[data-spot="7"] { bottom: 13%; right: 7%; transform: rotate(10deg); }
+.mw-midnight-kitty[data-spot="6"] { top: 0; left: 12%; transform: rotate(180deg); }
+.mw-midnight-kitty[data-spot="5"] { top: 13%; right: 7%; transform: rotate(12deg); }
+.mw-midnight-kitty[data-spot="4"] { bottom: 20%; left: calc(var(--kitty) * -0.111); transform: rotate(90deg); }
+.mw-midnight-kitty[data-spot="3"] { bottom: 13%; left: 7%; transform: rotate(-10deg); }
+.mw-midnight-kitty[data-spot="2"] { bottom: 0; right: 10%; }
+.mw-midnight-kitty[data-spot="1"] { --kitty: min(44vw, 210px, 30vh); bottom: 9%; left: calc(50% - var(--kitty) / 2); }
 .mw-midnight-hello { font-size: clamp(34px, 9.600vw, 64px); line-height: 1.1; font-weight: 600; animation: mw-midnight-pop 700ms var(--ease-out) both; }
 .mw-midnight-name { max-width: 92vw; font-size: clamp(56px, 17.4vw, 120px); line-height: 1; font-weight: 600; text-align: center; overflow-wrap: anywhere; color: color-mix(in srgb, var(--color-vibrant) 22%, var(--color-paper)); animation: mw-midnight-pop 700ms var(--ease-out) 90ms both; }
 .mw-midnight-year { font-size: clamp(88px, 27vw, 190px); line-height: 0.95; font-weight: 600; color: #ffd98a; animation: mw-midnight-pop 700ms var(--ease-out) 140ms both; }
@@ -87,6 +107,29 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 .mw-dance { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: linear-gradient(#57243c, #7c3b57); animation: mw-dance-in 520ms var(--ease-out) both; }
 @keyframes mw-dance-in { from { opacity: 0; } }
 .mw-dance-film { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+/* Her small moves before the dance lie over its film. They go in one cut, on a beat of the song: a fade showed two of her.
+   Not quite solid: a browser draws no pictures of a film that lies fully under a solid one, and at the cut the film
+   of the dance had none for one picture (her first, still picture showed there for 1/50 s). */
+.mw-dance-warm { opacity: 0.999; transition: transform 220ms cubic-bezier(0.4, 0, 1, 1); }
+/* Just before the cut the picture goes back a little: she winds up, and the dance comes from further away. */
+.mw-dance-warm[data-pull] { transform: scale(0.965); }
+.mw-dance-warm[data-off] { opacity: 0; }
+/* On that beat, and on each clap of the song, the dance comes a little towards the viewer, and the stage lights
+   up for a moment. Two names for the same push: the next one starts it again. */
+.mw-dance-film[data-in="1"] { animation: mw-dance-push 340ms var(--ease-out) both; }
+.mw-dance-film[data-in="0"] { animation: mw-dance-push-again 340ms var(--ease-out) both; }
+@keyframes mw-dance-push { from { transform: scale(1.06); } }
+@keyframes mw-dance-push-again { from { transform: scale(1.06); } }
+/* The beat between two claps (the low drum alone): half the push and a faint light, so that the clap stays the
+   strong one and the stage does not flash twice a second. */
+.mw-dance-film[data-in="1"][data-soft] { animation: mw-dance-tap 260ms var(--ease-out) both; }
+.mw-dance-film[data-in="0"][data-soft] { animation: mw-dance-tap-again 260ms var(--ease-out) both; }
+@keyframes mw-dance-tap { from { transform: scale(1.03); } }
+@keyframes mw-dance-tap-again { from { transform: scale(1.03); } }
+.mw-dance-flash[data-soft] { animation: mw-dance-flash-soft 300ms linear both; }
+@keyframes mw-dance-flash-soft { from { opacity: 0.12; } }
+.mw-dance-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 46%, rgb(255 236 244 / 0.9), rgb(255 200 224 / 0.35) 55%, transparent 80%); opacity: 0; animation: mw-dance-flash 420ms linear both; }
+@keyframes mw-dance-flash { from { opacity: 0.4; } }
 /* A wide screen shows the whole film in the middle. Its sides fade into the stage color. */
 @media (min-aspect-ratio: 3/4) {
   .mw-dance-film { object-fit: contain; -webkit-mask-image: linear-gradient(90deg, transparent calc(50% - 24vh), #000 calc(50% - 15vh), #000 calc(50% + 15vh), transparent calc(50% + 24vh)); mask-image: linear-gradient(90deg, transparent calc(50% - 24vh), #000 calc(50% - 15vh), #000 calc(50% + 15vh), transparent calc(50% + 24vh)); }
@@ -228,6 +271,8 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-season-title { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses, .mw-dance, .mw-midnight-go[data-on] { animation: none; }
+  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-kitty img, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses, .mw-dance, .mw-dance-film[data-in], .mw-dance-film[data-in][data-soft], .mw-dance-flash, .mw-dance-flash[data-soft], .mw-midnight-go[data-on] { animation: none; }
+  .mw-dance-warm { transition: none; }
+  .mw-dance-warm[data-pull] { transform: none; }
   .mw-midnight { transition: none; }
 }
