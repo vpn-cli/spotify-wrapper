@@ -20,6 +20,14 @@ const GO_LATEST_MS = 6_000;
 const LEAVE_MS = 450;
 /** Warm gold next to the album's own colors: it is the one color of the night that each album gets. */
 const GOLD = '#ffd98a';
+/**
+ * Hello Kitty comes with each number of the countdown, each second from another side (Vipin, 30 Dec 2026: "Hello
+ * Kitty stickers at every single countdown second"). At an even number she looks over an edge of the screen, at an
+ * odd one her head pops up beside the number. The start screen shows both pictures, so a phone has them already.
+ */
+const KITTY_LOOKS = '/stickers/hello-kitty/hello-kitty-peeking.webp';
+const KITTY_HEAD = '/images/hello-kitty-header.webp';
+export const COUNTDOWN_KITTY = [KITTY_LOOKS, KITTY_HEAD];
 
 export interface MidnightShowProps {
   /** 10 to 1 before midnight; 0 is the new year. */
@@ -151,6 +159,16 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
               <span className="mw-midnight-hello">Happy New Year</span>
               {ownName && <span className="mw-midnight-name">{ownName}!</span>}
               <span className="mw-midnight-year">{year}</span>
+      {/* She stands before the number in the page, so the number is drawn over her. */}
+      {!isParty && (
+        <span key={count} className="mw-midnight-kitty" data-spot={count} data-way={count % 2 ? 'pop' : 'look'} aria-hidden="true">
+          {count % 2 ? (
+            <img src={KITTY_HEAD} alt="" width={350} height={253} draggable={false} />
+          ) : (
+            <img src={KITTY_LOOKS} alt="" width={275} height={214} draggable={false} />
+          )}
+        </span>
+      )}
               <span className="mw-midnight-friends" aria-hidden="true">
                 <img src="/stickers/snoopy-winter/pompoms.webp" alt="" width={112} height={100} />
                 {/* Her own dance comes after the greeting. Without motion there is no dance, so she stands here. */}

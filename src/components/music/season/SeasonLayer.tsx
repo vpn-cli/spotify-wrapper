@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { isSeasonPreview, nextNewYear, seasonAt, seasonNow, waitBefore, type Season } from '@/lib/season';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
-import { MidnightShow } from './MidnightShow';
+import { COUNTDOWN_KITTY, MidnightShow } from './MidnightShow';
 import { askForFriend, useOwnName } from './newYearFriend';
 import { readySoundOnTap } from './newYearSong';
 import { readyNewYearSounds } from './newYearSounds';
@@ -75,6 +75,8 @@ export function SeasonLayer({ season }: { season: Season }) {
   // The last ten seconds of the year. One timer waits for them, so nothing runs before.
   useEffect(() => {
     if (season !== 'eve') return;
+    // Hello Kitty of the countdown: her pictures are there before the first number.
+    if (typeof Image !== 'undefined') for (const picture of COUNTDOWN_KITTY) new Image().src = picture;
     let timer: ReturnType<typeof setTimeout>;
     const step = () => {
       const now = seasonNow();
