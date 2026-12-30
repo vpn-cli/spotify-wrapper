@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
 import * as spotifyClient from '@/lib/spotifyClient';
 import * as fireworksModule from '../fireworks';
-import { DANCE_MS } from '../FriendDance';
+import { DANCE_MS, FILM_AHEAD_MS, GLIDE_MOST, JUMP_FROM_MS, JUMP_MS, ON_BEAT_MS } from '../FriendDance';
 import { FriendCard } from '../FriendCard';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import * as friendModule from '../newYearFriend';
@@ -28,6 +28,59 @@ const dancers = () => document.querySelectorAll('img[src$="happy-dance.webp"]').
 const go = () => screen.queryByText('Tap for your surprise') as HTMLButtonElement | null;
 const tapGo = () => act(async () => void fireEvent.click(go()!));
 
+/** A film as a phone plays it: from its start it runs at its speed, from the place where it was put last. */
+function filmOnAPhone() {
+  let from = 0;
+  let since = 0;
+  let speed = 1;
+  let isRunning = false;
+  let reads = 0;
+  const at = () => from + (isRunning ? (Date.now() - since) * speed : 0);
+  const put = (ms: number) => {
+    from = ms;
+    since = Date.now();
+  };
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => {
+    since = Date.now();
+    isRunning = true;
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(() => !isRunning);
+  vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => {
+    reads += 1;
+    return at() / 1000;
+  });
+  const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((seconds) => put(seconds * 1000));
+  vi.spyOn(HTMLMediaElement.prototype, 'playbackRate', 'get').mockImplementation(() => speed);
+  vi.spyOn(HTMLMediaElement.prototype, 'playbackRate', 'set').mockImplementation((next) => {
+    put(at());
+    speed = next;
+  });
+  return {
+    /** Where the film is, in ms. */
+    at,
+    jump,
+    speed: () => speed,
+    /** How often the page has looked at the place of the film. */
+    reads: () => reads,
+    /** The film is suddenly this much further (or, with a minus, behind): the phone stood still, or the clock of the song got better. */
+    push: (ms: number) => put(at() + ms),
+  };
+}
+
+/** The song sounds 300 ms after the dance screen came, and it is 250 ms far then. */
+function songOfTheDance() {
+  let start = 0;
+  const song = () => 250 + Date.now() - start;
+  vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    start = Date.now();
+    return song;
+  });
+  const hear = vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
+  /** `place`: where the film must be for this song. */
+  return { hear, place: () => song() + FILM_AHEAD_MS };
+}
+
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SEASON', '');
   vi.useFakeTimers();
@@ -40,7 +93,7 @@ afterEach(() => {
   if (vi.isMockFunction(friendModule.loadFriendDance)) vi.mocked(friendModule.loadFriendDance).mockRestore();
   if (vi.isMockFunction(HTMLMediaElement.prototype.play)) vi.mocked(HTMLMediaElement.prototype.play).mockRestore();
   for (const name of ['startNewYearSong', 'hearNewYearSong'] as const) if (vi.isMockFunction(songModule[name])) vi.mocked(songModule[name]).mockRestore();
-  for (const name of ['currentTime', 'paused'] as const) {
+  for (const name of ['currentTime', 'paused', 'playbackRate'] as const) {
     const now = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, name);
     if (now?.get && vi.isMockFunction(now.get)) vi.mocked(now.get).mockRestore();
     if (now?.set && vi.isMockFunction(now.set)) vi.mocked(now.set).mockRestore();
@@ -155,109 +208,105 @@ describe('the friend at New Year', () => {
     expect(screen.getByTestId('friend-dance')).toBeTruthy();
   });
 
-  it('starts the film at the place of the song, and brings it back onto the beat when it has left it', async () => {
+  it('starts the film at the place of the song, and glides back onto the beat when it has left it a little', async () => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
-    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
-    const filmAt = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get');
-    // The song sounds 300 ms after the dance screen came, and it is 250 ms far then.
-    let songStart = 0;
-    const song = () => 250 + Date.now() - songStart;
-    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      songStart = Date.now();
-      return song;
-    });
-    const hear = vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
+    const film = filmOnAPhone();
+    const { hear, place } = songOfTheDance();
+    /** How far the film is from its place for the song. */
+    const apart = () => film.at() - place();
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     await tapGo();
-    expect(jump).not.toHaveBeenCalled();
+    expect(film.jump).not.toHaveBeenCalled();
     await pass(350);
-    // The film starts where the song is.
-    expect(jump).toHaveBeenCalledTimes(1);
-    expect(jump.mock.calls[0][0]).toBeGreaterThanOrEqual(0.25);
-    expect(jump.mock.calls[0][0]).toBeLessThan(0.36);
+    // The film starts where the song is. It is 70 ms behind the true place of the song: see FILM_AHEAD_MS.
+    expect(film.jump).toHaveBeenCalledTimes(1);
+    expect(FILM_AHEAD_MS).toBe(-70);
+    expect(Math.abs(apart())).toBeLessThan(5);
 
-    // First look: the film is on the beat. Nothing moves.
-    filmAt.mockImplementation(() => song() / 1000);
-    await pass(900);
-    expect(hear).toHaveBeenCalledTimes(1);
-    expect(jump).toHaveBeenCalledTimes(1);
-    // Second look: a slow phone, the film is 400 ms late. It jumps to the place of the song.
-    filmAt.mockImplementation(() => (song() - 400) / 1000);
-    await pass(2_000);
-    expect(jump).toHaveBeenCalledTimes(2);
-    // It jumps 90 ms further than the song, for the time a jump takes. This line runs 50 ms after the jump.
-    expect(jump.mock.calls[1][0] * 1000 - song()).toBeGreaterThan(0);
-    expect(jump.mock.calls[1][0] * 1000 - song()).toBeLessThanOrEqual(90);
-    // Third look: she stopped the song. The film goes on as it is.
+    // On the beat: the film runs at its own speed.
+    await pass(1_000);
+    expect(film.speed()).toBe(1);
+    // The player's first true report made the clock of the song better, or the phone dropped pictures: the film is
+    // 150 ms late. It does not jump. It runs a little faster until it is there.
+    film.push(-150);
+    await pass(200);
+    expect(film.speed()).toBeCloseTo(1 + GLIDE_MOST, 5);
+    await pass(2_500);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+    expect(film.speed()).toBe(1);
+    // 150 ms ahead: it runs a little slower.
+    film.push(150);
+    await pass(200);
+    expect(film.speed()).toBeCloseTo(1 - GLIDE_MOST, 5);
+    await pass(2_500);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+    expect(film.speed()).toBe(1);
+    // Nothing of this was a jump: the eye sees every jump.
+    expect(film.jump).toHaveBeenCalledTimes(1);
+
+    // She stops the song in the middle of a glide: the film goes on as it is, at its own speed.
+    film.push(-150);
+    await pass(200);
+    expect(film.speed()).toBeGreaterThan(1);
     hear.mockResolvedValue(null);
-    await pass(4_000);
-    expect(hear).toHaveBeenCalledTimes(3);
-    expect(jump).toHaveBeenCalledTimes(2);
-    // The show still ends with the dance.
-    await pass(DANCE_MS - 5_900);
+    await pass(400);
+    expect(film.speed()).toBe(1);
+    await pass(2_000);
+    expect(apart()).toBeLessThan(-100);
+    expect(film.jump).toHaveBeenCalledTimes(1);
+    // The show still ends with the dance, and then nothing looks at the film any more.
+    await pass(DANCE_MS - 7_000);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+    const reads = film.reads();
+    await pass(3_000);
+    expect(film.reads()).toBe(reads);
   });
 
-  it('allows more time for a jump only at the look right after a jump, not for a stutter later in the dance', async () => {
+  it('jumps only when the film is far from its place, and glides away what the jump left', async () => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
-    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
-    const filmAt = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get');
-    let songStart = 0;
-    const song = () => 250 + Date.now() - songStart;
-    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      songStart = Date.now();
-      return song;
-    });
-    vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
-    /** How far past the song the last jump went. Each look runs 50 ms before its `pass` ends. */
-    const pastTheSong = () => jump.mock.calls[jump.mock.calls.length - 1][0] * 1000 - song() + 50;
+    const film = filmOnAPhone();
+    const { place } = songOfTheDance();
+    const apart = () => film.at() - place();
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     await tapGo();
     await pass(350);
-    expect(jump).toHaveBeenCalledTimes(1);
+    expect(film.jump).toHaveBeenCalledTimes(1);
 
-    // First look: the film is 400 ms late. It jumps 90 ms past the song, the time a jump takes.
-    filmAt.mockImplementation(() => (song() - 400) / 1000);
-    await pass(900);
-    expect(jump).toHaveBeenCalledTimes(2);
-    expect(pastTheSong()).toBeCloseTo(90, 0);
-    // The look right after that jump: still 200 ms late. This phone needs 290 ms for a jump.
-    filmAt.mockImplementation(() => (song() - 200) / 1000);
-    await pass(2_000);
-    expect(jump).toHaveBeenCalledTimes(3);
-    expect(pastTheSong()).toBeCloseTo(290, 0);
-    // Now it is on the beat.
-    filmAt.mockImplementation(() => song() / 1000);
+    // The phone stood still: the film is 400 ms late. That is too far for a glide.
+    expect(JUMP_FROM_MS).toBeLessThan(400);
+    film.push(-400);
+    await pass(200);
+    expect(film.jump).toHaveBeenCalledTimes(2);
+    // It jumps a little past its place, for the time that a jump takes. On this phone a jump takes no time.
+    expect(apart()).toBeCloseTo(JUMP_MS, 0);
+    // The film is now ahead by that time. No second jump: a second jump is a second jerk.
+    await pass(2_500);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+    expect(film.speed()).toBe(1);
+    expect(film.jump).toHaveBeenCalledTimes(2);
+
+    // On a slow phone a jump takes 300 ms: after it the film is 260 ms late. Still no second jump.
+    film.push(-400);
+    await pass(200);
+    expect(film.jump).toHaveBeenCalledTimes(3);
+    film.push(-300);
+    await pass(800);
+    expect(film.speed()).toBeGreaterThan(1);
     await pass(4_000);
-    expect(jump).toHaveBeenCalledTimes(3);
-    // Much later the phone stutters, and the film is 300 ms late. That is not the time of a jump:
-    // the jump still allows 290 ms. With 590 ms the film would run ahead of the song to the end.
-    filmAt.mockImplementation(() => (song() - 300) / 1000);
-    await pass(8_000);
-    expect(jump).toHaveBeenCalledTimes(4);
-    expect(pastTheSong()).toBeCloseTo(290, 0);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+    expect(film.jump).toHaveBeenCalledTimes(3);
   });
 
   it('takes the dance to the beat of a song that starts after the film', async () => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false);
-    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
-    const filmStart = { at: 0 };
-    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => (Date.now() - filmStart.at) / 1000);
+    const film = filmOnAPhone();
     // No sound in time: the film starts without the song.
     vi.spyOn(songModule, 'startNewYearSong').mockResolvedValue(null);
     const hear = vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
@@ -265,23 +314,23 @@ describe('the friend at New Year', () => {
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     await tapGo();
-    filmStart.at = Date.now();
     await pass(1_000);
     expect(hear).toHaveBeenCalledTimes(1);
-    expect(jump).not.toHaveBeenCalled();
-    // The song begins 2.5 s after the film. At the next look the film goes back to the place of the song.
+    expect(film.jump).not.toHaveBeenCalled();
+    expect(film.speed()).toBe(1);
+    // The song begins 2.5 s after the film. After the next look the film goes back to its place for the song.
     await pass(1_500);
     const songStart = Date.now();
     hear.mockResolvedValue(() => Date.now() - songStart);
-    await pass(500);
-    expect(jump).toHaveBeenCalledTimes(1);
-    expect(jump.mock.calls[0][0]).toBeGreaterThan(0.3);
-    expect(jump.mock.calls[0][0]).toBeLessThan(0.7);
+    await pass(700);
+    expect(film.jump).toHaveBeenCalledTimes(1);
+    expect(film.at() - (Date.now() - songStart + FILM_AHEAD_MS)).toBeCloseTo(JUMP_MS, 0);
     // The whole dance still plays from there, and then the show closes.
-    await pass(DANCE_MS - 1_400);
+    await pass(DANCE_MS - 1_600);
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
-    await pass(1_600);
+    await pass(2_000);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(film.jump).toHaveBeenCalledTimes(1);
   });
 
   it('waits for a film that is still on its way at her tap, and begins it at the place of the song', async () => {
@@ -305,8 +354,9 @@ describe('the friend at New Year', () => {
     expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
     await pass(200);
     expect(play).toHaveBeenCalledTimes(1);
-    expect(jump.mock.calls[0][0]).toBeGreaterThanOrEqual(5);
-    expect(jump.mock.calls[0][0]).toBeLessThan(5.2);
+    // The song is 5 s far: the film begins at its place for that.
+    expect(jump.mock.calls[0][0] * 1000).toBeGreaterThanOrEqual(5_000 + FILM_AHEAD_MS);
+    expect(jump.mock.calls[0][0] * 1000).toBeLessThan(5_200 + FILM_AHEAD_MS);
     expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
   });
 
@@ -397,7 +447,7 @@ describe('the friend at New Year', () => {
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     await tapGo();
-    await pass(3_500);
+    await pass(5_100);
     expect(play).not.toHaveBeenCalled();
     await pass(200);
     expect(play).toHaveBeenCalledTimes(1);
