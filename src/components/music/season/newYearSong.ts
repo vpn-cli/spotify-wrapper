@@ -36,8 +36,10 @@ const LOOK_MS = 1_200;
 export const SOUND_AFTER_MS = 240;
 /** An answer that is this far into the song was not taken at the very start: the guess above does not fit it. */
 const AT_THE_START_MS = 250;
-/** Reports that come within this time after a report tell about the same moment: the earliest start counts. */
-const SAME_MOMENT_MS = 1_000;
+/** Two reports with places nearer than this are one report, sent twice. */
+const SAME_PLACE_MS = 3;
+/** A start that is this much later than the one before is no late report: the song stood still, and goes on. */
+const STOOD_STILL_MS = 300;
 /** A start of the song that is further than this from the answer of the player belongs to another start. */
 const NEAR_MS = 1_000;
 
@@ -167,15 +169,22 @@ let isOnItsWay = false;
  * as if it were new. From then on `getCurrentState` is 0.23 s behind the sound. The film followed it with two
  * jumps in its first three seconds, and it ended 0.27 s away from a run in which the film had not asked again.
  *
- * A report can come late, but not early. So of the reports about one moment the earliest start counts.
+ * The late copy has the place of the report before it, and a song that plays is never at the same place twice: so
+ * a report with the same place does not count. The time between the reports is no sign: in the evening of that day
+ * the player sent a first report 0.2 s into the song, the true one a second later and its copy 0.2 s after that,
+ * and a clock that counted "one second after the first report" as a new moment took the copy.
+ *
+ * A report can come late, but not early. So the earliest start counts, until the song stops or stands still.
  */
 function listenToPlayer(track: Song): void {
   endReports?.();
   reportedAt = null;
   const { player } = useSpotifyPlayerStore.getState();
   if (typeof player?.addListener !== 'function') return;
-  /** When the first report about this moment came. */
-  let momentAt = -Infinity;
+  /** The place of the last report that counted. */
+  let lastPlace = NaN;
+  /** The song of this show cannot have begun before the page asked for it. */
+  const listensFrom = performance.now();
   const onReport = (state: Heard) => {
     const at = performance.now();
     // Another song, a pause, or a wait for the network: the next report tells the new place, and the guess of
@@ -183,16 +192,21 @@ function listenToPlayer(track: Song): void {
     if (!state || state.paused || state.loading || !isTheSong(state, track)) {
       reportedAt = null;
       guessedAt = null;
+      lastPlace = NaN;
       return;
     }
-    const into = Number(state.position) - songFromMs();
+    const place = Number(state.position);
+    const into = place - songFromMs();
     // The place of the start says only that the song is chosen.
     if (!(into > 0)) return;
+    // The same place again: the late copy.
+    if (Math.abs(place - lastPlace) < SAME_PLACE_MS) return;
     const start = at - into;
-    if (reportedAt === null || at - momentAt > SAME_MOMENT_MS) {
-      reportedAt = start;
-      momentAt = at;
-    } else if (start < reportedAt) reportedAt = start;
+    // A place far into the song: the player still tells about an older start of this very song.
+    if (start < listensFrom - 100) return;
+    lastPlace = place;
+    // Earlier is truer. Much later is no late report: the song stood still for a moment, and its place is new.
+    if (reportedAt === null || start < reportedAt || start - reportedAt > STOOD_STILL_MS) reportedAt = start;
   };
   try {
     player.addListener('player_state_changed', onReport);
@@ -229,6 +243,20 @@ async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> 
   if (freshOnly && guessedAt === null && into < AT_THE_START_MS) guessedAt = asked + SOUND_AFTER_MS;
   const near = (start: number | null) => (start !== null && Math.abs(start - asked) < NEAR_MS ? start : null);
   return () => performance.now() - (near(reportedAt) ?? near(guessedAt) ?? asked);
+}
+
+/**
+ * Waits for the player's first true report about this start of the song, at most this long. False: none came.
+ *
+ * The player says "the song runs" before the sound comes: 0.3 to 0.9 s before, in five starts on the evening of
+ * 30 Dec 2026 (0.14 to 0.33 s the night before). So the clock of `startNewYearSong` begins as a guess. A film that
+ * started on it was up to 0.7 s ahead of the song, and had to glide or jump in its first seconds. The first true
+ * report comes about a second into the song. From then on the clock is right.
+ */
+export async function trueNewYearSong(longestMs: number): Promise<boolean> {
+  const until = Date.now() + longestMs;
+  while (reportedAt === null && endReports && Date.now() < until) await wait(40);
+  return reportedAt !== null;
 }
 
 let hasAsked = false;

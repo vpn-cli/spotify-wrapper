@@ -5,7 +5,7 @@ import * as actions from '../../playback/globalPlaybackActions';
 import * as otherDevice from '../../playback/otherDevice';
 import { useOtherDevice } from '../../playback/otherDevice';
 import * as keepPlaying from '../../playback/keepPlaying';
-import { _forgetNewYearSongForTesting, _forgetSoundForTesting, cancelNewYearSong, hearNewYearSong, loadNewYearSong, readySoundNow, readySoundOnTap, SOUND_AFTER_MS, startNewYearSong } from '../newYearSong';
+import { _forgetNewYearSongForTesting, _forgetSoundForTesting, cancelNewYearSong, hearNewYearSong, loadNewYearSong, readySoundNow, readySoundOnTap, SOUND_AFTER_MS, startNewYearSong, trueNewYearSong } from '../newYearSong';
 
 const SONG = { id: 'song-1', uri: 'spotify:track:song-1', name: 'The song of the dance', duration_ms: 238_000 };
 const OWN = { id: 'own-1', uri: 'spotify:track:own-1', name: 'Her own song' };
@@ -139,6 +139,80 @@ describe('the song of the dance', () => {
     report({ ...playing(FROM + 60_000), paused: true });
     heard = { ...playing(FROM + 60_000), paused: true };
     expect(await hearNewYearSong()).toBeNull();
+  });
+
+  it('keeps the true report when the player has reported early in the song, and its late copy comes more than a second after that', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    heard = playing(FROM + 20);
+    report(playing(FROM));
+    await vi.advanceTimersByTimeAsync(100);
+    const clock = (await start)!;
+    // The sound begins 300 ms after the player said that the song runs. So this is the true place of the song:
+    const sounds = Date.now() + 300 - 20 - 100;
+    const place = () => Date.now() - sounds;
+    // 200 ms into the song the player reports for the first time, 77 ms behind the true place (measured 30 Dec 2026).
+    await vi.advanceTimersByTimeAsync(sounds + 277 - Date.now());
+    report(playing(FROM + 200));
+    expect(clock()).toBeCloseTo(place() - 77, 0);
+    // A second later: the true report.
+    await vi.advanceTimersByTimeAsync(990);
+    report(playing(FROM + place()));
+    expect(clock()).toBeCloseTo(place(), 0);
+    // 204 ms later the same place again, as if it were new: 1.2 s after the first report. It does not count.
+    const told = place();
+    await vi.advanceTimersByTimeAsync(204);
+    report(playing(FROM + told));
+    heard = playing(FROM + told);
+    expect(clock()).toBeCloseTo(place(), 0);
+    expect((await hearNewYearSong())!()).toBeCloseTo(place(), 0);
+    // The song goes on for the whole dance, and the clock with it.
+    await vi.advanceTimersByTimeAsync(28_000);
+    expect(clock()).toBeCloseTo(place(), 0);
+  });
+
+  it('tells when the first true report of the player is there, and waits for it no longer than it is told to', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    // Nothing was started: there is nothing to wait for.
+    expect(await trueNewYearSong(2_000)).toBe(false);
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    heard = playing(FROM + 20);
+    report(playing(FROM));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await start).toBeTruthy();
+    // The player has only said that the song runs: no true place yet.
+    let isTrue: boolean | null = null;
+    void trueNewYearSong(2_000).then((answer) => (isTrue = answer));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(isTrue).toBeNull();
+    // An old place of this very song, far into it, is not about this start.
+    report(playing(91_000));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(isTrue).toBeNull();
+    report(playing(FROM + 1_005));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(isTrue).toBe(true);
+    expect(await trueNewYearSong(2_000)).toBe(true);
+
+    // The next show: no report comes. The wait ends after its time, and at once when the stage closes.
+    cancelNewYearSong();
+    const again = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(300);
+    await again;
+    isTrue = null;
+    void trueNewYearSong(2_000).then((answer) => (isTrue = answer));
+    await vi.advanceTimersByTimeAsync(1_900);
+    expect(isTrue).toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(isTrue).toBe(false);
+    isTrue = null;
+    void trueNewYearSong(60_000).then((answer) => (isTrue = answer));
+    await vi.advanceTimersByTimeAsync(500);
+    cancelNewYearSong();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(isTrue).toBe(false);
   });
 
   it('does not take a report about another start of the song for this one', async () => {
