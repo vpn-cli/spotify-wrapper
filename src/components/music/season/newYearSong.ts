@@ -42,6 +42,14 @@ const SAME_PLACE_MS = 3;
 const STOOD_STILL_MS = 300;
 /** A start of the song that is further than this from the answer of the player belongs to another start. */
 const NEAR_MS = 1_000;
+/**
+ * The answer at a start is early: the player says "the song runs" before the sound comes, by up to 0.9 s on a PC
+ * (see `trueNewYearSong`), and nobody has measured a slow phone. So the clock of a start takes a true report for
+ * its own when the report puts the start up to this much later. With `NEAR_MS` there, a sound that came 1 s late
+ * left the clock on its guess: the film began 0.8 s ahead of the song, and jumped back a second later (found in
+ * review, 31 Dec 2026).
+ */
+const SOUND_LATEST_MS = 3_000;
 /** A song that runs this far from the place that its start allows was moved. A weak network only holds a song back. */
 const MOVED_MS = 2_000;
 /** Spotify moves the song at its start, if it does. A move later than this is hers: she pulled the bar of the song. */
@@ -274,7 +282,8 @@ async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> 
   const asked = performance.now() - into;
   // The first answer after a start: the sound comes a moment later than the player says.
   if (freshOnly && guessedAt === null && into < AT_THE_START_MS) guessedAt = asked + SOUND_AFTER_MS;
-  const near = (start: number | null) => (start !== null && Math.abs(start - asked) < NEAR_MS ? start : null);
+  const latest = freshOnly ? SOUND_LATEST_MS : NEAR_MS;
+  const near = (start: number | null) => (start !== null && start - asked > -NEAR_MS && start - asked < latest ? start : null);
   return () => performance.now() - (near(reportedAt) ?? near(guessedAt) ?? asked);
 }
 

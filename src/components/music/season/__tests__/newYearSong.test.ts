@@ -174,6 +174,32 @@ describe('the song of the dance', () => {
     expect(clock()).toBeCloseTo(place(), 0);
   });
 
+  it('takes the true report for its own start, also when the sound came more than a second after the player said that the song runs', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    heard = playing(FROM + 20);
+    report(playing(FROM));
+    await vi.advanceTimersByTimeAsync(100);
+    const clock = (await start)!;
+    // A slow phone: the sound begins 1.2 s after the player said that the song runs. This is the true place of the song:
+    const sounds = Date.now() + 1_200 - 20 - 100;
+    const place = () => Date.now() - sounds;
+    // Until the true report the clock is a guess, and it is far ahead of the song.
+    await vi.advanceTimersByTimeAsync(sounds + 1_000 - Date.now());
+    expect(clock()).toBeGreaterThan(place() + 800);
+    // One second into the song the player reports its true place: the clock of this start follows it.
+    // Before, it stayed on its guess, 0.96 s ahead of the song.
+    report(playing(FROM + place()));
+    expect(await trueNewYearSong(100)).toBe(true);
+    expect(clock()).toBeCloseTo(place(), 0);
+    await vi.advanceTimersByTimeAsync(900);
+    expect(clock()).toBeCloseTo(place(), 0);
+    // The film asks again, and gets the same place: nothing is left for a jump.
+    heard = playing(FROM + place() - 230);
+    expect((await hearNewYearSong())!()).toBeCloseTo(place(), 0);
+  });
+
   it('tells when the first true report of the player is there, and waits for it no longer than it is told to', async () => {
     const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
     // Nothing was started: there is nothing to wait for.
