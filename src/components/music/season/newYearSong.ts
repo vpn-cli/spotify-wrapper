@@ -42,6 +42,10 @@ const SAME_PLACE_MS = 3;
 const STOOD_STILL_MS = 300;
 /** A start of the song that is further than this from the answer of the player belongs to another start. */
 const NEAR_MS = 1_000;
+/** A song that runs this far from the place that its start allows was moved. A weak network only holds a song back. */
+const MOVED_MS = 2_000;
+/** Spotify moves the song at its start, if it does. A move later than this is hers: she pulled the bar of the song. */
+const PUT_BACK_FOR_MS = 5_000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -185,20 +189,49 @@ function listenToPlayer(track: Song): void {
   let lastPlace = NaN;
   /** The song of this show cannot have begun before the page asked for it. */
   const listensFrom = performance.now();
+  /** The start has arrived at the player: when it first told the song at its place, on the clock of the page. */
+  let arrivedAt: number | null = null;
+  /** The place that the page gave the song after Spotify had moved it. Like the place of the start, it says only "chosen". */
+  let putBackTo = NaN;
+  /**
+   * Spotify moved the song away just after its start: the page puts it back to the place where the dance is. Once.
+   *
+   * Measured on 30 Dec 2026: the page had made itself Spotify's device at her tap, so the song that she heard the
+   * last time came to this page, stopped at its old place. The start of the dance arrived ("runs", at the place of
+   * the start), and 0.3 s later the song ran from that old place: the end of Spotify's move came after the start.
+   * The dance had the wrong part of the song, and no beat to follow. With another old song the place would be
+   * that song's place.
+   */
+  const putBack = (into: number) => {
+    putBackTo = Math.round(songFromMs() + into);
+    // The reports after it tell the place anew. Until then the start stays where it was.
+    guessedAt = performance.now() - into;
+    reportedAt = null;
+    lastPlace = NaN;
+    try {
+      void Promise.resolve(player.seek?.(putBackTo)).catch(() => {});
+    } catch {}
+  };
   const onReport = (state: Heard) => {
     const at = performance.now();
+    const isHere = Boolean(state) && !state!.paused && isTheSong(state, track);
+    const place = Number(state?.position);
+    const into = place - songFromMs();
+    if (isHere && arrivedAt === null && into >= 0 && into < FRESH_MS && at - into >= listensFrom - 100) arrivedAt = at - into;
     // Another song, a pause, or a wait for the network: the next report tells the new place, and the guess of
     // the start no longer holds.
-    if (!state || state.paused || state.loading || !isTheSong(state, track)) {
+    if (!isHere || state!.loading) {
       reportedAt = null;
       guessedAt = null;
       lastPlace = NaN;
       return;
     }
-    const place = Number(state.position);
-    const into = place - songFromMs();
-    // The place of the start says only that the song is chosen.
-    if (!(into > 0)) return;
+    if (arrivedAt !== null && Number.isNaN(putBackTo) && at - arrivedAt < PUT_BACK_FOR_MS) {
+      const should = at - (reportedAt ?? guessedAt ?? arrivedAt);
+      if (into - should > MOVED_MS || into < -MOVED_MS) return putBack(should);
+    }
+    // The place of the start says only that the song is chosen. So does the place that the page gave it.
+    if (!(into > 0) || Math.abs(place - putBackTo) < SAME_PLACE_MS) return;
     // The same place again: the late copy.
     if (Math.abs(place - lastPlace) < SAME_PLACE_MS) return;
     const start = at - into;

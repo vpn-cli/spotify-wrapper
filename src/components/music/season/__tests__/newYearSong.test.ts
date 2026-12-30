@@ -16,6 +16,7 @@ const listeners = new Set<(state: unknown) => void>();
 const player = {
   getCurrentState: vi.fn(async () => heard),
   activateElement: vi.fn(async () => {}),
+  seek: vi.fn(async (_place: number) => {}),
   addListener: vi.fn((name: string, listener: (state: unknown) => void) => void (name === 'player_state_changed' && listeners.add(listener))),
   removeListener: vi.fn((name: string, listener: (state: unknown) => void) => void (name === 'player_state_changed' && listeners.delete(listener))),
 };
@@ -50,6 +51,7 @@ beforeEach(() => {
   _forgetNewYearSongForTesting();
   _forgetSoundForTesting();
   player.activateElement.mockClear();
+  player.seek.mockClear();
   player.addListener.mockClear();
   player.removeListener.mockClear();
   listeners.clear();
@@ -229,6 +231,92 @@ describe('the song of the dance', () => {
     // A report about another song changes nothing either.
     report({ ...playing(FROM + 5_000), track_window: { current_track: OWN } });
     expect(clock()).toBeLessThan(400);
+    // The start had not arrived when the player told the old place: nobody moved the song.
+    expect(player.seek).not.toHaveBeenCalled();
+  });
+
+  it('puts the song back to the place of the dance when Spotify moves it just after its start', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    // Her tap made this page Spotify's device: the song that she heard the last time comes with it, stopped at its old place.
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    report({ ...playing(76_727), paused: true });
+    // The start arrives: the song is chosen, and it runs from its place.
+    report({ ...playing(FROM), loading: true });
+    report(playing(FROM));
+    heard = playing(FROM + 20);
+    await vi.advanceTimersByTimeAsync(100);
+    const clock = (await start)!;
+    expect(player.seek).not.toHaveBeenCalled();
+
+    // 0.3 s later the song runs from the old place (measured on 30 Dec 2026). The page gives it the place of the dance.
+    await vi.advanceTimersByTimeAsync(300);
+    const should = clock();
+    expect(should).toBeGreaterThan(0);
+    expect(should).toBeLessThan(600);
+    heard = playing(76_727);
+    report(playing(76_727));
+    expect(player.seek).toHaveBeenCalledTimes(1);
+    const back = player.seek.mock.calls[0][0];
+    expect(back).toBe(Math.round(FROM + should));
+    // The dance does not take the old place for the place of the song, and the film that asks gets nothing from it.
+    await vi.advanceTimersByTimeAsync(35);
+    report(playing(76_727));
+    expect(clock()).toBeCloseTo(should + 35, 0);
+
+    // The player tells the place that the page gave: "chosen", no more. 0.4 s later the song sounds from there.
+    await vi.advanceTimersByTimeAsync(165);
+    report(playing(back));
+    expect(clock()).toBeCloseTo(should + 200, 0);
+    await vi.advanceTimersByTimeAsync(700);
+    report(playing(back + 500));
+    // The move and the way back cost the song 0.4 s. The clock tells it, and the film follows the clock.
+    expect(clock()).toBeCloseTo(should + 500, 0);
+    heard = playing(back + 500);
+    expect((await hearNewYearSong())!()).toBeCloseTo(should + 500, 0);
+
+    // Once. A second move is not put back: the dance then goes on without the song, as it did before.
+    report(playing(120_000));
+    expect(player.seek).toHaveBeenCalledTimes(1);
+    expect(clock()).toBeCloseTo(should + 500, 0);
+  });
+
+  it('puts the song back as well when Spotify moves it to a place before the dance', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    // Here the song still loads when the start arrives, and no answer has given a clock yet.
+    report({ ...playing(FROM), loading: true });
+    await vi.advanceTimersByTimeAsync(250);
+    report(playing(12_000));
+    expect(player.seek).toHaveBeenCalledTimes(1);
+    expect(player.seek).toHaveBeenCalledWith(FROM + 250);
+    // The song sounds from there: the start of the dance gets its clock.
+    heard = playing(FROM + 300);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await start).not.toBeNull();
+  });
+
+  it('leaves the song alone when a weak network held it back, and when she moves it herself later', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    report(playing(FROM));
+    heard = playing(FROM + 20);
+    await vi.advanceTimersByTimeAsync(100);
+    await start;
+    await vi.advanceTimersByTimeAsync(900);
+    report(playing(FROM + 1_000));
+    // The song stood still for 2.5 s: it is behind its place. That is no move. The film asks, and gets the new place.
+    await vi.advanceTimersByTimeAsync(3_000);
+    report(playing(FROM + 1_500));
+    heard = playing(FROM + 1_500);
+    expect(player.seek).not.toHaveBeenCalled();
+    expect((await hearNewYearSong())!()).toBeCloseTo(1_500, 0);
+    // Six seconds after the start she pulls the bar of the song forward. The page does not pull it back.
+    await vi.advanceTimersByTimeAsync(2_500);
+    report(playing(150_000));
+    expect(player.seek).not.toHaveBeenCalled();
   });
 
   it('stops listening to the player when the stage closes, and when the show starts again', async () => {
