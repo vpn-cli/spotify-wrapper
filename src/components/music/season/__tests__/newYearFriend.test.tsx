@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetSeasonForTesting } from '@/lib/season';
 import * as spotifyClient from '@/lib/spotifyClient';
 import * as fireworksModule from '../fireworks';
-import { DANCE_MS, FILM_AHEAD_MS, GLIDE_MOST, JUMP_FROM_MS, JUMP_MS, ON_BEAT_MS } from '../FriendDance';
+import { comeInPlace, DANCE_MS, FILM_AHEAD_MS, GLIDE_MOST, JUMP_FROM_MS, JUMP_MS, nextPush, ON_BEAT_MS } from '../FriendDance';
 import { FriendCard } from '../FriendCard';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import * as friendModule from '../newYearFriend';
 import * as songModule from '../newYearSong';
+import * as soundsModule from '../newYearSounds';
 import { askForFriend, FRIEND_STICKER, isNewYearThere, useNewYearFriend } from '../newYearFriend';
 import { SeasonCard } from '../SeasonCard';
 import { SeasonLayer } from '../SeasonLayer';
@@ -87,12 +88,16 @@ beforeEach(() => {
   localStorage.clear();
   useNewYearFriend.setState({ friend: undefined });
   useSpotifyPlayerStore.setState({ deviceId: null });
+  // Her small moves before the dance are a second film. Most tests look at the film of the dance alone.
+  vi.spyOn(friendModule, 'loadFriendWarmUp').mockResolvedValue(null);
 });
 afterEach(() => {
   cleanup();
   if (vi.isMockFunction(friendModule.loadFriendDance)) vi.mocked(friendModule.loadFriendDance).mockRestore();
+  if (vi.isMockFunction(friendModule.loadFriendWarmUp)) vi.mocked(friendModule.loadFriendWarmUp).mockRestore();
+  if (vi.isMockFunction(HTMLMediaElement.prototype.pause)) vi.mocked(HTMLMediaElement.prototype.pause).mockRestore();
   if (vi.isMockFunction(HTMLMediaElement.prototype.play)) vi.mocked(HTMLMediaElement.prototype.play).mockRestore();
-  for (const name of ['startNewYearSong', 'hearNewYearSong'] as const) if (vi.isMockFunction(songModule[name])) vi.mocked(songModule[name]).mockRestore();
+  for (const name of ['startNewYearSong', 'hearNewYearSong', 'trueNewYearSong'] as const) if (vi.isMockFunction(songModule[name])) vi.mocked(songModule[name]).mockRestore();
   for (const name of ['currentTime', 'paused', 'playbackRate'] as const) {
     const now = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, name);
     if (now?.get && vi.isMockFunction(now.get)) vi.mocked(now.get).mockRestore();
@@ -158,6 +163,7 @@ describe('the friend at New Year', () => {
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     const ready = vi.spyOn(songModule, 'readySoundNow');
+    const bang = vi.spyOn(soundsModule, 'fireworkBang');
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
     // The button has its place from the start, so nothing jumps. It comes when the words have landed.
@@ -177,9 +183,13 @@ describe('the friend at New Year', () => {
     expect(screen.queryByTestId('friend-dance')).toBeNull();
     expect(ready).not.toHaveBeenCalled();
 
+    const bangsBefore = bang.mock.calls.length;
     await tapGo();
-    // Inside her tap the phone is told that sound is wanted.
+    // Inside her tap the phone is told that sound is wanted. One firework goes off with the tap: the song needs
+    // more than a second until it sounds, and her stage does not open in silence.
     expect(ready).toHaveBeenCalledTimes(1);
+    expect(bang.mock.calls.length).toBe(bangsBefore + 1);
+    expect(bang.mock.invocationCallOrder.at(-1)).toBeGreaterThan(ready.mock.invocationCallOrder[0]);
     await pass(100);
     const dance = screen.getByTestId('friend-dance');
     expect(dance.querySelector('video')?.getAttribute('src')).toBe('blob:the-film');
@@ -193,6 +203,7 @@ describe('the friend at New Year', () => {
     await pass(1_200);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
     ready.mockRestore();
+    bang.mockRestore();
   });
 
   it('shows her button after six seconds at the latest, also when Spotify has no player here', async () => {
@@ -221,9 +232,9 @@ describe('the friend at New Year', () => {
     await tapGo();
     expect(film.jump).not.toHaveBeenCalled();
     await pass(350);
-    // The film starts where the song is. It is 70 ms behind the true place of the song: see FILM_AHEAD_MS.
+    // The film starts where the song is. It is 250 ms ahead of the true place of the song: see FILM_AHEAD_MS.
     expect(film.jump).toHaveBeenCalledTimes(1);
-    expect(FILM_AHEAD_MS).toBe(-70);
+    expect(FILM_AHEAD_MS).toBe(250);
     expect(Math.abs(apart())).toBeLessThan(5);
 
     // On the beat: the film runs at its own speed.
@@ -358,6 +369,295 @@ describe('the friend at New Year', () => {
     expect(jump.mock.calls[0][0] * 1000).toBeGreaterThanOrEqual(5_000 + FILM_AHEAD_MS);
     expect(jump.mock.calls[0][0] * 1000).toBeLessThan(5_200 + FILM_AHEAD_MS);
     expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
+  });
+
+  it('lets her stand still on her stage until the song is on its way, and then she warms up until the film of the dance runs', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    vi.mocked(friendModule.loadFriendWarmUp).mockResolvedValue('blob:the-small-moves');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
+    // Spotify needs two seconds until the player says that the song runs. The sound comes 400 ms after that, and
+    // the player's first true report 1.2 s after its word.
+    let sounds = 0;
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      sounds = Date.now() + 400;
+      return () => Date.now() - sounds;
+    });
+    vi.spyOn(songModule, 'trueNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      return true;
+    });
+    vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(50);
+    const [film, moves] = [...screen.getByTestId('friend-dance').querySelectorAll('video')];
+    // At once: her warm-up is there, at its first picture, and nothing plays. She stands still while the song gets ready.
+    expect(moves.getAttribute('src')).toBe('blob:the-small-moves');
+    expect(play.mock.contexts).toEqual([]);
+    expect(moves.hasAttribute('data-off')).toBe(false);
+    // The player says that the song runs. Its sound comes a moment later: her warm-up waits for that moment.
+    await pass(2_050);
+    expect(play.mock.contexts).toEqual([]);
+    await pass(250);
+    expect(play.mock.contexts).toEqual([moves]);
+    // The player's word is early: the film of the dance still waits, for the true place.
+    await pass(800);
+    expect(play.mock.contexts).toEqual([moves]);
+    // The true report is there: the film of the dance begins at the place of the song, 800 ms into it, and the
+    // small moves stop and go.
+    await pass(100);
+    expect(play.mock.contexts).toEqual([moves, film]);
+    expect(jump.mock.contexts).toEqual([film]);
+    expect(jump.mock.calls[0][0] * 1000).toBeGreaterThanOrEqual(800 + FILM_AHEAD_MS);
+    expect(jump.mock.calls[0][0] * 1000).toBeLessThan(900 + FILM_AHEAD_MS);
+    expect(moves.hasAttribute('data-off')).toBe(true);
+    expect(pause.mock.contexts).toEqual([moves]);
+    // The dance ends with its song: 64 beats after the first beat of the song.
+    await pass(sounds + DANCE_MS - FILM_AHEAD_MS - Date.now() - 300);
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await pass(1_300);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  /**
+   * Her tap, on a phone where her warm-up is a film of its own, which runs from the moment at which it is started.
+   * The player says "the song runs" 2 s after her tap, the sound comes 400 ms after that word, and the player's
+   * first true report `trueAfter` ms after that word. `warmUpComesAfter`: the film of her warm-up arrives this
+   * long after her tap (a weak network).
+   */
+  const tapWithAWarmUpOfItsOwn = async (trueAfter: number, warmUpComesAfter = 0) => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    vi.mocked(friendModule.loadFriendWarmUp).mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('blob:the-small-moves'), warmUpComesAfter)));
+    const film = filmOnAPhone();
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    let warmSince = Infinity;
+    const playFilm = vi.mocked(HTMLMediaElement.prototype.play).getMockImplementation()!;
+    vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(async function (this: HTMLMediaElement) {
+      if (this.classList.contains('mw-dance-warm')) warmSince = Date.now();
+      else await playFilm.call(this);
+    });
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(function (this: HTMLMediaElement) {
+      return (this.classList.contains('mw-dance-warm') ? Math.max(0, Date.now() - warmSince) : film.at()) / 1000;
+    });
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      const sounds = Date.now() + 400;
+      return () => Date.now() - sounds;
+    });
+    vi.spyOn(songModule, 'trueNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, trueAfter));
+      return true;
+    });
+    vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(2_000 + trueAfter + 100);
+    const stage = screen.getByTestId('friend-dance');
+    const [dance, moves] = [...stage.querySelectorAll('video')];
+    return { film, pause, dance, moves, light: () => stage.querySelector('.mw-dance-flash') };
+  };
+
+  it('lets the film of the dance take over while both films show her start pose, and she springs into the dance on the beat', async () => {
+    const { film, pause, dance, moves, light } = await tapWithAWarmUpOfItsOwn(1_200);
+    // The film of the dance runs, before its beat 3: it is in the middle of a move. Her warm-up still lies over it.
+    expect(film.at()).toBeGreaterThan(800 + FILM_AHEAD_MS);
+    expect(film.at()).toBeLessThan(3 * 480);
+    expect(moves.hasAttribute('data-off')).toBe(false);
+    // Beat 3 of the film: she stands in her start pose there. Her warm-up began 300 ms after the player's word, with
+    // the sound of the song, and has come to the same pose. The film of the dance takes over: no light, no push,
+    // and the picture of the warm-up did not go back.
+    await pass(3 * 480 + 60 - film.at());
+    expect(moves.hasAttribute('data-off')).toBe(true);
+    expect(moves.hasAttribute('data-pull')).toBe(false);
+    expect(pause.mock.contexts).toEqual([moves]);
+    expect(dance.hasAttribute('data-in')).toBe(false);
+    expect(light()).toBeNull();
+    // She crouches and springs. Just before beat 4: still no light.
+    await pass(comeInPlace(1_050) - film.at() - 40);
+    expect(dance.hasAttribute('data-in')).toBe(false);
+    expect(light()).toBeNull();
+    // On beat 4 she lands in the dance: the large push and the full light.
+    await pass(100);
+    expect(film.at()).toBeLessThan(4 * 480 + 60);
+    expect(dance.getAttribute('data-in')).toBe('1');
+    expect(dance.hasAttribute('data-soft')).toBe(false);
+    expect(light()!.hasAttribute('data-soft')).toBe(false);
+    // Beat 5: the next push, as in every dance.
+    await pass(5 * 480 + 60 - film.at());
+    expect(dance.getAttribute('data-in')).toBe('0');
+  });
+
+  it('does not let the film of the dance take over in the middle of her crouch: a film that is ready late comes in with the cut', async () => {
+    // A slow phone: the true report comes 1.9 s after the player's word, and the film of the dance begins after its beat 3.5,
+    // where she is on her way down already.
+    const { film, dance, moves, light } = await tapWithAWarmUpOfItsOwn(1_900);
+    expect(film.at()).toBeGreaterThan(3.55 * 480);
+    expect(film.at()).toBeLessThan(4 * 480 - 60);
+    expect(moves.hasAttribute('data-off')).toBe(false);
+    expect(dance.hasAttribute('data-in')).toBe(false);
+    // Just before beat 4: her warm-up is still there, and its picture has gone back a little.
+    await pass(4 * 480 - 60 - film.at());
+    expect(moves.hasAttribute('data-off')).toBe(false);
+    expect(moves.hasAttribute('data-pull')).toBe(true);
+    await pass(100);
+    expect(moves.hasAttribute('data-off')).toBe(true);
+    expect(dance.getAttribute('data-in')).toBe('1');
+    expect(light()).toBeTruthy();
+  });
+
+  it('does not let her stand still for longer than 2.5 s after her tap, when the song takes long', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    vi.mocked(friendModule.loadFriendWarmUp).mockResolvedValue('blob:the-small-moves');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    // A weak network: the player says only 4 s after her tap that the song runs.
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+      const sounds = Date.now() + 400;
+      return () => Date.now() - sounds;
+    });
+    vi.spyOn(songModule, 'trueNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      return true;
+    });
+    vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(2_400);
+    const [, moves] = [...screen.getByTestId('friend-dance').querySelectorAll('video')];
+    expect(play.mock.contexts).toEqual([]);
+    await pass(200);
+    expect(play.mock.contexts).toEqual([moves]);
+    // The song's word comes later: her warm-up goes on, and is not started a second time.
+    await pass(2_000);
+    expect(play.mock.contexts).toEqual([moves]);
+    expect(moves.hasAttribute('data-off')).toBe(false);
+  });
+
+  it('brings the dance in with one cut on a beat of the film, when her warm-up is not in its start pose yet', async () => {
+    // The film of her warm-up arrives 2.7 s after her tap, on a weak network: it begins 3 s after the tap, and she
+    // still stretches when the film of the dance is at its beat 3.
+    const { film, pause, dance, moves } = await tapWithAWarmUpOfItsOwn(1_200, 2_700);
+    // The film of the dance runs, from the place of the song: it is in the middle of a move, between two beats.
+    // Her small moves still lie over it. Before, the dance faded in here, and two of her stood on the stage.
+    expect(film.at()).toBeGreaterThan(800 + FILM_AHEAD_MS);
+    expect(film.at()).toBeLessThan(4 * 480 - 100);
+    expect(moves.hasAttribute('data-off')).toBe(false);
+    expect(moves.hasAttribute('data-pull')).toBe(false);
+    expect(dance.hasAttribute('data-in')).toBe(false);
+    expect(screen.getByTestId('friend-dance').querySelector('.mw-dance-flash')).toBeNull();
+    // Just before beat 4 of the film: still her small moves. Their picture has gone back a little: she winds up.
+    await pass(comeInPlace(1_050) - film.at() - 40);
+    expect(moves.hasAttribute('data-off')).toBe(false);
+    expect(moves.hasAttribute('data-pull')).toBe(true);
+    // On the beat: one cut. The small moves stop, the dance is there, and the stage lights up.
+    await pass(100);
+    expect(film.at()).toBeLessThan(4 * 480 + 60);
+    expect(moves.hasAttribute('data-off')).toBe(true);
+    expect(dance.hasAttribute('data-in')).toBe(true);
+    expect(screen.getByTestId('friend-dance').querySelector('.mw-dance-flash')).toBeTruthy();
+    expect(pause.mock.contexts).toEqual([moves]);
+    // A film that is ready later comes in on the next beat, never between two beats.
+    expect(comeInPlace(1_050)).toBe(4 * 480 - 20);
+    expect(comeInPlace(1_900)).toBe(5 * 480 - 20);
+    expect(comeInPlace(2_300)).toBe(6 * 480 - 20);
+
+    // The dance comes in with the large push and the full light, though beat 4 has no clap.
+    const light = () => screen.getByTestId('friend-dance').querySelector('.mw-dance-flash');
+    const firstLight = light();
+    expect(dance.getAttribute('data-in')).toBe('1');
+    expect(dance.hasAttribute('data-soft')).toBe(false);
+    expect(firstLight!.hasAttribute('data-soft')).toBe(false);
+    // Then a push on each beat of the song. Beat 5 has the clap: the large push, and the stage lights up.
+    await pass(5 * 480 - film.at() - 80);
+    expect(dance.getAttribute('data-in')).toBe('1');
+    expect(light()).toBe(firstLight);
+    await pass(160);
+    expect(dance.getAttribute('data-in')).toBe('0');
+    expect(dance.hasAttribute('data-soft')).toBe(false);
+    const secondLight = light();
+    expect(secondLight).not.toBe(firstLight);
+    expect(secondLight!.hasAttribute('data-soft')).toBe(false);
+    // Beat 6 has the low drum alone: the small push, and a faint light.
+    await pass(480);
+    expect(dance.getAttribute('data-in')).toBe('1');
+    expect(dance.hasAttribute('data-soft')).toBe(true);
+    expect(light()).not.toBe(secondLight);
+    expect(light()!.hasAttribute('data-soft')).toBe(true);
+    // Beat 7: the clap again.
+    await pass(480);
+    expect(dance.getAttribute('data-in')).toBe('0');
+    expect(dance.hasAttribute('data-soft')).toBe(false);
+    expect(light()!.hasAttribute('data-soft')).toBe(false);
+    expect(nextPush(1_900)).toEqual({ place: 5 * 480 - 20, isClap: true });
+    expect(nextPush(5 * 480 - 20)).toEqual({ place: 6 * 480 - 20, isClap: false });
+    expect(nextPush(6 * 480 + 50)).toEqual({ place: 7 * 480 - 20, isClap: true });
+    // No push while she is in the air for her big jump. The last one, a large one, is on beat 60, where she stands again.
+    expect(nextPush(56 * 480)).toEqual({ place: 57 * 480 - 20, isClap: true });
+    expect(nextPush(57 * 480)).toEqual({ place: 60 * 480 - 20, isClap: true });
+    expect(nextPush(59 * 480)).toEqual({ place: 60 * 480 - 20, isClap: true });
+    expect(nextPush(60 * 480)).toBeNull();
+  });
+
+  it('shows her first picture when the small moves cannot play, and starts none after the stage has closed', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    vi.mocked(friendModule.loadFriendWarmUp).mockResolvedValue('blob:the-small-moves');
+    // This phone lets the small moves not start, and the film of the dance does start.
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      return this.classList.contains('mw-dance-warm') ? Promise.reject(new DOMException('not allowed', 'NotAllowedError')) : Promise.resolve();
+    });
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      return null;
+    });
+    vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(50);
+    const [film, moves] = [...screen.getByTestId('friend-dance').querySelectorAll('video')];
+    // Her first picture stands on the stage while the song gets ready. Nothing has been asked to play.
+    expect(screen.getByTestId('friend-dance').querySelector('img.mw-dance-film')).toBeTruthy();
+    expect(play.mock.contexts).toEqual([]);
+    // No song comes: her warm-up is asked to play, at once. The film that did not start is not in the way of her
+    // first picture.
+    await pass(2_100);
+    expect(moves.hasAttribute('data-off')).toBe(true);
+    // Both films are asked in the same moment: the film of the dance plays without a song.
+    expect(play.mock.contexts).toHaveLength(2);
+    expect(new Set(play.mock.contexts)).toEqual(new Set([moves, film]));
+    expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
+    await act(async () => void fireEvent.keyDown(window, { key: 'Escape' }));
+    cleanup();
+
+    // The small moves arrive after the stage has closed: nothing plays any more.
+    play.mockClear();
+    pause.mockClear();
+    vi.mocked(friendModule.loadFriendWarmUp).mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('blob:the-small-moves'), 500)));
+    localStorage.clear();
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(100);
+    await act(async () => void fireEvent.keyDown(window, { key: 'Escape' }));
+    await pass(1_000);
+    expect(play).not.toHaveBeenCalled();
+    expect(pause).not.toHaveBeenCalled();
   });
 
   it('keeps the screen on while she dances, and lets it go after the dance', async () => {

@@ -110,11 +110,19 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
     };
   }, [isParty, onClose]);
 
-  /** Her tap on the button. Inside it the phone is told that sound is wanted. */
+  /**
+   * Her tap on the button. Inside it the phone is told that sound is wanted.
+   *
+   * One firework goes off with the tap. The song needs about 1.3 s from her tap until it sounds (0.9 to 1.8 s in
+   * ten starts, 30 Dec 2026): 0.4 s for the request to Spotify, the rest for Spotify's player. Without the bang
+   * her stage opened in silence for that time (Vipin: "there is a slight bit of delay in the start. Like a delay for
+   * the audio specifically, not the video").
+   */
   const startDance = useCallback((event: React.MouseEvent) => {
     event.stopPropagation();
     haptic('tap');
     readySoundNow();
+    fireworkBang();
     setIsDancing(true);
   }, []);
 
@@ -151,14 +159,6 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
       aria-label={!isParty ? 'The last seconds of the year' : closesOnTap ? 'Close the New Year show' : 'The New Year show'}
     >
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full" />
-      <span className="mw-midnight-stack">
-        {/* The name can come a moment after the show has begun. Then all the words pop up once more, and nothing jumps. */}
-        <span key={isParty ? ownName : null} role="status" className="mw-midnight-words">
-          {isParty ? (
-            <>
-              <span className="mw-midnight-hello">Happy New Year</span>
-              {ownName && <span className="mw-midnight-name">{ownName}!</span>}
-              <span className="mw-midnight-year">{year}</span>
       {/* She stands before the number in the page, so the number is drawn over her. */}
       {!isParty && (
         <span key={count} className="mw-midnight-kitty" data-spot={count} data-way={count % 2 ? 'pop' : 'look'} aria-hidden="true">
@@ -169,6 +169,14 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
           )}
         </span>
       )}
+      <span className="mw-midnight-stack">
+        {/* The name can come a moment after the show has begun. Then all the words pop up once more, and nothing jumps. */}
+        <span key={isParty ? ownName : null} role="status" className="mw-midnight-words">
+          {isParty ? (
+            <>
+              <span className="mw-midnight-hello">Happy New Year</span>
+              {ownName && <span className="mw-midnight-name">{ownName}!</span>}
+              <span className="mw-midnight-year">{year}</span>
               <span className="mw-midnight-friends" aria-hidden="true">
                 <img src="/stickers/snoopy-winter/pompoms.webp" alt="" width={112} height={100} />
                 {/* Her own dance comes after the greeting. Without motion there is no dance, so she stands here. */}
