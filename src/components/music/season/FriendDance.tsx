@@ -152,6 +152,15 @@ const GLIDE_MS = 600;
 const STEER_EVERY_MS = 200;
 /** After a jump the film needs a moment before its place can be read again. */
 const AFTER_JUMP_MS = 600;
+/**
+ * A slow phone needs longer than `JUMP_MS` to go on after a jump, and the film is then behind its place by that
+ * time. What a jump has left goes away in a glide, for this long at most, and brings no second jump: with a jump
+ * that takes 0.4 s or more, each jump brought the next one, every 0.8 s until the end of the dance (found in
+ * review, 31 Dec 2026). The film learns the time from its jump, and the next jump goes that much further.
+ */
+const NO_SECOND_JUMP_MS = 3_000;
+/** No phone needs longer than this for a jump. A film that is further behind was stopped by something else. */
+const JUMP_MOST_MS = 1_500;
 /** When the film asks the player again whether the song still sounds, counted from one look to the next. */
 const BEAT_CHECKS_MS = [900, 2_000, 4_000, 8_000, 8_000];
 
@@ -241,6 +250,11 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
       if (!video) return;
       let song = first;
       let jumpedAt = -Infinity;
+      /** How long this phone needs to go on after a jump, and whether the last jump still has to tell it. */
+      let jumpMs = JUMP_MS;
+      let isJumpNew = false;
+      /** The last jump left the film behind its place: that goes away in a glide. */
+      let glidesAfterJump = false;
       const run = (speed: number) => {
         if (video.playbackRate === speed) return;
         video.playbackRate = speed;
@@ -250,13 +264,24 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
       steer = setInterval(() => {
         if (isOver || video.paused || !song || performance.now() - jumpedAt < AFTER_JUMP_MS) return;
         const apart = video.currentTime * 1000 - filmFor(song);
-        if (Math.abs(apart) < (video.playbackRate === 1 ? ON_BEAT_MS : GLIDE_TO_MS)) return run(1);
-        if (Math.abs(apart) < JUMP_FROM_MS) return run(1 - Math.max(-GLIDE_MOST, Math.min(GLIDE_MOST, apart / GLIDE_MS)));
-        const place = (filmFor(song) + JUMP_MS) / 1000;
+        // The first look after a jump: what the film is behind, the jump took longer than it was given.
+        if (isJumpNew && apart < -ON_BEAT_MS && apart > -JUMP_MOST_MS) {
+          jumpMs = Math.min(JUMP_MOST_MS, jumpMs - apart);
+          glidesAfterJump = true;
+        }
+        isJumpNew = false;
+        if (performance.now() - jumpedAt >= NO_SECOND_JUMP_MS) glidesAfterJump = false;
+        if (Math.abs(apart) < (video.playbackRate === 1 ? ON_BEAT_MS : GLIDE_TO_MS)) {
+          glidesAfterJump = false;
+          return run(1);
+        }
+        if (Math.abs(apart) < JUMP_FROM_MS || (glidesAfterJump && apart < 0)) return run(1 - Math.max(-GLIDE_MOST, Math.min(GLIDE_MOST, apart / GLIDE_MS)));
+        const place = (filmFor(song) + jumpMs) / 1000;
         if (place <= 0 || place >= DANCE_MS / 1000) return;
         video.playbackRate = 1;
         video.currentTime = place;
         jumpedAt = performance.now();
+        isJumpNew = true;
         finishIn(DANCE_MS - place * 1000 + 200);
       }, STEER_EVERY_MS);
       for (const ms of BEAT_CHECKS_MS) {

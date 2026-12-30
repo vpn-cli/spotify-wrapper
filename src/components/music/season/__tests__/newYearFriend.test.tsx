@@ -36,10 +36,12 @@ function filmOnAPhone() {
   let speed = 1;
   let isRunning = false;
   let reads = 0;
-  const at = () => from + (isRunning ? (Date.now() - since) * speed : 0);
-  const put = (ms: number) => {
+  /** After a jump the film stands still for this long, as on a slow phone. */
+  let jumpTakes = 0;
+  const at = () => from + (isRunning ? Math.max(0, Date.now() - since) * speed : 0);
+  const put = (ms: number, standsFor = Math.max(0, since - Date.now())) => {
     from = ms;
-    since = Date.now();
+    since = Date.now() + standsFor;
   };
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => {
     since = Date.now();
@@ -50,7 +52,7 @@ function filmOnAPhone() {
     reads += 1;
     return at() / 1000;
   });
-  const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((seconds) => put(seconds * 1000));
+  const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((seconds) => put(seconds * 1000, jumpTakes));
   vi.spyOn(HTMLMediaElement.prototype, 'playbackRate', 'get').mockImplementation(() => speed);
   vi.spyOn(HTMLMediaElement.prototype, 'playbackRate', 'set').mockImplementation((next) => {
     put(at());
@@ -65,6 +67,8 @@ function filmOnAPhone() {
     reads: () => reads,
     /** The film is suddenly this much further (or, with a minus, behind): the phone stood still, or the clock of the song got better. */
     push: (ms: number) => put(at() + ms),
+    /** From now on the film needs this long to go on after a jump. */
+    slowJumps: (ms: number) => void (jumpTakes = ms),
   };
 }
 
@@ -311,6 +315,46 @@ describe('the friend at New Year', () => {
     expect(film.speed()).toBeGreaterThan(1);
     await pass(4_000);
     expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+    expect(film.jump).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not jump again and again on a phone that needs long for a jump: it glides, and the next jump goes further', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    const film = filmOnAPhone();
+    const { place } = songOfTheDance();
+    const apart = () => film.at() - place();
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(350);
+    expect(film.jump).toHaveBeenCalledTimes(1);
+
+    // A slow phone: the film stands still for 450 ms after each jump. The phone stood still: the film is 400 ms late.
+    film.slowJumps(450);
+    film.push(-400);
+    await pass(200);
+    expect(film.jump).toHaveBeenCalledTimes(2);
+    // After the jump the film is 410 ms behind: too far for a glide at any other time. Before, it jumped again
+    // here, and again after that jump, every 0.8 s until the dance ended.
+    await pass(700);
+    expect(apart()).toBeLessThan(-JUMP_FROM_MS);
+    expect(film.jump).toHaveBeenCalledTimes(2);
+    expect(film.speed()).toBeCloseTo(1 + GLIDE_MOST, 5);
+    await pass(5_000);
+    expect(film.jump).toHaveBeenCalledTimes(2);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+    expect(film.speed()).toBe(1);
+
+    // The film knows now how long a jump takes on this phone: the next jump goes that much further, and lands on the beat.
+    film.push(-400);
+    await pass(200);
+    expect(film.jump).toHaveBeenCalledTimes(3);
+    await pass(700);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+    expect(film.speed()).toBe(1);
+    await pass(3_000);
     expect(film.jump).toHaveBeenCalledTimes(3);
   });
 
