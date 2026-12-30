@@ -12,13 +12,22 @@ const STICKER_DANCE_MS = 14_400;
 /**
  * The longest wait for the film. After it the small sticker dances in its place. The film is 7 MB and loads when
  * the app opens. On a slow network it can still be on its way at her tap: it then begins at the place of the song.
+ *
+ * The film and her warm-up are 8 MB together, and a phone that opens the app for the first time after a new film
+ * has none of it. At 4 Mbit a second that takes 16 s. With 6 s here she got the small sticker in place of the
+ * film on such a network (found in review, 31 Dec 2026). A dance that comes in 12 s into the song still has 18 s.
  */
-const FILM_WAIT_MS = 6_000;
+const FILM_WAIT_MS = 12_000;
 /**
- * The song says within two seconds whether it sounds, and a song that loads gets 3 s more: her first picture
- * waits for it on the stage. Should it never answer, the dance goes without it.
+ * The longest wait for the answer of the song. `startNewYearSong` answers by itself: it looks at Spotify first
+ * when another device is known (1.2 s at most) and asks for the song (0.8 s at most), then the song says within
+ * 2 s whether it sounds, and a song that loads gets 3 s more. Her first picture and her warm-up are on the stage
+ * meanwhile. This wait is only for a start that never answers: then the dance goes without the song.
+ *
+ * It was 5.2 s, counted from her tap. A song that got ready in the last of its 5 s after a look at Spotify came
+ * after that: the film had begun without it, and jumped back to it (found in review, 31 Dec 2026).
  */
-const SONG_WAIT_MS = 5_200;
+const SONG_WAIT_MS = 7_700;
 /**
  * The longest wait for the player's first true report, after it has said that the song runs. The report comes about
  * a second into the song. Measured: 0.6 to 2.2 s after "the song runs".

@@ -390,8 +390,9 @@ describe('the friend at New Year', () => {
 
   it('waits for a film that is still on its way at her tap, and begins it at the place of the song', async () => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
-    // A slow network: the film arrives five seconds after her tap.
-    vi.spyOn(friendModule, 'loadFriendDance').mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('blob:the-film'), 5_000)));
+    // A slow network, and a phone that has nothing of the film yet: it arrives ten seconds after her tap.
+    // Before, the small sticker took its place after six seconds.
+    vi.spyOn(friendModule, 'loadFriendDance').mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('blob:the-film'), 10_000)));
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     const jump = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
     let songStart = 0;
@@ -403,16 +404,35 @@ describe('the friend at New Year', () => {
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     await tapGo();
-    await pass(4_900);
+    await pass(9_900);
     // Her first picture stands and waits: no sticker takes the place of the film.
     expect(play).not.toHaveBeenCalled();
     expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
     await pass(200);
     expect(play).toHaveBeenCalledTimes(1);
-    // The song is 5 s far: the film begins at its place for that.
-    expect(jump.mock.calls[0][0] * 1000).toBeGreaterThanOrEqual(5_000 + FILM_AHEAD_MS);
-    expect(jump.mock.calls[0][0] * 1000).toBeLessThan(5_200 + FILM_AHEAD_MS);
+    // The song is 10 s far: the film begins at its place for that.
+    expect(jump.mock.calls[0][0] * 1000).toBeGreaterThanOrEqual(10_000 + FILM_AHEAD_MS);
+    expect(jump.mock.calls[0][0] * 1000).toBeLessThan(10_200 + FILM_AHEAD_MS);
     expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
+  });
+
+  it('lets her sticker dance when the film is not there twelve seconds after her tap', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockReturnValue(new Promise(() => {}));
+    vi.spyOn(songModule, 'startNewYearSong').mockResolvedValue(null);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(11_900);
+    expect(screen.getByTestId('friend-dance').querySelector('.mw-pal')).toBeNull();
+    await pass(200);
+    expect(screen.getByTestId('friend-dance').querySelectorAll(`.mw-pal img[src="${FRIEND_STICKER}"]`).length).toBe(1);
+    // Her sticker dances its own dance, and the show closes after it.
+    await pass(14_300);
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await pass(900);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
 
   it('lets her stand still on her stage until the song is on its way, and then she warms up until the film of the dance runs', async () => {
@@ -791,7 +811,7 @@ describe('the friend at New Year', () => {
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
     await tapGo();
-    await pass(5_100);
+    await pass(7_600);
     expect(play).not.toHaveBeenCalled();
     await pass(200);
     expect(play).toHaveBeenCalledTimes(1);
@@ -799,6 +819,36 @@ describe('the friend at New Year', () => {
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
     await pass(800);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('waits for a song that sounds late after a look at Spotify: the film begins at its place, and does not jump', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    const film = filmOnAPhone();
+    // Another device was known: the look at Spotify took 0.8 s, and the song sounded 4.8 s after its request,
+    // 5.6 s after her tap. Before, the film had begun without the song at 5.2 s, and jumped back to it.
+    let songStart = 0;
+    const song = () => Date.now() - songStart;
+    vi.spyOn(songModule, 'startNewYearSong').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5_600));
+      songStart = Date.now();
+      return song;
+    });
+    vi.spyOn(songModule, 'hearNewYearSong').mockImplementation(async () => song);
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(5_500);
+    expect(film.at()).toBe(0);
+    expect(film.jump).not.toHaveBeenCalled();
+    await pass(200);
+    // The film begins with the song, at the place of the song. That is its only move to a place.
+    expect(film.jump).toHaveBeenCalledTimes(1);
+    expect(Math.abs(film.at() - (song() + FILM_AHEAD_MS))).toBeLessThan(5);
+    await pass(6_000);
+    expect(film.jump).toHaveBeenCalledTimes(1);
+    expect(Math.abs(film.at() - (song() + FILM_AHEAD_MS))).toBeLessThan(ON_BEAT_MS);
   });
 
   it('closes the stage eight seconds after the length of the dance at the latest, whatever waits', async () => {
