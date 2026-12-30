@@ -200,6 +200,35 @@ describe('the song of the dance', () => {
     expect((await hearNewYearSong())!()).toBeCloseTo(place(), 0);
   });
 
+  it('goes on from the last true place when the song waits for the network, and not from its own early answer', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    heard = playing(FROM + 20);
+    report(playing(FROM));
+    await vi.advanceTimersByTimeAsync(100);
+    const clock = (await start)!;
+    // The sound begins 600 ms after the player said that the song runs. This is the true place of the song:
+    let sounds = Date.now() + 600 - 20 - 100;
+    const place = () => Date.now() - sounds;
+    await vi.advanceTimersByTimeAsync(sounds + 1_000 - Date.now());
+    report(playing(FROM + place()));
+    expect(clock()).toBeCloseTo(place(), 0);
+    // A weak network: 300 ms later the player reports that the song loads. The clock stays where it is.
+    // Before, it went back to its first answer, 600 ms ahead of the song, and the film jumped there.
+    await vi.advanceTimersByTimeAsync(300);
+    report({ ...playing(FROM + place()), loading: true });
+    expect(clock()).toBeCloseTo(place(), 0);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(clock()).toBeCloseTo(place(), 0);
+    // The song stood still for those 100 ms and goes on: the next report tells the new place, and the clock follows it.
+    sounds += 100;
+    report(playing(FROM + place()));
+    expect(clock()).toBeCloseTo(place(), 0);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(clock()).toBeCloseTo(place(), 0);
+  });
+
   it('tells when the first true report of the player is there, and waits for it no longer than it is told to', async () => {
     const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
     // Nothing was started: there is nothing to wait for.

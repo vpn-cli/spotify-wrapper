@@ -268,7 +268,8 @@ function listenToPlayer(track: Song): void {
  * still loads, or no player. `freshOnly` also refuses a place far into the song (an old answer of the player).
  *
  * The clock that it gives follows the reports of the player while they tell about the same start of the song
- * (see `listenToPlayer`). Without a report it keeps the guess of the first answer, and without that this answer.
+ * (see `listenToPlayer`). Without a report it keeps the guess of the first answer, then the last start that it
+ * followed, and without all of that this answer.
  */
 async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> {
   const { player } = useSpotifyPlayerStore.getState();
@@ -284,7 +285,15 @@ async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> 
   if (freshOnly && guessedAt === null && into < AT_THE_START_MS) guessedAt = asked + SOUND_AFTER_MS;
   const latest = freshOnly ? SOUND_LATEST_MS : NEAR_MS;
   const near = (start: number | null) => (start !== null && start - asked > -NEAR_MS && start - asked < latest ? start : null);
-  return () => performance.now() - (near(reportedAt) ?? near(guessedAt) ?? asked);
+  // The song waits for the network, or she stops it: the reports are forgotten until a new one comes. This clock
+  // then goes on from the last start that it followed. Its own answer is no place to go back to: at a start it is
+  // early by up to a second, and the film jumped ahead by that much, and back with the next report (found in
+  // review, 31 Dec 2026).
+  let followed: number | null = null;
+  return () => {
+    followed = near(reportedAt) ?? near(guessedAt) ?? followed;
+    return performance.now() - (followed ?? asked);
+  };
 }
 
 /**
