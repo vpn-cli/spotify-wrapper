@@ -14,6 +14,12 @@ const SONG_FROM_MS = 46_500;
 const FIRST_BEAT_MS = 0;
 /** The longest wait for the first sound. After it the dance goes without the song. */
 const WAIT_MS = 2000;
+/**
+ * A song that the player has chosen, and that still loads, gets this much more time: as long as its start lives
+ * (see `GIVE_UP_MS`). A film that began without the song must jump back to its place when the song comes, and
+ * the eye sees that. Measured on 30 Dec 2026: starts that took 2.4 s and 3.7 s from the tap to the sound.
+ */
+const LOADING_WAIT_MS = 3_000;
 /** A place later than this is not the new start: the same song played before, and the answer is an old one. */
 const FRESH_MS = 5000;
 /** A start that has not sounded after this time is taken back: its request ends, so that it does not arrive much later. */
@@ -22,6 +28,18 @@ const GIVE_UP_MS = 5000;
 const HEAR_MS = 400;
 /** The longest wait for a fresh look at another device. */
 const LOOK_MS = 1_200;
+/**
+ * The player says "the song runs" a moment before the sound comes.
+ * Measured on 30 Dec 2026 (Chrome, six starts, against the sound that left the PC): 140 to 330 ms. This guess
+ * stands until the player's first true report, about a second later. What it leaves, the film takes away in a glide.
+ */
+export const SOUND_AFTER_MS = 240;
+/** An answer that is this far into the song was not taken at the very start: the guess above does not fit it. */
+const AT_THE_START_MS = 250;
+/** Reports that come within this time after a report tell about the same moment: the earliest start counts. */
+const SAME_MOMENT_MS = 1_000;
+/** A start of the song that is further than this from the answer of the player belongs to another start. */
+const NEAR_MS = 1_000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -90,6 +108,8 @@ const TAPS = ['touchend', 'click'] as const;
 export function _forgetSoundForTesting() {
   isSoundReady = false;
   hasAsked = false;
+  guessedAt = null;
+  endReports?.();
   settle();
 }
 
@@ -117,23 +137,98 @@ function canPlayHere(): boolean {
 export type SongClock = () => number;
 
 type Song = { id: string; uri: string; name?: string };
+/** What the player says about the song: the parts that the dance reads. */
+type Heard = {
+  paused?: boolean;
+  loading?: boolean;
+  position?: number;
+  track_window?: { current_track?: { id?: string; uri?: string; name?: string; linked_from?: { id?: string } | null } | null };
+} | null;
+
+/** Is this the song of the dance? Spotify may give the same song under another number in another country. */
+function isTheSong(state: Heard, track: Song): boolean {
+  const now = state?.track_window?.current_track;
+  return Boolean(now && (now.id === track.id || now.uri === track.uri || now.linked_from?.id === track.id || (track.name && now.name === track.name)));
+}
+
+/** When the song was at its start for the dance, on the clock of the page, by the reports of the player. */
+let reportedAt: number | null = null;
+/** The same, by the guess at the first answer after a start (see `SOUND_AFTER_MS`). */
+let guessedAt: number | null = null;
+let endReports: (() => void) | null = null;
+/** The last answer of the player: the song of the dance is chosen and runs, but it does not sound yet. */
+let isOnItsWay = false;
+
+/**
+ * Listens to the reports of the player, until the stage closes.
+ *
+ * `getCurrentState` counts on from the last report, whatever that report was. Measured on 30 Dec 2026: one second
+ * after the start the player reports the true place of the song, and 0.23 s later it sends the same place again
+ * as if it were new. From then on `getCurrentState` is 0.23 s behind the sound. The film followed it with two
+ * jumps in its first three seconds, and it ended 0.27 s away from a run in which the film had not asked again.
+ *
+ * A report can come late, but not early. So of the reports about one moment the earliest start counts.
+ */
+function listenToPlayer(track: Song): void {
+  endReports?.();
+  reportedAt = null;
+  const { player } = useSpotifyPlayerStore.getState();
+  if (typeof player?.addListener !== 'function') return;
+  /** When the first report about this moment came. */
+  let momentAt = -Infinity;
+  const onReport = (state: Heard) => {
+    const at = performance.now();
+    // Another song, a pause, or a wait for the network: the next report tells the new place, and the guess of
+    // the start no longer holds.
+    if (!state || state.paused || state.loading || !isTheSong(state, track)) {
+      reportedAt = null;
+      guessedAt = null;
+      return;
+    }
+    const into = Number(state.position) - songFromMs();
+    // The place of the start says only that the song is chosen.
+    if (!(into > 0)) return;
+    const start = at - into;
+    if (reportedAt === null || at - momentAt > SAME_MOMENT_MS) {
+      reportedAt = start;
+      momentAt = at;
+    } else if (start < reportedAt) reportedAt = start;
+  };
+  try {
+    player.addListener('player_state_changed', onReport);
+  } catch {
+    return;
+  }
+  endReports = () => {
+    endReports = null;
+    reportedAt = null;
+    try {
+      player.removeListener?.('player_state_changed', onReport);
+    } catch {}
+  };
+}
 
 /**
  * Asks the player once where the song is. Null when the song does not sound: another song, a pause, a song that
  * still loads, or no player. `freshOnly` also refuses a place far into the song (an old answer of the player).
+ *
+ * The clock that it gives follows the reports of the player while they tell about the same start of the song
+ * (see `listenToPlayer`). Without a report it keeps the guess of the first answer, and without that this answer.
  */
 async function hear(track: Song, freshOnly: boolean): Promise<SongClock | null> {
   const { player } = useSpotifyPlayerStore.getState();
   const state = await Promise.race([Promise.resolve(player?.getCurrentState?.()).catch(() => null), wait(HEAR_MS).then(() => null)]);
-  const now = state?.track_window?.current_track;
-  // Spotify may give the same song under another number in another country.
-  const isTheSong = now && (now.id === track.id || now.uri === track.uri || now.linked_from?.id === track.id || (track.name && now.name === track.name));
   const into = (Number(state?.position) || 0) - songFromMs();
+  const isChosen = Boolean(state) && !state.paused && isTheSong(state, track);
   // The place of the start says only that the song is chosen. It sounds when the place has moved.
-  if (!state || state.paused || state.loading || !isTheSong || into <= 0) return null;
+  isOnItsWay = isChosen && (Boolean(state.loading) || into <= 0);
+  if (!isChosen || isOnItsWay) return null;
   if (freshOnly && into > FRESH_MS) return null;
-  const at = performance.now();
-  return () => into + performance.now() - at;
+  const asked = performance.now() - into;
+  // The first answer after a start: the sound comes a moment later than the player says.
+  if (freshOnly && guessedAt === null && into < AT_THE_START_MS) guessedAt = asked + SOUND_AFTER_MS;
+  const near = (start: number | null) => (start !== null && Math.abs(start - asked) < NEAR_MS ? start : null);
+  return () => performance.now() - (near(reportedAt) ?? near(guessedAt) ?? asked);
 }
 
 let hasAsked = false;
@@ -168,6 +263,7 @@ export async function hearNewYearSong(): Promise<SongClock | null> {
 export function cancelNewYearSong(): void {
   run += 1;
   takeBack?.();
+  endReports?.();
 }
 
 /**
@@ -217,10 +313,13 @@ export async function startNewYearSong(): Promise<SongClock | null> {
     };
     giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
     hasAsked = true;
+    guessedAt = null;
+    listenToPlayer(track);
     const automatic = { positionMs: songFromMs(), signal: start.signal };
     void (index === null ? playTrackGlobal(track.uri, undefined, track, automatic) : playQueueItemGlobal(index, automatic)).catch(() => {});
     const until = Date.now() + WAIT_MS;
-    while (Date.now() < until && !start.signal.aborted) {
+    isOnItsWay = false;
+    while ((Date.now() < until || (isOnItsWay && Date.now() < until + LOADING_WAIT_MS)) && !start.signal.aborted) {
       await wait(80);
       const clock = await hear(track, true);
       if (clock) {
