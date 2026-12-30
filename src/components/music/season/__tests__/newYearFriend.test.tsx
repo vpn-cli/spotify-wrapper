@@ -358,6 +358,48 @@ describe('the friend at New Year', () => {
     expect(film.jump).toHaveBeenCalledTimes(3);
   });
 
+  it('takes back what it learned from a phone that only stood still after a jump: the next jump lands ahead, and that glides away', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    const film = filmOnAPhone();
+    const { place } = songOfTheDance();
+    const apart = () => film.at() - place();
+    at(new Date(2027, 0, 1, 0, 0, 1));
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    await pass(350);
+    // The phone stood still: the film is 400 ms late, and jumps. A jump takes no time on this phone.
+    film.push(-400);
+    await pass(200);
+    expect(film.jump).toHaveBeenCalledTimes(2);
+    // Just after the jump the phone stands still once more, for 400 ms. To the film that looks like a slow jump.
+    await pass(300);
+    film.push(-400);
+    await pass(6_000);
+    expect(film.jump).toHaveBeenCalledTimes(2);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+
+    // So the next jump goes 400 ms too far. Before, the film jumped again from there, with the same 400 ms, and
+    // again, every 0.8 s until the dance ended.
+    film.push(-400);
+    await pass(200);
+    expect(film.jump).toHaveBeenCalledTimes(3);
+    expect(apart()).toBeGreaterThan(JUMP_FROM_MS);
+    await pass(700);
+    expect(film.jump).toHaveBeenCalledTimes(3);
+    expect(film.speed()).toBeCloseTo(1 - GLIDE_MOST, 5);
+    await pass(5_000);
+    expect(film.jump).toHaveBeenCalledTimes(3);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+    expect(film.speed()).toBe(1);
+    // It has learned again that a jump takes no time here: the jump after that lands on the beat.
+    film.push(-400);
+    await pass(200);
+    expect(film.jump).toHaveBeenCalledTimes(4);
+    expect(Math.abs(apart())).toBeLessThan(ON_BEAT_MS);
+  });
+
   it('takes the dance to the beat of a song that starts after the film', async () => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
