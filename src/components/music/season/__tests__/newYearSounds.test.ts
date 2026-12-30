@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as audio from '@/lib/audio';
-import { _forgetNewYearSoundsForTesting, COUNTDOWN_FILE, fireworkBang, readyNewYearSounds, shoutCount, unlockNewYearSounds } from '../newYearSounds';
+import { _forgetNewYearSoundsForTesting, BANGS_FILE, COUNTDOWN_FILE, fireworkBang, readyNewYearSounds, shoutCount, unlockNewYearSounds } from '../newYearSounds';
 
 /** A sound line that only writes down what it was asked to play. */
 function soundLine(state: 'running' | 'suspended' | 'interrupted' = 'running') {
@@ -22,6 +22,8 @@ function soundLine(state: 'running' | 'suspended' | 'interrupted' = 'running') {
 
 const SHOUTS = { duration: 10 };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** How often the page has asked for this file. */
+const asked = (file: string) => vi.mocked(fetch).mock.calls.filter(([url]) => url === file).length;
 
 beforeEach(() => {
   _forgetNewYearSoundsForTesting();
@@ -47,6 +49,7 @@ describe('the sounds of the New Year night', () => {
     readyNewYearSounds();
     await flush();
     expect(fetch).toHaveBeenCalledWith(COUNTDOWN_FILE);
+    expect(fetch).toHaveBeenCalledWith(BANGS_FILE);
     // Loaded, but no tap yet: a phone would refuse, so nothing is tried.
     shoutCount(10);
     fireworkBang();
@@ -72,14 +75,34 @@ describe('the sounds of the New Year night', () => {
     expect(started.length).toBe(3);
   });
 
-  it('lets a firework bang and crackle after a tap, and never breaks the show when sound is refused', async () => {
+  it('plays the recording of a real firework for each bang, never the same one twice in a row', async () => {
+    const { context, started } = soundLine();
+    vi.spyOn(audio, 'getAudioContext').mockReturnValue(context);
+    readyNewYearSounds();
+    await flush();
+    unlockNewYearSounds();
+    for (let i = 0; i < 40; i++) fireworkBang();
+    // One sound for each firework: one of the six recordings, each in its own 1.5 s of the file.
+    expect(started.length).toBe(40);
+    const slots = started.map((s) => s.offset! / 1.5);
+    expect(slots.every((slot) => Number.isInteger(slot) && slot >= 0 && slot < 6)).toBe(true);
+    expect(started.every((s) => s.length! < 1.5)).toBe(true);
+    expect(new Set(slots).size).toBeGreaterThan(1);
+    expect(slots.some((slot, i) => i > 0 && slot === slots[i - 1])).toBe(false);
+  });
+
+  it('makes a bang by itself while the recordings are not there, and never breaks the show when sound is refused', async () => {
     const { context, started } = soundLine();
     const line = vi.spyOn(audio, 'getAudioContext').mockReturnValue(context);
+    // A weak network: the file of the bangs never arrives.
+    vi.mocked(fetch).mockImplementation(async (url) => (url === BANGS_FILE ? new Response(null, { status: 404 }) : new Response(new ArrayBuffer(8), { status: 200 })));
     readyNewYearSounds();
+    await flush();
     unlockNewYearSounds();
     fireworkBang();
-    // The bang now, and the sparks a moment later.
+    // The bang now, and the sparks a moment later. And the file is asked for again.
     expect(started.map((s) => s.at)).toEqual([5, 5.12]);
+    expect(asked(BANGS_FILE)).toBeGreaterThan(1);
 
     // The phone has put the sound line to sleep, there is none at all, or it throws.
     line.mockReturnValue(soundLine('suspended').context);
@@ -97,25 +120,35 @@ describe('the sounds of the New Year night', () => {
   it('asks for the file again when it did not load: at a tap, and at a number of the countdown', async () => {
     const { context, started } = soundLine();
     vi.spyOn(audio, 'getAudioContext').mockReturnValue(context);
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 })).mockRejectedValueOnce(new Error('no network'));
+    // The file of the shouts fails two times: once the server has no file, once there is no network.
+    let tries = 0;
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (url !== COUNTDOWN_FILE) return new Response(new ArrayBuffer(8), { status: 200 });
+      tries += 1;
+      if (tries === 1) return new Response(null, { status: 404 });
+      if (tries === 2) throw new Error('no network');
+      return new Response(new ArrayBuffer(8), { status: 200 });
+    });
     readyNewYearSounds();
     await flush();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(asked(COUNTDOWN_FILE)).toBe(1);
     unlockNewYearSounds();
     await flush();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(asked(COUNTDOWN_FILE)).toBe(2);
     // Still no file at "ten": it is silent, and the file is asked for once more. "Nine" is shouted.
     shoutCount(10);
     expect(started).toEqual([]);
     await flush();
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(asked(COUNTDOWN_FILE)).toBe(3);
     shoutCount(9);
     expect(started.map((s) => s.offset)).toEqual([1]);
-    // It is there now: nothing asks again.
+    // Both files are there now: nothing asks again.
     unlockNewYearSounds();
     readyNewYearSounds();
+    fireworkBang();
     await flush();
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(asked(COUNTDOWN_FILE)).toBe(3);
+    expect(asked(BANGS_FILE)).toBe(1);
   });
 
   it('stops listening for taps when the look of the night is gone', async () => {
@@ -170,6 +203,6 @@ describe('the sounds of the New Year night', () => {
     expect(started.length).toBe(1);
     clock.mockRestore();
     fireworkBang();
-    expect(started.length).toBe(3);
+    expect(started.length).toBe(2);
   });
 });
