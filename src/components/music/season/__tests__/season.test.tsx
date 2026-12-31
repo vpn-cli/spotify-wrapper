@@ -34,6 +34,14 @@ describe('SeasonCard', () => {
     expect(useSeasonStore.getState().flurry).toBe(1);
   });
 
+  it('has no button that starts the show of the new year again: the show comes once', () => {
+    at(2027, 0, 1, 12);
+    render(<SeasonCard season="newyear" />);
+    expect(screen.getByText('Happy New Year 2027')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(useSeasonStore.getState().show).toBe(0);
+  });
+
   it('counts down on New Year’s Eve', () => {
     at(2026, 11, 31, 21, 58, 50);
     render(<SeasonCard season="eve" />);
