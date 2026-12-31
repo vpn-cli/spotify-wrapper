@@ -10,17 +10,20 @@ describe('seasonAt', () => {
     expect(seasonAt(day(12, 30, 23))).toBe('christmas');
   });
 
-  it('is New Year’s Eve for one day, then New Year for two', () => {
+  it('is New Year’s Eve for one day, then New Year for all of January', () => {
     expect(seasonAt(day(12, 31, 0))).toBe('eve');
     expect(seasonAt(day(12, 31, 23))).toBe('eve');
     expect(seasonAt(day(1, 1, 0))).toBe('newyear');
     expect(seasonAt(day(1, 2, 23))).toBe('newyear');
-    expect(seasonAt(day(1, 3, 0))).toBeNull();
+    // Somebody who opens the app days later still gets the card and the show.
+    expect(seasonAt(day(1, 3, 0))).toBe('newyear');
+    expect(seasonAt(day(1, 31, 23))).toBe('newyear');
+    expect(seasonAt(day(2, 1, 0))).toBeNull();
   });
 
   it('comes back each year and stays away on the other days', () => {
     for (const year of [2026, 2027, 2031]) expect(seasonAt(day(12, 25, 9, year))).toBe('christmas');
-    for (let month = 1; month <= 11; month++) expect(seasonAt(day(month, 15))).toBeNull();
+    for (let month = 2; month <= 11; month++) expect(seasonAt(day(month, 15))).toBeNull();
   });
 });
 
