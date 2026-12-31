@@ -189,7 +189,7 @@ const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => res
  * or a phone that saves power and lets no film start by itself), her small sticker dances its own, shorter dance,
  * large.
  */
-export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null) => void }) {
+export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null, wasCut?: boolean) => void }) {
   const stageRef = useRef<HTMLSpanElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const warmRef = useRef<HTMLVideoElement>(null);
@@ -231,7 +231,8 @@ export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null) => void 
       return lastStepOnScreen({ left, top, width, height }, film.videoWidth, film.videoHeight, getComputedStyle(film).objectFit === 'contain');
     };
     loadLastStep();
-    const finish = () => {
+    /** `wasCut`: she left the app before the end of her dance. */
+    const finish = (wasCut = false) => {
       if (isOver || hasEnded) return;
       hasEnded = true;
       let step: Box | null = null;
@@ -240,11 +241,12 @@ export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null) => void 
       } catch {
         // Without a place the show closes as it did before.
       }
-      onEndRef.current(step);
+      onEndRef.current(wasCut ? null : step, wasCut);
     };
+    const leave = () => finish(true);
     const finishIn = (ms: number) => {
       clearTimeout(end);
-      end = setTimeout(finish, ms);
+      end = setTimeout(() => finish(), ms);
     };
     const video = videoRef.current;
     const warm = warmRef.current;
@@ -423,7 +425,7 @@ export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null) => void 
      * She leaves the app in the middle of the dance (a call, another app): the dance is over. A phone stops a film
      * that nobody sees. A film that went on later would be off the beat, or a still picture that she cannot close.
      */
-    document.addEventListener('visibilitychange', finish);
+    document.addEventListener('visibilitychange', leave);
     finishIn(LAST_END_MS);
     const songOnItsWay = Promise.race([startNewYearSong(), wait(SONG_WAIT_MS)]);
     // The song comes in: a moment after the player's word. Without a song that moment is now, and it is never
@@ -435,7 +437,7 @@ export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null) => void 
       isOver = true;
       clearTimeout(end);
       clearInterval(steer);
-      document.removeEventListener('visibilitychange', finish);
+      document.removeEventListener('visibilitychange', leave);
       // The show is closed before the song sounds: its start is taken back.
       cancelNewYearSong();
     };

@@ -39,6 +39,10 @@ export interface MidnightShowProps {
   onClose: () => void;
   /** Her dance has ended, and her last step is at this place on the screen: she can go from there into her sticker on a card. */
   onLand?: (lastStep: Box) => void;
+  /** She has tapped the button for her surprise. */
+  onGo?: () => void;
+  /** She left the app in the middle of her dance. */
+  onCut?: () => void;
 }
 
 /** The whole screen for the last ten seconds and the fireworks. The countdown cannot be closed: a touch by
@@ -46,7 +50,7 @@ export interface MidnightShowProps {
     Escape closes them, and a tap closes the show that the Fireworks button on Home starts again.
     Who is greeted by name gets a second part: the Snoopys wish first, with a button. Her tap on it starts her
     dance alone on the whole screen, and with the tap the phone lets the song of the dance sound. */
-export function MidnightShow({ count, year, canClose = false, onClose, onLand }: MidnightShowProps) {
+export function MidnightShow({ count, year, canClose = false, onClose, onLand, onGo, onCut }: MidnightShowProps) {
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -127,16 +131,18 @@ export function MidnightShow({ count, year, canClose = false, onClose, onLand }:
     readySoundNow();
     fireworkBang();
     setIsDancing(true);
-  }, []);
+    onGo?.();
+  }, [onGo]);
 
   const leaveRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(leaveRef.current), []);
-  const endDance = useCallback((lastStep?: Box | null) => {
+  const endDance = useCallback((lastStep?: Box | null, wasCut?: boolean) => {
     // The stage fades away, and she goes on from her last step.
     if (lastStep) onLand?.(lastStep);
     setIsLeaving(true);
     leaveRef.current = setTimeout(onClose, LEAVE_MS);
-  }, [onClose, onLand]);
+    if (wasCut) onCut?.();
+  }, [onClose, onLand, onCut]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

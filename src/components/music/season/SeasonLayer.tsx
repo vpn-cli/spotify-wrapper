@@ -24,10 +24,11 @@ const wasSeen = (year: number) => {
     return false;
   }
 };
-const markSeen = (year: number) => {
+const markSeen = (year: number, isSeen = true) => {
   if (isSeasonPreview()) return;
   try {
-    localStorage.setItem(seenKey(year), '1');
+    if (isSeen) localStorage.setItem(seenKey(year), '1');
+    else localStorage.removeItem(seenKey(year));
   } catch {
     // Without storage the fireworks may come a second time.
   }
@@ -127,6 +128,29 @@ export function SeasonLayer({ season }: { season: Season }) {
 
   const close = useCallback(() => setCount(null), []);
 
+  // The friend can never miss her surprise (Vipin, 31 Dec 2026: "just in case that she never opens it in the New
+  // Year itself [...] so that she can never miss the experience"). The show that comes by itself waits for her tap,
+  // and until she has tapped it does not count as seen: when she closes the app on the greeting, the show comes
+  // again at her next opening, on any day of January.
+  const waitsForHer = count === 0 && !isAgain && Boolean(ownName) && !reducedMotion;
+  const hasGoneRef = useRef(false);
+  useEffect(() => {
+    if (waitsForHer && !hasGoneRef.current) markSeen(seasonNow().getFullYear(), false);
+  }, [waitsForHer]);
+  const go = useCallback(() => {
+    hasGoneRef.current = true;
+    markSeen(seasonNow().getFullYear());
+  }, []);
+  // She left the app in the middle of her dance: nobody sees the stage, so the show goes at once. It is not seen,
+  // and it comes again when she is back. The show that the button on Home starts stays over: she can press again.
+  const cut = useCallback(() => {
+    if (isAgain) return;
+    hasBegunRef.current = false;
+    hasGoneRef.current = false;
+    markSeen(seasonNow().getFullYear(), false);
+    setCount(null);
+  }, [isAgain]);
+
   // Her dance has ended: she goes from her last step into her sticker on the card of the New Year, when that card
   // is in view. Without it the stage only fades, as before.
   const [landing, setLanding] = useState<{ from: Box; to: Box } | null>(null);
@@ -146,7 +170,7 @@ export function SeasonLayer({ season }: { season: Season }) {
   return createPortal(
     <>
       {!reducedMotion && season !== 'newyear' && <SeasonSnow count={isMobile ? 18 : 40} />}
-      {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} canClose={isAgain} onClose={close} onLand={reducedMotion ? undefined : land} />}
+      {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} canClose={isAgain} onClose={close} onLand={reducedMotion ? undefined : land} onGo={go} onCut={cut} />}
       {landing && <FriendLanding from={landing.from} to={landing.to} onDone={landed} />}
     </>,
     document.body,
