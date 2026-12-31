@@ -1193,7 +1193,9 @@ describe('her way from the stage into her sticker on the card of the New Year', 
     await pass(500);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
     expect(landing()).toBeTruthy();
-    await pass(LAND_MS - 500 + 250);
+    // She holds her step for 220 ms, is on her way for 900 ms, and gives way for 300 ms.
+    expect(LAND_MS).toBe(1_420);
+    await pass(LAND_MS - 500 - 50);
     expect(landing()).toBeTruthy();
     // She has landed: the sticker of the card is seen, and it stays in the pose in which she came.
     await pass(100);

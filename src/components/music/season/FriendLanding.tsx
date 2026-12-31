@@ -24,10 +24,17 @@ export const LAST_POSE_IN_FILM: Box = { left: -0.1007, top: 0.234, width: 1.1969
  */
 export const LAST_STEP = '/stickers/friend/last-step-rose.webp';
 
-/** How long she is on her way. `season.css` has the same times. */
-export const LAND_MS = 900;
+/**
+ * She holds her last step while the lights of her stage go down. A picture that moves at once leaves her shape in
+ * the fading film behind it for a moment: a double outline.
+ */
+const HOLD_MS = 220;
+/** How long she is on her way after that. */
+const WAY_MS = 900;
 /** She gives way a little when she has landed, and stands. */
 const SETTLE_MS = 300;
+/** From the end of her dance until the sticker of the card takes over. `season.css` has the same times. */
+export const LAND_MS = HOLD_MS + WAY_MS + SETTLE_MS;
 
 let picture: HTMLImageElement | null = null;
 /** The picture of her last step is fetched while she dances, so that it is there when she goes. */
@@ -89,7 +96,7 @@ export function FriendLanding({ from, to, onDone }: { from: Box; to: Box; onDone
   // Without the sharp picture (a weak network) the sticker itself goes, in its last pose.
   const [isSharp, setIsSharp] = useState(hasLastStep);
   useEffect(() => {
-    const done = setTimeout(onDone, LAND_MS + SETTLE_MS);
+    const done = setTimeout(onDone, LAND_MS);
     return () => clearTimeout(done);
   }, [onDone]);
   const way = {
