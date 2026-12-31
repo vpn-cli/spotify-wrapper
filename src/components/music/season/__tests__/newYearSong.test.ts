@@ -352,6 +352,100 @@ describe('the song of the dance', () => {
     expect(await start).not.toBeNull();
   });
 
+  it('starts the song again at the place of the dance when Spotify stops it just after its start', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    report({ ...playing(FROM), loading: true });
+    report(playing(FROM));
+    heard = playing(FROM + 20);
+    await vi.advanceTimersByTimeAsync(100);
+    const clock = (await start)!;
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(1);
+
+    // The page had made itself Spotify's device just before: 1 s into the song the end of that move arrives. The
+    // song stands still, at the place where she heard it the last time (measured on 31 Dec 2026).
+    await vi.advanceTimersByTimeAsync(1_000);
+    const should = clock();
+    heard = { ...playing(76_709), paused: true };
+    // While it still loads, the player would drop a start.
+    report({ ...playing(76_709), paused: true, loading: true });
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(1);
+    report({ ...playing(76_709), paused: true });
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(2);
+    expect(actions.playTrackGlobal).toHaveBeenLastCalledWith(SONG.uri, undefined, SONG, expect.objectContaining({ positionMs: Math.round(FROM + should), signal: expect.any(AbortSignal) }));
+    // A seek cannot bring back a song that stands still.
+    expect(player.seek).not.toHaveBeenCalled();
+    // The player sends the stop twice. One new start.
+    report({ ...playing(76_709), paused: true });
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(2);
+
+    // The song runs again from the place that the page gave it: "chosen", then the true place.
+    await vi.advanceTimersByTimeAsync(500);
+    report(playing(Math.round(FROM + should)));
+    await vi.advanceTimersByTimeAsync(600);
+    report(playing(Math.round(FROM + should) + 400));
+    heard = playing(Math.round(FROM + should) + 400);
+    // The stop and the new start cost the song 0.7 s. The clock tells it, and the film follows the clock.
+    expect((await hearNewYearSong())!()).toBeCloseTo(should + 400, 0);
+
+    // Once. A second stop is hers, or the phone's: the dance then goes on without the song.
+    report({ ...playing(80_000), paused: true });
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts the song again when the song from before comes back in its place, from her own list too', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    withList();
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(actions.playQueueItemGlobal).toHaveBeenCalledTimes(1);
+    report(playing(FROM));
+    heard = playing(FROM + 20);
+    await vi.advanceTimersByTimeAsync(100);
+    const clock = (await start)!;
+    await vi.advanceTimersByTimeAsync(700);
+    const should = clock();
+    // Spotify's move ends late, and it brings the song that she heard before, stopped at its place.
+    report({ paused: true, loading: false, position: 64_707, track_window: { current_track: OWN } });
+    expect(actions.playQueueItemGlobal).toHaveBeenCalledTimes(2);
+    expect(actions.playQueueItemGlobal).toHaveBeenLastCalledWith(1, expect.objectContaining({ positionMs: Math.round(FROM + should) }));
+    expect(actions.playTrackGlobal).not.toHaveBeenCalled();
+  });
+
+  it('does not start the song again before its start has arrived, later than five seconds, or after the show has closed', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    // Her tap made this page Spotify's device: the song from before comes with it, stopped. The start is still on its way.
+    report({ paused: true, loading: false, position: 64_707, track_window: { current_track: OWN } });
+    report({ ...playing(76_709), paused: true });
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(1);
+    report(playing(FROM));
+    heard = playing(FROM + 20);
+    await vi.advanceTimersByTimeAsync(100);
+    await start;
+    await vi.advanceTimersByTimeAsync(900);
+    report(playing(FROM + 1_000));
+    // Six seconds into the song she stops it herself (the button on her headphones).
+    await vi.advanceTimersByTimeAsync(5_000);
+    report({ ...playing(FROM + 6_000), paused: true });
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(1);
+
+    // A new show, and it is closed 1 s into the song: a stop after that starts nothing.
+    const again = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    report(playing(FROM));
+    heard = playing(FROM + 20);
+    await vi.advanceTimersByTimeAsync(100);
+    await again;
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(2);
+    const stillListening = [...listeners];
+    cancelNewYearSong();
+    for (const listener of stillListening) listener({ ...playing(76_709), paused: true });
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves the song alone when a weak network held it back, and when she moves it herself later', async () => {
     const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
     const start = startNewYearSong();

@@ -188,7 +188,7 @@ let isOnItsWay = false;
  *
  * A report can come late, but not early. So the earliest start counts, until the song stops or stands still.
  */
-function listenToPlayer(track: Song): void {
+function listenToPlayer(track: Song, startAgain: (placeMs: number) => void): void {
   endReports?.();
   reportedAt = null;
   const { player } = useSpotifyPlayerStore.getState();
@@ -201,6 +201,8 @@ function listenToPlayer(track: Song): void {
   let arrivedAt: number | null = null;
   /** The place that the page gave the song after Spotify had moved it. Like the place of the start, it says only "chosen". */
   let putBackTo = NaN;
+  /** The last start of the song that the clock knew. A stop wipes the clock, and the new start needs the place. */
+  let knownStart: number | null = null;
   /**
    * Spotify moved the song away just after its start: the page puts it back to the place where the dance is. Once.
    *
@@ -209,15 +211,23 @@ function listenToPlayer(track: Song): void {
    * the start), and 0.3 s later the song ran from that old place: the end of Spotify's move came after the start.
    * The dance had the wrong part of the song, and no beat to follow. With another old song the place would be
    * that song's place.
+   *
+   * The move can also end with a stop. Measured on 31 Dec 2026: the app came to the front, and it asked Spotify what
+   * plays. She tapped, and the song began. Then the answer came, "nothing plays anywhere", and with it the page made
+   * itself Spotify's device: 1 s into the song Spotify stopped the song at its old place, and her dance ran without
+   * its song. The look at Spotify no longer does that (`lookAtSpotify`). For a stop that still comes, or for the
+   * song from before that comes back in place of this one, the song starts again at the place of the dance: a seek
+   * cannot bring back a song that stands still or is gone.
    */
-  const putBack = (into: number) => {
+  const putBack = (into: number, isGone = false) => {
     putBackTo = Math.round(songFromMs() + into);
     // The reports after it tell the place anew. Until then the start stays where it was.
     guessedAt = performance.now() - into;
     reportedAt = null;
     lastPlace = NaN;
     try {
-      void Promise.resolve(player.seek?.(putBackTo)).catch(() => {});
+      if (isGone) startAgain(putBackTo);
+      else void Promise.resolve(player.seek?.(putBackTo)).catch(() => {});
     } catch {}
   };
   const onReport = (state: Heard) => {
@@ -225,7 +235,13 @@ function listenToPlayer(track: Song): void {
     const isHere = Boolean(state) && !state!.paused && isTheSong(state, track);
     const place = Number(state?.position);
     const into = place - songFromMs();
+    knownStart = reportedAt ?? guessedAt ?? knownStart;
     if (isHere && arrivedAt === null && into >= 0 && into < FRESH_MS && at - into >= listensFrom - 100) arrivedAt = at - into;
+    // The song stands still, or another song is here, just after the start had arrived: Spotify's move ended late.
+    const isGone = Boolean(state) && !state!.loading && (Boolean(state!.paused) || !isTheSong(state, track));
+    if (isGone && arrivedAt !== null && Number.isNaN(putBackTo) && at - arrivedAt < PUT_BACK_FOR_MS) {
+      return putBack(at - (knownStart ?? arrivedAt), true);
+    }
     // Another song, a pause, or a wait for the network: the next report tells the new place, and the guess of
     // the start no longer holds.
     if (!isHere || state!.loading) {
@@ -393,9 +409,13 @@ export async function startNewYearSong(): Promise<SongClock | null> {
     giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
     hasAsked = true;
     guessedAt = null;
-    listenToPlayer(track);
-    const automatic = { positionMs: songFromMs(), signal: start.signal };
-    void (index === null ? playTrackGlobal(track.uri, undefined, track, automatic) : playQueueItemGlobal(index, automatic)).catch(() => {});
+    const send = (positionMs: number) => {
+      const automatic = { positionMs, signal: start.signal };
+      void (index === null ? playTrackGlobal(track.uri, undefined, track, automatic) : playQueueItemGlobal(index, automatic)).catch(() => {});
+    };
+    // Not for a show that was closed meanwhile, or for a newer start.
+    listenToPlayer(track, (placeMs) => !isOvertaken() && send(placeMs));
+    send(songFromMs());
     const until = Date.now() + WAIT_MS;
     isOnItsWay = false;
     while ((Date.now() < until || (isOnItsWay && Date.now() < until + LOADING_WAIT_MS)) && !start.signal.aborted) {
