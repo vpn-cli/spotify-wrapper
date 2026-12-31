@@ -33,6 +33,37 @@ const markSeen = (year: number, isSeen = true) => {
     // Without storage the fireworks may come a second time.
   }
 };
+/** She has tapped the button for her surprise: the show of this year was hers. */
+const hersKey = (year: number) => `${seenKey(year)}-hers`;
+/** How often the show came back because she left in the middle of her dance. */
+const backKey = (year: number) => `${seenKey(year)}-back`;
+const stored = (key: string): string | null => {
+  if (isSeasonPreview()) return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const store = (key: string, value: string | null) => {
+  if (isSeasonPreview()) return;
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Without storage the show counts by the page alone.
+  }
+};
+/**
+ * A dance that ran this long before she left counts as seen: it does not come back.
+ *
+ * A phone that gives no "keep the screen on" locks its screen 30 s after her last touch, which is her tap on the
+ * button: 2 s before the end of her dance. With a comeback for every cut, the greeting stood there again at each
+ * unlock, it cannot be closed, and the next dance was cut at the same place (found in review, 31 Dec 2026).
+ */
+const SEEN_AFTER_MS = 20_000;
+/** The show comes back this often at most. So no phone, whatever cuts its dance, gets the greeting again and again. */
+const MOST_COMEBACKS = 2;
 
 /** The snow, and the show at New Year. It is loaded only on the holidays. */
 export function SeasonLayer({ season }: { season: Season }) {
@@ -137,19 +168,54 @@ export function SeasonLayer({ season }: { season: Season }) {
   useEffect(() => {
     if (waitsForHer && !hasGoneRef.current) markSeen(seasonNow().getFullYear(), false);
   }, [waitsForHer]);
+  /** She closed the show herself, with Escape on a computer: it does not come back in this opening of the app. */
+  const hasClosedRef = useRef(false);
+  const isShowOpenRef = useRef(false);
+  useEffect(() => {
+    isShowOpenRef.current = count === 0;
+  }, [count]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isShowOpenRef.current) hasClosedRef.current = true;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const go = useCallback(() => {
+    const year = seasonNow().getFullYear();
     hasGoneRef.current = true;
-    markSeen(seasonNow().getFullYear());
+    markSeen(year);
+    store(hersKey(year), '1');
   }, []);
   // She left the app in the middle of her dance: nobody sees the stage, so the show goes at once. It is not seen,
   // and it comes again when she is back. The show that the button on Home starts stays over: she can press again.
-  const cut = useCallback(() => {
-    if (isAgain) return;
+  // A dance that was nearly over stays seen, and the show comes back only a few times (see `SEEN_AFTER_MS`).
+  const comebacksRef = useRef(0);
+  const cut = useCallback((ranMs: number) => {
+    const year = seasonNow().getFullYear();
+    const comebacks = Math.max(comebacksRef.current, Number(stored(backKey(year))) || 0);
+    if (isAgain || ranMs >= SEEN_AFTER_MS || comebacks >= MOST_COMEBACKS) return;
+    comebacksRef.current = comebacks + 1;
+    store(backKey(year), String(comebacks + 1));
     hasBegunRef.current = false;
     hasGoneRef.current = false;
-    markSeen(seasonNow().getFullYear(), false);
+    markSeen(year, false);
+    store(hersKey(year), null);
     setCount(null);
   }, [isAgain]);
+
+  // Her name can come after the fireworks for everybody have closed (a weak network at the first opening of the
+  // year), or only at a later opening. The fireworks then count as seen, and she has not had her surprise: the
+  // show comes for her now (found in review, 31 Dec 2026). A greeting that she has closed herself (Escape on a
+  // computer) does not come back at once: it comes at her next opening.
+  useEffect(() => {
+    if (season !== 'newyear' || !ownName || reducedMotion || count !== null || isAgain || hasGoneRef.current || hasClosedRef.current) return;
+    const year = seasonNow().getFullYear();
+    if (stored(hersKey(year)) === '1') return;
+    hasBegunRef.current = false;
+    markSeen(year, false);
+    begin();
+  }, [season, ownName, reducedMotion, count, isAgain, begin]);
 
   // Her dance has ended: she goes from her last step into her sticker on the card of the New Year, when that card
   // is in view. Without it the stage only fades, as before.

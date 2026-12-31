@@ -800,6 +800,7 @@ describe('the friend at New Year', () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(songModule, 'startNewYearSong').mockResolvedValue(null);
     vi.spyOn(songModule, 'hearNewYearSong').mockResolvedValue(null);
+    const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<SeasonLayer season="newyear" />);
     await pass(6_100);
@@ -812,10 +813,12 @@ describe('the friend at New Year', () => {
     expect(play).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('friend-dance')).toBeTruthy();
     // A call takes her out of the app, 25 seconds before the end of the film.
+    visible.mockReturnValue('hidden');
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
     await pass(1_000);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
-    // She comes back: nothing starts again.
+    // She comes back: no film starts by itself.
+    visible.mockReturnValue('visible');
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
     expect(play).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('friend-dance')).toBeNull();
@@ -961,7 +964,7 @@ describe('the friend at New Year', () => {
     fireworks.mockRestore();
   });
 
-  it('closes a show that has begun to fade, also when her name comes in that moment', async () => {
+  it('closes a show that has begun to fade when her name comes in that moment, and then begins her own show', async () => {
     let answer: (found: Response) => void = () => {};
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
     at(new Date(2027, 0, 1, 0, 0, 1));
@@ -970,8 +973,11 @@ describe('the friend at New Year', () => {
     expect(screen.getByTestId('midnight-show').getAttribute('data-leaving')).toBe('true');
     await act(async () => answer(reply(200, { friend: { name: 'Mika' } })));
     await pass(500);
-    // It did not stay there without a picture, in front of the app.
-    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    // It did not stay there without a picture, in front of the app: it closed, and the show for her came in its place.
+    expect(screen.getByTestId('midnight-show').getAttribute('data-leaving')).not.toBe('true');
+    expect(screen.queryByRole('status')?.textContent).toBe('Happy New YearMika!2027');
+    await pass(6_100);
+    expect(go()).toBeTruthy();
   });
 
   it('keeps the dance for the friend: nobody else gets it, and only Escape closes it', async () => {
@@ -1325,6 +1331,8 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
 
   beforeEach(() => {
     useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    // Nobody has pressed the button on Home in this opening of the app.
+    useSeasonStore.setState({ show: 0 });
     vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(songModule, 'startNewYearSong').mockResolvedValue(null);
@@ -1418,7 +1426,9 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
   });
 
   it('does not bring back the show that the button on Home started', async () => {
+    // She has had her surprise.
     localStorage.setItem('newyear-show-2027', '1');
+    localStorage.setItem('newyear-show-2027-hers', '1');
     render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
     await pass(100);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
@@ -1435,5 +1445,85 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
     await turn('visible');
     await pass(1_000);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('lets Escape close her greeting on a computer: it comes again at her next opening, and not at once', async () => {
+    const first = render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    expect(go()).toBeTruthy();
+    await act(async () => void fireEvent.keyDown(window, { key: 'Escape' }));
+    await pass(2_000);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(seen()).toBeNull();
+    first.unmount();
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    expect(go()).toBeTruthy();
+  });
+
+  it('counts a dance as seen when she left near its end: a phone that locks its screen gets no greeting again', async () => {
+    render(<SeasonLayer season="newyear" />);
+    await pass(6_100);
+    await tapGo();
+    // The phone gives no "keep the screen on": it locks 30 s after her tap, 2 s before the end of her dance.
+    await pass(29_900);
+    expect(screen.getByTestId('friend-dance')).toBeTruthy();
+    await turn('hidden');
+    await pass(1_000);
+    expect(seen()).toBe('1');
+    // She unlocks it: the app, and no greeting that she cannot close.
+    await turn('visible');
+    await pass(6_100);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(seen()).toBe('1');
+  });
+
+  it('brings the show back two times at most', async () => {
+    render(<SeasonLayer season="newyear" />);
+    for (const comesBack of [true, true, false]) {
+      await pass(6_100);
+      await tapGo();
+      await pass(5_000);
+      await turn('hidden');
+      await pass(1_000);
+      await turn('visible');
+      await pass(100);
+      expect(Boolean(screen.queryByTestId('midnight-show'))).toBe(comesBack);
+    }
+    expect(seen()).toBe('1');
+    expect(localStorage.getItem('newyear-show-2027-hers')).toBe('1');
+  });
+
+  it('shows her the surprise when her name comes after the fireworks for everybody have closed, also at a later opening', async () => {
+    // A weak network: the app does not know yet who she is. The fireworks for everybody come, and close.
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    useNewYearFriend.setState({ friend: undefined });
+    const first = render(<SeasonLayer season="newyear" />);
+    await pass(15_000);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(seen()).toBe('1');
+    // Her name arrives: the show comes for her, with her button, and it waits for her.
+    await act(async () => void useNewYearFriend.setState({ friend: { name: 'Mika' } }));
+    await pass(6_100);
+    expect(greeting()).toBe('Happy New YearMika!2027');
+    expect(go()).toBeTruthy();
+    expect(seen()).toBeNull();
+    first.unmount();
+
+    // Another phone: she had closed the app before her name arrived. At her next opening the fireworks count as seen.
+    localStorage.clear();
+    localStorage.setItem('newyear-show-2027', '1');
+    useNewYearFriend.setState({ friend: undefined });
+    at(new Date(2027, 0, 4, 9, 0));
+    render(<SeasonLayer season="newyear" />);
+    await pass(1_000);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    await act(async () => void useNewYearFriend.setState({ friend: { name: 'Mika' } }));
+    await pass(6_100);
+    expect(greeting()).toBe('Happy New YearMika!2027');
+    await tapGo();
+    expect(seen()).toBe('1');
+    expect(localStorage.getItem('newyear-show-2027-hers')).toBe('1');
+    vi.unstubAllGlobals();
   });
 });

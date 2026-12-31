@@ -189,7 +189,7 @@ const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => res
  * or a phone that saves power and lets no film start by itself), her small sticker dances its own, shorter dance,
  * large.
  */
-export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null, wasCut?: boolean) => void }) {
+export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null, wasCut?: boolean, ranMs?: number) => void }) {
   const stageRef = useRef<HTMLSpanElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const warmRef = useRef<HTMLVideoElement>(null);
@@ -212,6 +212,8 @@ export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null, wasCut?:
     let end: ReturnType<typeof setTimeout> | undefined;
     let steer: ReturnType<typeof setInterval> | undefined;
     let hasEnded = false;
+    /** Her stage came with her tap, at this moment. */
+    const beganAt = performance.now();
     /**
      * Where her last step is on the screen: the place of the last pose of her sticker, laid over her. From there
      * she can go into her sticker on a card. Null when the dance did not reach its end, or when nobody sees it.
@@ -241,7 +243,7 @@ export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null, wasCut?:
       } catch {
         // Without a place the show closes as it did before.
       }
-      onEndRef.current(wasCut ? null : step, wasCut);
+      onEndRef.current(wasCut ? null : step, wasCut, performance.now() - beganAt);
     };
     const leave = () => finish(true);
     const finishIn = (ms: number) => {

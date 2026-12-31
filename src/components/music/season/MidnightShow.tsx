@@ -41,8 +41,8 @@ export interface MidnightShowProps {
   onLand?: (lastStep: Box) => void;
   /** She has tapped the button for her surprise. */
   onGo?: () => void;
-  /** She left the app in the middle of her dance. */
-  onCut?: () => void;
+  /** She left the app in the middle of her dance, this long (ms) after her tap. */
+  onCut?: (ranMs: number) => void;
 }
 
 /** The whole screen for the last ten seconds and the fireworks. The countdown cannot be closed: a touch by
@@ -136,12 +136,12 @@ export function MidnightShow({ count, year, canClose = false, onClose, onLand, o
 
   const leaveRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(leaveRef.current), []);
-  const endDance = useCallback((lastStep?: Box | null, wasCut?: boolean) => {
+  const endDance = useCallback((lastStep?: Box | null, wasCut?: boolean, ranMs = 0) => {
     // The stage fades away, and she goes on from her last step.
     if (lastStep) onLand?.(lastStep);
     setIsLeaving(true);
     leaveRef.current = setTimeout(onClose, LEAVE_MS);
-    if (wasCut) onCut?.();
+    if (wasCut) onCut?.(ranMs);
   }, [onClose, onLand, onCut]);
 
   useEffect(() => {
