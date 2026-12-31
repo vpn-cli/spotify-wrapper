@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { isSeasonPreview, nextNewYear, seasonAt, seasonNow, waitBefore, type Season } from '@/lib/season';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
+import { cardStickerPlace, FriendLanding, type Box } from './FriendLanding';
 import { COUNTDOWN_KITTY, MidnightShow } from './MidnightShow';
 import { askForFriend, useOwnName } from './newYearFriend';
 import { readySoundOnTap } from './newYearSong';
@@ -126,10 +127,27 @@ export function SeasonLayer({ season }: { season: Season }) {
 
   const close = useCallback(() => setCount(null), []);
 
+  // Her dance has ended: she goes from her last step into her sticker on the card of the New Year, when that card
+  // is in view. Without it the stage only fades, as before.
+  const [landing, setLanding] = useState<{ from: Box; to: Box } | null>(null);
+  const land = useCallback((from: Box) => {
+    const to = cardStickerPlace();
+    if (!to) return;
+    useSeasonStore.getState().setLanding(true);
+    setLanding({ from, to });
+  }, []);
+  const landed = useCallback(() => {
+    setLanding(null);
+    useSeasonStore.getState().setLanding(false);
+  }, []);
+  // The sticker of the card never stays unseen when this layer goes in the middle of her way.
+  useEffect(() => () => useSeasonStore.getState().setLanding(false), []);
+
   return createPortal(
     <>
       {!reducedMotion && season !== 'newyear' && <SeasonSnow count={isMobile ? 18 : 40} />}
-      {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} canClose={isAgain} onClose={close} />}
+      {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} canClose={isAgain} onClose={close} onLand={reducedMotion ? undefined : land} />}
+      {landing && <FriendLanding from={landing.from} to={landing.to} onDone={landed} />}
     </>,
     document.body,
   );

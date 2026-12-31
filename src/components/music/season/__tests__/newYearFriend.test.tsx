@@ -5,6 +5,7 @@ import * as spotifyClient from '@/lib/spotifyClient';
 import * as fireworksModule from '../fireworks';
 import { comeInPlace, DANCE_MS, FILM_AHEAD_MS, GLIDE_MOST, JUMP_FROM_MS, JUMP_MS, nextPush, ON_BEAT_MS } from '../FriendDance';
 import { FriendCard } from '../FriendCard';
+import { _forgetLastStepForTesting, cardStickerPlace, LAND_MS, LAST_STEP, lastStepOnScreen } from '../FriendLanding';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import * as friendModule from '../newYearFriend';
 import * as songModule from '../newYearSong';
@@ -12,6 +13,7 @@ import * as soundsModule from '../newYearSounds';
 import { askForFriend, FRIEND_STICKER, isNewYearThere, useNewYearFriend } from '../newYearFriend';
 import { SeasonCard } from '../SeasonCard';
 import { SeasonLayer } from '../SeasonLayer';
+import { useSeasonStore } from '../seasonStore';
 
 const JAPAN = { name: 'Mika', place: 'Japan', zone: 'Asia/Tokyo' };
 /** 1 January 2027, 00:00 in Japan. The clock of the test PC decides which time that is there. */
@@ -1093,5 +1095,218 @@ describe('the friend at New Year', () => {
     expect(ask).toHaveBeenCalledTimes(3);
     stop();
     vi.restoreAllMocks();
+  });
+});
+
+describe('her way from the stage into her sticker on the card of the New Year', () => {
+  const PHONE = { left: 0, top: 0, width: 393, height: 852 };
+  const ON_THE_CARD = { left: 141, top: 300, width: 79.7, height: 90 };
+  type Place = typeof PHONE;
+  const rect = (it: Place) => ({ ...it, x: it.left, y: it.top, right: it.left + it.width, bottom: it.top + it.height, toJSON: () => it }) as DOMRect;
+  /** A phone of 393 x 852: the film of 864 x 1872 fills the screen, and her sticker stands on the card of Home. */
+  function placesOnAPhone(card: Place | null = ON_THE_CARD) {
+    vi.stubGlobal('innerWidth', PHONE.width);
+    vi.stubGlobal('innerHeight', PHONE.height);
+    vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(864);
+    vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(1872);
+    // A phone is higher than 4 to 3, so the film fills its screen (`season.css`). The test page has no screen of its own.
+    const style = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((it, pseudo) => (it instanceof HTMLVideoElement ? ({ objectFit: 'cover' } as CSSStyleDeclaration) : style(it, pseudo)));
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('video.mw-dance-film')) return rect(PHONE);
+      if (this.matches('.mw-dance .mw-pal')) return rect({ left: 44, top: 180, width: 305, height: 344 });
+      if (card && this.matches('[data-testid="season-card"] .mw-pal')) return rect(card);
+      return rect({ left: 0, top: 0, width: 0, height: 0 });
+    });
+  }
+  const landing = () => screen.queryByTestId('friend-landing');
+  const onTheCard = () => document.querySelector('[data-testid="season-card"] .mw-pal') as HTMLElement;
+  /** She taps, and the time goes on until her dance has ended, or 40 s have gone. Gives the ms from her tap. */
+  const danceToTheEnd = async () => {
+    await pass(2_300);
+    act(() => useSpotifyPlayerStore.setState({ deviceId: 'this-page' }));
+    await tapGo();
+    const from = Date.now();
+    while (!screen.getByTestId('midnight-show').hasAttribute('data-leaving') && Date.now() - from < 40_000) await pass(50);
+    return Date.now() - from;
+  };
+
+  beforeEach(() => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    useSeasonStore.setState({ isLanding: false, landings: 0 });
+    _forgetLastStepForTesting(true);
+    vi.spyOn(friendModule, 'loadFriendDance').mockResolvedValue('blob:the-film');
+    at(new Date(2027, 0, 1, 0, 0, 1));
+  });
+  afterEach(() => {
+    _forgetLastStepForTesting();
+    vi.restoreAllMocks();
+  });
+
+  it('knows where her last step is on a phone, where the film fills the screen, and on a wide screen, where all of the film is seen', () => {
+    // The phone is a little less high than the film: the film fills the height, and 0.1 px of each side is cut.
+    const onPhone = lastStepOnScreen(PHONE, 864, 1872, false)!;
+    expect(onPhone.left).toBeCloseTo(-39.71, 1);
+    expect(onPhone.top).toBeCloseTo(199.37, 1);
+    expect(onPhone.width).toBeCloseTo(470.66, 1);
+    expect(onPhone.height).toBeCloseTo(531.39, 1);
+    // As wide as the picture of a pose of her sticker: 248 to 280.
+    expect(onPhone.width / onPhone.height).toBeCloseTo(248 / 280, 2);
+    // A laptop of 1440 x 900: the film is 415.4 px wide, in the middle.
+    const onLaptop = lastStepOnScreen({ left: 0, top: 0, width: 1440, height: 900 }, 864, 1872, true)!;
+    expect(onLaptop.height).toBeCloseTo(561.33, 1);
+    expect(onLaptop.left).toBeCloseTo(512.31 - 0.1007 * 415.38, 1);
+    expect(onLaptop.top).toBeCloseTo(210.6, 1);
+    // A film that the phone does not know yet has no place.
+    expect(lastStepOnScreen(PHONE, 0, 0, false)).toBeNull();
+    expect(lastStepOnScreen({ ...PHONE, width: 0 }, 864, 1872, false)).toBeNull();
+  });
+
+  it('goes from her last step into her sticker on the card, and that sticker takes over in the same pose', async () => {
+    placesOnAPhone();
+    filmOnAPhone();
+    songOfTheDance();
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await pass(10);
+    // Before her dance the sticker of the card dances its own small dance.
+    expect(onTheCard().hasAttribute('data-rest')).toBe(false);
+    const took = await danceToTheEnd();
+    expect(Math.abs(took - DANCE_MS)).toBeLessThan(1_000);
+
+    // The stage fades, and the picture of her last step lies over her in the film.
+    const fly = landing()!;
+    const from = lastStepOnScreen(PHONE, 864, 1872, false)!;
+    expect(parseFloat(fly.style.left)).toBeCloseTo(from.left, 2);
+    expect(parseFloat(fly.style.top)).toBeCloseTo(from.top, 2);
+    expect(parseFloat(fly.style.width)).toBeCloseTo(from.width, 2);
+    expect(parseFloat(fly.style.height)).toBeCloseTo(from.height, 2);
+    expect(fly.querySelector('img')?.getAttribute('src')).toBe(LAST_STEP);
+    // Its way ends on the sticker of the card: as small as that one, at its place.
+    expect(parseFloat(fly.style.getPropertyValue('--land-x'))).toBeCloseTo(ON_THE_CARD.left - from.left, 2);
+    expect(parseFloat(fly.style.getPropertyValue('--land-y'))).toBeCloseTo(ON_THE_CARD.top - from.top, 2);
+    expect(Number(fly.style.getPropertyValue('--land-s'))).toBeCloseTo(ON_THE_CARD.height / from.height, 4);
+    // The sticker of the card keeps its place, unseen, in her last pose.
+    expect(onTheCard().hasAttribute('data-hidden')).toBe(true);
+    expect(onTheCard().hasAttribute('data-rest')).toBe(true);
+
+    // The stage is gone, and she is still on her way.
+    await pass(500);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(landing()).toBeTruthy();
+    await pass(LAND_MS - 500 + 250);
+    expect(landing()).toBeTruthy();
+    // She has landed: the sticker of the card is seen, and it stays in the pose in which she came.
+    await pass(100);
+    expect(landing()).toBeNull();
+    expect(onTheCard().hasAttribute('data-hidden')).toBe(false);
+    expect(onTheCard().hasAttribute('data-rest')).toBe(true);
+    expect(useSeasonStore.getState().isLanding).toBe(false);
+  });
+
+  it('only lets the stage fade when her card cannot be seen', async () => {
+    // No card on the screen: she is in another part of the app.
+    placesOnAPhone();
+    expect(cardStickerPlace()).toBeNull();
+    render(<SeasonCard season="newyear" />);
+    await pass(10);
+    expect(cardStickerPlace()).toEqual(ON_THE_CARD);
+    // The card has no size (its part of the app is put away), or it is scrolled out of the screen.
+    vi.restoreAllMocks();
+    placesOnAPhone(null);
+    expect(cardStickerPlace()).toBeNull();
+    for (const away of [{ top: -40 }, { top: 800 }, { left: -20 }, { left: 350 }]) {
+      vi.restoreAllMocks();
+      placesOnAPhone({ ...ON_THE_CARD, ...away });
+      expect(cardStickerPlace()).toBeNull();
+    }
+    // The player or a sheet lies over the card. The show itself does not count: it lies over everything.
+    vi.restoreAllMocks();
+    placesOnAPhone();
+    const sheet = document.body.appendChild(document.createElement('div'));
+    const show = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'mw-midnight' }));
+    const under = vi.fn(() => [show, sheet, onTheCard()]);
+    vi.stubGlobal('document', Object.assign(document, { elementsFromPoint: under }));
+    expect(cardStickerPlace()).toBeNull();
+    expect(under).toHaveBeenCalledWith(ON_THE_CARD.left + ON_THE_CARD.width / 2, ON_THE_CARD.top + ON_THE_CARD.height / 2);
+    under.mockReturnValue([show, onTheCard()]);
+    expect(cardStickerPlace()).toEqual(ON_THE_CARD);
+    sheet.remove();
+    show.remove();
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+    cleanup();
+
+    // The whole show without a card: the stage fades and closes, and nothing goes anywhere.
+    filmOnAPhone();
+    songOfTheDance();
+    localStorage.clear();
+    render(<SeasonLayer season="newyear" />);
+    await danceToTheEnd();
+    expect(landing()).toBeNull();
+    expect(useSeasonStore.getState().isLanding).toBe(false);
+    await pass(500);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('does not let her go when her dance was cut: she left the app, and the film is not at its last picture', async () => {
+    placesOnAPhone();
+    filmOnAPhone();
+    songOfTheDance();
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await pass(2_300);
+    act(() => useSpotifyPlayerStore.setState({ deviceId: 'this-page' }));
+    await tapGo();
+    await pass(8_000);
+    expect(screen.getByTestId('friend-dance')).toBeTruthy();
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByTestId('midnight-show').hasAttribute('data-leaving')).toBe(true);
+    expect(landing()).toBeNull();
+    expect(onTheCard().hasAttribute('data-hidden')).toBe(false);
+    // Her sticker on the card goes on with its own dance.
+    expect(onTheCard().hasAttribute('data-rest')).toBe(false);
+  });
+
+  it('lets her sticker go, in its last pose, when the sharp picture did not come over a weak network', async () => {
+    placesOnAPhone();
+    filmOnAPhone();
+    songOfTheDance();
+    _forgetLastStepForTesting(false);
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await danceToTheEnd();
+    const fly = landing()!;
+    expect(fly.querySelector('img.mw-land-picture')).toBeNull();
+    expect(fly.querySelector('.mw-pal')?.hasAttribute('data-rest')).toBe(true);
+    expect(fly.querySelectorAll(`.mw-pal img[src="${FRIEND_STICKER}"]`).length).toBe(1);
+  });
+
+  it('goes from the large sticker, when that one danced on her stage in place of the film', async () => {
+    placesOnAPhone();
+    // A phone that saves power lets no film start by itself.
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new DOMException('not allowed', 'NotAllowedError'));
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    const took = await danceToTheEnd();
+    expect(took).toBeLessThan(16_000);
+    const fly = landing()!;
+    expect(fly.style.left).toBe('44px');
+    expect(fly.style.top).toBe('180px');
+    expect(fly.style.height).toBe('344px');
+    expect(Number(fly.style.getPropertyValue('--land-s'))).toBeCloseTo(90 / 344, 4);
+  });
+
+  it('shows the sticker of the card again when the look of the season goes while she is on her way', async () => {
+    placesOnAPhone();
+    filmOnAPhone();
+    songOfTheDance();
+    const layer = render(<SeasonLayer season="newyear" />);
+    render(<SeasonCard season="newyear" />);
+    await danceToTheEnd();
+    expect(landing()).toBeTruthy();
+    expect(onTheCard().hasAttribute('data-hidden')).toBe(true);
+    layer.unmount();
+    await pass(10);
+    expect(landing()).toBeNull();
+    expect(onTheCard().hasAttribute('data-hidden')).toBe(false);
+    // No timer of her way is left.
+    await pass(LAND_MS + 1_000);
+    expect(useSeasonStore.getState().isLanding).toBe(false);
   });
 });

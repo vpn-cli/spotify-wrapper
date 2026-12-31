@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import React, { useEffect, useRef, useState } from 'react';
 import { useKeepScreenOn } from '@/hooks/useKeepScreenOn';
+import { lastStepOnScreen, loadLastStep, type Box } from './FriendLanding';
 import { FriendSticker } from './FriendSticker';
 import { FRIEND_DANCE_FIRST, loadFriendDance, loadFriendWarmUp } from './newYearFriend';
 import { cancelNewYearSong, firstBeatMs, hearNewYearSong, startNewYearSong, trueNewYearSong, type SongClock } from './newYearSong';
@@ -188,7 +189,8 @@ const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => res
  * or a phone that saves power and lets no film start by itself), her small sticker dances its own, shorter dance,
  * large.
  */
-export function FriendDance({ onEnd }: { onEnd: () => void }) {
+export function FriendDance({ onEnd }: { onEnd: (lastStep?: Box | null) => void }) {
+  const stageRef = useRef<HTMLSpanElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const warmRef = useRef<HTMLVideoElement>(null);
   // Nobody touches the screen for half a minute: without this a phone dims and locks it before the dance ends.
@@ -210,10 +212,35 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
     let end: ReturnType<typeof setTimeout> | undefined;
     let steer: ReturnType<typeof setInterval> | undefined;
     let hasEnded = false;
+    /**
+     * Where her last step is on the screen: the place of the last pose of her sticker, laid over her. From there
+     * she can go into her sticker on a card. Null when the dance did not reach its end, or when nobody sees it.
+     */
+    const lastStep = (): Box | null => {
+      if (document.visibilityState === 'hidden') return null;
+      // The small sticker danced, large: it stands in its last pose.
+      const sticker = stageRef.current?.querySelector('.mw-pal');
+      if (sticker) {
+        const { left, top, width, height } = sticker.getBoundingClientRect();
+        return width > 0 && height > 0 ? { left, top, width, height } : null;
+      }
+      const film = videoRef.current;
+      if (!film || !film.videoWidth || !film.videoHeight || film.currentTime * 1000 < DANCE_MS - 400) return null;
+      // The film fills the stage of a phone, and a wide screen shows the whole film in the middle.
+      const { left, top, width, height } = film.getBoundingClientRect();
+      return lastStepOnScreen({ left, top, width, height }, film.videoWidth, film.videoHeight, getComputedStyle(film).objectFit === 'contain');
+    };
+    loadLastStep();
     const finish = () => {
       if (isOver || hasEnded) return;
       hasEnded = true;
-      onEndRef.current();
+      let step: Box | null = null;
+      try {
+        step = lastStep();
+      } catch {
+        // Without a place the show closes as it did before.
+      }
+      onEndRef.current(step);
     };
     const finishIn = (ms: number) => {
       clearTimeout(end);
@@ -415,7 +442,7 @@ export function FriendDance({ onEnd }: { onEnd: () => void }) {
   }, []);
 
   return (
-    <span className="mw-dance" data-testid="friend-dance" aria-hidden="true">
+    <span ref={stageRef} className="mw-dance" data-testid="friend-dance" aria-hidden="true">
       {isSticker ? (
         <FriendSticker height={height} className="mw-dance-sticker" />
       ) : (

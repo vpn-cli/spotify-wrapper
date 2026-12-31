@@ -136,6 +136,19 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
 }
 /* When the film cannot play, the small sticker dances the same dance, large. */
 .mw-dance-sticker { --pal-wait: 0ms; --pal-high: -18%; }
+/* She stands in the last pose of her dance, the kiss: after her dance on the stage, and on her way to the card. */
+.mw-pal[data-rest] .mw-pal-move { animation: none; }
+.mw-pal[data-rest] .mw-pal-poses { animation: none; transform: translate(-83.3333%, -75%); }
+/* Her place is kept while she is on her way to it. */
+.mw-pal[data-hidden] { opacity: 0; }
+/* From her last step on the stage into her sticker on the card of the New Year. The sticker lies over her, as large as
+   she is in the film, gets smaller and moves to its place. A slow start: the stage fades away under her first. Then
+   she gives way a little, and stands. `FriendLanding.tsx` has the same times. */
+.mw-land { position: fixed; z-index: calc(var(--z-blocking) + 1); pointer-events: none; transform-origin: 0 0; animation: mw-land 900ms cubic-bezier(0.6, 0, 0.2, 1) both; }
+.mw-land-in { display: block; width: 100%; height: 100%; transform-origin: 50% 96%; animation: mw-land-settle 300ms var(--ease-out) 860ms both; }
+.mw-land-picture, .mw-land .mw-pal { display: block; width: 100%; height: 100%; user-select: none; }
+@keyframes mw-land { to { transform: translate(var(--land-x), var(--land-y)) scale(var(--land-s)); } }
+@keyframes mw-land-settle { 40% { transform: scale(1.07, 0.93); } 75% { transform: scale(0.985, 1.02); } }
 
 /* A phone on its side is low: the words and the friends get smaller, so that all of them fit. */
 @media (max-height: 520px) {
@@ -275,4 +288,6 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-dance-warm { transition: none; }
   .mw-dance-warm[data-pull] { transform: none; }
   .mw-midnight { transition: none; }
+  /* Without motion there is no dance on the stage, so nobody is on her way. */
+  .mw-land { display: none; }
 }

@@ -92,6 +92,10 @@ export function SeasonCard({ season }: { season: Season }) {
   const letItSnow = useSeasonStore((s) => s.letItSnow);
   const startShow = useSeasonStore((s) => s.startShow);
   const flurry = useSeasonStore((s) => s.flurry);
+  // She comes from her stage into this sticker: it waits unseen in her last pose, and it stays in that pose after.
+  const isLanding = useSeasonStore((s) => s.isLanding);
+  const landings = useSeasonStore((s) => s.landings);
+  const [landingsBefore] = useState(() => useSeasonStore.getState().landings);
   const ownName = useOwnName();
   const today = seasonNow();
   const days = daysToNewYear(today);
@@ -127,7 +131,7 @@ export function SeasonCard({ season }: { season: Season }) {
         <>
           <Sticker file="pompoms" height={66} className="mw-season-left" />
           {ownName ? (
-            <FriendSticker height={90} className="mw-season-middle" />
+            <FriendSticker height={90} className="mw-season-middle" isResting={isLanding || landings !== landingsBefore} isHidden={isLanding} />
           ) : (
             <Sticker file="happy-dance" height={72} className="mw-season-middle" />
           )}
