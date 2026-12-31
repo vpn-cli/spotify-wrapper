@@ -174,6 +174,39 @@ describe('the song of the dance', () => {
     expect(clock()).toBeCloseTo(place(), 0);
   });
 
+  it('lets the first report that is well into the song correct a report from its very start, which is early', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    report(playing(FROM));
+    // The player reports the song 1 ms into its part (measured on 31 Dec 2026: the reports of this start, to the ms).
+    const first = Date.now();
+    report(playing(FROM + 1));
+    heard = playing(FROM + 61);
+    await vi.advanceTimersByTimeAsync(100);
+    const clock = (await start)!;
+    // The clock follows that report for now: the film can begin under her warm-up.
+    expect(clock()).toBeCloseTo(Date.now() - first + 1, 0);
+    // 0.27 s later the next report, still at the start of the song. It puts the start 58 ms later: later is not truer.
+    await vi.advanceTimersByTimeAsync(first + 266 - Date.now());
+    report(playing(FROM + 209));
+    expect(clock()).toBeCloseTo(267, 0);
+    // One second into the song the true report comes: the song is 49 ms behind the report from its start.
+    await vi.advanceTimersByTimeAsync(first + 1_058 - Date.now());
+    report(playing(FROM + 1_010));
+    expect(clock()).toBeCloseTo(1_010, 0);
+    // Its late copy does not count.
+    await vi.advanceTimersByTimeAsync(199);
+    report(playing(FROM + 1_010));
+    expect(clock()).toBeCloseTo(1_209, 0);
+    // The report at the end of the dance agrees with the true one, and the film gets the same place when it asks.
+    await vi.advanceTimersByTimeAsync(first + 30_277 - Date.now());
+    report(playing(FROM + 30_229));
+    heard = playing(FROM + 30_229);
+    expect(clock()).toBeCloseTo(30_229, 0);
+    expect((await hearNewYearSong())!()).toBeCloseTo(30_229, 0);
+  });
+
   it('takes the true report for its own start, also when the sound came more than a second after the player said that the song runs', async () => {
     const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
     const start = startNewYearSong();

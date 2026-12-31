@@ -187,6 +187,12 @@ let isOnItsWay = false;
  * and a clock that counted "one second after the first report" as a new moment took the copy.
  *
  * A report can come late, but not early. So the earliest start counts, until the song stops or stands still.
+ *
+ * One kind of report is early: the one at the very start of the song. Measured on 31 Dec 2026, in two of nine
+ * starts: the player reported the song 1 ms into its part, and the reports from one second on (which agree with
+ * the report at the end of the dance to 1 ms) put the start 49 and 52 ms later. The clock kept the early start, and
+ * by the sound that left the PC her poses came 40 ms sooner against the drums than in the starts beside it. So
+ * the first report that is well into the song takes the place of a report from its very start.
  */
 function listenToPlayer(track: Song, startAgain: (placeMs: number) => void): void {
   endReports?.();
@@ -203,6 +209,8 @@ function listenToPlayer(track: Song, startAgain: (placeMs: number) => void): voi
   let putBackTo = NaN;
   /** The last start of the song that the clock knew. A stop wipes the clock, and the new start needs the place. */
   let knownStart: number | null = null;
+  /** The report that the clock follows told a place at the very start of the song: it may be early. */
+  let isFromTheStart = false;
   /**
    * Spotify moved the song away just after its start: the page puts it back to the place where the dance is. Once.
    *
@@ -262,8 +270,13 @@ function listenToPlayer(track: Song, startAgain: (placeMs: number) => void): voi
     // A place far into the song: the player still tells about an older start of this very song.
     if (start < listensFrom - 100) return;
     lastPlace = place;
+    const isAtTheStart = into < AT_THE_START_MS;
     // Earlier is truer. Much later is no late report: the song stood still for a moment, and its place is new.
-    if (reportedAt === null || start < reportedAt || start - reportedAt > STOOD_STILL_MS) reportedAt = start;
+    // A report from the very start of the song may be early: the first one that is well into the song replaces it.
+    if (reportedAt === null || start < reportedAt || start - reportedAt > STOOD_STILL_MS || (isFromTheStart && !isAtTheStart)) {
+      reportedAt = start;
+      isFromTheStart = isAtTheStart;
+    }
   };
   try {
     player.addListener('player_state_changed', onReport);
