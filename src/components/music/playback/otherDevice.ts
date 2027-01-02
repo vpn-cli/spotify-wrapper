@@ -196,9 +196,14 @@ export async function lookAtSpotify(): Promise<void> {
   // song. "Nothing plays anywhere" would then make this page Spotify's device once more, and that move stops the
   // song a second after its start (measured on 31 Dec 2026: the page came to the front, she tapped, the song of
   // her dance began and stood still 1 s later, and the dance ran without its song).
-  const isStartNew = getNewestTicket() !== pressAtAsk || Date.now() - lastPlayRequestEnd() < AFTER_START_MS;
+  // In the first seconds after a start only "nothing" is in doubt. An answer that names another device is news: the
+  // music has moved there.
+  const isOlderThanPress = getNewestTicket() !== pressAtAsk;
+  const isInDoubt = isOlderThanPress || (playback === null && Date.now() - lastPlayRequestEnd() < AFTER_START_MS);
+  // The start may have failed: one more look when its first seconds are over. A report of the own player ends that wait.
+  if (isInDoubt && !isOwnActive && looksAfterPress.length === 0) looksAfterPress = [AFTER_START_MS];
   const isOutdated =
-    askedAt < settledAt || ownPlayingAt >= askedAt || Date.now() - ownSoundAt < SOUND_FRESH_MS || isPlayRequestRunning() || isStartNew;
+    askedAt < settledAt || ownPlayingAt >= askedAt || Date.now() - ownSoundAt < SOUND_FRESH_MS || isPlayRequestRunning() || isInDoubt;
   if (!isOutdated && playback !== undefined) {
     if (playback?.item && !isThisPage(playback.device?.id)) {
       show(playback, askedAt);

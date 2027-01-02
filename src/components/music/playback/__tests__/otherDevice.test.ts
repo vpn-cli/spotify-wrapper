@@ -232,11 +232,23 @@ describe('a song that plays on another device', () => {
     lookAgain();
     await tick();
     expect(getReady).not.toHaveBeenCalled();
-    // Later the same answer is true again: the song has ended, or it never came.
+    // Later the same answer is true again: the song has ended, or it never came. The page looks by itself then, and
+    // does not wait half a minute.
     await tick(3_000);
-    lookAgain();
-    await tick();
     expect(getReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows at once that the music has moved to another device, also in the first seconds after a song was started here', async () => {
+    await open(null);
+    await runPlayRequest(async () => {});
+    useSpotifyPlayerStore.setState({ isPaused: false });
+    await tick(1_000);
+    // The web player lost the song: it plays on the phone now.
+    answer = playing(1);
+    noteOwnPlayerLost();
+    await tick();
+    expect(store().currentTrack.name).toBe('Song 1');
+    expect(device()?.id).toBe('phone');
   });
 
   it('asks less and less while nothing plays, and not at all on a hidden page', async () => {
