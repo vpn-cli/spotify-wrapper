@@ -446,6 +446,67 @@ describe('the song of the dance', () => {
     expect(actions.playTrackGlobal).not.toHaveBeenCalled();
   });
 
+  it('takes back the second start too when the show closes while it is on its way, and by itself after five seconds', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const secondStart = async () => {
+      const start = startNewYearSong();
+      await vi.advanceTimersByTimeAsync(200);
+      report(playing(FROM));
+      heard = playing(FROM + 20);
+      await vi.advanceTimersByTimeAsync(100);
+      await start;
+      await vi.advanceTimersByTimeAsync(700);
+      heard = { ...playing(76_709), paused: true };
+      report(heard);
+      return vi.mocked(actions.playTrackGlobal).mock.lastCall![3]!.signal!;
+    };
+    const closed = await secondStart();
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(2);
+    expect(closed.aborted).toBe(false);
+    cancelNewYearSong();
+    expect(closed.aborted).toBe(true);
+
+    const late = await secondStart();
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(late.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(late.aborted).toBe(true);
+  });
+
+  it('starts the song again by itself when the app has dropped her list for the song from before', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    withList();
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    report(playing(FROM));
+    heard = playing(FROM + 20);
+    await vi.advanceTimersByTimeAsync(100);
+    await start;
+    await vi.advanceTimersByTimeAsync(700);
+    // The song from before is not in her list: the app takes it for a wish from another device, before the dance hears of it.
+    useSpotifyPlayerStore.getState().clearQueue();
+    report({ paused: true, loading: false, position: 64_707, track_window: { current_track: OWN } });
+    expect(actions.playQueueItemGlobal).toHaveBeenCalledTimes(1);
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the song stopped when she stops it herself in its first seconds', async () => {
+    const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
+    const start = startNewYearSong();
+    await vi.advanceTimersByTimeAsync(200);
+    report(playing(FROM));
+    heard = playing(FROM + 20);
+    await vi.advanceTimersByTimeAsync(100);
+    await start;
+    await vi.advanceTimersByTimeAsync(900);
+    report(playing(FROM + 1_000));
+    await vi.advanceTimersByTimeAsync(1_000);
+    report({ ...playing(FROM + 2_000), paused: true });
+    expect(actions.playTrackGlobal).toHaveBeenCalledTimes(1);
+    expect(player.seek).not.toHaveBeenCalled();
+  });
+
   it('does not start the song again before its start has arrived, later than five seconds, or after the show has closed', async () => {
     const playing = (position: number) => ({ paused: false, loading: false, position, track_window: { current_track: SONG } });
     const start = startNewYearSong();

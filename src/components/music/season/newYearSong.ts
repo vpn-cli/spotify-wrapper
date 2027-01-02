@@ -245,8 +245,10 @@ function listenToPlayer(track: Song, startAgain: (placeMs: number) => void): voi
     const into = place - songFromMs();
     knownStart = reportedAt ?? guessedAt ?? knownStart;
     if (isHere && arrivedAt === null && into >= 0 && into < FRESH_MS && at - into >= listensFrom - 100) arrivedAt = at - into;
+    // She stopped the song herself: it stands at the place where it was. Spotify's move leaves it at an old place.
+    const isHerPause = isTheSong(state, track) && arrivedAt !== null && Math.abs(into - (at - (knownStart ?? arrivedAt))) < MOVED_MS;
     // The song stands still, or another song is here, just after the start had arrived: Spotify's move ended late.
-    const isGone = Boolean(state) && !state!.loading && (Boolean(state!.paused) || !isTheSong(state, track));
+    const isGone = Boolean(state) && !state!.loading && (Boolean(state!.paused) || !isTheSong(state, track)) && !isHerPause;
     if (isGone && arrivedAt !== null && Number.isNaN(putBackTo) && at - arrivedAt < PUT_BACK_FOR_MS) {
       return putBack(at - (knownStart ?? arrivedAt), true);
     }
@@ -270,6 +272,8 @@ function listenToPlayer(track: Song, startAgain: (placeMs: number) => void): voi
     // A place far into the song: the player still tells about an older start of this very song.
     if (start < listensFrom - 100) return;
     lastPlace = place;
+    // It sounds: nothing takes this start back any more.
+    settle();
     const isAtTheStart = into < AT_THE_START_MS;
     // Earlier is truer. Much later is no late report: the song stood still for a moment, and its place is new.
     // A report from the very start of the song may be early: the first one that is well into the song replaces it.
@@ -413,17 +417,23 @@ export async function startNewYearSong(): Promise<SongClock | null> {
     const track = await Promise.race([loadNewYearSong(), wait(800).then(() => null)]);
     if (!track || isOvertaken() || !canPlayHere()) return null;
     takeBack?.();
-    const start = new AbortController();
-    const index = putNext(track);
-    takeBack = () => {
-      settle();
-      start.abort();
-    };
-    giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
     hasAsked = true;
     guessedAt = null;
+    // Each start can be taken back until it sounds, also the second one: her show may close while it is on its way.
+    // And each one looks for the song in her list anew: when Spotify brings back the song from before, the app can
+    // move her place in the list, or drop the list (found in review, 2 Jan 2027).
+    let start = new AbortController();
     const send = (positionMs: number) => {
-      const automatic = { positionMs, signal: start.signal };
+      settle();
+      const request = new AbortController();
+      start = request;
+      takeBack = () => {
+        settle();
+        request.abort();
+      };
+      giveUp = setTimeout(() => takeBack?.(), GIVE_UP_MS);
+      const index = putNext(track);
+      const automatic = { positionMs, signal: request.signal };
       void (index === null ? playTrackGlobal(track.uri, undefined, track, automatic) : playQueueItemGlobal(index, automatic)).catch(() => {});
     };
     // Not for a show that was closed meanwhile, or for a newer start.
