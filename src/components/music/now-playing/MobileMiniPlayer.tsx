@@ -2,6 +2,8 @@
 "use client";
 
 import React, { memo, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useSeason } from "@/lib/season";
 import { useSpotifyPlayerStore } from "@/store/spotifyStore";
 import { pickImage } from "@/lib/spotify/images";
 import { useReportMobileBottomBarHeight } from "@/hooks/useMobileBottomBarHeight";
@@ -11,6 +13,9 @@ import { MusicNoteIcon } from "../icons";
 import { PlayPauseIcon } from "../motion/IconSwap";
 import { SongSwap } from "../motion/SongSwap";
 import { haptic } from "@/lib/haptics";
+
+// Loaded only in the New Year. When it does not come over a weak network, the app goes on without it.
+const PartyHat = dynamic(() => import("../season/Tinsel").then((m) => m.PartyHat, () => () => null), { ssr: false });
 
 export interface MobileMiniPlayerProps {
   onOpen: () => void;
@@ -47,6 +52,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
   const duration = useSpotifyPlayerStore((s) => s.duration);
   const accountTier = useSpotifyPlayerStore((s) => s.accountTier);
   const isFree = accountTier === "free";
+  const isNewYear = useSeason() === "newyear";
   const containerRef = useRef<HTMLDivElement>(null);
   const hairlineFillRef = useRef<HTMLDivElement>(null);
 
@@ -102,7 +108,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
       data-testid="mobile-mini-player"
       inert={resolvedInert ? true : undefined}
       aria-hidden={resolvedHidden ? true : undefined}
-      className="lg:hidden shrink-0 px-2.5 pb-2 pt-1 bg-transparent z-(--z-chrome)"
+      className="lg:hidden relative shrink-0 px-2.5 pb-2 pt-1 bg-transparent z-(--z-chrome)"
     >
       <div className="relative overflow-hidden rounded-2xl border-2 border-[var(--color-muted)] bg-white/95 shadow-[var(--shadow-mini-player)] flex items-center gap-2 pr-2">
         {/* Progress hairline */}
@@ -191,6 +197,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
           </button>
         </div>
       </div>
+      {isNewYear && <PartyHat />}
     </div>
   );
 });

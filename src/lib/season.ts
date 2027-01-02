@@ -1,8 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The holiday looks: Christmas (23 to 30 December), New Year's Eve (31 December) and New Year (1 and 2 January).
+ * The holiday looks: Christmas (23 to 30 December), New Year's Eve (31 December) and New Year (all of January).
  * The date on the phone decides, every year, so nobody has to switch anything on or off.
+ *
+ * New Year was two days long. Now the card with its fireworks stays for the month, and the show of the new year
+ * comes at the first opening on any of its days (Vipin, 31 Dec 2026: "the fireworks will be there [...] throughout
+ * the January month itself", and, about a friend who opens the app days later: "so that she can never miss the experience").
  */
 export type Season = 'christmas' | 'eve' | 'newyear';
 
@@ -11,7 +15,7 @@ export function seasonAt(now: Date): Season | null {
   const day = now.getDate();
   if (month === 11 && day === 31) return 'eve';
   if (month === 11 && day >= 23) return 'christmas';
-  if (month === 0 && day <= 2) return 'newyear';
+  if (month === 0) return 'newyear';
   return null;
 }
 

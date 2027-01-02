@@ -93,6 +93,7 @@ export default function MusicWorld({ onGoHome }: { onGoHome?: () => void }) {
   return (
     <div
       data-testid="music-world"
+      data-look={season ?? undefined}
       className="relative w-full h-[100dvh] max-h-[100dvh] bg-[var(--color-light)] text-[var(--color-dark)] overflow-clip selection:bg-[var(--color-muted)]/40"
     >
       

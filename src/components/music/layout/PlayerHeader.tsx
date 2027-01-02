@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
+import { useSeason } from "@/lib/season";
 import { ChevronLeftIcon, SearchIcon, CloseIcon } from "../icons";
 import { InstallAppButton } from "./InstallAppButton";
 import { useMusicView } from "../hooks/useMusicView";
@@ -11,10 +13,16 @@ import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackConte
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import "./frame-motion.css";
 
+// Loaded only in the New Year. When it does not come over a weak network, the app goes on without it.
+const Tinsel = dynamic<{ hasOrnaments: boolean }>(() => import("../season/Tinsel").then((m) => m.Tinsel, () => () => null), { ssr: false });
+
 export interface PlayerHeaderProps {
   onGoHome?: () => void;
   /** Phones: a tap on the Hello Kitty sticker goes to the Home tab (PR-39). */
   onGoToHomeTab?: () => void;
+  isOnHome?: boolean;
+  /** On a computer Lyrics begins under the header. The tinsel of the New Year then hangs over it, without ornaments on its title. */
+  isLyricsOpen?: boolean;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onClearSearch: () => void;
@@ -24,6 +32,8 @@ export interface PlayerHeaderProps {
 export const PlayerHeader = React.memo(function PlayerHeader({
   onGoHome,
   onGoToHomeTab,
+  isOnHome = false,
+  isLyricsOpen = false,
   searchQuery,
   onSearchChange,
   onClearSearch,
@@ -33,6 +43,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
   const isChromeInert = useIsChromeInert();
   const isChromeHidden = useIsChromeHidden();
   const isMobile = useIsBelowBreakpoint("lg");
+  const isNewYear = useSeason() === "newyear";
   const resolvedInert = isInert || isChromeInert;
   const resolvedHidden = isInert || isChromeHidden;
   const [isStandalone, setIsStandalone] = React.useState(false);
@@ -58,7 +69,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
     <div
       inert={resolvedInert ? true : undefined}
       aria-hidden={resolvedHidden ? true : undefined}
-      className="mw-player-header relative z-(--z-chrome) flex h-[calc(3.5rem+env(safe-area-inset-top))] border-b-2 border-[var(--color-muted)] items-center px-3 sm:px-4 gap-2 sm:gap-3 justify-between shrink-0 bg-[var(--color-bg)]/95 backdrop-blur pt-[env(safe-area-inset-top)]"
+      className={`mw-player-header relative z-(--z-chrome) ${isNewYear && isLyricsOpen ? "lg:z-[calc(var(--z-player-sheet)+1)]" : ""} flex h-[calc(3.5rem+env(safe-area-inset-top))] border-b-2 border-[var(--color-muted)] items-center px-3 sm:px-4 gap-2 sm:gap-3 justify-between shrink-0 bg-[var(--color-bg)]/95 backdrop-blur pt-[env(safe-area-inset-top)]`}
     >
       {/* On a computer both sides take the same width, so the search stands in the middle whatever they hold. */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 sm:flex-1">
@@ -150,6 +161,7 @@ export const PlayerHeader = React.memo(function PlayerHeader({
         )}
         <InstallAppButton />
       </div>
+      {isNewYear && <Tinsel hasOrnaments={isOnHome && !isLyricsOpen} />}
     </div>
   );
 });

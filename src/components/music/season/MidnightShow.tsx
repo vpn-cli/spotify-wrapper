@@ -5,6 +5,7 @@ import { haptic } from '@/lib/haptics';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { runFireworks } from './fireworks';
 import { FriendDance } from './FriendDance';
+import type { Box } from './FriendLanding';
 import { FriendSticker } from './FriendSticker';
 import { useOwnName } from './newYearFriend';
 import { readySoundNow } from './newYearSong';
@@ -36,6 +37,12 @@ export interface MidnightShowProps {
   /** False for the show that comes by itself: a touch by accident would cost the moment. True when she asked for it again. */
   canClose?: boolean;
   onClose: () => void;
+  /** Her dance has ended, and her last step is at this place on the screen: she can go from there into her sticker on a card. */
+  onLand?: (lastStep: Box) => void;
+  /** She has tapped the button for her surprise. */
+  onGo?: () => void;
+  /** She left the app in the middle of her dance, this long (ms) after her tap. */
+  onCut?: (ranMs: number) => void;
 }
 
 /** The whole screen for the last ten seconds and the fireworks. The countdown cannot be closed: a touch by
@@ -43,7 +50,7 @@ export interface MidnightShowProps {
     Escape closes them, and a tap closes the show that the Fireworks button on Home starts again.
     Who is greeted by name gets a second part: the Snoopys wish first, with a button. Her tap on it starts her
     dance alone on the whole screen, and with the tap the phone lets the song of the dance sound. */
-export function MidnightShow({ count, year, canClose = false, onClose }: MidnightShowProps) {
+export function MidnightShow({ count, year, canClose = false, onClose, onLand, onGo, onCut }: MidnightShowProps) {
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -124,14 +131,18 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
     readySoundNow();
     fireworkBang();
     setIsDancing(true);
-  }, []);
+    onGo?.();
+  }, [onGo]);
 
   const leaveRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(leaveRef.current), []);
-  const endDance = useCallback(() => {
+  const endDance = useCallback((lastStep?: Box | null, wasCut?: boolean, ranMs = 0) => {
+    // The stage fades away, and she goes on from her last step.
+    if (lastStep) onLand?.(lastStep);
     setIsLeaving(true);
     leaveRef.current = setTimeout(onClose, LEAVE_MS);
-  }, [onClose]);
+    if (wasCut) onCut?.(ranMs);
+  }, [onClose, onLand, onCut]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -141,8 +152,10 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, isParty]);
 
-  // A tap closes only the show that was asked for again. Her own show has a button in it, so it is no button itself.
-  const closesOnTap = isParty && canClose && !hasDance;
+  // A tap closes only the show that was asked for again. Her own show has a button in it, so it is no button itself:
+  // a tap beside that button closes it, as long as she does not dance yet. A phone has no Escape key.
+  const isTapToClose = isParty && canClose && !isDancing;
+  const closesOnTap = isTapToClose && !hasDance;
   const isGoShown = isParty && hasDance && !isDancing && isTimeToGo && (hasPlayer || isLatestToGo);
 
   return (
@@ -154,7 +167,7 @@ export function MidnightShow({ count, year, canClose = false, onClose }: Midnigh
       data-still={closesOnTap ? undefined : ''}
       role={closesOnTap ? 'button' : 'group'}
       tabIndex={closesOnTap ? 0 : undefined}
-      onClick={closesOnTap ? onClose : undefined}
+      onClick={isTapToClose ? onClose : undefined}
       onKeyDown={closesOnTap ? (e) => (e.key === 'Enter' || e.key === ' ') && onClose() : undefined}
       aria-label={!isParty ? 'The last seconds of the year' : closesOnTap ? 'Close the New Year show' : 'The New Year show'}
     >

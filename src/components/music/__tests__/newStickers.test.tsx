@@ -37,6 +37,16 @@ describe('the second sheet of stickers', () => {
     expect(songChangeStickers(new Date(2027, 5, 15))).toHaveLength(16);
   });
 
+  it('keeps the small set of the New Year to its first two days, though its look stays for all of January', () => {
+    const at = (day: number) => songChangeStickers(new Date(2027, 0, day));
+    expect(at(1)).toEqual(SEASON_TRACK_CHANGE.newyear);
+    expect(at(2)).toEqual(SEASON_TRACK_CHANGE.newyear);
+    // From the third day on: the winter Snoopys and the usual stickers, as in the rest of the winter.
+    expect(at(3)).toEqual(at(15));
+    expect(at(3)).toContain('snowman');
+    expect(at(3).length).toBeGreaterThan(SEASON_TRACK_CHANGE.newyear.length);
+  });
+
   it('comes to the memory cards', () => {
     const used = new Set(Array.from({ length: 400 }, (_, i) => getMemoryDecor(`card-${i}`).sticker));
     expect(MEMORY_STICKERS.filter((name) => !used.has(name))).toEqual([]);

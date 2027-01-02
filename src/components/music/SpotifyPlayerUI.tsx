@@ -240,10 +240,12 @@ function DetailStickySlot() {
 function LockedContentColumn({
   columnRef,
   forceLocked,
+  page,
   children,
 }: {
   columnRef: React.RefObject<HTMLDivElement | null>;
   forceLocked: boolean;
+  page: TabType;
   children: React.ReactNode;
 }) {
   const isBackgroundLocked = useIsBackgroundLocked();
@@ -252,6 +254,7 @@ function LockedContentColumn({
   return (
     <div
       ref={columnRef}
+      data-page={page}
       inert={isContentInert ? true : undefined}
       aria-hidden={isContentLocked ? true : undefined}
       style={isContentLocked ? LOCKED_CONTENT_STYLE : undefined}
@@ -540,7 +543,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
         />
 
         <PlayerHeader
-          onGoHome={onGoHome} onGoToHomeTab={goToHomeTab} searchQuery={globalSearch}
+          onGoHome={onGoHome} onGoToHomeTab={goToHomeTab} isOnHome={activeTab === 'home'} isLyricsOpen={showLyrics} searchQuery={globalSearch}
           onSearchChange={handleSearchChange} onClearSearch={handleClearSearch}
         />
 
@@ -552,7 +555,7 @@ function SpotifyPlayerUIInner({ onGoHome, onAmbientPausedChange }: SpotifyPlayer
           />
 
           {/* Main Content Area */}
-          <LockedContentColumn columnRef={contentColumnRef} forceLocked={false}>
+          <LockedContentColumn columnRef={contentColumnRef} forceLocked={false} page={activeTab}>
             <ScrollRestorer
               columnRef={contentColumnRef}
               pendingScrollTop={pendingScrollTop}

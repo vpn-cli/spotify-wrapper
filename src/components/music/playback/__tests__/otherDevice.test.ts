@@ -15,7 +15,7 @@ import { nextTrackGlobal, pauseGlobal, prevTrackGlobal, seekGlobal, togglePlayGl
 import { clearPendingTrackId } from '../playbackHelpers';
 import { getSharedPositionMs, updateSharedPlaybackState } from '../playbackClock';
 import { setLiveQueueReader } from '../liveQueue';
-import { resetSpotifySide } from '../queueOrder';
+import { resetSpotifySide, runPlayRequest, takePlayTicket } from '../queueOrder';
 import { useSpotifyPlayerStore } from '@/store/spotifyStore';
 import { useToastStore } from '@/store/toastStore';
 
@@ -197,6 +197,58 @@ describe('a song that plays on another device', () => {
     looks = 0;
     await tick(600_000);
     expect(looks).toBe(0);
+  });
+
+  it('tells that nothing plays anywhere, so that the page can get ready for the first press', async () => {
+    const getReady = vi.fn();
+    stop = startFollowing(getReady);
+    await tick();
+    expect(getReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not tell "nothing plays" with an answer that is older than a tap on a song', async () => {
+    // The page came to the front and asks Spotify. The answer is slow.
+    let answerNow: (answer: Response) => void = () => {};
+    spotify.mockImplementationOnce(() => new Promise<Response>((resolve) => { answerNow = resolve; }));
+    const getReady = vi.fn();
+    stop = startFollowing(getReady);
+    await tick();
+    // She taps a song: it starts here. Then the answer comes: "nothing plays anywhere". It is older than her song,
+    // and a page that made itself Spotify's device now would stop that song (measured on 31 Dec 2026).
+    takePlayTicket();
+    answerNow(new Response(null, { status: 204 }));
+    await tick();
+    expect(getReady).not.toHaveBeenCalled();
+  });
+
+  it('does not tell "nothing plays" in the first seconds after a song was started here', async () => {
+    const getReady = vi.fn();
+    stop = startFollowing(getReady);
+    await tick();
+    getReady.mockClear();
+    // The start has its answer, and the player has not told about the song yet. Spotify still says "nothing".
+    await runPlayRequest(async () => {});
+    await tick(1_000);
+    lookAgain();
+    await tick();
+    expect(getReady).not.toHaveBeenCalled();
+    // Later the same answer is true again: the song has ended, or it never came. The page looks by itself then, and
+    // does not wait half a minute.
+    await tick(3_000);
+    expect(getReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows at once that the music has moved to another device, also in the first seconds after a song was started here', async () => {
+    await open(null);
+    await runPlayRequest(async () => {});
+    useSpotifyPlayerStore.setState({ isPaused: false });
+    await tick(1_000);
+    // The web player lost the song: it plays on the phone now.
+    answer = playing(1);
+    noteOwnPlayerLost();
+    await tick();
+    expect(store().currentTrack.name).toBe('Song 1');
+    expect(device()?.id).toBe('phone');
   });
 
   it('asks less and less while nothing plays, and not at all on a hidden page', async () => {

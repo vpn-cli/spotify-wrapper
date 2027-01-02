@@ -8,7 +8,7 @@ import { useSpotifyPlayerStore, type RepeatMode } from '@/store/spotifyStore';
 import { getLiveQueue } from './liveQueue';
 import { getSharedPositionMs, isSharedClockPaused, updateSharedPlaybackState } from './playbackClock';
 import { shouldIgnoreIncomingTrack, showTappedSong } from './playbackHelpers';
-import { isPlayRequestRunning, isSameSong, locateInQueue } from './queueOrder';
+import { getNewestTicket, isPlayRequestRunning, isSameSong, lastPlayRequestEnd, locateInQueue } from './queueOrder';
 
 /**
  * Spotify plays on one device at a time. When that is not this page (the Spotify app, a speaker, punkrose on
@@ -51,6 +51,11 @@ const SOUND_FRESH_MS = 1_500;
 /** After a reload Spotify still names the page from before it, for some seconds. */
 const OLD_PAGE_MS = 20_000;
 const OWN_DEVICE_KEY = 'kawaii_own_device';
+/**
+ * For this long after a song was started here, Spotify can still say "nothing plays anywhere": its answer is older
+ * than the song. The player's own report about the song comes about a second after the start.
+ */
+const AFTER_START_MS = 3_000;
 /** A smaller difference is the network, not a seek. A correction would only make the bar jump. */
 const DRIFT_MS = 1_500;
 
@@ -183,11 +188,22 @@ export async function lookAtSpotify(): Promise<void> {
   newestLook += 1;
   const look = newestLook;
   const askedAt = Date.now();
+  const pressAtAsk = getNewestTicket();
   const playback = await askSpotify();
   if (look !== newestLook || !isFollowing) return;
 
+  // A song was started here while the answer was on its way, or just before it: the answer does not know that
+  // song. "Nothing plays anywhere" would then make this page Spotify's device once more, and that move stops the
+  // song a second after its start (measured on 31 Dec 2026: the page came to the front, she tapped, the song of
+  // her dance began and stood still 1 s later, and the dance ran without its song).
+  // In the first seconds after a start only "nothing" is in doubt. An answer that names another device is news: the
+  // music has moved there.
+  const isOlderThanPress = getNewestTicket() !== pressAtAsk;
+  const isInDoubt = isOlderThanPress || (playback === null && Date.now() - lastPlayRequestEnd() < AFTER_START_MS);
+  // The start may have failed: one more look when its first seconds are over. A report of the own player ends that wait.
+  if (isInDoubt && !isOwnActive && looksAfterPress.length === 0) looksAfterPress = [AFTER_START_MS];
   const isOutdated =
-    askedAt < settledAt || ownPlayingAt >= askedAt || Date.now() - ownSoundAt < SOUND_FRESH_MS || isPlayRequestRunning();
+    askedAt < settledAt || ownPlayingAt >= askedAt || Date.now() - ownSoundAt < SOUND_FRESH_MS || isPlayRequestRunning() || isInDoubt;
   if (!isOutdated && playback !== undefined) {
     if (playback?.item && !isThisPage(playback.device?.id)) {
       show(playback, askedAt);

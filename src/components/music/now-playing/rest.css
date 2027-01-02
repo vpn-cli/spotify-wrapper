@@ -11,6 +11,10 @@
 .mw-content-column[inert] :is(.mw-season-lights i, .mw-season-skaters),
 html[data-sheet-moving] :is(.mw-season-lights i, .mw-season-skaters) { animation-play-state: paused; }
 
+/* The tinsel of the New Year under the header. */
+.mw-player-header[inert] :is(.mw-tinsel-drop, .mw-tinsel-glint),
+html[data-sheet-moving] :is(.mw-tinsel-drop, .mw-tinsel-glint) { animation-play-state: paused; }
+
 /* While the player opens, closes or follows the finger, the snow is gone: its many small moves made the phone
    drop pictures. It comes back softly. `content-visibility` keeps the place of each flake and stops its work. */
 .mw-snow { animation: mw-snow-in 400ms var(--ease-out); }
@@ -18,5 +22,5 @@ html[data-sheet-moving] .mw-snow { content-visibility: hidden; animation: none; 
 @keyframes mw-snow-in { from { opacity: 0; } }
 @supports (-webkit-touch-callout: none) or (not (content-visibility: hidden)) {
   html[data-sheet-moving] .mw-snow { visibility: hidden; }
-  html[data-sheet-moving] :is(.mw-snow-fall, .mw-snow-sway) { animation-play-state: paused; }
+  html[data-sheet-moving] :is(.mw-snow-fall, .mw-snow-sway, .mw-foil, .mw-foil i) { animation-play-state: paused; }
 }
