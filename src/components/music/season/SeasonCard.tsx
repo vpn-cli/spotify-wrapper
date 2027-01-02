@@ -4,7 +4,7 @@ import { daysToNewYear, nextNewYear, seasonNow, type Season } from '@/lib/season
 import { haptic } from '@/lib/haptics';
 import { Snowflake } from './Snowflake';
 import { FriendSticker } from './FriendSticker';
-import { useOwnName } from './newYearFriend';
+import { useCardName } from './newYearFriend';
 import { useSeasonStore } from './seasonStore';
 import './season.css';
 
@@ -96,7 +96,7 @@ export function SeasonCard({ season }: { season: Season }) {
   const isLanding = useSeasonStore((s) => s.isLanding);
   const landings = useSeasonStore((s) => s.landings);
   const [landingsBefore] = useState(() => useSeasonStore.getState().landings);
-  const ownName = useOwnName();
+  const name = useCardName();
   const today = seasonNow();
   const days = daysToNewYear(today);
 
@@ -112,7 +112,7 @@ export function SeasonCard({ season }: { season: Season }) {
       </div>
       <div className="mw-season-words">
         <h2 className="mw-season-title">
-          {season === 'christmas' ? 'Merry Christmas' : season === 'eve' ? 'New Year in' : `Happy New Year ${ownName ? `${ownName}!` : today.getFullYear()}`}
+          {season === 'christmas' ? 'Merry Christmas' : season === 'eve' ? 'New Year in' : `Happy New Year ${name ? `${name}!` : today.getFullYear()}`}
         </h2>
         {season === 'christmas' && <p className="mw-season-line">New Year in {days} {days === 1 ? 'day' : 'days'}</p>}
         {season === 'eve' && <Countdown />}
@@ -130,7 +130,7 @@ export function SeasonCard({ season }: { season: Season }) {
       {season === 'newyear' && (
         <>
           <Sticker file="pompoms" height={66} className="mw-season-left" />
-          {ownName ? (
+          {name ? (
             <FriendSticker height={90} className="mw-season-middle" isResting={isLanding || landings !== landingsBefore} isHidden={isLanding} />
           ) : (
             <Sticker file="happy-dance" height={72} className="mw-season-middle" />

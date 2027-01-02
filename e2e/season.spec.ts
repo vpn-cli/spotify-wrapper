@@ -132,6 +132,16 @@ test.describe('New Year for a friend in Japan, on this phone in India', () => {
     await assertNoHorizontalOverflow(page, 'the card for a friend');
     await assertZeroSeriousCriticalAxe(page, 'the card for a friend');
   });
+
+  test('in January the card on Home has the name and the sticker, and no show comes by itself', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
+    await friendIs(page, { name: 'Mika', place: 'Japan', zone: 'Asia/Tokyo' });
+    await open(page, 'newyear');
+    const card = page.getByTestId('season-card');
+    await expect(card.getByRole('heading', { name: 'Happy New Year Mika!' })).toBeVisible();
+    await expect(card.locator('img[src*="/stickers/friend/"]')).toBeVisible();
+    await expect(page.getByTestId('midnight-show').getByText('Mika!')).toHaveCount(0);
+  });
 });
 
 test.describe('New Year on the phone of the friend in Japan', () => {

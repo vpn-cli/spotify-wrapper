@@ -28,14 +28,17 @@ export const FRIEND_STICKER = '/stickers/friend/bunny-dance-rose.webp';
 /**
  * The name for the greeting on this phone, or nothing.
  *
- * The one other person who knows the name gets the plain look and the plain fireworks, until they press the
- * Fireworks button on Home. From then on, until the app opens new, their phone shows all of it as the friend sees it:
- * the greeting, the dance with its song, and the sticker on the card (Vipin, 2 Jan 2027: "make it availble for me too").
+ * The one other person who knows the name gets the plain fireworks, until they press the Fireworks button on Home.
+ * From then on, until the app opens new, their phone shows the show as the friend sees it: the greeting, and the
+ * dance with its song (Vipin, 2 Jan 2027: "make it availble for me too"). Nothing of it starts there by itself.
  */
 export const useOwnName = () => {
   const hasPressed = useSeasonStore((s) => s.show > 0);
   return useNewYearFriend((s) => (s.friend && (!('zone' in s.friend) || isFriendPreview() || hasPressed) ? s.friend.name : null));
 };
+
+/** The name and the sticker on the card on Home: the same for the friend and for the other person, from the start. */
+export const useCardName = () => useNewYearFriend((s) => s.friend?.name ?? null);
 
 /**
  * The film of her dance on the whole screen, and its first picture. A changed film gets a new name, because a phone

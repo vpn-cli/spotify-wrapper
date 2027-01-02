@@ -1039,14 +1039,14 @@ describe('the friend at New Year', () => {
     }
   });
 
-  it('keeps the plain greeting on the phone that has the card', async () => {
+  it('keeps the plain greeting on the phone of the other person, with her name and sticker only on the card', async () => {
     useNewYearFriend.setState({ friend: JAPAN });
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
     expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
-    expect(screen.getByRole('heading').textContent).toBe('Happy New Year 2027');
-    expect(stickers()).toBe(0);
-    expect(dancers()).toBe(2);
+    expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
+    expect(stickers()).toBe(1);
+    expect(dancers()).toBe(1);
   });
 
   it('asks only at New Year, and asks again after a minute when there was no answer', async () => {
@@ -1457,10 +1457,10 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
     render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
     await pass(6_100);
-    // By itself: no show, no name, and nothing of hers is loaded.
+    // By itself: no show, and her film and song are not loaded. The card is hers from the start.
     expect(screen.queryByTestId('midnight-show')).toBeNull();
-    expect(screen.getByRole('heading').textContent).toBe('Happy New Year 2027');
-    expect(stickers()).toBe(0);
+    expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
+    expect(stickers()).toBe(1);
     expect(fetch).not.toHaveBeenCalled();
 
     await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
