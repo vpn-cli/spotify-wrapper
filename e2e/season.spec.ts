@@ -79,6 +79,8 @@ test.describe('Holiday looks', () => {
     sameElsewhere(testInfo, 'iphone-reduced');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page, 'newyear');
+    // The fireworks of the first opening come a moment after the app.
+    await expect(page.getByTestId('midnight-show')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('midnight-show')).toBeHidden();
     const tinsel = page.getByTestId('tinsel');
