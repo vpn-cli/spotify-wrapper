@@ -87,13 +87,6 @@ function Countdown() {
   );
 }
 
-/**
- * May the Fireworks button on the card start the show of the new year again? Not for now (Vipin, 31 Dec 2026): the
- * show comes once, and whoever misses it does not see it. The rest of the way stays: `startShow` and the show
- * that a tap closes. Set this to true to bring the button back.
- */
-const CAN_SHOW_AGAIN = false as boolean;
-
 /** The holiday scene on Home: a snowman and skaters, the countdown, or the first days of the year. */
 export function SeasonCard({ season }: { season: Season }) {
   const letItSnow = useSeasonStore((s) => s.letItSnow);
@@ -144,7 +137,7 @@ export function SeasonCard({ season }: { season: Season }) {
           )}
         </>
       )}
-      {(season === 'christmas' || (season === 'newyear' && CAN_SHOW_AGAIN)) && (
+      {season !== 'eve' && (
         <button
           type="button"
           className="mw-btn mw-paper-btn mw-season-btn"

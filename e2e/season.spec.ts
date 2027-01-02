@@ -66,11 +66,13 @@ test.describe('Holiday looks', () => {
     await expect(show.getByText('Happy New Year')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(show).toBeHidden();
-    // The show comes once, for now (Vipin, 31 Dec 2026): the card has no button that starts it again.
-    const card = page.getByTestId('season-card');
-    await expect(card).toBeVisible();
-    await expect(card).toHaveAttribute('data-season', 'newyear');
-    await expect(card.getByRole('button')).toHaveCount(0);
+    // She asks for the show again: that one closes with a tap.
+    const again = page.getByTestId('season-card').getByRole('button', { name: 'Fireworks' });
+    await expect(again).toBeVisible();
+    await again.click();
+    await expect(show.getByText('Happy New Year')).toBeVisible();
+    await show.click();
+    await expect(show).toBeHidden();
   });
 
   test('On the other days nothing of it is there', async ({ page }, testInfo) => {
