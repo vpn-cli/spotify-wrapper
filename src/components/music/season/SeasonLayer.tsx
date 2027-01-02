@@ -5,7 +5,7 @@ import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { cardStickerPlace, FriendLanding, type Box } from './FriendLanding';
 import { COUNTDOWN_KITTY, MidnightShow } from './MidnightShow';
-import { askForFriend, useOwnName } from './newYearFriend';
+import { askForFriend, loadFriendShow, useOwnName } from './newYearFriend';
 import { readySoundOnTap } from './newYearSong';
 import { readyNewYearSounds } from './newYearSounds';
 import { SeasonSnow } from './SeasonSnow';
@@ -166,6 +166,12 @@ export function SeasonLayer({ season }: { season: Season }) {
     setIsAgain(true);
     setCount(0);
   }, [show]);
+
+  // A weak network can have lost her film or the song at the opening: the press asks for them again, while the
+  // greeting still stands there.
+  useEffect(() => {
+    if (show > 0 && ownName) loadFriendShow();
+  }, [show, ownName]);
 
   const close = useCallback(() => setCount(null), []);
 

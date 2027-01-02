@@ -97,6 +97,13 @@ export function _forgetFriendDanceForTesting() {
   warmUp.forget();
 }
 
+/** The film of her dance, her warm-up and the song. What is here already does not load again. */
+export function loadFriendShow(): void {
+  void loadFriendDance();
+  void loadFriendWarmUp();
+  void loadNewYearSong();
+}
+
 const RETRY_MS = 60_000;
 
 /** Only an answer of the right shape gives a name. Anything else is "nobody", so a wrong answer cannot break the page. */
@@ -120,12 +127,7 @@ export function askForFriend(): () => void {
         const friend = friendFrom(await answer.json());
         // Her dance is one large picture. It loads now, so that it is there at midnight, also on a slow network.
         if (friend && typeof Image !== 'undefined') new Image().src = FRIEND_STICKER;
-        // The film of her dance, her warm-up and the song.
-        if (friend) {
-          void loadFriendDance();
-          void loadFriendWarmUp();
-          void loadNewYearSong();
-        }
+        if (friend) loadFriendShow();
         return useNewYearFriend.setState({ friend });
       }
       // Nobody is logged in: the page loads again after a login. A login that only could not be renewed now is still there.

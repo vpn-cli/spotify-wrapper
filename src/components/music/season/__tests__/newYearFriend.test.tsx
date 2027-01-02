@@ -1479,6 +1479,21 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
     expect(go()).toBeTruthy();
   });
 
+  it('loads her film again at the press on the button, when it did not come over a weak network at the opening', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    localStorage.setItem('newyear-show-2027', '1');
+    localStorage.setItem('newyear-show-2027-hers', '1');
+    friendModule._forgetFriendDanceForTesting();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+    const films = () => vi.mocked(fetch).mock.calls.filter(([file]) => file === friendModule.FRIEND_DANCE).length;
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await pass(100);
+    expect(films()).toBe(0);
+    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
+    expect(films()).toBe(1);
+    vi.unstubAllGlobals();
+  });
+
   it('closes the show of the button with a tap beside her surprise, and never in the middle of her dance', async () => {
     localStorage.setItem('newyear-show-2027', '1');
     localStorage.setItem('newyear-show-2027-hers', '1');
