@@ -9,10 +9,12 @@ import { askForFriend, loadFriendShow, useOwnName } from './newYearFriend';
 import { readySoundOnTap } from './newYearSong';
 import { readyNewYearSounds } from './newYearSounds';
 import { SeasonSnow } from './SeasonSnow';
+import { FoilFall } from './Tinsel';
 import { useSeasonStore } from './seasonStore';
 import './season.css';
 
 const LAST_SECONDS = 10;
+const FOIL_AFTER_MS = 400;
 /** Takes a number of the countdown away, and leaves the fireworks (0) alone. */
 const noNumber = (count: number | null) => (count ? null : count);
 const seenKey = (year: number) => `newyear-show-${year}`;
@@ -242,12 +244,22 @@ export function SeasonLayer({ season }: { season: Season }) {
     setLanding(null);
     useSeasonStore.getState().setLanding(false);
   }, []);
+  // Foil strips fall once when the app opens in the New Year. Behind a show nobody would see them, so they wait
+  // until it has closed and she stands on her card.
+  const [isFoilDue, setIsFoilDue] = useState(false);
+  useEffect(() => {
+    if (season !== 'newyear' || reducedMotion || count !== null || landing) return;
+    const timer = setTimeout(() => setIsFoilDue(true), FOIL_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [season, reducedMotion, count, landing]);
+
   // The sticker of the card never stays unseen when this layer goes in the middle of her way.
   useEffect(() => () => useSeasonStore.getState().setLanding(false), []);
 
   return createPortal(
     <>
       {!reducedMotion && season !== 'newyear' && <SeasonSnow count={isMobile ? 18 : 40} />}
+      {!reducedMotion && season === 'newyear' && isFoilDue && <FoilFall count={isMobile ? 16 : 34} />}
       {count !== null && <MidnightShow count={count} year={count === 0 ? seasonNow().getFullYear() : 0} canClose={isAgain} onClose={close} onLand={reducedMotion ? undefined : land} onGo={go} onCut={cut} />}
       {landing && <FriendLanding from={landing.from} to={landing.to} onDone={landed} />}
     </>,

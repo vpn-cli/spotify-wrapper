@@ -9,7 +9,29 @@
 @keyframes mw-snow-fall { from { transform: translateY(-40px); } to { transform: translateY(105dvh); } }
 @keyframes mw-snow-sway { from { transform: translateX(calc(var(--sway) * -1)); } to { transform: translateX(var(--sway)) rotate(var(--turn)); } }
 /* The snow waits until Kitty has flown to the header. */
-html[data-launch='1'] :is(.mw-snow-fall, .mw-snow-sway) { animation-play-state: paused; }
+html[data-launch='1'] :is(.mw-snow-fall, .mw-snow-sway, .mw-tinsel-drop, .mw-tinsel-glint, .mw-foil, .mw-foil i) { animation-play-state: paused; }
+
+/* The New Year look of the app (Vipin, 2 Jan 2027). The tinsel hangs from the line under the header: it is a part of
+   the header, so menus, Lyrics and the player lie over it, and it stays in its place when a page slides in. */
+.mw-tinsel { position: absolute; left: 0; top: calc(100% + 1px); width: 100%; height: 0; pointer-events: none; animation: mw-tinsel-in 420ms var(--ease-out); }
+@keyframes mw-tinsel-in { from { transform: translateY(-8px); opacity: 0; } }
+/* On a phone a page begins 8 px under the header. Home has a picture there, the other pages have a title or the Back
+   button: they begin lower while the tinsel hangs. */
+@media (max-width: 639.98px) {
+  [data-look='newyear'] .mw-content-column:not([data-page='home']) { padding-top: calc(var(--mobile-page-top) + 14px); }
+}
+[data-look='newyear'] .mw-detail-sticky-bar { height: 66px; padding-top: 14px; }
+.mw-tinsel-string { position: absolute; left: 0; top: 0; max-width: none; overflow: visible; filter: drop-shadow(0 1.5px 1px color-mix(in srgb, var(--color-dark) 28%, transparent)); }
+.mw-tinsel-drop { position: absolute; top: 0; display: grid; justify-items: center; width: 28px; margin-left: -14px; transform-origin: 50% 0; animation: mw-tinsel-sway 3.2s ease-in-out 6 alternate; }
+.mw-tinsel-drop i { width: 1px; background: #c9943a; }
+.mw-tinsel-drop svg { margin-top: -5px; filter: drop-shadow(0 1.5px 1px color-mix(in srgb, var(--color-dark) 28%, transparent)); }
+@keyframes mw-tinsel-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.mw-tinsel-glint { position: absolute; width: 11px; height: 11px; margin: -5.5px; background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); transform: scale(0); animation: mw-tinsel-glint 2.4s ease-in-out 9 both; }
+@keyframes mw-tinsel-glint { 0%, 60%, 100% { transform: scale(0); } 78% { transform: scale(1) rotate(40deg); } }
+.mw-foil { position: absolute; top: 0; display: block; animation: mw-snow-fall linear both; }
+.mw-foil i { display: block; border-radius: 2px; animation: mw-foil-turn 1.1s linear 6; }
+@keyframes mw-foil-turn { to { transform: rotate3d(1, 0.6, 0, 360deg); } }
+.mw-party-hat { position: absolute; z-index: 1; left: 13px; top: -4px; width: 26px; rotate: -22deg; pointer-events: none; filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--color-dark) 30%, transparent)); }
 
 /* The scene on Home. */
 .mw-season {
@@ -285,7 +307,7 @@ html[data-launch='1'] .mw-season-skaters { animation-play-state: paused; }
   .mw-season-title { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-kitty img, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses, .mw-dance, .mw-dance-film[data-in], .mw-dance-film[data-in][data-soft], .mw-dance-flash, .mw-dance-flash[data-soft], .mw-midnight-go[data-on] { animation: none; }
+  .mw-tinsel, .mw-tinsel-drop, .mw-tinsel-glint, .mw-season-lights i, .mw-season-skaters, .mw-season-digits, .mw-midnight, .mw-midnight-count, .mw-midnight-kitty img, .mw-midnight-hello, .mw-midnight-name, .mw-midnight-year, .mw-midnight-friends, .mw-friend, .mw-pal-move, .mw-pal .mw-pal-poses, .mw-dance, .mw-dance-film[data-in], .mw-dance-film[data-in][data-soft], .mw-dance-flash, .mw-dance-flash[data-soft], .mw-midnight-go[data-on] { animation: none; }
   .mw-dance-warm { transition: none; }
   .mw-dance-warm[data-pull] { transform: none; }
   .mw-midnight { transition: none; }
