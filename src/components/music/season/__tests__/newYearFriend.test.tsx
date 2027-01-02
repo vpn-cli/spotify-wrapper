@@ -94,6 +94,7 @@ beforeEach(() => {
   localStorage.clear();
   useNewYearFriend.setState({ friend: undefined });
   useSpotifyPlayerStore.setState({ deviceId: null });
+  useSeasonStore.setState({ show: 0 });
   // Her small moves before the dance are a second film. Most tests look at the film of the dance alone.
   vi.spyOn(friendModule, 'loadFriendWarmUp').mockResolvedValue(null);
 });
@@ -1445,6 +1446,46 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
     await turn('visible');
     await pass(1_000);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
+  });
+
+  it('shows her whole show on the phone of the other person who knows her name, only from the button on Home', async () => {
+    useNewYearFriend.setState({ friend: JAPAN });
+    localStorage.setItem('newyear-show-2027', '1');
+    at(new Date(2027, 0, 20, 21, 0));
+    const film = vi.mocked(friendModule.loadFriendDance);
+    friendModule._forgetFriendDanceForTesting();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await pass(6_100);
+    // By itself: no show, no name, and nothing of hers is loaded.
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(screen.getByRole('heading').textContent).toBe('Happy New Year 2027');
+    expect(stickers()).toBe(0);
+    expect(fetch).not.toHaveBeenCalled();
+
+    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
+    expect(greeting()).toBe('Happy New YearMika!2027');
+    expect(vi.mocked(fetch).mock.calls.map(([file]) => file)).toContain(friendModule.FRIEND_DANCE);
+    await pass(6_100);
+    await tapGo();
+    await pass(100);
+    expect(screen.getByTestId('friend-dance')).toBeTruthy();
+    expect(film).toHaveBeenCalled();
+    // She can land on the card there too.
+    expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
+    expect(stickers()).toBe(1);
+    await pass(DANCE_MS + 9_000);
+    // The show is over and does not come again by itself. The button starts it once more.
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    await turn('hidden');
+    await turn('visible');
+    await pass(6_100);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(seen()).toBe('1');
+    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
+    await pass(6_100);
+    expect(go()).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it('lets Escape close her greeting on a computer: it comes again at her next opening, and not at once', async () => {
