@@ -152,8 +152,10 @@ export function MidnightShow({ count, year, canClose = false, onClose, onLand, o
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, isParty]);
 
-  // A tap closes only the show that was asked for again. Her own show has a button in it, so it is no button itself.
-  const closesOnTap = isParty && canClose && !hasDance;
+  // A tap closes only the show that was asked for again. Her own show has a button in it, so it is no button itself:
+  // a tap beside that button closes it, as long as she does not dance yet. A phone has no Escape key.
+  const isTapToClose = isParty && canClose && !isDancing;
+  const closesOnTap = isTapToClose && !hasDance;
   const isGoShown = isParty && hasDance && !isDancing && isTimeToGo && (hasPlayer || isLatestToGo);
 
   return (
@@ -165,7 +167,7 @@ export function MidnightShow({ count, year, canClose = false, onClose, onLand, o
       data-still={closesOnTap ? undefined : ''}
       role={closesOnTap ? 'button' : 'group'}
       tabIndex={closesOnTap ? 0 : undefined}
-      onClick={closesOnTap ? onClose : undefined}
+      onClick={isTapToClose ? onClose : undefined}
       onKeyDown={closesOnTap ? (e) => (e.key === 'Enter' || e.key === ' ') && onClose() : undefined}
       aria-label={!isParty ? 'The last seconds of the year' : closesOnTap ? 'Close the New Year show' : 'The New Year show'}
     >

@@ -1488,6 +1488,42 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
     vi.unstubAllGlobals();
   });
 
+  it('closes the show of the button with a tap beside her surprise, and never in the middle of her dance', async () => {
+    localStorage.setItem('newyear-show-2027', '1');
+    localStorage.setItem('newyear-show-2027-hers', '1');
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await pass(100);
+    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
+    await pass(6_100);
+    expect(go()).toBeTruthy();
+    await act(async () => void fireEvent.click(screen.getByTestId('midnight-show')));
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+
+    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
+    await pass(6_100);
+    await tapGo();
+    await pass(1_000);
+    await act(async () => void fireEvent.click(screen.getByTestId('friend-dance')));
+    expect(screen.getByTestId('friend-dance')).toBeTruthy();
+  });
+
+  it('does not start the show again when she comes back from the Widget view', async () => {
+    localStorage.setItem('newyear-show-2027', '1');
+    localStorage.setItem('newyear-show-2027-hers', '1');
+    const app = render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+    await act(async () => void fireEvent.click(screen.getByTestId('midnight-show')));
+    // The Widget view takes the whole app away, and this layer with it.
+    app.unmount();
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await pass(2_000);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    // A new press still starts it.
+    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
+    expect(screen.getByTestId('midnight-show')).toBeTruthy();
+  });
+
   it('lets Escape close her greeting on a computer: it comes again at her next opening, and not at once', async () => {
     const first = render(<SeasonLayer season="newyear" />);
     await pass(6_100);

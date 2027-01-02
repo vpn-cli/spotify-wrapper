@@ -65,6 +65,10 @@ const SEEN_AFTER_MS = 20_000;
 /** The show comes back this often at most. So no phone, whatever cuts its dance, gets the greeting again and again. */
 const MOST_COMEBACKS = 2;
 
+/** The last press on the Fireworks button that got its show. This layer goes away in the Widget view and comes back
+    with the full app: an old press must not start the show once more then (found in review, 2 Jan 2027). */
+let lastPress = 0;
+
 /** The snow, and the show at New Year. It is loaded only on the holidays. */
 export function SeasonLayer({ season }: { season: Season }) {
   const isMobile = useIsMobile();
@@ -151,7 +155,9 @@ export function SeasonLayer({ season }: { season: Season }) {
   }, [season, begin]);
 
   useEffect(() => {
-    if (show === 0) return;
+    const isNewPress = show > lastPress;
+    lastPress = show;
+    if (!isNewPress) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the button on Home asks for the show
     setIsAgain(true);
     setCount(0);
