@@ -13,8 +13,8 @@ import { useIsChromeHidden, useIsChromeInert } from "@/context/OverlayStackConte
 import { useIsBelowBreakpoint } from "@/hooks/useIsBelowBreakpoint";
 import "./frame-motion.css";
 
-// Loaded only in the New Year.
-const Tinsel = dynamic(() => import("../season/Tinsel").then((m) => m.Tinsel), { ssr: false });
+// Loaded only in the New Year. When it does not come over a weak network, the app goes on without it.
+const Tinsel = dynamic<{ hasOrnaments: boolean }>(() => import("../season/Tinsel").then((m) => m.Tinsel, () => () => null), { ssr: false });
 
 export interface PlayerHeaderProps {
   onGoHome?: () => void;

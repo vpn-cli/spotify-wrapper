@@ -14,8 +14,8 @@ import { PlayPauseIcon } from "../motion/IconSwap";
 import { SongSwap } from "../motion/SongSwap";
 import { haptic } from "@/lib/haptics";
 
-// Loaded only in the New Year.
-const PartyHat = dynamic(() => import("../season/Tinsel").then((m) => m.PartyHat), { ssr: false });
+// Loaded only in the New Year. When it does not come over a weak network, the app goes on without it.
+const PartyHat = dynamic(() => import("../season/Tinsel").then((m) => m.PartyHat, () => () => null), { ssr: false });
 
 export interface MobileMiniPlayerProps {
   onOpen: () => void;

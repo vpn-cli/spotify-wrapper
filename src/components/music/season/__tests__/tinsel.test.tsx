@@ -22,7 +22,7 @@ beforeEach(() => {
   // The other tests run without a holiday look; here the date decides.
   vi.stubEnv('NEXT_PUBLIC_SEASON', '');
   localStorage.clear();
-  useSeasonStore.setState({ show: 0 });
+  useSeasonStore.setState({ show: 0, hasFoilFallen: false });
   // The server of her name does not answer here.
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
 });
@@ -118,11 +118,53 @@ describe('the New Year look in the app', () => {
     await pass(11_000);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
     await pass(500);
-    const foil = screen.getByTestId('foil-fall');
-    // A show that the button starts later does not make it fall again.
+    expect(screen.getByTestId('foil-fall')).toBeTruthy();
+    // When it has landed, nothing of it stays in the page. A show from the button does not bring it back.
+    await pass(13_000);
+    expect(screen.queryByTestId('foil-fall')).toBeNull();
     act(() => useSeasonStore.getState().startShow());
     await pass(16_000);
-    expect(screen.getByTestId('foil-fall')).toBe(foil);
+    await pass(2_000);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(screen.queryByTestId('foil-fall')).toBeNull();
+  });
+
+  it('does not let the foil fall again after the Widget view', async () => {
+    at(new Date(2027, 0, 5, 10));
+    localStorage.setItem('newyear-show-2027', '1');
+    const app = render(<SeasonLayer season="newyear" />);
+    await pass(500);
+    expect(screen.getByTestId('foil-fall')).toBeTruthy();
+    await pass(13_000);
+    app.unmount();
+    render(<SeasonLayer season="newyear" />);
+    await pass(2_000);
+    expect(screen.queryByTestId('foil-fall')).toBeNull();
+  });
+
+  it('lets the foil wait on a hidden page, and begin anew after a show that came in the middle', async () => {
+    at(new Date(2027, 0, 5, 10));
+    localStorage.setItem('newyear-show-2027', '1');
+    const view = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    render(<SeasonLayer season="newyear" />);
+    await pass(20_000);
+    expect(screen.queryByTestId('foil-fall')).toBeNull();
+    view.mockReturnValue('visible');
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    await pass(1_000);
+    expect(screen.getByTestId('foil-fall')).toBeTruthy();
+    act(() => useSeasonStore.getState().startShow());
+    await pass(100);
+    expect(screen.queryByTestId('foil-fall')).toBeNull();
+    await pass(16_000);
+    await pass(500);
+    expect(screen.queryByTestId('midnight-show')).toBeNull();
+    expect(screen.getByTestId('foil-fall')).toBeTruthy();
+  });
+
+  it('rests while the player moves or something covers the header', () => {
+    const rest = fs.readFileSync(path.join(__dirname, '../../now-playing/rest.css'), 'utf8');
+    for (const when of ['.mw-player-header[inert]', 'html[data-sheet-moving]']) expect(rest).toContain(`${when} :is(.mw-tinsel-drop, .mw-tinsel-glint)`);
   });
 
   it('has no foil at Christmas, and the snow stays there', async () => {

@@ -18,9 +18,10 @@ const numbers = (seed: number) => {
 };
 
 const PC_FROM = 1024;
-/** How wide one swag is, about, and how far it hangs down. */
-const PHONE = { swag: 80, depth: 13, glints: 9 };
-const PC = { swag: 120, depth: 15, glints: 22 };
+/** How wide one swag is, about, how far it hangs down, and how much longer each next string is. On a phone the strings
+    stay short: the words of the first card on Home begin 28 px under the header. */
+const PHONE = { swag: 80, depth: 13, glints: 9, longer: 3 };
+const PC = { swag: 120, depth: 15, glints: 22, longer: 5 };
 const NEEDLE = 7.5;
 /** A needle every 0.62 px: tinsel, not a brush. */
 const NEEDLE_EVERY = 0.62;
@@ -35,7 +36,7 @@ const TONES = ['#d79c3b', 'var(--color-vibrant)', '#ffd06a', '#fff3cf'] as const
 const toneOf = (a: number, b: number, c: number) => (a < 0.34 ? 0 : b < 0.55 ? 2 : c < 0.6 ? 3 : 1);
 
 export function hangTinsel({ width, from, to }: Place) {
-  const { swag, depth, glints } = width >= PC_FROM ? PC : PHONE;
+  const { swag, depth, glints, longer } = width >= PC_FROM ? PC : PHONE;
   const swags = Math.max(2, Math.round(width / swag));
   const each = width / swags;
   const next = numbers(7);
@@ -61,7 +62,7 @@ export function hangTinsel({ width, from, to }: Place) {
   const ornaments: Ornament[] = [];
   for (let i = 1; i < swags; i++) {
     const x = i * each;
-    if (x > from + SIDE_ROOM && x < to - SIDE_ROOM) ornaments.push({ x, string: 11 + (i % 3) * 5, isStar: ornaments.length % 2 === 0 });
+    if (x > from + SIDE_ROOM && x < to - SIDE_ROOM) ornaments.push({ x, string: 11 + (i % 3) * longer, isStar: ornaments.length % 2 === 0 });
   }
 
   const shine = Array.from({ length: glints }, (_, i) => {

@@ -19,8 +19,13 @@ html[data-launch='1'] :is(.mw-snow-fall, .mw-snow-sway, .mw-tinsel-drop, .mw-tin
    button: they begin lower while the tinsel hangs. */
 @media (max-width: 639.98px) {
   [data-look='newyear'] .mw-content-column:not([data-page='home']) { padding-top: calc(var(--mobile-page-top) + 14px); }
+  /* As in globals.css, with these 14 px: three whole songs still fit under the cover of a playlist. */
+  [data-look='newyear'] { --mobile-detail-cover: clamp(96px, min(42vw, calc(100svh - 634px)), 160px); }
 }
-[data-look='newyear'] .mw-detail-sticky-bar { height: 66px; padding-top: 14px; }
+@media (max-width: 1023.98px) {
+  [data-look='newyear'] .mw-detail-sticky-bar { height: 66px; padding-top: 14px; }
+  [data-look='newyear'] .mw-content-column { scroll-padding-top: 70px; }
+}
 .mw-tinsel-string { position: absolute; left: 0; top: 0; max-width: none; overflow: visible; filter: drop-shadow(0 1.5px 1px color-mix(in srgb, var(--color-dark) 28%, transparent)); }
 .mw-tinsel-drop { position: absolute; top: 0; display: grid; justify-items: center; width: 28px; margin-left: -14px; transform-origin: 50% 0; animation: mw-tinsel-sway 3.2s ease-in-out 6 alternate; }
 .mw-tinsel-drop i { width: 1px; background: #c9943a; }
