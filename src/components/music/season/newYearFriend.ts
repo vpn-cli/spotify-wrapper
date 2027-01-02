@@ -1,9 +1,7 @@
 import { create } from 'zustand';
 import { askWithLogin } from '@/lib/askWithLogin';
-import { isFriendPreview } from '@/lib/season';
 import { getLastSessionFailureReason } from '@/lib/spotifyClient';
 import { loadNewYearSong } from './newYearSong';
-import { useSeasonStore } from './seasonStore';
 
 /** A friend in another country, for the small card on this phone. */
 export interface FarFriend {
@@ -13,7 +11,7 @@ export interface FarFriend {
   /** Such as "Asia/Tokyo". */
   zone: string;
 }
-/** Without a zone it is the person who holds this phone. */
+/** Without a zone it is the friend who holds this phone. */
 type NewYearFriend = FarFriend | { name: string };
 
 /** `undefined` until the server has answered. */
@@ -28,17 +26,11 @@ export const FRIEND_STICKER = '/stickers/friend/bunny-dance-rose.webp';
 /**
  * The name for the greeting on this phone, or nothing.
  *
- * The one other person who knows the name gets the plain fireworks, until they press the Fireworks button on Home.
- * From then on, until the app opens new, their phone shows the show as the friend sees it: the greeting, and the
- * dance with its song (Vipin, 2 Jan 2027: "make it availble for me too"). Nothing of it starts there by itself.
+ * The friend and the one other person who knows the name see the same in January: the show that comes by itself once,
+ * her dance with its song, the card on Home, and its Fireworks button (Vipin, 2 Jan 2027: "for me it should show the
+ * exact thing that she'd be showing"). Nobody else gets a name.
  */
-export const useOwnName = () => {
-  const hasPressed = useSeasonStore((s) => s.show > 0);
-  return useNewYearFriend((s) => (s.friend && (!('zone' in s.friend) || isFriendPreview() || hasPressed) ? s.friend.name : null));
-};
-
-/** The name and the sticker on the card on Home: the same for the friend and for the other person, from the start. */
-export const useCardName = () => useNewYearFriend((s) => s.friend?.name ?? null);
+export const useOwnName = () => useNewYearFriend((s) => s.friend?.name ?? null);
 
 /**
  * The film of her dance on the whole screen, and its first picture. A changed film gets a new name, because a phone
@@ -105,13 +97,6 @@ export function _forgetFriendDanceForTesting() {
   warmUp.forget();
 }
 
-/** The film of her dance, her warm-up and the song. What is here already does not load again. */
-export function loadFriendShow(): void {
-  void loadFriendDance();
-  void loadFriendWarmUp();
-  void loadNewYearSong();
-}
-
 const RETRY_MS = 60_000;
 
 /** Only an answer of the right shape gives a name. Anything else is "nobody", so a wrong answer cannot break the page. */
@@ -135,8 +120,12 @@ export function askForFriend(): () => void {
         const friend = friendFrom(await answer.json());
         // Her dance is one large picture. It loads now, so that it is there at midnight, also on a slow network.
         if (friend && typeof Image !== 'undefined') new Image().src = FRIEND_STICKER;
-        // The film of her dance and its song, only for her (and for a look before the night).
-        if (friend && (!('zone' in friend) || isFriendPreview())) loadFriendShow();
+        // The film of her dance, her warm-up and the song.
+        if (friend) {
+          void loadFriendDance();
+          void loadFriendWarmUp();
+          void loadNewYearSong();
+        }
         return useNewYearFriend.setState({ friend });
       }
       // Nobody is logged in: the page loads again after a login. A login that only could not be renewed now is still there.

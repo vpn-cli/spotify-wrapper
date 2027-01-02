@@ -5,7 +5,7 @@ import { useIsMobile } from '@/hooks/useIsMobile';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { cardStickerPlace, FriendLanding, type Box } from './FriendLanding';
 import { COUNTDOWN_KITTY, MidnightShow } from './MidnightShow';
-import { askForFriend, loadFriendShow, useOwnName } from './newYearFriend';
+import { askForFriend, useOwnName } from './newYearFriend';
 import { readySoundOnTap } from './newYearSong';
 import { readyNewYearSounds } from './newYearSounds';
 import { SeasonSnow } from './SeasonSnow';
@@ -167,11 +167,6 @@ export function SeasonLayer({ season }: { season: Season }) {
     setCount(0);
   }, [show]);
 
-  // The button also shows the dance to the one other person who knows her name. Their phone loads it only now.
-  useEffect(() => {
-    if (show > 0 && ownName) loadFriendShow();
-  }, [show, ownName]);
-
   const close = useCallback(() => setCount(null), []);
 
   // The friend can never miss her surprise (Vipin, 31 Dec 2026: "just in case that she never opens it in the New
@@ -223,7 +218,7 @@ export function SeasonLayer({ season }: { season: Season }) {
   // year), or only at a later opening. The fireworks then count as seen, and she has not had her surprise: the
   // show comes for her now (found in review, 31 Dec 2026). A greeting that she has closed herself (Escape on a
   // computer) does not come back at once: it comes at her next opening. After the button on Home nothing comes by
-  // itself: whoever pressed it has the show, and the other person who knows her name gets it only that way.
+  // itself: whoever pressed it has the show.
   useEffect(() => {
     if (show > 0 || season !== 'newyear' || !ownName || reducedMotion || count !== null || isAgain || hasGoneRef.current || hasClosedRef.current) return;
     const year = seasonNow().getFullYear();

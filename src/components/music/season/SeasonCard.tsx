@@ -4,7 +4,7 @@ import { daysToNewYear, nextNewYear, seasonNow, type Season } from '@/lib/season
 import { haptic } from '@/lib/haptics';
 import { Snowflake } from './Snowflake';
 import { FriendSticker } from './FriendSticker';
-import { useCardName } from './newYearFriend';
+import { useOwnName } from './newYearFriend';
 import { useSeasonStore } from './seasonStore';
 import './season.css';
 
@@ -96,7 +96,7 @@ export function SeasonCard({ season }: { season: Season }) {
   const isLanding = useSeasonStore((s) => s.isLanding);
   const landings = useSeasonStore((s) => s.landings);
   const [landingsBefore] = useState(() => useSeasonStore.getState().landings);
-  const name = useCardName();
+  const name = useOwnName();
   const today = seasonNow();
   const days = daysToNewYear(today);
 
@@ -137,7 +137,8 @@ export function SeasonCard({ season }: { season: Season }) {
           )}
         </>
       )}
-      {season !== 'eve' && (
+      {/* Fireworks: only for the two people who get the name (Vipin, 2 Jan 2027: "its just her login and mine"). */}
+      {(season === 'christmas' || (season === 'newyear' && name)) && (
         <button
           type="button"
           className="mw-btn mw-paper-btn mw-season-btn"
