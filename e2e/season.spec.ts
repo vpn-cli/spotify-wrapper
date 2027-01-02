@@ -75,10 +75,36 @@ test.describe('Holiday looks', () => {
     await expect(show).toBeHidden();
   });
 
+  test('New Year: tinsel hangs under the header on every page, and no title lies under it', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, 'newyear');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('midnight-show')).toBeHidden();
+    const tinsel = page.getByTestId('tinsel');
+    await expect(tinsel).toBeAttached();
+    const ornaments = tinsel.locator('.mw-tinsel-drop');
+    expect(await ornaments.count(), 'stars and baubles hang on Home').toBeGreaterThan(2);
+    await assertNoHorizontalOverflow(page, 'the New Year look');
+    await assertZeroSeriousCriticalAxe(page, 'the New Year look');
+    if (testInfo.project.name === 'desktop') return;
+
+    await expect(page.getByTestId('party-hat')).toBeVisible();
+    await page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('button', { name: 'Playlists' }).click();
+    const title = page.getByRole('heading', { name: 'Your playlists' });
+    await expect(title).toBeVisible();
+    await expect(ornaments).toHaveCount(0);
+    const string = (await tinsel.locator('.mw-tinsel-string').boundingBox())!;
+    // The garland hangs 13 px down, and its needles stand out by 8 px.
+    expect((await title.boundingBox())!.y, 'the title begins under the garland').toBeGreaterThanOrEqual(string.y + 20);
+  });
+
   test('On the other days nothing of it is there', async ({ page }, testInfo) => {
     sameElsewhere(testInfo, 'iphone-reduced', 'desktop');
     await open(page, 'off');
     await expect(page.getByTestId('season-card')).toHaveCount(0);
+    await expect(page.getByTestId('tinsel')).toHaveCount(0);
+    await expect(page.getByTestId('party-hat')).toHaveCount(0);
     await expect(page.getByTestId('season-snow')).toHaveCount(0);
   });
 });
