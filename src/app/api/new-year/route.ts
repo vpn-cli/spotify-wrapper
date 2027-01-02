@@ -35,7 +35,7 @@ function friendFromSettings(): Friend | null {
 const answer = (body: object, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 /** Whom to greet on this phone. Two people get the name, by the checked login, and nobody else (Vipin, 29 Dec 2026):
-    the friend, for the fireworks, and the one person who has the small card. */
+    the friend, and the one person who sees the same and also has the small card about the friend's country. */
 export async function GET(request: Request) {
   if (!isFromThisApp(request)) return answer({ error: 'Forbidden: Origin mismatch' }, 403);
   const friend = friendFromSettings();

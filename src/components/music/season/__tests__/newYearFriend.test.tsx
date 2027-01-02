@@ -1039,14 +1039,23 @@ describe('the friend at New Year', () => {
     }
   });
 
-  it('keeps the plain greeting on the phone that has the card', async () => {
+  it('gives the Fireworks button only to the two people who get the name', () => {
+    at(new Date(2027, 0, 20, 21, 0));
+    for (const [friend, buttons] of [[undefined, 0], [null, 0], [JAPAN, 1], [{ name: 'Mika' }, 1]] as const) {
+      useNewYearFriend.setState({ friend });
+      const { unmount } = render(<SeasonCard season="newyear" />);
+      expect(screen.queryAllByText('Fireworks')).toHaveLength(buttons);
+      unmount();
+    }
+  });
+
+  it('greets by name on the phone of the other person too', async () => {
     useNewYearFriend.setState({ friend: JAPAN });
     at(new Date(2027, 0, 1, 0, 0, 1));
     render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
-    expect(screen.getByRole('status').textContent).toBe('Happy New Year2027');
-    expect(screen.getByRole('heading').textContent).toBe('Happy New Year 2027');
-    expect(stickers()).toBe(0);
-    expect(dancers()).toBe(2);
+    expect(screen.getByRole('status').textContent).toBe('Happy New YearMika!2027');
+    expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
+    expect(stickers()).toBe(1);
   });
 
   it('asks only at New Year, and asks again after a minute when there was no answer', async () => {
@@ -1070,20 +1079,24 @@ describe('the friend at New Year', () => {
     stop();
   });
 
-  it('loads the picture of the dance as soon as the name is known, and nothing for anybody else', async () => {
+  it('loads her picture and her films as soon as the name is known, and nothing for anybody else', async () => {
     const loaded: string[] = [];
+    const films = () => vi.mocked(fetch).mock.calls.map(([file]) => String(file)).filter((file) => file.endsWith('.mp4'));
     vi.stubGlobal('Image', class { set src(value: string) { loaded.push(value); } });
     vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: null })));
     let stop = askForFriend();
     await pass(10);
     expect(loaded).toEqual([]);
+    expect(films()).toEqual([]);
     stop();
 
     useNewYearFriend.setState({ friend: undefined });
-    vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: { name: 'Mika' } })));
+    friendModule._forgetFriendDanceForTesting();
+    vi.stubGlobal('fetch', vi.fn(async () => reply(200, { friend: JAPAN })));
     stop = askForFriend();
     await pass(10);
     expect(loaded).toEqual([FRIEND_STICKER]);
+    expect(films()).toEqual([friendModule.FRIEND_DANCE, friendModule.FRIEND_WARM_UP]);
     stop();
   });
 
@@ -1371,20 +1384,11 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
     expect(seen()).toBe('1');
   });
 
-  it('counts the fireworks as seen at once for everybody else, and for her when she gets no dance', async () => {
+  it('counts the fireworks as seen at once for everybody else', async () => {
     useNewYearFriend.setState({ friend: null });
-    const nobody = render(<SeasonLayer season="newyear" />);
+    render(<SeasonLayer season="newyear" />);
     await pass(10);
     expect(screen.getByTestId('midnight-show')).toBeTruthy();
-    expect(seen()).toBe('1');
-    nobody.unmount();
-
-    // The friend of the friend is greeted on a card, not in the show: nothing waits for a tap.
-    localStorage.clear();
-    useNewYearFriend.setState({ friend: JAPAN });
-    render(<SeasonLayer season="newyear" />);
-    await pass(6_100);
-    expect(go()).toBeNull();
     expect(seen()).toBe('1');
   });
 
@@ -1448,43 +1452,45 @@ describe('the friend who opens the app late, or leaves in the middle', () => {
     expect(screen.queryByTestId('midnight-show')).toBeNull();
   });
 
-  it('shows her whole show on the phone of the other person who knows her name, only from the button on Home', async () => {
+  it('shows the same on the phone of the other person who knows her name: the show by itself once, then the button', async () => {
     useNewYearFriend.setState({ friend: JAPAN });
+    // The fireworks of the first minute were seen there. Her surprise was not.
     localStorage.setItem('newyear-show-2027', '1');
     at(new Date(2027, 0, 20, 21, 0));
-    const film = vi.mocked(friendModule.loadFriendDance);
-    friendModule._forgetFriendDanceForTesting();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
-    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    const first = render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
     await pass(6_100);
-    // By itself: no show, no name, and nothing of hers is loaded.
-    expect(screen.queryByTestId('midnight-show')).toBeNull();
-    expect(screen.getByRole('heading').textContent).toBe('Happy New Year 2027');
-    expect(stickers()).toBe(0);
-    expect(fetch).not.toHaveBeenCalled();
-
-    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
     expect(greeting()).toBe('Happy New YearMika!2027');
-    expect(vi.mocked(fetch).mock.calls.map(([file]) => file)).toContain(friendModule.FRIEND_DANCE);
-    await pass(6_100);
     await tapGo();
     await pass(100);
     expect(screen.getByTestId('friend-dance')).toBeTruthy();
-    expect(film).toHaveBeenCalled();
-    // She can land on the card there too.
     expect(screen.getByRole('heading').textContent).toBe('Happy New Year Mika!');
     expect(stickers()).toBe(1);
     await pass(DANCE_MS + 9_000);
-    // The show is over and does not come again by itself. The button starts it once more.
     expect(screen.queryByTestId('midnight-show')).toBeNull();
-    await turn('hidden');
-    await turn('visible');
+    first.unmount();
+
+    // At the next opening nothing comes by itself. The button starts it once more.
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
     await pass(6_100);
     expect(screen.queryByTestId('midnight-show')).toBeNull();
     expect(seen()).toBe('1');
     await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
     await pass(6_100);
     expect(go()).toBeTruthy();
+  });
+
+  it('loads her film again at the press on the button, when it did not come over a weak network at the opening', async () => {
+    useNewYearFriend.setState({ friend: { name: 'Mika' } });
+    localStorage.setItem('newyear-show-2027', '1');
+    localStorage.setItem('newyear-show-2027-hers', '1');
+    friendModule._forgetFriendDanceForTesting();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+    const films = () => vi.mocked(fetch).mock.calls.filter(([file]) => file === friendModule.FRIEND_DANCE).length;
+    render(<><SeasonLayer season="newyear" /><SeasonCard season="newyear" /></>);
+    await pass(100);
+    expect(films()).toBe(0);
+    await act(async () => void fireEvent.click(screen.getByText('Fireworks')));
+    expect(films()).toBe(1);
     vi.unstubAllGlobals();
   });
 

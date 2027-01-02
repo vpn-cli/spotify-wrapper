@@ -66,13 +66,9 @@ test.describe('Holiday looks', () => {
     await expect(show.getByText('Happy New Year')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(show).toBeHidden();
-    // She asks for the show again: that one closes with a tap.
-    const again = page.getByTestId('season-card').getByRole('button', { name: 'Fireworks' });
-    await expect(again).toBeVisible();
-    await again.click();
-    await expect(show.getByText('Happy New Year')).toBeVisible();
-    await show.click();
-    await expect(show).toBeHidden();
+    // Nobody gets a name here: the card is there, without the button for the fireworks.
+    await expect(page.getByTestId('season-card').getByRole('heading', { name: 'Happy New Year' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Fireworks' })).toHaveCount(0);
   });
 
   test('New Year: tinsel hangs under the header on every page, and no title lies under it', async ({ page }, testInfo) => {
@@ -131,6 +127,26 @@ test.describe('New Year for a friend in Japan, on this phone in India', () => {
     await expect(page.getByTestId('season-card').getByRole('timer')).toContainText('03hours');
     await assertNoHorizontalOverflow(page, 'the card for a friend');
     await assertZeroSeriousCriticalAxe(page, 'the card for a friend');
+  });
+
+  test('in January this phone shows the same as the phone of the friend: the show, the card and its button', async ({ page }, testInfo) => {
+    sameElsewhere(testInfo, 'iphone-reduced');
+    await friendIs(page, { name: 'Mika', place: 'Japan', zone: 'Asia/Tokyo' });
+    await open(page, 'newyear');
+    const show = page.getByTestId('midnight-show');
+    const surprise = show.getByRole('button', { name: 'Tap for your surprise' });
+    await expect(show.getByText('Mika!')).toBeVisible();
+    await expect(surprise).toBeEnabled({ timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await expect(show).toBeHidden();
+    const card = page.getByTestId('season-card');
+    await expect(card.getByRole('heading', { name: 'Happy New Year Mika!' })).toBeVisible();
+    await expect(card.locator('img[src*="/stickers/friend/"]')).toBeVisible();
+    // The button brings the show again. That one closes with a tap beside the surprise.
+    await card.getByRole('button', { name: 'Fireworks' }).click();
+    await expect(surprise).toBeEnabled({ timeout: 10_000 });
+    await page.mouse.click(8, 8);
+    await expect(show).toBeHidden();
   });
 });
 

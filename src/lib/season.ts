@@ -36,7 +36,7 @@ function previewOffset(now: Date): number {
     // In India it is 20:35 then, and in Japan the new year is five minutes old: the card about a friend there.
     friend: new Date(year, 11, 31, 20, 35),
     midnight: new Date(nextNewYear(now).getTime() - 16_000),
-    // Three seconds before midnight, and as the friend sees it (see isFriendPreview).
+    // Three seconds before midnight, and as the friend sees it.
     dance: new Date(nextNewYear(now).getTime() - 3_500),
     // Her whole night, as the friend sees it: ten seconds for one tap, then the countdown from 10. The tap lets
     // a phone shout the numbers, so this is the look for a test of the sounds on a real phone.
@@ -54,11 +54,6 @@ export function seasonNow(): Date {
   offset ??= previewOffset(now);
   return new Date(now.getTime() + offset);
 }
-
-/** `?season=dance` and `?season=night` show the friend's own New Year to the one other person who knows the name: a look before the night. */
-const FRIEND_PREVIEWS = ['dance', 'night'];
-export const isFriendPreview = () =>
-  typeof window !== 'undefined' && FRIEND_PREVIEWS.includes(new URLSearchParams(window.location.search).get('season') ?? '');
 
 /** A look that `?season=` shows must not use up the real show of the new year. */
 export const isSeasonPreview = () => offset !== null && offset !== 0;

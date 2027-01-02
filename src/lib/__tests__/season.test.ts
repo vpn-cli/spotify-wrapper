@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { _resetSeasonForTesting, daysToNewYear, isFriendPreview, isSeasonPreview, nextNewYear, seasonAt, seasonNow } from '../season';
+import { _resetSeasonForTesting, daysToNewYear, isSeasonPreview, nextNewYear, seasonAt, seasonNow } from '../season';
 
 const day = (month: number, date: number, hour = 12, year = 2026) => new Date(year, month - 1, date, hour);
 
@@ -64,14 +64,5 @@ describe('a look before the night (`?season=`)', () => {
   it('opens `dance` three seconds before midnight, and `midnight` sixteen', () => {
     expect(leftAt('/?season=dance')).toBe(3_500);
     expect(leftAt('/?season=midnight')).toBe(16_000);
-  });
-
-  it('shows the friend’s own night only with `dance` and `night`', () => {
-    for (const [look, isHers] of [['dance', true], ['night', true], ['midnight', false], ['eve', false], ['newyear', false], ['nights', false]] as const) {
-      leftAt(`/?season=${look}`);
-      expect(isFriendPreview(), look).toBe(isHers);
-    }
-    leftAt('/');
-    expect(isFriendPreview()).toBe(false);
   });
 });

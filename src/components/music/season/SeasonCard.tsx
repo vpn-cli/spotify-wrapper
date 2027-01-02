@@ -96,7 +96,7 @@ export function SeasonCard({ season }: { season: Season }) {
   const isLanding = useSeasonStore((s) => s.isLanding);
   const landings = useSeasonStore((s) => s.landings);
   const [landingsBefore] = useState(() => useSeasonStore.getState().landings);
-  const ownName = useOwnName();
+  const name = useOwnName();
   const today = seasonNow();
   const days = daysToNewYear(today);
 
@@ -112,7 +112,7 @@ export function SeasonCard({ season }: { season: Season }) {
       </div>
       <div className="mw-season-words">
         <h2 className="mw-season-title">
-          {season === 'christmas' ? 'Merry Christmas' : season === 'eve' ? 'New Year in' : `Happy New Year ${ownName ? `${ownName}!` : today.getFullYear()}`}
+          {season === 'christmas' ? 'Merry Christmas' : season === 'eve' ? 'New Year in' : `Happy New Year ${name ? `${name}!` : today.getFullYear()}`}
         </h2>
         {season === 'christmas' && <p className="mw-season-line">New Year in {days} {days === 1 ? 'day' : 'days'}</p>}
         {season === 'eve' && <Countdown />}
@@ -130,14 +130,15 @@ export function SeasonCard({ season }: { season: Season }) {
       {season === 'newyear' && (
         <>
           <Sticker file="pompoms" height={66} className="mw-season-left" />
-          {ownName ? (
+          {name ? (
             <FriendSticker height={90} className="mw-season-middle" isResting={isLanding || landings !== landingsBefore} isHidden={isLanding} />
           ) : (
             <Sticker file="happy-dance" height={72} className="mw-season-middle" />
           )}
         </>
       )}
-      {season !== 'eve' && (
+      {/* Fireworks: only for the two people who get the name (Vipin, 2 Jan 2027: "its just her login and mine"). */}
+      {(season === 'christmas' || (season === 'newyear' && name)) && (
         <button
           type="button"
           className="mw-btn mw-paper-btn mw-season-btn"
