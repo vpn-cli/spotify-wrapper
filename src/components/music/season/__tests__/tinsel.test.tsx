@@ -122,6 +122,10 @@ describe('the New Year look in the app', () => {
     // When it has landed, nothing of it stays in the page. A show from the button does not bring it back.
     await pass(13_000);
     expect(screen.queryByTestId('foil-fall')).toBeNull();
+    // She looks at another app and comes back: that is no new opening.
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    await pass(1_000);
+    expect(screen.queryByTestId('foil-fall')).toBeNull();
     act(() => useSeasonStore.getState().startShow());
     await pass(16_000);
     await pass(2_000);

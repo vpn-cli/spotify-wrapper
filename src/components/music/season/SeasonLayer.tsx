@@ -251,10 +251,11 @@ export function SeasonLayer({ season }: { season: Season }) {
   const isClearForFoil = season === 'newyear' && !reducedMotion && count === null && !landing;
   const [isFoilFalling, setIsFoilFalling] = useState(false);
   useEffect(() => {
-    if (!isClearForFoil || useSeasonStore.getState().hasFoilFallen) return;
+    if (!isClearForFoil) return;
     let timer: ReturnType<typeof setTimeout>;
     const look = () => {
       clearTimeout(timer);
+      if (useSeasonStore.getState().hasFoilFallen) return;
       if (document.visibilityState === 'hidden') return setIsFoilFalling(false);
       timer = setTimeout(() => {
         setIsFoilFalling(true);
